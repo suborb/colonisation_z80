@@ -144,14 +144,21 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: who does what, planned every 8 turns: farmers until there is 4 food to spare, a lumberjack, a carpenter, the rest at what pays best; the building order (the original's, shortened); at most 12 people;
   newcomers go straight to a town; a town of 3 or more has half its people, at most 3, as soldiers dug in, with muskets from a ship every 16 turns.
 - Their size is a little over the saves': by turn 200, 6 to 8 people a town on average; the Amiga's have roughly 3 to 6 at turns 206 and 331.
-- Not in: new towns, trade and money, their ships and wagons (which still wander).
+- Not in: trade and money; their wagons, and the ships that were there at the start, still wander.
 
 ## Implemented: tools/powers.py = src/powers.c, and rival_turn in tools/combat.py = src/combat.c (peace, war and the rivals' attacks)
 - WINDOWS (negotiate_europe): peace offered to strangers; no hostility before turn 100 less 10 a difficulty level, with Franklin, or when the player is three times as strong; gold demanded by the stronger, or from
   a leading player from turn 80; 16 turns' truce. (is_enemy): no war among the rivals before turn 40 or while both are small.
 - PORT: who meets (a unit within 2 squares of a town, one pair of powers a turn), the measure of strength, the coin tossed among rivals; soldiers attack at odds of 1 to 2 or better and march on enemy towns
   within 12 squares of home; no power loses its last town to a computer's soldiers; a dead unit's slot is used again.
-- Not in: asking them to withdraw, gifts, paying them to fight others, tribute in goods, privateers, landings from ships.
+- Not in: asking them to withdraw, gifts, paying them to fight others, tribute in goods, privateers.
+
+## Implemented: tools/voyages.py = src/voyages.c (the rivals' ships from Europe)
+- PORT, all of it: the original plans real passengers between Europe, towns and beaches. Here every 16 turns a power that has a town, no ship on an errand and room in the unit table sends one. At war it
+  goes to an enemy's coastal town, else to the best of 12 random squares that would do for a town (coast, 3 from any town, 2 from any village), while there are fewer than 48 towns.
+- It starts on the sea lane nearest its goal, steers straight for it and gives up after 30 turns. Settlers found a town of one with a soldier dug in; two veterans land within 2 squares of the port.
+- The errand is the ship's specialty (100 settlers, 101 soldiers), its goal its home, its age its work: all in a saved game already, so SAVE_VERSION is still 1.
+- In three simulated games of 199 turns: none to four new towns, 5 to 17 ships with soldiers. A turn takes about 4 frames longer when a ship is sent.
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
 - Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21730 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes.

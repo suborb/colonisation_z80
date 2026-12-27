@@ -28,7 +28,7 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has six code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c) in IN_CODE_F(). None may call another. */
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c, voyages.c) in IN_CODE_F(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -226,6 +226,13 @@ void powers_turn(void);
 void talk_key(uint16_t keys);
 void draw_talk(void);
 #define EV_TAKEN 22                      /* another power has taken the town */
+
+/* ---- voyages.c (code bank F).  The rules are in tools/voyages.py. ---- */
+void voyages_turn(void);
+void lose_unit(uint8_t i);               /* combat.c */
+void sink(uint8_t i);                    /* the same, from bank F */
+void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);             /* from bank F */
+#define EV_LANDED 23                     /* enemies have come ashore near the town */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
 #define SAVE_VERSION 1                   /* raise it when the list in disk.c, or the size of anything in it, changes */

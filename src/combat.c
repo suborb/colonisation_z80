@@ -249,7 +249,7 @@ static void empty(uint8_t i)                            /* what he carries is lo
     empty_holds(i);
 }
 
-static void lose_unit(uint8_t i)
+void lose_unit(uint8_t i)
 {
     uint8_t *f;
 
@@ -957,17 +957,36 @@ uint8_t brave_turn(uint8_t i)                           /* a brave whose people 
 }
 
 /* ---- the other powers' soldiers ---- */
-static uint8_t foe_at(uint8_t me, uint8_t x, uint8_t y)                 /* has an enemy of theirs a town or a unit there? */
-{
-    static uint8_t k;
+static uint8_t foes[9];                                 /* the squares round a unit, row by row: has an enemy a town or a unit there? */
 
-    k = colony_at(x, y);
-    if (k != NONE && pact_of(me, cnation[k]) == WAR)
-        return 1;
-    for (k = 0; k < nu; k++)
-        if (ux[k] == x && uy[k] == y && pact_of(me, unation[k]) == WAR)
-            return 1;
-    return 0;
+static uint8_t foes_near(uint8_t i)                     /* in one pass over them all: 0 if there are none */
+{
+    static uint8_t k, x, y, dx, dy, any, war[8];
+
+    for (k = 0; k < 8; k++)
+        war[k] = pact_of(unation[i], k) == WAR;
+    for (k = 0; k < 9; k++)
+        foes[k] = 0;
+    any = 0;
+    x = ux[i] - 1;
+    y = uy[i] - 1;
+    for (k = 0; k < nu; k++) {
+        dx = ux[k] - x;
+        if (dx > 2)
+            continue;
+        dy = uy[k] - y;
+        if (dy < 3 && war[unation[k]])
+            foes[dy * 3 + dx] = any = 1;
+    }
+    for (k = 0; k < nc; k++) {
+        dx = cx[k] - x;
+        if (dx > 2)
+            continue;
+        dy = cy[k] - y;
+        if (dy < 3 && war[cnation[k]])
+            foes[dy * 3 + dx] = any = 1;
+    }
+    return any;
 }
 
 static void storm(uint8_t i, uint8_t x, uint8_t y)      /* one of them attacks an enemy at (x, y): odds() has been called */
@@ -1017,11 +1036,11 @@ uint8_t rival_turn(uint8_t i)                           /* a soldier or gun of a
     if (embattled(me)) {
         if (umoves[i] >= 3) {
             start = rnd();
-            for (n = 0; n < 8; n++) {
+            for (n = foes_near(i) ? 0 : 8; n < 8; n++) {
                 d = (start + n) & 7;
                 x = ux[i] + DX[d];
                 y = uy[i] + DY[d];
-                if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || water_at(x, y) || !foe_at(me, x, y))
+                if (!foes[(uint8_t)(DY[d] + 1) * 3 + (uint8_t)(DX[d] + 1)] || x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || water_at(x, y))
                     continue;
                 odds(i, x, y);
                 if (f_att && f_att * 2 >= f_def) {

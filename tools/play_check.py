@@ -33,7 +33,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', battle='C')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', voyages='F', battle='C')         # the code bank each file is in
 
 
 def build(tmp):
@@ -41,13 +41,13 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'battle', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'battle', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
             src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M).replace('static uint8_t anger_by(', 'uint8_t anger_by(').replace('static void colony_worths(', 'void colony_worths('))
         # `static` is taken away so that the state can be read; __smallc is z88dk's
-        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe', 'congress') else []
+        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe', 'congress', 'voyages') else []
         subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
         objs.append(str(o))
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
@@ -299,6 +299,21 @@ class Both:
         if r.random() < .1:
             g.fathers ^= 1 << 19
             self.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        if r.random() < .5:                             # a ship on an errand, somewhere at sea
+            n = r.randrange(1, 4)
+            i = g.slot()
+            sea = [(x, y) for y in range(1, 71) for x in range(1, 57) if g.land.bit(g.land.ocean, x, y) and not g.blocked_for(n, x, y)]
+            errand = r.choice((100, 101))
+            for _ in range(40):
+                goal = r.choice([c[:2] for c in g.cols if c[2] not in (n, 7)]) if errand == 101 else [r.randint(1, 56), r.randint(1, 70)]
+                near = [s for s in sea if max(abs(s[0] - goal[0]), abs(s[1] - goal[1])) <= 9]
+                if near and (errand == 101 or g.is_site(n, *goal)):
+                    if i < len(g.units):
+                        self.put_unit(i, *r.choice(near), r.choice((14, 15)), errand, n, 12)
+                        g.home[i] = tuple(goal)
+                        self.arr('uhx', 160)[i], self.arr('uhy', 160)[i] = goal
+                        g.work[i] = self.arr('uwork', 160)[i] = r.choice((0, 0, 0, 28))
+                    break
         n = r.randrange(1, 4)
         men = [i for i, u in enumerate(g.units) if u[3] == n and u[2] in (0, 1, 4, 11)]
         foes = [m for m in range(4) if g.at_war(n, m)]
@@ -678,6 +693,17 @@ def check_talks(lib, seed, count=4000):
     """powers_turn alone, on random powers that are often exactly at the limits of its rules"""
     b = Both(lib, seed)
     g, r, i16, u16 = b.g, b.rnd, ctypes.c_int16, ctypes.c_uint16
+    for y in range(1, 71):                              # and which squares are sites for a town, and how good (src/voyages.c)
+        for x in range(1, 57):
+            b.val('g_x').value, b.val('g_y').value, b.val('g_nation').value = x, y, 2
+            got, want = (b.c.is_site() & 255, b.c.rate_site() & 255), (int(g.is_site(2, x, y)), g.rate_site(x, y))
+            if got != want:
+                print(f'talks, sites: {x},{y}: C {got}, reference {want}')
+                return False
+            got, want = (b.val('l_x').value, b.val('l_y').value) if b.c.find_lane() & 255 else None, g.find_lane(x, y)
+            if got != want:
+                print(f'talks, sea lanes: {x},{y}: C {got}, reference {want}')
+                return False
     said = Counter()
     for n in range(count):
         few = r.randint(1, 12)

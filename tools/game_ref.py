@@ -23,6 +23,7 @@ import pioneers
 import rivals
 import powers
 import disk
+import voyages
 
 PLAYER = 0
 MAXU = 160
@@ -36,7 +37,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -187,6 +188,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.raise_braves()
         self.natives_turn()
         self.rivals_turn()
+        self.voyages_turn()
         self.ai_turn()
         self.powers_turn()
         self.pioneers_turn()
@@ -232,12 +234,15 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def found(self, i):
         x, y = self.units[i][:2]
-        k = len(self.cols)
-        self.cols.append([x, y, PLAYER, 1])
-        self.recs.append(economy.new_record(self.land.coastal(x, y)))
-        self.world.colonies.add((x, y))
         who_founds = self.spec[i]
         self.remove_unit(i)
+        self.found_town(x, y, PLAYER, who_founds)
+
+    def found_town(self, x, y, nation, who_founds=economy.NO_SPECIALTY):
+        k = len(self.cols)
+        self.cols.append([x, y, nation, 1])
+        self.recs.append(economy.new_record(self.land.coastal(x, y)))
+        self.world.colonies.add((x, y))
         for j in range(k):                                  # whoever worked this square for another colony finds something else to do
             for d, (dx, dy) in enumerate(mv.DIRS):
                 who = self.recs[j][economy.R_FIELD + d]

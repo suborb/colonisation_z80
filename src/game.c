@@ -240,12 +240,26 @@ void remove_unit(uint8_t i)
     uflag[i] = uwork[i] = 0;
 }
 
+static void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)
+{
+    cx[nc] = x; cy[nc] = y; cnation[nc] = nation;
+    nc++;
+    new_colony(nc - 1, spec);
+}
+
 static void found_colony(uint8_t i)
 {
-    cx[nc] = ux[i]; cy[nc] = uy[i]; cnation[nc] = PLAYER;
-    nc++;
+    uint8_t x = ux[i], y = uy[i];
+
     remove_unit(i);                                 /* the colonist is now the colony */
-    new_colony(nc - 1, uspec[i]);
+    add_town(x, y, PLAYER, uspec[i]);
+}
+
+void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)             /* for code bank F */
+{
+    plat_code(0);
+    add_town(x, y, nation, spec);
+    plat_code(5);
 }
 
 /* the movement points a turn gives unit i: none in Europe or on the ocean */
@@ -345,6 +359,13 @@ void anger_owners(uint8_t tribe, int16_t delta)                 /* the same from
     plat_code(5);
 }
 
+void sink(uint8_t i)                            /* lose_unit() for bank F */
+{
+    plat_code(4);
+    lose_unit(i);
+    plat_code(5);
+}
+
 void kill_colonist(uint8_t i)
 {
     plat_code(0);
@@ -370,6 +391,7 @@ static void end_turn(void)
     IN_CODE_E(raise_braves());
     IN_CODE_D(natives_turn());
     rivals_turn();
+    IN_CODE_F(voyages_turn());
     IN_CODE_B(ai_turn());
     IN_CODE_F(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     IN_CODE_F(pioneers_turn());
