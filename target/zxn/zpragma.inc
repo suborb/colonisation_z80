@@ -9,4 +9,4 @@
 // bank 5 is the NEX's $4000-$7FFF: the map data and palette are assembled there (target/zxn/data.asm)
 #pragma output CRT_ORG_BANK_5 = 0x4000
 // the program's variables (BSS) are in bank 5 too, above its data, so the whole of $8000-$BFFF is code and stack
-#pragma output CRT_ORG_BSS = 0x7000
+#pragma output CRT_ORG_BSS = 0x7400

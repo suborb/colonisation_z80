@@ -3,14 +3,14 @@
 ; Layer 2 is in 8 KB pages from ZXN_SCREEN_PAGE (16 KB bank 9, where NextReg $12 puts it by default), 32 lines of 256 bytes to a page.
 ; A 16x16 tile at a multiple of 16 lines is therefore inside one page: the page is mapped into MMU slot 7 ($E000, NextReg $57) while
 ; a tile is drawn.  The pictures are the atlas, 32 to an 8 KB page from ZXN_ATLAS_PAGE, whose page is mapped into slot 6 ($C000, NextReg $56).
-; Both slots' own pages (0 and 1, bank 0) are put back after.  Nothing of the program (code, data or stack) is above $C000.
+; Both slots' own pages (the code bank's) are put back after.  The routines here, the variables and the stack are all below $C000.
 
         SECTION code_user
 
         defc    ZXN_SCREEN_PAGE = 18
         defc    ZXN_ATLAS_PAGE = 40     ; the atlas's first 8 KB page: banks 20 to 22 (tools/mkdata.py, target/zxn/data.asm)
-        defc    SLOT6_PAGE = 50         ; slot 6 holds the code bank (bank 25, page 50, assembled at $C000: the colony screen's code); the atlas and art pages are mapped over it only while drawing
-        defc    SLOT7_PAGE = 1
+        defc    SLOT6_PAGE = 50         ; slots 6 and 7 hold the code bank (bank 25, pages 50 and 51, assembled at $C000: the colony screen and the economy); the atlas,
+        defc    SLOT7_PAGE = 51         ; art and screen pages are mapped over it only inside the routines here, which are below $C000
         defc    TRANSPARENT = $E3       ; the pixel value of a sprite's transparent pixels (tools/mknext.py)
 
         INCLUDE "build/zxn/data/atlas.inc"     ; PIC_COAST (tools/mkdata.py)
@@ -88,7 +88,7 @@ pic_src:
         ld      l,0
         ret
 
-; Puts slots 6 and 7 back as the loader had them.
+; Puts the code bank back in slots 6 and 7.
 pages_back:
         ld      a,SLOT6_PAGE
         nextreg $56,a
@@ -486,11 +486,25 @@ pb_y:   defb    0
 ; void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len) __smallc: len bytes of 8 KB page `page` from offset off, copied to dest
         PUBLIC  _plat_peek
 _plat_peek:
-        ld      hl,8
+        call    page_args
+        ldir
+        jp      pages_back
+
+; void plat_poke(uint8_t page, uint16_t off, const uint8_t *src, uint16_t len) __smallc: the same the other way
+        PUBLIC  _plat_poke
+_plat_poke:
+        call    page_args
+        ex      de,hl
+        ldir
+        jp      pages_back
+
+; The arguments of plat_peek and plat_poke (one call deeper): maps the page into slot 6; bc = len, de = the memory address, hl = the address in the page
+page_args:
+        ld      hl,10
         add     hl,sp
         ld      a,(hl)
         nextreg $56,a
-        ld      hl,2
+        ld      hl,4
         add     hl,sp
         ld      c,(hl)
         inc     hl
@@ -498,7 +512,7 @@ _plat_peek:
         inc     hl
         ld      e,(hl)
         inc     hl
-        ld      d,(hl)                  ; dest
+        ld      d,(hl)                  ; the memory address
         inc     hl
         ld      a,(hl)
         inc     hl
@@ -507,8 +521,7 @@ _plat_peek:
         ld      a,h
         add     a,$C0
         ld      h,a
-        ldir
-        jp      pages_back
+        ret
 
 ; void plat_clear(uint8_t colour): the whole of Layer 2 (six 8 KB pages) set to a palette entry
         PUBLIC  _plat_clear

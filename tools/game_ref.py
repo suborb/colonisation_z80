@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """A Python reference of the game's rules, to test the C game (src/game.c) against: the same state, the same keys, the same results.  The movement and cost rules are
-tools/movement.py's (checked against the saves); this adds what the game does on top: selecting units, boarding ships, blocked squares, the turn.  Keys: 'space' select
-the next unit with moves, 't' end turn, 'b' found a colony with the selected colonist, 'w e d c x z a q' move the selected unit N NE E SE S SW W NW."""
+tools/movement.py's (checked against the saves); this adds what the game does on top: selecting units, boarding ships, blocked squares, the turn.  The colonies are tools/economy.py's.
+Keys: 'space' select the next unit with moves, 't' end turn, 'b' found a colony (or join one) with the selected colonist, 'w e d c x z a q' move the selected unit (or the
+map cursor) N NE E SE S SW W NW, 'enter' let go of the unit, or open the colony under the cursor; there 'space' selects the next colonist, a direction sends him to that
+square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -11,10 +13,7 @@ import economy
 PLAYER = 0
 MAXU = 160
 MAXC = 64
-GROWTH_FOOD = 40        # food a colony must store to gain a colonist.  GAME BALANCE for this simple game (the PC game's 200 is assumed in economy.py)
-FOOD_BONUS = 2          # GAME BALANCE: extra food per working colonist, standing in for plowing, prime resources and experts, which are not modelled yet; without it a colonist on
-                        # a 2-food square only feeds himself and no colony would ever grow
-MAX_TURNS = 60          # the game ends after this many turns; the score is England's total population
+MAX_TURNS = 200         # the game ends after this many turns; the score is England's total population
 DEAD = 7                # nation of a unit that no longer exists (it keeps its slot; it is off the map)
 NATIVE = 4              # nation of the natives' units
 LEASH_NATIVE = 2        # the computer's land units wander at most this far (Chebyshev) from where they started: natives 2, the European powers 4
@@ -24,14 +23,17 @@ KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
 class Game:
-    def __init__(self, scenario, terrain, mask):
+    def __init__(self, scenario, terrain, mask, records, land):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
         self.cols = [tuple(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nc)]; p += 4 * nc            # x, y, nation, population
         self.vils = [tuple(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nv)]; p += 4 * nv            # x, y, picture, flag
         self.units = [list(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nu)]                        # x, y, type, nation
         self.cols = [list(c) for c in self.cols]
-        self.col_food = [0] * nc
+        self.land = land                                                                                # economy.Land
+        self.recs = [bytearray(records[economy.SIZE * i:economy.SIZE * (i + 1)]) for i in range(nc)]        # tools/economy.py's records
+        self.cur = [28, 13]                                                                             # the map cursor
+        self.open, self.csel = None, 0                                                                  # the colony screen: which, and the colonist selected
         self.terrain = terrain
         self.world = mv.World(terrain, mask, [dict(x=c[0], y=c[1]) for c in self.cols])
         self.moves = [mv.UNIT_MOVES[u[2]] * mv.THIRD for u in self.units]
@@ -108,6 +110,7 @@ class Game:
             i = (i + 1) % n
             if self.units[i][3] == PLAYER and self.moves[i] > 0:
                 self.sel = i
+                self.cur = self.units[i][:2]
                 return
         self.sel = 255
 
@@ -147,49 +150,105 @@ class Game:
             return False
         return not any((c[0], c[1]) == (u[0], u[1]) for c in self.cols) and not any((w[0], w[1]) == (u[0], u[1]) for w in self.vils)
 
-    def found(self, i):
-        u = self.units[i]
-        self.cols.append([u[0], u[1], PLAYER, 1])
-        self.col_food.append(0)
-        self.world.colonies.add((u[0], u[1]))
-        u[0] = u[1] = 255
-        u[3] = DEAD
-        self.moves[i] = 0
-        self.board[i] = 0
+    def colony(self, k):
+        c = self.cols[k]
+        return economy.Colony(self.land, c[0], c[1], self.recs[k], c[2] == PLAYER)
 
-    def square_food(self, x, y):
-        row = economy.terrain_production(self.terrain[y * mv.W + x])
-        return max(row['food'], row['fish'])
+    def free(self, k):
+        """a function saying whether colony k may work the square in direction d: on the map, not a town or village, not worked by another colony"""
+        x0, y0 = self.cols[k][:2]
+
+        def ok(d):
+            x, y = x0 + mv.DIRS[d][0], y0 + mv.DIRS[d][1]
+            if not (1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2) or any((c[0], c[1]) == (x, y) for c in self.cols) or any((w[0], w[1]) == (x, y) for w in self.vils):
+                return False
+            return not any(self.recs[j][economy.R_FIELD + e] != economy.NOBODY and (c[0] + mv.DIRS[e][0], c[1] + mv.DIRS[e][1]) == (x, y)
+                           for j, c in enumerate(self.cols) if j != k for e in range(8))
+        return ok
+
+    def remove_unit(self, i):
+        self.units[i][0] = self.units[i][1] = 255
+        self.units[i][3] = DEAD
+        self.moves[i] = self.board[i] = 0
+
+    def found(self, i):
+        x, y = self.units[i][:2]
+        k = len(self.cols)
+        self.cols.append([x, y, PLAYER, 1])
+        self.recs.append(economy.new_record(self.land.coastal(x, y)))
+        self.world.colonies.add((x, y))
+        self.remove_unit(i)
+        for j in range(k):                                  # whoever worked this square for another colony finds something else to do
+            for d, (dx, dy) in enumerate(mv.DIRS):
+                who = self.recs[j][economy.R_FIELD + d]
+                if who != economy.NOBODY and (self.cols[j][0] + dx, self.cols[j][1] + dy) == (x, y):
+                    self.colony(j).place(who, self.free(j))
+        self.colony(k).join(economy.NO_SPECIALTY, self.free(k))
+
+    def can_join(self, i):
+        """the player's colony that a colonist, soldier, pioneer, missionary, dragoon or scout stands in and can join, or None"""
+        u = self.units[i]
+        if u[2] >= len(economy.KIT) or u[3] != PLAYER or self.board[i]:
+            return None
+        return next((k for k, c in enumerate(self.cols) if (c[0], c[1]) == (u[0], u[1]) and c[2] == PLAYER and c[3] < economy.MAX_COLONISTS), None)
+
+    def new_unit(self, kind, x, y):
+        if len(self.units) >= MAXU:
+            return False
+        self.units.append([x, y, kind, PLAYER])
+        self.moves.append(mv.UNIT_MOVES[kind] * mv.THIRD)
+        self.board.append(0)
+        self.home.append((x, y))
+        return True
 
     def colony_turn(self):
-        """each colonist works one of the eight squares round the colony (the best ones first) and makes the food of its square, eats 2, the surplus is stored; a full
-        store brings a new colonist, a negative one starves one"""
+        self.events = []
         for k, c in enumerate(self.cols):
-            if c[2] != PLAYER:
-                continue
-            vals = sorted((self.square_food(c[0] + dx, c[1] + dy) for dx, dy in mv.DIRS if 0 <= c[0] + dx < mv.W and 0 <= c[1] + dy < mv.H), reverse=True)
-            self.col_food[k] += sum(v + FOOD_BONUS for v in vals[:c[3]]) - economy.FOOD_PER_COLONIST * c[3]
-            # (a colony with more colonists than squares leaves the extra ones idle: they eat but make nothing)
-            if self.col_food[k] >= GROWTH_FOOD:
-                self.col_food[k] -= GROWTH_FOOD
-                if c[3] < economy.MAX_COLONISTS:
-                    c[3] += 1
-                if len(self.units) < MAXU:
-                    self.units.append([c[0], c[1], 0, PLAYER])
-                    self.moves.append(mv.UNIT_MOVES[0] * mv.THIRD)
-                    self.board.append(0)
-                    self.home.append((c[0], c[1]))
-            elif self.col_food[k] < 0:
-                self.col_food[k] = 0
-                if c[3] > 1:
-                    c[3] -= 1
+            if c[2] == PLAYER:
+                self.events += [(k, *e) for e in self.colony(k).turn(lambda kind: self.new_unit(kind, c[0], c[1]), self.rnd)]
+                c[3] = self.recs[k][economy.R_POP]
+
+    def move_cursor(self, d):
+        x, y = self.cur[0] + mv.DIRS[d][0], self.cur[1] + mv.DIRS[d][1]
+        if 1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2:
+            self.cur = [x, y]
+
+    def colony_key(self, k):
+        c = self.colony(self.open)
+        if k == 'enter':
+            self.open = None
+        elif self.cols[self.open][2] != PLAYER:
+            return
+        elif k == 'space':
+            self.csel = (self.csel + 1) % c.pop()
+        elif k == 't':
+            c.order_indoors(self.csel)
+        elif k == 'b':
+            c.order_build()
+        elif k in KEY_DIR:
+            c.order_field(self.csel, KEY_DIR[k], self.free(self.open))
 
     def key(self, k):
         if self.turn > MAX_TURNS:
             return
-        if k == 'b':
+        if self.open is not None:
+            self.colony_key(k)
+        elif k == 'enter':
+            if self.sel != 255:
+                self.cur = self.units[self.sel][:2]
+                self.sel = 255
+            else:
+                self.open = next((i for i, c in enumerate(self.cols) if [c[0], c[1]] == self.cur), None)
+                self.csel = 0
+        elif k == 'b':
             if self.sel != 255 and self.can_found(self.sel):
                 self.found(self.sel)
+                self.select_next()
+            elif self.sel != 255 and self.can_join(self.sel) is not None:
+                j = self.can_join(self.sel)
+                self.colony(j).join(economy.NO_SPECIALTY, self.free(j), self.units[self.sel][2])
+                self.cols[j][3] = self.recs[j][economy.R_POP]
+                self.remove_unit(self.sel)
                 self.select_next()
         elif k == 'space':
             self.select_next()
@@ -198,4 +257,5 @@ class Game:
         elif k in KEY_DIR and self.sel != 255:
             if self.try_move(self.sel, KEY_DIR[k]) and self.moves[self.sel] == 0:
                 self.select_next()
-        # (with nothing selected a direction key pans the view, which is not game state)
+        elif k in KEY_DIR:
+            self.move_cursor(KEY_DIR[k])

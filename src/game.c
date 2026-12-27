@@ -1,38 +1,26 @@
 /* Colonisation prototype: a scrollable view of the New World: terrain with its forests, hills, mountains and rivers, and what stands on it
    (colonies, native villages, units).  Platform independent: see plat.h.  The pictures are the atlas of tools/terrain.py, whose numbers
    atlas.h (made by tools/mkdata.py) gives. */
-#include "plat.h"
+#include "game.h"
 #pragma constseg BANK_5
 #include "atlas.h"
 #include "rules.h"
-
-#define MAP_W 58
-#define MAP_H 72
+#include "art.h"
 
 /* the palette entry of the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
 #define FLAG_COLOUR_0 32
 
-/* the terrain layer of a save (tools/mkdata.py): low 5 bits the terrain, the high 3 bits a feature */
-extern const uint8_t terrain_map[MAP_W * MAP_H];
-/* the prime resource of each square, a nibble a square (the even square in the low nibble): 0 none, else resource n is picture PIC_RESOURCE + n - 1 */
-extern const uint8_t resource_map[MAP_W * MAP_H / 2];
 /* the starting state (tools/mkdata.py make_scenario): nc, nv, nu, then nc colonies (x, y, nation, population), nv villages (x, y, picture, flag), nu units (x, y, type, nation) */
 extern const uint8_t scenario[];
 extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
-extern const uint8_t road_bits[];        /* a bit a square: a road */
 extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
 
-#define MAXU 160
-#define MAXC 64
-#define MAXV 64
-#define NATIVE 4                         /* a unit's nation when it is not one of the four powers */
-
-static uint8_t nu, nc, nv;
+uint8_t nu, nc, nv;
 static uint8_t nc0;                      /* how many colonies the scenario started with (the later ones are named by number) */
 static uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU];
-static uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC];
-static int16_t cfood[MAXC];              /* a colony's food store */
-static uint8_t wx[MAXV], wy[MAXV], wpic[MAXV], wflag[MAXV];       /* the native villages */
+uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC];            /* the colonies; the rest of what they are is in their records (game.h) */
+uint8_t wx[MAXV], wy[MAXV];              /* the native villages */
+static uint8_t wpic[MAXV], wflag[MAXV];
 
 static void load_scenario(void)
 {
@@ -48,16 +36,14 @@ static void load_scenario(void)
 }
 
 /* ---- the game: state ---- */
-#define PLAYER 0                         /* England */
-#define DEAD 7                           /* the nation of a unit that no longer exists: it keeps its slot, off the map */
-#define MAX_TURNS 60                     /* the game ends after this many turns: the score is England's total population */
-#define GROWTH_FOOD 40                   /* GAME BALANCE (tools/game_ref.py): food a colony stores to gain a colonist */
-#define FOOD_BONUS 2                     /* GAME BALANCE: extra food per working colonist, standing in for plowing, prime resources and experts */
+#define MAX_TURNS 200                    /* the game ends after this many turns: the score is England's total population */
 #define MAX_COLONISTS 32
 static uint8_t turn = 1;
 static uint8_t sel = 255;                /* the selected unit, or 255 */
 static uint8_t curx = 28, cury = 13;     /* the map cursor, used when no unit is selected (starts at the middle of the first view) */
 static uint8_t open_col = 255;           /* the colony whose screen is open, or 255 */
+static uint8_t csel;                     /* the colonist selected there */
+static uint8_t news;                     /* show what the last turn brought (ev_kind ...) until the next key */
 static uint8_t umoves[MAXU];             /* movement points left, in thirds of a point */
 static uint8_t uboard[MAXU];             /* 0, or 1 + the ship a land unit is aboard */
 static uint8_t uhx[MAXU], uhy[MAXU];      /* where a unit started: the computer's land units wander near it */
@@ -65,7 +51,7 @@ static uint16_t rng = 0xACE1;            /* 16 bit xorshift (7, 9, 8): the same 
 
 static uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
 
-static uint8_t rnd(void)
+uint8_t rnd(void)
 {
     rng ^= rng << 7;
     rng ^= rng >> 9;
@@ -280,7 +266,7 @@ static uint8_t terr_cost(uint8_t v)
 
 static uint8_t has_river(uint8_t v) { v >>= 5; return v == 2 || v == 3 || v == 6; }
 
-static uint8_t colony_at(uint8_t x, uint8_t y)
+uint8_t colony_at(uint8_t x, uint8_t y)
 {
     uint8_t i;
 
@@ -318,7 +304,7 @@ static uint8_t own_ship_at(uint8_t x, uint8_t y)               /* one of the pla
     return 255;
 }
 
-static uint8_t coastal(uint8_t x, uint8_t y)
+uint8_t coastal(uint8_t x, uint8_t y)
 {
     uint8_t d, nx, ny;
 
@@ -429,20 +415,6 @@ static void select_next(void)                      /* the next of the player's u
     sel = 255;
 }
 
-/* food one colonist makes on a square: farming or fishing, the better (the game's tables, rules.h) */
-static uint8_t square_food(uint8_t v)
-{
-    uint8_t k = v & 31, f = v >> 5;
-
-    if (k >= 24)
-        return k == 24 ? FOOD_ARCTIC : k == 25 ? FOOD_OCEAN : FOOD_LANE;
-    if (f == 5)
-        return FOOD_MOUNTAINS;
-    if (f == 1 || f == 3)
-        return FOOD_HILLS;
-    return (k & 8) ? food_forest[k & 7] : food_open[k & 7];
-}
-
 /* the colonist in unit i founds a colony where he stands: not aboard a ship, not at sea, on mountains or arctic, nor on a colony or village */
 static uint8_t can_found(uint8_t i)
 {
@@ -459,78 +431,45 @@ static uint8_t can_found(uint8_t i)
     return 1;
 }
 
-static void found_colony(uint8_t i)
+/* a colonist, soldier, pioneer, missionary, dragoon or scout (unit types 0-5) in one of the player's colonies can join it */
+static uint8_t can_join(uint8_t i)
 {
-    cx[nc] = ux[i]; cy[nc] = uy[i]; cnation[nc] = PLAYER; cpop[nc] = 1; cfood[nc] = 0;
-    nc++;
-    ux[i] = uy[i] = 255;                            /* the colonist is now the colony */
+    uint8_t k;
+
+    if (utype[i] > 5 || unation[i] != PLAYER || uboard[i])
+        return 0;
+    k = colony_at(ux[i], uy[i]);
+    return k != 255 && cnation[k] == PLAYER && cpop[k] < MAX_COLONISTS;
+}
+
+static void remove_unit(uint8_t i)
+{
+    ux[i] = uy[i] = 255;
     unation[i] = DEAD;
     umoves[i] = 0;
     uboard[i] = 0;
 }
 
-/* What a colony's colonists make: each works one of the eight squares round it, the best first, and makes that square's food (+ the balance bonus).  Leaves the squares
-   best first in ev_val (food) and ev_idx (direction 0-7), ev_n of them; *made is the total, and the result is the surplus after each colonist eats 2. */
-static uint8_t ev_val[8], ev_idx[8], ev_n;
-
-static int16_t colony_eval(uint8_t k, int16_t *made)
+static void found_colony(uint8_t i)
 {
-    uint8_t n = 0, d, a, b, t, ti, nx, ny, pop = cpop[k];
-    int16_t m = 0;
-
-    for (d = 0; d < 8; d++) {
-        nx = cx[k] + DX[d];
-        ny = cy[k] + DY[d];
-        if (nx < MAP_W && ny < MAP_H) {
-            ev_val[n] = square_food(terrain_map[(uint16_t)ny * MAP_W + nx]);
-            ev_idx[n++] = d;
-        }
-    }
-    for (a = 1; a < n; a++) {                        /* sort best first */
-        t = ev_val[a];
-        ti = ev_idx[a];
-        for (b = a; b > 0 && ev_val[b - 1] < t; b--) {
-            ev_val[b] = ev_val[b - 1];
-            ev_idx[b] = ev_idx[b - 1];
-        }
-        ev_val[b] = t;
-        ev_idx[b] = ti;
-    }
-    ev_n = n;
-    for (a = 0; a < pop && a < n; a++)
-        m += ev_val[a] + FOOD_BONUS;
-    *made = m;
-    return m - 2 * (int16_t)pop;
+    cx[nc] = ux[i]; cy[nc] = uy[i]; cnation[nc] = PLAYER;
+    nc++;
+    remove_unit(i);                                 /* the colonist is now the colony */
+    new_colony(nc - 1);
 }
 
-/* The surplus is stored; a full store brings a colonist (and a new colonist unit to send out), an empty one starves one. */
-static void colony_turn(void)
+uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y)
 {
-    uint8_t k;
-    int16_t made;
-
-    for (k = 0; k < nc; k++) {
-        if (cnation[k] != PLAYER)
-            continue;
-        cfood[k] += colony_eval(k, &made);
-        if (cfood[k] >= GROWTH_FOOD) {
-            cfood[k] -= GROWTH_FOOD;
-            if (cpop[k] < MAX_COLONISTS)
-                cpop[k]++;
-            if (nu < MAXU) {
-                ux[nu] = cx[k]; uy[nu] = cy[k]; utype[nu] = 0; unation[nu] = PLAYER;
-                umoves[nu] = unit_moves[0] * 3;
-                uboard[nu] = 0;
-                uhx[nu] = cx[k];
-                uhy[nu] = cy[k];
-                nu++;
-            }
-        } else if (cfood[k] < 0) {
-            cfood[k] = 0;
-            if (cpop[k] > 1)
-                cpop[k]--;
-        }
-    }
+    if (nu >= MAXU)
+        return 0;
+    ux[nu] = uhx[nu] = x;
+    uy[nu] = uhy[nu] = y;
+    utype[nu] = type;
+    unation[nu] = PLAYER;
+    umoves[nu] = unit_moves[type] * 3;
+    uboard[nu] = 0;
+    nu++;
+    return 1;
 }
 
 /* The computer's units: a random walk.  Each unit with movement makes up to 3 tries (a ship 4) at a random direction; land units do not wander further than LEASH_*
@@ -571,6 +510,7 @@ static void end_turn(void)
     colony_turn();
     ai_turn();
     turn++;
+    news = ev_kind != EV_NONE;
     sel = 255;
     select_next();
 }
@@ -646,6 +586,8 @@ static const char *terrain_name(uint8_t v)
     return (k & 8) ? forest_name[k & 7] : open_name[k & 7];
 }
 
+static const char *item_name(uint8_t item);           /* with the colony screen, in the code bank */
+
 static void draw_status(void)
 {
     char line[32];
@@ -661,6 +603,26 @@ static void draw_status(void)
     if (turn > MAX_TURNS) {
         p = put_str(line, 0, "Game over  population ");
         put_num(line, p, pop);
+    } else if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
+        p = put_colony_name(line, 0, ev_col);
+        p = put_str(line, p, ": ");
+        if (ev_kind == EV_STARVED)
+            p = put_str(line, p, "famine!");
+        else if (ev_kind == EV_COLONIST)
+            p = put_str(line, p, "colonist");
+        else {
+            if (ev_kind == EV_TOOLS)
+                p = put_str(line, p, "no tools for ");
+            p = put_str(line, p, item_name(ev_arg));
+            if (ev_kind == EV_BUILT)
+                p = put_str(line, p, " built");
+        }
+        if (ev_count > 1) {
+            if (p > 28)
+                p = 28;
+            p = put_str(line, p, " +");
+            put_num(line, p, ev_count - 1);
+        }
     } else {
         p = put_str(line, 0, "Turn ");
         p = put_num(line, p, turn);
@@ -679,6 +641,8 @@ static void draw_status(void)
             p = put_str(line, p + 1, "aboard");
         if (can_found(sel))
             put_str(line, p + 1, "B: colony");
+        else if (can_join(sel))
+            put_str(line, p + 1, "B: join");
     } else if (turn <= MAX_TURNS) {                     /* nothing selected: say what is under the cursor */
         c = colony_at(curx, cury);
         if (c != 255) {
@@ -730,6 +694,29 @@ static void draw_view(void)
 
 static void draw_colony(uint8_t k);                  /* the colony screen, in the code bank at the end of this file */
 
+/* an order on the colony screen: Space the next colonist, a direction sends him to that square (again: the next crop), T the next indoor job, B the next thing to build */
+static uint8_t colony_key(uint16_t keys)
+{
+    uint8_t d;
+
+    if (keys & KEY_SELECT) {
+        if (++csel >= rec[R_POP])
+            csel = 0;
+    } else if (keys & KEY_ENDTURN)
+        order_indoors(csel);
+    else if (keys & KEY_BUILD)
+        order_build();
+    else {
+        for (d = 0; d < 8; d++)
+            if (keys & (1 << d)) {
+                order_field(csel, d);
+                return 1;
+            }
+        return 0;
+    }
+    return 1;
+}
+
 /* move the map cursor one square in direction d, keeping it on the map and in view (the view scrolls when it gets within a square of the edge) */
 static void move_cursor(uint8_t d)
 {
@@ -768,16 +755,24 @@ void main(void)
         last = keys;                                /* act once when a key goes down */
         if (turn > MAX_TURNS)
             continue;                               /* the game is over */
-        if (open_col != 255) {                      /* a colony screen is open: Enter or Space closes it */
-            if (keys & (KEY_OPEN | KEY_SELECT)) {
+        if (open_col != 255) {                      /* a colony screen is open: Enter closes it, the rest are orders */
+            if (keys & KEY_OPEN) {
                 open_col = 255;
                 draw_view();
+            } else if (cnation[open_col] == PLAYER && colony_key(keys)) {
+                save_colony();
+                draw_colony(open_col);
             }
             continue;
         }
+        news = 0;
         if (keys & KEY_BUILD) {
             if (sel != 255 && can_found(sel)) {
                 found_colony(sel);
+                select_next();
+            } else if (sel != 255 && can_join(sel)) {
+                join_colony(colony_at(ux[sel], uy[sel]), utype[sel]);
+                remove_unit(sel);
                 select_next();
             }
         } else if (keys & KEY_SELECT)
@@ -793,6 +788,8 @@ void main(void)
                 k = colony_at(curx, cury);
                 if (k != 255) {
                     open_col = k;
+                    csel = 0;
+                    load_colony(k);
                     draw_colony(k);
                     continue;
                 }
@@ -821,16 +818,14 @@ void main(void)
    full); the pictures are the Amiga game's (Building.ss, Icons.ss) in the art banks (tools/mkdata.py art.h) ---- */
 #pragma codeseg BANK_25
 #pragma constseg BANK_25
-#include "art.h"
 
 #define BG_HEAD 30                                  /* the Amiga colony screen's light blue and field green */
 #define BG_FIELD 7
 #define BLACK 1
 #define WHITE 2
 #define GOLD 4
+#define RED FLAG_COLOUR_0
 #define NSPEC 28                                    /* specialties 0-27; 28 is none, drawn as the ordinary colonist (portrait 19) */
-#define DETAIL_POP 108
-#define DETAIL_FOLK 44
 
 /* The buildings come in chains, each upgrade replacing the one before: first building, tiers, x, the row's baseline (both in the building area, which starts at pixel 64, 16;
    a building stands on its baseline) and the job whose workers stand in front of it (255 none).  Four rows: the big buildings, the forts, the shops, the houses.  The places
@@ -854,11 +849,6 @@ static const uint8_t chain[] = {
     39, 3,  96, 127,  14        /* Blacksmith's House, Shop, Iron Works (Blacksmith) */
 };
 #define NCHAIN 16
-/* every colony has these seven buildings (Town Hall, the five first-level houses and the Carpenter's Shop): a colony the player founds starts with them */
-static const uint8_t start_bld[6] = { 0, 0x02, 0x20, 0x09, 0x89, 0 };
-
-static uint8_t cd[ART_DETAIL_SIZE];                 /* the colony's detail record (tools/mkdata.py DETAIL) */
-
 static void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper)
 {
     uint8_t c;
@@ -893,35 +883,24 @@ static uint8_t portrait(uint8_t spec)
     return ART_PORTRAIT + (spec < NSPEC ? spec : 19);
 }
 
-/* A colony the scenario has is read from the save's record; one the player founded has the seven starting buildings, no goods and no building. */
-static void load_detail(uint8_t k)
+/* what a construction item is called: 42-48 are unit types 11-17, artillery to frigate */
+static const char *item_name(uint8_t item)
 {
-    uint8_t i;
-
-    if (k < nc0) {
-        plat_peek(ART_DETAIL_PAGE, k * ART_DETAIL_SIZE, cd, ART_DETAIL_SIZE);
-        return;
-    }
-    for (i = 0; i < ART_DETAIL_SIZE; i++)
-        cd[i] = 0;
-    for (i = 0; i < 6; i++)
-        cd[i] = start_bld[i];
-    cd[6] = 255;
+    return item < UNIT_ITEM ? build_name[item] : item < NITEMS ? unit_name[item - UNIT_ITEM + 11] : "nothing";
 }
 
 /* The screen is the Amiga's: a light blue frame (the header, the left panel, the warehouse along the bottom) round a green field with the buildings on it, thin black rules
    between them.  Header 0-15, left panel x 0-63, field x 64-255 y 16-143, warehouse y 144-191. */
-void draw_colony(uint8_t k)
+static void draw_colony(uint8_t k)
 {
     char line[32];
-    uint8_t d, i, j, tx, ty, p, st, hy, pop = cpop[k], saved, w, h, spr;
+    uint8_t d, i, j, tx, ty, p, st, hy, w, h, spr, job, mine = cnation[k] == PLAYER;
     const uint8_t *c;
     const char *nm;
-    int16_t made, net, left;
-    uint16_t n;
+    int16_t net;
+    uint16_t n, tools = 0;
 
-    load_detail(k);
-    saved = cd[DETAIL_POP];
+    compute_colony();                                               /* (rec is loaded: it is the open colony) */
     plat_fill(0, 0, 0, 192, BG_HEAD);
     plat_fill(64, 16, 192, 128, BG_FIELD);
     art(64, 16, ART_SKY);                                           /* the sky, hills and grass of the Amiga screen's land panels, ending in the field's green */
@@ -929,37 +908,54 @@ void draw_colony(uint8_t k)
     plat_fill(63, 16, 1, 128, BLACK);
     plat_fill(0, 143, 0, 1, BLACK);
 
+    /* the header: the colony, and the selected colonist, his job and what he makes */
     blank(line, 32);
     put_colony_name(line, 1, k);
+    p = put_str(line, 26, "pop ");
+    put_num(line, p, rec[R_POP]);
     show_on(0, 0, line, 32, BLACK, BG_HEAD);
     blank(line, 32);
-    p = put_str(line, 1, nation_name[cnation[k]]);
-    p = put_str(line, p, "  pop ");
-    put_num(line, p, pop);
-    put_str(line, 20, "Enter: close");
+    if (mine) {
+        p = put_num(line, 1, csel + 1);
+        job = rec[R_FOLK + 2 * csel];
+        p = put_str(line, p + 1, job_name[job < JOB_IDLE ? job : JOB_IDLE]);
+        i = worker_yield(csel, &st);
+        if (job < JOB_IDLE) {
+            p = put_str(line, p, ": ");
+            hy = short_of(st);
+            if (hy != 255) {                                        /* (a workshop with too little raw material) */
+                p = put_str(line, p, "short of ");
+                put_str(line, p, good_name[hy]);
+            } else {
+                p = put_num(line, p, i);
+                put_str(line, p + 1, good_name[st]);
+            }
+        }
+    } else
+        put_str(line, 1, nation_name[cnation[k]]);
     show_on(0, 1, line, 32, BLACK, BG_HEAD);
 
-    /* the land: the eight squares round the colony, a colonist on each one worked (what he is, from the save: an expert farmer, a fisherman ...) */
-    net = colony_eval(k, &made);
-    for (d = 0; d < 8; d++)
-        draw_square(1 + DX[d], 2 + DY[d], cx[k] + DX[d], cy[k] + DY[d], (uint16_t)(cy[k] + DY[d]) * MAP_W + cx[k] + DX[d], 0);
-    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], (PIC_COLONY_ID + 1) | ((cnation[k] + 1) << 5));
-    st = 0;
-    for (i = 0; i < pop && i < ev_n; i++) {
-        while (st < saved && cd[DETAIL_FOLK + 2 * st] >= 9)         /* (jobs 9 and up are in buildings) */
-            st++;
-        tx = 1 + DX[ev_idx[i]];
-        ty = 2 + DY[ev_idx[i]];
-        art(tx * 16 + 1, ty * 16, portrait(st < saved ? cd[DETAIL_FOLK + 1 + 2 * st++] : NSPEC));
-        plat_cursor(tx, ty, GOLD);
+    /* the land: the eight squares round the colony, on each one worked the colonist and what he makes there */
+    for (d = 0; d < 8; d++) {
+        tx = 1 + DX[d];
+        ty = 2 + DY[d];
+        draw_square(tx, ty, cx[k] + DX[d], cy[k] + DY[d], (uint16_t)(cy[k] + DY[d]) * MAP_W + cx[k] + DX[d], 0);
+        i = rec[R_FIELD + d];
+        if (i == 255)
+            continue;
+        art(tx * 16 + 1, ty * 16, portrait(rec[R_FOLK + 1 + 2 * i]));
+        p = put_num(line, 0, worker_yield(i, &st));
+        show_on(tx * 2 + 2 - p, ty * 2 + 1, line, p, WHITE, BLACK);
+        plat_cursor(tx, ty, mine && i == csel ? GOLD : WHITE);
     }
+    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], (PIC_COLONY_ID + 1) | ((cnation[k] + 1) << 5));
 
     /* the buildings, the highest of each chain standing on its row's baseline, with the colonists who work in them in front */
     for (i = 0; i < NCHAIN; i++) {
         c = chain + 5 * i;
         spr = 255;
         for (j = 0; j < c[1]; j++)
-            if (cd[(c[0] + j) >> 3] & (1 << ((c[0] + j) & 7)))
+            if (has_building(c[0] + j))
                 spr = c[0] + j;
         if (spr == 255)
             continue;
@@ -974,35 +970,35 @@ void draw_colony(uint8_t k)
         if (c[4] == 255)
             continue;
         p = 0;
-        for (j = 0; j < saved; j++)
-            if (cd[DETAIL_FOLK + 2 * j] == c[4]) {
-                art(64 + c[2] + 3 + p * (w > 40 ? 15 : 4), ty + h - 16, portrait(cd[DETAIL_FOLK + 1 + 2 * j]));
+        for (j = 0; j < rec[R_POP]; j++)
+            if (rec[R_FOLK + 2 * j] == c[4]) {
+                tx = 64 + c[2] + 3 + p * (w > 40 ? 15 : 4);
+                art(tx, ty + h - 16, portrait(rec[R_FOLK + 1 + 2 * j]));
+                if (mine && j == csel)
+                    plat_fill(tx, ty + h - 1, 10, 2, GOLD);         /* the selected one stands on a gold line */
                 p++;
             }
     }
 
     /* what the colony makes and what it is building */
-    stat(8, "Made", made, 0);
-    stat(9, "Eat", 2 * (int16_t)pop, 0);
-    stat(10, "Net", net, 1);
-    stat(11, "Store", cfood[k], 0);
+    net = colony_net(G_FOOD);
+    stat(8, "Food", net, 1);
     blank(line, 8);
-    if (cnation[k] != PLAYER)
-        put_str(line, 0, "(theirs)");
-    else if (net > 0) {
-        left = (GROWTH_FOOD - cfood[k] + net - 1) / net;
+    if (net > 0) {
+        n = stock(G_FOOD);
         p = put_str(line, 0, "Grow ");
-        p = put_num(line, p, left);
+        p = put_num(line, p, n >= GROWTH_FOOD ? 1 : (GROWTH_FOOD - n + net - 1) / net);
         put_str(line, p, "t");
     } else
-        put_str(line, 0, net < 0 ? "Starving" : "No grow");
-    show_on(0, 12, line, 8, BLACK, BG_HEAD);
+        put_str(line, 0, net < 0 ? "Hungry" : "No grow");
+    show_on(0, 9, line, 8, BLACK, BG_HEAD);
+    stat(10, "Hamrs", colony_net(G_HAMMERS), 1);
+    stat(11, "Bells", colony_net(G_BELLS), 1);
+    stat(12, "Rebel%", sons(), 0);
 
-    blank(line, 8);
-    put_str(line, 0, "Making:");
-    show_on(0, 14, line, 8, BLACK, BG_HEAD);
-    st = cd[6];
-    nm = st < 42 ? build_name[st] : st < 49 ? unit_name[st - 31] : "nothing";             /* 42-48 are units 11-17: Artillery to Frigate (OpenCol get_production_class) */
+    show_on(0, 13, "Making: ", 8, BLACK, BG_HEAD);
+    st = rec[R_ITEM];
+    nm = item_name(st);
     for (j = 0; nm[j]; j++)
         ;
     p = j > 8 ? 8 : j;                                              /* split a long name at its last space in the first nine letters, or with a hyphen */
@@ -1022,36 +1018,39 @@ void draw_colony(uint8_t k)
         line[i] = nm[i];
     if (hy)
         line[7] = '-';
-    show_on(0, 15, line, 8, BLACK, BG_HEAD);
+    show_on(0, 14, line, 8, BLACK, BG_HEAD);
     blank(line, 8);
     if (nm[p] == ' ')
         p++;
     for (i = 0; i < 8 && nm[p + i]; i++)
         line[i] = nm[p + i];
-    show_on(0, 16, line, 8, BLACK, BG_HEAD);
-    blank(line, 8);
-    if (st < 49) {
-        n = cd[8] | (uint16_t)cd[9] << 8;
-        p = put_num(line, 0, n);
-        if (st < 42) {
-            line[p++] = '/';
-            put_num(line, p, build_cost[st]);
-        } else
-            put_str(line, p, " ham");                              /* (a unit's cost is not decoded yet) */
+    show_on(0, 15, line, 8, BLACK, BG_HEAD);
+    blank(line, 32);
+    if (st < NITEMS) {
+        n = item_cost(st, &tools);
+        p = put_num(line, 0, get16(R_HAMMERS));
+        line[p++] = '/';
+        put_num(line, p, n);
+        if (tools) {
+            p = put_str(line, 8, "Tools");
+            put_num(line, 16 - (tools > 99 ? 3 : 2), tools);
+        }
     }
-    show_on(0, 17, line, 8, BLACK, BG_HEAD);
+    show_on(0, 16, line, 8, BLACK, BG_HEAD);
+    show_on(0, 17, line + 8, 8, stock(G_TOOLS) < tools ? RED : BLACK, BG_HEAD);
 
-    /* the warehouse: the 16 goods, eight to a line, an icon over its amount (right-aligned in three columns) */
+    /* the warehouse: the 16 goods, eight to a line, an icon over its amount (right-aligned in three columns; white when it is growing, red when it is shrinking) */
     for (i = 0; i < 16; i++) {
         tx = (i & 7) * 4;                                           /* its column, and the line of its icon */
         ty = 145 + (i >> 3) * 23;
         art(tx * 8 + 4, ty, ART_GOODS + i);
-        n = cd[12 + 2 * i] | (uint16_t)cd[13 + 2 * i] << 8;
+        n = stock(i);
         if (n > 999)
             n = 999;
         blank(line, 3);
         p = n > 99 ? 0 : n > 9 ? 1 : 2;
         put_num(line, p, n);
-        show_on(tx, 20 + (i >> 3) * 3, line, 3, BLACK, BG_HEAD);
+        net = colony_net(i);
+        show_on(tx, 20 + (i >> 3) * 3, line, 3, net > 0 ? WHITE : net < 0 ? RED : BLACK, BG_HEAD);
     }
 }

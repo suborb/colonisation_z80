@@ -12,13 +12,15 @@
   names.bin    the colonies' names, 24 bytes each, in the scenario's order (zero padded)
   art_N.bin, art.h, art.inc   the colony screen's art in 16 KB banks from ART_BANK0: the building sprites, the goods icons and the colonists' portraits (Amiga Building.ss and Icons.ss),
                each inside one 8 KB page, then the colonies' detail records; art.h has the sprite descriptors (page, offset, w, h) for the C code (see make_art)
+  econ.h       the colony economy's tables, from tools/economy.py
+  colonies.bin the colonies' starting records (tools/economy.py), the same bytes that are in the last art page
   rules.h      the rule tables the C game uses, generated from build/rules.json (unit moves, terrain move costs)
   overlay.bin  58x72 bytes (what the scenario looks like drawn: the checker's expectation): 0 = nothing, else (sprite + 1) | flag << 5, flag 0 = none or 1 + nation (a flag in that power's colour)
   palette.pal  the Layer 2 palette (256 x 2 bytes, Next format)
 Reads build/next (tools/mknext.py's output)."""
 import json, struct, sys
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement
+import sav, mknext, terrain, pattern, movement, economy
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -177,11 +179,6 @@ def make_rules_h(out):
     open_cost = [movement._COST[('UNFORESTED', n)] for n in movement.BASE]
     forest_cost = [movement._COST[('FORESTED', n)] for n in movement.FOREST]
     other = {n: movement._COST[('OTHER', n)] for n in ('Arctic', 'Ocean', 'Sea Lane', 'Mountains', 'Hills')}
-    import economy
-    best = lambda row: max(row['food'], row['fish'])            # what one colonist makes in food on a square: farming or fishing, whichever is more
-    food_open = [best(economy._ROWS[('UNFORESTED', n)]) for n in economy.BASE]
-    food_forest = [best(economy._ROWS[('FORESTED', n)]) for n in economy.FOREST]
-    food_other = {n: best(economy._ROWS[('OTHER', n)]) for n in ('Arctic', 'Ocean', 'Sea Lane', 'Mountains', 'Hills')}
     (out / 'rules.h').write_text(
         '/* made by tools/mkdata.py from the game\'s tables (build/rules.json): do not edit */\n'
         f'#define NUNIT_TYPES {len(moves)}\n'
@@ -189,13 +186,31 @@ def make_rules_h(out):
         'static const uint8_t open_cost[8] = {' + ', '.join(map(str, open_cost)) + '};      /* terrain move cost: tundra .. swamp */\n'
         'static const uint8_t forest_cost[8] = {' + ', '.join(map(str, forest_cost)) + '};    /* boreal .. rain forest */\n'
         f'#define COST_ARCTIC {other["Arctic"]}\n#define COST_HILLS {other["Hills"]}\n#define COST_MOUNTAINS {other["Mountains"]}\n'
-        'static const uint8_t food_open[8] = {' + ', '.join(map(str, food_open)) + '};       /* food a colonist makes on a square (farming or fishing, the better), by terrain */\n'
-        'static const uint8_t food_forest[8] = {' + ', '.join(map(str, food_forest)) + '};\n'
-        f'#define FOOD_ARCTIC {food_other["Arctic"]}\n#define FOOD_OCEAN {food_other["Ocean"]}\n#define FOOD_LANE {food_other["Sea Lane"]}\n#define FOOD_HILLS {food_other["Hills"]}\n#define FOOD_MOUNTAINS {food_other["Mountains"]}\n'
         'static const char *const open_name[8] = {' + ', '.join('"%s"' % n for n in movement.BASE) + '};\n'
         'static const char *const forest_name[8] = {' + ', '.join('"%s"' % n for n in movement.FOREST) + '};\n'
         'static const char *const other_name[5] = {"Arctic", "Ocean", "Sea Lane", "Mountains", "Hills"};\n'
         'static const char *const unit_name[NUNIT_TYPES] = {' + ', '.join('"%s"' % u['name'] for u in json.loads((Path(__file__).resolve().parent.parent / 'build/rules.json').read_text())['UNIT']) + '};\n')
+
+
+def make_econ_h(out, page):
+    """econ.h: the tables of src/economy.c, from tools/economy.py.  `page` is the 8 KB page of the colonies' records"""
+    costs = [economy.item_cost(i) for i in range(economy.NITEMS)]
+    row = lambda v: ', '.join(map(str, v))
+    start = economy.new_record(False)
+    (out / 'econ.h').write_text(
+        '/* made by tools/mkdata.py from tools/economy.py: do not edit */\n'
+        f'#define REC_PAGE {page}\n#define MAX_IN_BUILDING {economy.MAX_IN_BUILDING}\n#define TORY_LIMIT {economy.TORY_LIMIT}\n'
+        f'#define RES_OASIS {terrain.RES_OASIS}\n#define RES_WHEAT {terrain.RES_WHEAT}\n'
+        '/* by terrain row (8 open, 8 forested, arctic, ocean, sea lane, mountains, hills), then field job */\n'
+        'static const uint8_t yield_tab[21 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.YIELD) + '};\n'
+        '/* by prime resource, then field job: what it adds, -1 = doubles */\n'
+        'static const int8_t res_bonus[13 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.BONUS) + '};\n'
+        f'static const uint16_t item_hammers[{economy.NITEMS}] = {{{row(c[0] for c in costs)}}};\n'
+        f'static const uint8_t item_tools[{economy.NITEMS}] = {{{row(c[1] // 10 for c in costs)}}};      /* tens */\n'
+        f'static const uint8_t build_pop[42] = {{{row(economy.MIN_POP)}}};      /* colonists needed, 255 = cannot be built */\n'
+        f'static const uint8_t build_prev[42] = {{{row(economy.PREV)}}};      /* the building it replaces, 255 none */\n'
+        f'#define NJOIN {len(economy.KIT)}\nstatic const uint8_t kit[NJOIN * 3] = {{{row(n for k in economy.KIT for n in k)}}};      /* muskets, horses, tools handed in by unit types 0-5 */\n'
+        f'static const uint8_t start_bld[6] = {{{row(start[:6])}}};\n')
 
 
 def make_ocean(d, info, layers):
@@ -210,7 +225,6 @@ def make_ocean(d, info, layers):
 
 ART_BANK0 = 26                  # the first art bank: 8 KB pages 52, 53, ... (the code bank is 25, page 50: see zpragma.inc)
 ART_GOODS, ART_PORTRAIT, ART_SKY = 48, 64, 92        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37), 64-91 a portrait for each of the 28 specialties (Icons.ss 81 + n)
-DETAIL = 112                    # bytes of a colony's detail record: 6 building flag bytes, item, pad, hammers (u16), pad, 16 goods (u16), 32 colonists (job, specialty), saved pop, pad
 
 
 def idx_sprite(sheet, n):
@@ -247,20 +261,11 @@ def make_art(out, d, info):
     detail = bytearray()
     for i in range(info['colonies']):
         o = sav.HDR_COLONY0 + i * sav.COLONY_SIZE
-        r = d[o:o + sav.COLONY_SIZE]
-        pop = r[31]
-        rec = bytearray(DETAIL)
-        rec[0:6] = r[132:138]                    # building bits: bit n = building n of the table (all 631 saved colonies have the seven starting ones)
-        rec[6] = r[148]                          # what it is building: a building number, 255 nothing (42 and up are not buildings: units, not named yet)
-        rec[8:10] = r[146:148]                   # hammers so far
-        rec[12:44] = r[154:186]                  # the 16 goods, u16 each
-        for k in range(min(pop, 32)):
-            rec[44 + 2 * k] = r[32 + k]
-            rec[45 + 2 * k] = r[64 + k]
-        rec[108] = pop
-        detail += rec
+        detail += economy.record_from_save(d[o:o + sav.COLONY_SIZE])
     assert len(detail) <= 8192
-    pages.append(bytearray(detail))
+    (out / 'colonies.bin').write_bytes(detail)           # (for the checkers)
+    pages.append(bytearray(detail))                      # the page has room for all 64 records the game can hold
+    make_econ_h(out, ART_BANK0 * 2 + len(pages) - 1)
     nbanks = (len(pages) + 1) // 2
     for b in range(nbanks):
         blob = bytes(pages[2 * b].ljust(8192, b'\0')) + bytes((pages[2 * b + 1] if 2 * b + 1 < len(pages) else b'').ljust(8192, b'\0'))
@@ -272,11 +277,12 @@ def make_art(out, d, info):
         tab += bytes([first_page + pg, lo, hi, w, h])
     (out / 'art.h').write_text(
         '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n, ART_PORTRAIT + specialty) as page, offset low, offset high, w, h */\n'
-        f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n#define ART_DETAIL_PAGE {first_page + len(pages) - 1}\n#define ART_DETAIL_SIZE {DETAIL}\n'
+        f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n'
         'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n'
-        '/* the 42 buildings (NamesENG @BUILDING): name and hammers to build */\n'
+        '/* the 42 buildings (NamesENG @BUILDING) */\n'
         'static const char *const build_name[42] = {' + ', '.join('"%s"' % b['name'] for b in rules['BUILDING']) + '};\n'
-        'static const uint16_t build_cost[42] = {' + ', '.join(str(b['hammers']) for b in rules['BUILDING']) + '};\n')
+        'static const char *const job_name[20] = {' + ', '.join('"%s"' % n for n in [j['name'] for j in rules['JOB']][:19] + ['Idle']) + '};\n'
+        'static const char *const good_name[19] = {' + ', '.join('"%s"' % n for n in [c['name'] for c in rules['CARGO']][:18] + ['Bells']) + '};\n')
     (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "build/zxn/data/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 

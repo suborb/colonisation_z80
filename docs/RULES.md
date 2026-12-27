@@ -22,7 +22,7 @@ Working notes (2026-12-04). Sources, all in `poc/amiga/Colonization/Exe`:
 | Unit table moves/attack/defence/cargo | columns 2-5 | ships match the PC game |
 
 ## Table columns still unknown
-- UNIT columns 6-10 (ships and wagon: 99; shipbuilding costs?; vision?).
+- UNIT columns 6, 9, 10 (7 and 8 are the building cost: see tools/economy.py).
 - BUILDING column "c3" (3 stockade/fort/fortress, 1 armory..., 4 docks..., 2 town hall/church/capitol, 0 shops) and the last column (0/5/10/15/20 by tier).
 - CARGO: nine numbers per good (Europe price parameters?).
 - FATHERS (4 numbers each), TRIBES numbers, RESOURCE second number.
@@ -33,22 +33,23 @@ Fur factory 6 vs 8; Cathedral 16 vs 8; Capitol 16 (no Pedia number).
 The other 16 buildings with a Pedia number agree. Which governs is undecided: the Pedia may describe the PC game and the table this Amiga build.
 
 ## Not yet known (needs a reference or an experiment)
-Exact production per worker for processing buildings (house / shop / factory multipliers), the Europe market model and prices, taxes, immigration
-(crosses needed), founding father effects (numbers), combat odds, native trade and attitude rules, AI behaviour, colony growth rate.
+The Europe market model and prices, taxes, immigration
+(crosses needed), founding father effects (numbers), combat odds, native trade and attitude rules, AI behaviour. (OpenCol may answer these too: it did for the colony economy.)
 The saves can test static relations (jobs vs stock) but not dynamics: no pair of saves is a known one-turn step.
 
-## Implemented: tools/economy.py (field jobs, food)
-Reference Python for the colony economy, tagged KNOWN / ASSUMED in the code.
-- KNOWN: terrain production tables (NamesENG), job -> good for field jobs 0-8, expert = specialty equals the job (verified on the saves), expert farmer +2 food,
-  other experts x2, 2 food per colonist, storage 100, 32 colonists max.
-- ASSUMED: a fisherman's fish counts as food; hills and mountains use their own table row instead of the base terrain; prime resource bonus 0 (unknown);
-  plowing, roads and rivers not modelled; growth at 200 food costing 200 (PC game).
-- Not here yet: processing jobs (distiller, weaver, tobacconist, fur trader, blacksmith, gunsmith, carpenter), crosses, bells, buildings and their multipliers,
-  warehouse capacity (needs the building bytes), starvation, construction.
-- Check against the saves (static plausibility, not dynamics): colonies with field workers and population >= 5 (81 of them): the AI powers' colonies make 1.6 times
-  the food they eat (France, Spain, Netherlands), while the human player's England colonies make 0.46 of it, i.e. run deficits on their stores (expected mid-game).
-  The unmodelled prime/plow/road bonuses would raise production, so the model is if anything low.
-- Worked squares: bytes 112-119 are the squares N, E, S, W, NW, NE, SE, SW (verified: all 191 fishermen on water, no land worker on water).
+## Implemented: tools/economy.py = src/economy.c (the colony economy)
+The Python is the reference, every rule tagged with its source: TABLE (the Amiga tables), SAVE (verified on the saves), WINDOWS (read from the OpenCol decompilation of the
+Windows version, https://github.com/OpenCol/win-port: rules only, no code; it has no licence) or PORT (our choice). **The Amiga program itself has not been read**, so a
+WINDOWS rule may differ on the Amiga. `tools/economy_check.py` compares the C with the Python on random colonies: that proves they agree, not that the rules are the Amiga's.
+- In: field yields (terrain, prime resources, rivers, roads, experts, converts, fishing by distance from the shore, docks), the town's own square, the shops at three levels, lumber
+  mill, church, cathedral, press, newspaper, raw materials running short, horses, warehouse limits, growth at 200 food, famine, construction with hammers and tools, units
+  built, Sons of Liberty and their bonus, the Tory penalty (Conquistador, the save's level).
+- Settled by the reference: unit col7 x32 = hammers (at least 39), col8 x10 = tools; building tools x10. Save record: 149 warehouse level, 194 and 198 (u32) the bells and
+  what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
+- Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); what a unit was
+  trained as is lost when it settles, and a pioneer is always taken to have 100 tools.
+- Not in: crosses are made but do nothing (immigration needs Europe); no upkeep, custom house or founding fathers, so the factories, arsenal and iron works cannot be built; no
+  teaching or learning on the job; mines do not run out; no plowing or road building; natives do not mind their land being worked; the computer's colonies stand still.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.

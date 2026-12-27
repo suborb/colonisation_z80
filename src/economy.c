@@ -1,0 +1,718 @@
+/* The colony economy: what the colonists make, the warehouse, construction, growth and liberty.  tools/economy.py is the reference, with where each rule comes from;
+   tools/economy_check.py compares the two.  Portable C.  On the Next it is in the code bank (bank 25, $C000-$FFFF), like the colony screen. */
+#pragma codeseg BANK_25
+#pragma constseg BANK_25
+#include "game.h"
+#include "econ.h"
+
+#define NOBODY 255
+#define NOTHING 255
+#define ST_MAJORITY 1
+#define ST_UNANIMOUS 2
+#define CONVERT 27
+#define NO_SPECIALTY 28
+#define ROW_ARCTIC 16
+#define ROW_MOUNTAINS 19
+
+#define B_ARMORY 3
+#define B_DOCKS 6
+#define B_DRYDOCK 7
+#define B_SHIPYARD 8
+#define B_WAREHOUSE 15
+#define B_EXPANSION 16
+#define B_STABLE 17
+#define B_PRESS 19
+#define B_NEWSPAPER 20
+#define B_MILL 36
+#define B_CHURCH 37
+#define B_CATHEDRAL 38
+
+uint8_t rec[REC_SIZE];
+uint8_t rec_col;
+uint8_t ev_kind, ev_col, ev_arg, ev_count;
+
+static int16_t prod[19], used[16], shrt[16];    /* made (as if no raw material ran short), wanted, and wanted but not there */
+static int8_t morale;                           /* what the Sons of Liberty and the Tories add to each worker's output */
+
+static const int8_t dirx[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };      /* N NE E SE S SW W NW */
+static const int8_t diry[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+static const uint8_t job_building[9] = { 27, 24, 21, 32, 35, 39, 3, 37, 9 };                      /* jobs 9-17 */
+static const uint8_t input[19] = { 255, 255, 255, 255, 255, 255, 255, 255, 8, 1, 2, 3, 4, 255, 6, 14, 5, 255, 255 };      /* what is short when a good is not made */
+
+/* ---- the record ---- */
+uint16_t get16(uint8_t at) { return rec[at] | (uint16_t)rec[at + 1] << 8; }
+
+static void put16(uint8_t at, uint16_t v)
+{
+    rec[at] = v;
+    rec[at + 1] = v >> 8;
+}
+
+uint16_t stock(uint8_t good) { return get16(R_GOODS + 2 * good); }
+
+uint8_t has_building(uint8_t b) { return (rec[b >> 3] >> (b & 7)) & 1; }
+
+void load_colony(uint8_t k)
+{
+    rec_col = k;
+    plat_peek(REC_PAGE, (uint16_t)k * REC_SIZE, rec, REC_SIZE);
+}
+
+void save_colony(void)
+{
+    plat_poke(REC_PAGE, (uint16_t)rec_col * REC_SIZE, rec, REC_SIZE);
+    cpop[rec_col] = rec[R_POP];
+}
+
+static uint16_t warehouse(void) { return 100 + 100 * (uint16_t)rec[R_WAREHOUSES]; }
+
+static uint8_t level(uint8_t first) { return has_building(first) + has_building(first + 1) + has_building(first + 2); }
+
+uint8_t sons(void)
+{
+    uint16_t cap = get16(R_BELLS_CAP);
+    uint32_t n;
+
+    if (cap == 0)
+        return 0;
+    n = (uint32_t)get16(R_BELLS) * 100 / cap;
+    return n > 100 ? 100 : (uint8_t)n;
+}
+
+static void find_morale(void)
+{
+    uint8_t st = rec[R_STATUS];
+
+    morale = (st & 1) + ((st >> 1) & 1);
+    if (cnation[rec_col] == PLAYER)
+        morale -= ((uint16_t)rec[R_POP] * (100 - sons()) + 50) / 100 / TORY_LIMIT;
+}
+
+/* ---- what is made ---- */
+static uint8_t terrain_row(uint8_t v)
+{
+    uint8_t k = v & 31, f = v >> 5;
+
+    if (k >= 24)
+        return k == 24 ? ROW_ARCTIC : k == 25 ? 17 : 18;
+    if (f == 5)
+        return ROW_MOUNTAINS;
+    if (f == 1 || f == 3)
+        return ROW_MOUNTAINS + 1;
+    return k & 15;
+}
+
+static uint8_t resource_at(uint16_t at)
+{
+    uint8_t r = resource_map[at >> 1];
+
+    return (at & 1) ? r >> 4 : r & 15;
+}
+
+static uint8_t is_sea(uint8_t x, uint8_t y)
+{
+    uint8_t k;
+
+    if (x >= MAP_W || y >= MAP_H)
+        return 0;
+    k = terrain_map[(uint16_t)y * MAP_W + x] & 31;
+    return k == 25 || k == 26;
+}
+
+/* what a colonist of this specialty makes at field job `job` on the square in direction d (needs find_morale) */
+static uint8_t field_yield(uint8_t d, uint8_t job, uint8_t spec)
+{
+    uint8_t x = cx[rec_col] + dirx[d], y = cy[rec_col] + diry[d];
+    uint16_t at = (uint16_t)y * MAP_W + x;
+    uint8_t v = terrain_map[at], res = resource_at(at), road, river, major, expert, food, poor, i, step;
+    int8_t n, b;
+
+    n = yield_tab[(uint16_t)terrain_row(v) * 9 + job];
+    road = (road_bits[at >> 3] >> (at & 7)) & 1;
+    river = (v >> 6) & 1;
+    major = (v >> 6) == 3;
+    expert = spec == job;
+    food = job == 0 || job == JOB_FISHERMAN;
+    if (n) {
+        if (job == JOB_FISHERMAN) {                     /* the open sea is poorer than the shore */
+            step = 0;
+            for (i = 0; i < 8; i++)
+                step += is_sea(x + dirx[i], y + diry[i]);
+            if (step == 8)
+                n -= 2;
+            else if (step >= 6)
+                n--;
+            else
+                n++;
+            if (n < 0)
+                n = 0;
+        } else if (job == 4)
+            n += road + river + major;
+    }
+    if (n && morale > 0)
+        n += morale;
+    if (n && expert) {
+        if (food) {
+            n += 2;
+            if (morale > 0)
+                n += morale;
+        } else
+            n += n;
+    }
+    b = res_bonus[res * 9 + job];
+    if (b < 0)
+        n += n;
+    else if (job != JOB_FISHERMAN || n)
+        n += expert ? b + b : b;
+    poor = job == 7 && res == 0;
+    if (poor && n)                                      /* silver off a deposit: 1, and only with a road or an expert */
+        n = road || expert;
+    if (job == G_LUMBER)
+        n += n;
+    if (n && !poor) {
+        step = job == G_LUMBER || (expert && !food) ? 2 : 1;
+        i = job == 0 ? step : 0;
+        if (road && job > 3)
+            i += step;
+        if (river) {
+            i += step;
+            if (major && i == step)
+                i += step;
+        }
+        n += i;
+    }
+    if (job == JOB_FISHERMAN && !has_building(B_DOCKS))
+        n = 0;
+    if (spec == CONVERT && (job < G_LUMBER || job == JOB_FISHERMAN))
+        n++;
+    if (n && morale < 0) {
+        n += morale;
+        if (n < 0)
+            n = 0;
+    }
+    return n;
+}
+
+/* what a colonist makes at an indoor job, before any shortage of its raw material (needs find_morale) */
+static uint8_t indoor_yield(uint8_t job, uint8_t spec)
+{
+    int8_t n, rate = 3;
+    uint8_t expert = spec == job, lv;
+
+    if (job < 9 || job > JOB_STATESMAN)
+        return 0;
+    if (spec == 26 || spec == CONVERT)                  /* petty criminals and converts */
+        rate = 1;
+    else if (spec == 25)                                /* indentured servants */
+        rate = 2;
+    if (job == JOB_CARPENTER || job == JOB_PREACHER) {
+        n = (expert ? 6 : rate) + morale;
+        if (has_building(job == JOB_CARPENTER ? B_MILL : B_CATHEDRAL))
+            n += n;
+    } else {
+        n = rate + morale;
+        if (job != JOB_STATESMAN) {
+            lv = level(job_building[job - 9]);
+            if (lv > 1)
+                n += rate;
+            if (lv > 2 && n > 0)
+                n += n / 2;
+        }
+        if (expert)
+            n += n;
+    }
+    return n < 0 ? 0 : n;
+}
+
+uint8_t worker_yield(uint8_t i, uint8_t *good)
+{
+    uint8_t job = rec[R_FOLK + 2 * i], spec = rec[R_FOLK + 1 + 2 * i], d;
+
+    if (job <= JOB_FISHERMAN) {
+        *good = job == JOB_FISHERMAN ? G_FOOD : job;
+        for (d = 0; d < 8; d++)
+            if (rec[R_FIELD + d] == i)
+                return field_yield(d, job, spec);
+        return 0;
+    }
+    *good = job == JOB_CARPENTER ? G_HAMMERS : job == JOB_PREACHER ? G_CROSSES : job == JOB_STATESMAN ? G_BELLS : job < JOB_PREACHER ? job : G_FOOD;
+    return indoor_yield(job, spec);
+}
+
+/* `n` of a raw material is wanted this turn */
+static void use(uint8_t raw, int16_t n)
+{
+    int16_t have = prod[raw] + stock(raw);
+
+    if (raw == G_TOOLS)
+        have -= shrt[G_ORE];
+    used[raw] = n;
+    shrt[raw] = n > have ? n - have : 0;
+}
+
+static void factory(uint8_t raw, uint8_t good, uint8_t first)      /* a factory makes half as much again from the same raw material */
+{
+    use(raw, level(first) > 2 ? prod[good] * 2 / 3 : prod[good]);
+}
+
+void compute_colony(void)
+{
+    uint16_t at = (uint16_t)cy[rec_col] * MAP_W + cx[rec_col];
+    uint8_t v = terrain_map[at], res = resource_at(at), row = terrain_row(v), town, i, n, good, best = 0, kind = 0;
+    int16_t eat, breed, feed, spare, horses, room;
+    int8_t b;
+
+    find_morale();
+    for (i = 0; i < 19; i++)
+        prod[i] = 0;
+    for (i = 0; i < 16; i++)
+        used[i] = shrt[i] = 0;
+
+    /* the town's own square works itself: food, and the best of the other goods except lumber */
+    town = (rec[R_STATUS] & 1) + ((rec[R_STATUS] >> 1) & 1);
+    if (row == ROW_ARCTIC)
+        n = 0;
+    else if (row == 1 || row == 9)
+        n = 1;
+    else
+        n = row >= 8 ? 2 : 3;
+    if (res == RES_OASIS || res == RES_WHEAT)
+        n += 2;
+    prod[G_FOOD] = n + town;
+    for (i = 1; i < 8; i++) {
+        if (i == G_LUMBER)
+            continue;
+        n = yield_tab[(uint16_t)row * 9 + i];
+        b = res_bonus[res * 9 + i];
+        n = b < 0 ? n + n : n + b;
+        if (n > best) {
+            best = n;
+            kind = i;
+        }
+    }
+    if (best)
+        prod[kind] += best + ((v >> 6) & 1) + ((v >> 6) == 3) + town;
+
+    for (i = 0; i < rec[R_POP]; i++) {
+        n = worker_yield(i, &good);
+        prod[good] += n;
+    }
+    prod[G_CROSSES] += 1 + has_building(B_CHURCH) + has_building(B_CATHEDRAL);
+    prod[G_BELLS]++;
+    if (has_building(B_NEWSPAPER))
+        prod[G_BELLS] += prod[G_BELLS];
+    else if (has_building(B_PRESS))
+        prod[G_BELLS] += prod[G_BELLS] / 2;
+
+    /* horses breed on half the spare food */
+    horses = stock(G_HORSES);
+    eat = 2 * (int16_t)rec[R_POP];
+    breed = 0;
+    if (horses >= 2) {
+        n = has_building(B_STABLE) ? 25 : 50;
+        breed = (horses + n - 1) / n * 2;
+    }
+    spare = prod[G_FOOD] > eat ? prod[G_FOOD] - eat : 0;
+    feed = (spare + 1) / 2;
+    if (feed > breed)
+        feed = breed;
+    room = warehouse() - horses;
+    if (room < 0)
+        room = 0;
+    if (feed > room)
+        feed = room;
+    prod[G_HORSES] += breed;
+    shrt[G_HORSES] = breed - feed;
+
+    use(G_FOOD, eat + feed);
+    use(G_LUMBER, prod[G_HAMMERS]);
+    factory(G_ORE, G_TOOLS, 39);
+    factory(2, 10, 24);                                 /* tobacco: cigars */
+    factory(3, 11, 21);                                 /* cotton: cloth */
+    factory(4, 12, 32);                                 /* furs: coats */
+    factory(1, 9, 27);                                  /* sugar: rum */
+    use(G_TOOLS, prod[G_MUSKETS]);
+}
+
+int16_t colony_net(uint8_t good)
+{
+    int16_t n = prod[good];
+
+    if (good < 16)
+        n -= used[good];
+    if (input[good] != 255)
+        n -= shrt[input[good]];
+    return n;
+}
+
+uint8_t short_of(uint8_t good)
+{
+    uint8_t raw = input[good];
+
+    return raw != 255 && shrt[raw] ? raw : 255;
+}
+
+/* ---- construction ---- */
+uint16_t item_cost(uint8_t item, uint16_t *tools)
+{
+    *tools = (uint16_t)item_tools[item] * 10;
+    return item_hammers[item];
+}
+
+static uint8_t eligible(uint8_t item)                  /* may the colony start on this? */
+{
+    if (item == UNIT_ITEM)
+        return has_building(B_ARMORY);
+    if (item == UNIT_ITEM + 1)
+        return 1;                                       /* a wagon train */
+    if (item > UNIT_ITEM)
+        return has_building(B_SHIPYARD);
+    if (has_building(item) || build_pop[item] == 255 || rec[R_POP] < build_pop[item])
+        return 0;
+    if (build_prev[item] != NOTHING && !has_building(build_prev[item]))
+        return 0;
+    if (item == B_DOCKS || item == B_DRYDOCK)
+        return coastal(cx[rec_col], cy[rec_col]);
+    return 1;
+}
+
+/* ---- people ---- */
+static void leave_field(uint8_t i)
+{
+    uint8_t d;
+
+    for (d = 0; d < 8; d++)
+        if (rec[R_FIELD + d] == i)
+            rec[R_FIELD + d] = NOBODY;
+}
+
+static uint8_t count(uint8_t job)
+{
+    uint8_t i, n = 0;
+
+    for (i = 0; i < rec[R_POP]; i++)
+        n += rec[R_FOLK + 2 * i] == job;
+    return n;
+}
+
+static uint8_t near(uint8_t a, uint8_t b, uint8_t by)  /* are a and b at most `by` apart? */
+{
+    return a > b ? a - b <= by : b - a <= by;
+}
+
+/* may the colony send somebody to the square in direction d: on the map, not a town or a village, not worked by another colony? */
+static uint8_t square_free(uint8_t d)
+{
+    uint8_t x = cx[rec_col] + dirx[d], y = cy[rec_col] + diry[d], i, e;
+    uint8_t field[8];
+
+    if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || colony_at(x, y) != 255)
+        return 0;
+    for (i = 0; i < nv; i++)
+        if (wx[i] == x && wy[i] == y)
+            return 0;
+    for (i = 0; i < nc; i++) {
+        if (i == rec_col || !near(cx[i], x, 1) || !near(cy[i], y, 1))
+            continue;
+        plat_peek(REC_PAGE, (uint16_t)i * REC_SIZE + R_FIELD, field, 8);
+        for (e = 0; e < 8; e++)
+            if (field[e] != NOBODY && (uint8_t)(cx[i] + dirx[e]) == x && (uint8_t)(cy[i] + diry[e]) == y)
+                return 0;
+    }
+    return 1;
+}
+
+/* colonist i takes the free square with the most food, else a seat in the town hall, else idles */
+static void place(uint8_t i)
+{
+    uint8_t d, n, job, best = 0, where = 255, todo = JOB_IDLE, spec = rec[R_FOLK + 1 + 2 * i];
+
+    find_morale();
+    leave_field(i);
+    for (d = 0; d < 8; d++) {
+        if (rec[R_FIELD + d] != NOBODY || !square_free(d))
+            continue;
+        for (job = 0; job <= JOB_FISHERMAN; job += JOB_FISHERMAN) {
+            n = field_yield(d, job, spec);
+            if (n > best) {
+                best = n;
+                where = d;
+                todo = job;
+            }
+        }
+    }
+    rec[R_FOLK + 2 * i] = JOB_IDLE;
+    if (where != 255)
+        rec[R_FIELD + where] = i;
+    else if (count(JOB_STATESMAN) < MAX_IN_BUILDING)
+        todo = JOB_STATESMAN;
+    rec[R_FOLK + 2 * i] = todo;
+}
+
+static void add_colonist(void)
+{
+    uint8_t i = rec[R_POP]++;
+
+    rec[R_FOLK + 2 * i] = JOB_IDLE;
+    rec[R_FOLK + 1 + 2 * i] = NO_SPECIALTY;
+    put16(R_BELLS_CAP, get16(R_BELLS_CAP) + 100);
+    place(i);
+}
+
+static void remove_colonist(uint8_t i)
+{
+    uint8_t j, d, at, last = rec[R_POP] - 1;
+    uint16_t cap = get16(R_BELLS_CAP);
+
+    for (j = i; j < last; j++) {
+        at = R_FOLK + 2 * j;
+        rec[at] = rec[at + 2];
+        rec[at + 1] = rec[at + 3];
+    }
+    rec[R_FOLK + 2 * last] = rec[R_FOLK + 1 + 2 * last] = 0;
+    for (d = R_FIELD; d < R_FIELD + 8; d++)
+        if (rec[d] != NOBODY) {
+            if (rec[d] == i)
+                rec[d] = NOBODY;
+            else if (rec[d] > i)
+                rec[d]--;
+        }
+    rec[R_POP] = last;
+    put16(R_BELLS_CAP, cap > 100 ? cap - 100 : 0);
+}
+
+/* (x, y) can no longer be worked: whoever did, for any colony, finds something else to do */
+static void clear_square(uint8_t x, uint8_t y)
+{
+    uint8_t k, d, i;
+
+    for (k = 0; k < nc; k++) {
+        if (!near(cx[k], x, 1) || !near(cy[k], y, 1) || (cx[k] == x && cy[k] == y))
+            continue;
+        load_colony(k);
+        for (d = 0; d < 8; d++) {
+            i = rec[R_FIELD + d];
+            if (i != NOBODY && (uint8_t)(cx[k] + dirx[d]) == x && (uint8_t)(cy[k] + diry[d]) == y) {
+                place(i);
+                save_colony();
+                break;
+            }
+        }
+    }
+}
+
+void new_colony(uint8_t k)
+{
+    uint8_t i;
+
+    rec_col = k;
+    for (i = 0; i < REC_SIZE; i++)
+        rec[i] = 0;
+    for (i = 0; i < 6; i++)
+        rec[R_BLD + i] = start_bld[i];
+    rec[R_ITEM] = coastal(cx[k], cy[k]) ? B_DOCKS : B_WAREHOUSE;
+    for (i = 0; i < 8; i++)
+        rec[R_FIELD + i] = NOBODY;
+    put16(R_BELLS_CAP, 100);
+    save_colony();                                      /* (before clear_square: square_free looks at every colony's record) */
+    clear_square(cx[k], cy[k]);
+    load_colony(k);
+    add_colonist();
+    save_colony();
+}
+
+void join_colony(uint8_t k, uint8_t type)
+{
+    const uint8_t *p = kit + 3 * type;
+
+    load_colony(k);
+    put16(R_GOODS + 2 * G_MUSKETS, stock(G_MUSKETS) + p[0]);
+    put16(R_GOODS + 2 * G_HORSES, stock(G_HORSES) + p[1]);
+    put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) + p[2]);
+    add_colonist();
+    save_colony();
+}
+
+/* ---- the player's orders on the colony screen ---- */
+void order_field(uint8_t i, uint8_t d)                 /* to the square in direction d; if he is there already, on to the next crop that grows there */
+{
+    uint8_t job = rec[R_FOLK + 2 * i], spec = rec[R_FOLK + 1 + 2 * i], j, n, best = 0, at = 0;
+
+    find_morale();
+    if (rec[R_FIELD + d] == i) {
+        for (n = 1; n < 9; n++) {
+            job = job == JOB_FISHERMAN ? 0 : job + 1;
+            if (field_yield(d, job, spec)) {
+                rec[R_FOLK + 2 * i] = job;
+                return;
+            }
+        }
+        return;
+    }
+    if (rec[R_FIELD + d] != NOBODY || !square_free(d))
+        return;
+    for (j = 0; j <= JOB_FISHERMAN; j++) {
+        n = field_yield(d, j, spec);
+        if (n > best) {
+            best = n;
+            at = j;
+        }
+    }
+    if (!best)
+        return;
+    if (job > JOB_FISHERMAN || !field_yield(d, job, spec))
+        job = at;                                       /* (he keeps his trade if there is work for it) */
+    leave_field(i);
+    rec[R_FIELD + d] = i;
+    rec[R_FOLK + 2 * i] = job;
+}
+
+void order_indoors(uint8_t i)                          /* to the next indoor job that has its building and a place */
+{
+    uint8_t was = rec[R_FOLK + 2 * i], job = was < JOB_FISHERMAN ? JOB_FISHERMAN : was, n;
+
+    for (n = 9; n <= JOB_STATESMAN; n++) {
+        job = job < JOB_STATESMAN ? job + 1 : 9;
+        if (job != was && has_building(job_building[job - 9]) && count(job) < MAX_IN_BUILDING) {
+            leave_field(i);
+            rec[R_FOLK + 2 * i] = job;
+            return;
+        }
+    }
+}
+
+void order_build(void)
+{
+    uint8_t item = rec[R_ITEM], n;
+
+    if (item >= NITEMS)
+        item = NITEMS - 1;
+    for (n = 0; n < NITEMS; n++) {
+        if (++item == NITEMS)
+            item = 0;
+        if (eligible(item)) {
+            rec[R_ITEM] = item;
+            return;
+        }
+    }
+}
+
+/* ---- a turn ---- */
+static void event(uint8_t kind, uint8_t arg)
+{
+    ev_count++;
+    if (kind > ev_kind) {
+        ev_kind = kind;
+        ev_col = rec_col;
+        ev_arg = arg;
+    }
+}
+
+static void liberty(void)                               /* both counts fade by a 64th */
+{
+    uint16_t bells = get16(R_BELLS), cap = get16(R_BELLS_CAP);
+    int16_t made = prod[G_BELLS];
+    uint8_t s = sons(), st = rec[R_STATUS];
+
+    if ((int16_t)rec[R_POP] > made)
+        made -= s / 20;
+    cap -= cap >> 6;
+    if (cap == 0)
+        cap = 1;
+    cap += 2 * (uint16_t)rec[R_POP];
+    bells -= bells >> 6;
+    if (made < 0 && bells < (uint16_t)-made)
+        bells = 0;
+    else
+        bells += made;
+    if (bells > cap)
+        bells = cap;
+    put16(R_BELLS, bells);
+    put16(R_BELLS_CAP, cap);
+    s = sons();
+    if (s >= 50 && !(st & ST_MAJORITY))
+        st |= ST_MAJORITY;
+    else if (s >= 100 && !(st & ST_UNANIMOUS))
+        st |= ST_UNANIMOUS;
+    else if (s < 95 && (st & ST_UNANIMOUS))
+        st &= ~ST_UNANIMOUS;
+    else if (s < 50 && (st & ST_MAJORITY))
+        st &= ~ST_MAJORITY;
+    rec[R_STATUS] = st;
+}
+
+static void construct(void)
+{
+    uint8_t item = rec[R_ITEM];
+    uint16_t hammers, tools;
+    int16_t made = colony_net(G_HAMMERS);
+
+    if (made > 0)
+        put16(R_HAMMERS, get16(R_HAMMERS) + made);
+    if (item >= NITEMS)
+        return;
+    hammers = item_cost(item, &tools);
+    if (get16(R_HAMMERS) < hammers)
+        return;
+    if (item < UNIT_ITEM && has_building(item)) {
+        rec[R_ITEM] = NOTHING;
+        return;
+    }
+    if (stock(G_TOOLS) < tools) {
+        event(EV_TOOLS, item);
+        return;
+    }
+    if (item >= UNIT_ITEM && !new_unit(item - UNIT_ITEM + 11, cx[rec_col], cy[rec_col]))
+        return;
+    put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) - tools);
+    put16(R_HAMMERS, 0);
+    if (item < UNIT_ITEM) {
+        rec[item >> 3] |= 1 << (item & 7);
+        if (item == B_WAREHOUSE || item == B_EXPANSION)
+            rec[R_WAREHOUSES]++;
+        rec[R_ITEM] = NOTHING;
+    }
+    event(EV_BUILT, item);
+}
+
+static void one_turn(void)
+{
+    uint8_t g, had_food;
+    uint16_t cap;
+    int16_t n;
+
+    compute_colony();
+    had_food = stock(G_FOOD) != 0;
+    for (g = 0; g < 16; g++) {
+        n = stock(g) + colony_net(g);
+        put16(R_GOODS + 2 * g, n < 0 ? 0 : n);
+    }
+    liberty();
+    if (stock(G_FOOD) >= GROWTH_FOOD && new_unit(0, cx[rec_col], cy[rec_col])) {
+        put16(R_GOODS, stock(G_FOOD) - GROWTH_FOOD);
+        event(EV_COLONIST, 0);
+    }
+    if (shrt[G_FOOD] && !had_food && rec[R_POP] > 1) {
+        remove_colonist(rnd() % rec[R_POP]);
+        event(EV_STARVED, 0);
+    }
+    construct();
+    cap = warehouse();                                  /* what does not fit is thrown away; food is not limited */
+    for (g = 1; g < 16; g++)
+        if (stock(g) > cap)
+            put16(R_GOODS + 2 * g, cap);
+}
+
+void colony_turn(void)
+{
+    uint8_t k;
+
+    ev_kind = EV_NONE;
+    ev_count = 0;
+    for (k = 0; k < nc; k++)
+        if (cnation[k] == PLAYER) {
+            load_colony(k);
+            one_turn();
+            save_colony();
+        }
+}
