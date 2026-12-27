@@ -5,7 +5,7 @@
 
 uint8_t uflag[MAXU];                    /* FORT, HURT, PLOWING, ROADWORK */
 uint8_t uwork[MAXU];
-uint8_t fight, f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra, f_kind;
+uint8_t fight, f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra, f_kind, f_breaks;
 int16_t f_att, f_def;
 uint16_t f_sum;
 
@@ -63,6 +63,8 @@ void draw_fight(void)
         }
     }
     if (fight == ASK) {
+        if (f_breaks)
+            line_of(6, "This breaks the peace!", 1, BG_HEAD);
         line_of(12, "Leave them in peace", 2, f_pick ? BG_HEAD : GOLD);
         line_of(14, "Attack!", 2, f_pick ? GOLD : BG_HEAD);
         line_of(23, "W, X: choose    B: do it", 1, BG_HEAD);

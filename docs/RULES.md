@@ -144,7 +144,14 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: who does what, planned every 8 turns: farmers until there is 4 food to spare, a lumberjack, a carpenter, the rest at what pays best; the building order (the original's, shortened); at most 12 people;
   newcomers go straight to a town; a town of 3 or more has half its people, at most 3, as soldiers dug in, with muskets from a ship every 16 turns.
 - Their size is a little over the saves': by turn 200, 6 to 8 people a town on average; the Amiga's have roughly 3 to 6 at turns 206 and 331.
-- Not in: new towns, trade and money, their ships and wagons (which still wander), attacking anybody, treaties.
+- Not in: new towns, trade and money, their ships and wagons (which still wander).
+
+## Implemented: tools/powers.py = src/powers.c, and rival_turn in tools/combat.py = src/combat.c (peace, war and the rivals' attacks)
+- WINDOWS (negotiate_europe): peace offered to strangers; no hostility before turn 100 less 10 a difficulty level, with Franklin, or when the player is three times as strong; gold demanded by the stronger, or from
+  a leading player from turn 80; 16 turns' truce. (is_enemy): no war among the rivals before turn 40 or while both are small.
+- PORT: who meets (a unit within 2 squares of a town, one pair of powers a turn), the measure of strength, the coin tossed among rivals; soldiers attack at odds of 1 to 2 or better and march on enemy towns
+  within 12 squares of home; no power loses its last town to a computer's soldiers; a dead unit's slot is used again.
+- Not in: asking them to withdraw, gifts, paying them to fight others, tribute in goods, privateers, landings from ships.
 
 Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
 ... 2000 educated elite).

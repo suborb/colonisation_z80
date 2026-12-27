@@ -11,6 +11,7 @@ enum { NO_TOWN, SMALLER, BURNT, TAKEN };                /* f_town */
 #define TOWNSMEN 255
 
 extern uint8_t f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra;
+extern uint8_t f_breaks;                /* the player is at peace with them */
 extern uint8_t f_kind;                  /* what the attacker was before the fight */
 extern int16_t f_att, f_def;
 extern uint16_t f_sum;                  /* treasure: hundreds of gold; CASHED: gold */

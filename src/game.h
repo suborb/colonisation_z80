@@ -28,11 +28,12 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has six code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c, pioneer.c) in IN_CODE_E(), or shows the colony screen (colony.c, bank F). None may call another. */
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c) in IN_CODE_F(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
 #define IN_CODE_E(call) do { plat_code(4); call; plat_code(0); } while (0)
+#define IN_CODE_F(call) do { plat_code(5); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -173,6 +174,7 @@ extern uint8_t vx, vy;                               /* the map square at the vi
 void brave_in_town(uint8_t i, uint8_t k);
 void brave_meets(uint8_t i, uint8_t k);  /* the same, from code bank B */
 void remove_unit(uint8_t i);
+uint8_t free_slot(void);
 
 /* ---- combat.c (code bank E), battle.c (C).  The rules, with their sources, are in tools/combat.py. ---- */
 #define CORTES 10                        /* more fathers */
@@ -193,17 +195,39 @@ void dig_in(void);
 void gear(void);
 void raise_braves(void);
 uint8_t brave_turn(uint8_t i);
-uint8_t brave_fights(uint8_t i);         /* the same, from code bank B; and for bank E: */
+uint8_t rival_turn(uint8_t i);           /* a unit of another power */
+uint8_t brave_fights(uint8_t i);         /* either, from code bank B; and for bank E: */
 uint8_t d_get(const uint8_t *p);         /* a variable of natives.c (bank D) */
 int16_t d_get16(const int16_t *p);
 void d_put(uint8_t *p, uint8_t n);
 void d_put16(int16_t *p, int16_t n);
 void anger_tribe(uint8_t tribe, int16_t delta);
+void anger_owners(uint8_t tribe, int16_t delta);                 /* for bank F */
 void offend(uint8_t tribe, int16_t delta);                       /* natives.c */
 void kill_colonist(uint8_t i);           /* of the loaded colony */
 void remove_colonist(uint8_t i);
 
-/* ---- pioneer.c (code bank E).  The rules, with their sources, are in tools/pioneers.py. ---- */
+/* ---- powers.c (code bank F).  The rules, with their sources, are in tools/powers.py. ---- */
+#define FRANKLIN 19                      /* a father */
+#define STRANGERS 0                      /* pact: how two powers stand */
+#define PEACE 1
+#define WAR 2
+#define TRUCE 16
+#define CLOSE 2
+#define OFFER 1                          /* talk: the screens */
+#define DEMAND 2
+#define DECLARED 3
+extern uint8_t pact[6], talk, t_them, t_say;                     /* by pair of powers; the screen where one talks to the player: 0 none; who, and the answer */
+extern uint16_t pact_until[6], t_gold;
+uint8_t pact_of(uint8_t a, uint8_t b);   /* these three are in the main code */
+uint8_t embattled(uint8_t n);            /* is power n at war with anybody? */
+void set_pact(uint8_t a, uint8_t b, uint8_t what);
+void powers_turn(void);
+void talk_key(uint16_t keys);
+void draw_talk(void);
+#define EV_TAKEN 22                      /* another power has taken the town */
+
+/* ---- pioneer.c (code bank F).  The rules, with their sources, are in tools/pioneers.py. ---- */
 #define PIONEER 2                        /* a unit type */
 #define PLOWING 4                        /* uflag: at work */
 #define ROADWORK 8

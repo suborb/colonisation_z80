@@ -59,7 +59,7 @@ void ai_turn(void)
     for (i = 0; i < nu; i++) {
         if (unation[i] == PLAYER || unation[i] == DEAD || uboard[i] || uflag[i] & FORT)
             continue;
-        if (unation[i] == NATIVE && brave_fights(i))
+        if (brave_fights(i))
             continue;
         ship = is_ship(utype[i]);
         leash = unation[i] == NATIVE ? LEASH_NATIVE : LEASH_EURO;
@@ -86,7 +86,7 @@ void ai_turn(void)
 }
 
 static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
-static const char *const war_word[8] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten by braves", "destroyed!" };
+static const char *const war_word[10] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 void draw_status(void)

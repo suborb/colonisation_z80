@@ -31,6 +31,7 @@
 #define CAPITAL 4
 #define DRYDOCK 7
 #define REACH 5
+#define MARCH 12
 #define EASE (4 - DIFFICULTY)
 #define JOB_NONE 19
 #define B_CHURCH 37
@@ -218,7 +219,7 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
                 n++;
                 all += cpop[k];
             }
-        if (native && n == 1)
+        if (unation[i] != PLAYER && n == 1)
             f_att = 0;                                  /* (the last town cannot fall) */
         if (mine && cpop[o_town] >= all >> 1)
             f_def += EASE * 4;
@@ -404,6 +405,8 @@ uint8_t can_attack(uint8_t i, uint8_t d)                /* does a step that way 
     return water_at(x, y) == ship && !(utype[i] == SCOUT && village_at(x, y) != NONE);
 }
 
+static uint8_t foe(void) { return o_who != NONE ? unation[o_who] : o_town != NONE ? cnation[o_town] : NATIVE; }        /* whom odds() was about */
+
 void ask_fight(uint8_t i, uint8_t d)
 {
     f_unit = i;
@@ -413,6 +416,7 @@ void ask_fight(uint8_t i, uint8_t d)
     f_pick = 0;
     odds(i, f_x, f_y);
     f_who = o_who != NONE ? utype[o_who] : o_village != NONE ? VILLAGERS : TOWNSMEN;
+    f_breaks = pact_of(PLAYER, foe()) == PEACE;
     fight = ASK;
 }
 
@@ -458,6 +462,20 @@ static uint8_t loot(uint8_t level, uint8_t capital)     /* in hundreds of gold *
     return n * (uint8_t)(range(0, 4) + 2);
 }
 
+static void take_town(uint8_t i)                        /* o_town, where unit i now is */
+{
+    static uint8_t j, me;
+
+    me = unation[i];
+    for (j = 0; j < nu; j++)
+        if (ux[j] == ux[i] && uy[j] == uy[i] && unation[j] != me)
+            casualty(j, i, 0);
+    load_colony(o_town);
+    cnation[o_town] = me;
+    put16(R_BELLS, (uint32_t)get16(R_BELLS) * 2 / 3);
+    save_colony();
+}
+
 static void attack(uint8_t i, uint8_t x, uint8_t y)
 {
     static uint8_t n, j, tribe, flags, mission, won, a, e;
@@ -482,6 +500,8 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         }
         anger_tribe(tribe, t);
     }
+    if (foe() < 4)
+        set_pact(PLAYER, foe(), WAR);
     won = wins();
     umoves[i] = 0;
     if (o_who != NONE && is_ship(utype[i]) && attack_of[utype[i]] > attack_of[utype[o_who]]) {
@@ -516,13 +536,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         f_town = TAKEN;
         ux[i] = x;
         uy[i] = y;
-        for (j = 0; j < nu; j++)
-            if (ux[j] == x && uy[j] == y && unation[j] != PLAYER)
-                casualty(j, i, 0);
-        load_colony(o_town);
-        cnation[o_town] = PLAYER;
-        put16(R_BELLS, (uint32_t)get16(R_BELLS) * 2 / 3);
-        save_colony();
+        take_town(i);
         return;
     }
     mission = d_get(v_mission + n);
@@ -864,9 +878,46 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
         anger_tribe(tribe, less);
 }
 
+static uint8_t goal, least, gx, gy;                     /* where a unit is going, 0: nowhere */
+
+static void towards(uint8_t i, uint8_t k)               /* to town k, if it is the nearest so far */
+{
+    static uint8_t n, d;
+
+    n = gap(cx[k], ux[i]);
+    d = gap(cy[k], uy[i]);
+    if (d > n)
+        n = d;
+    if (!goal || n < least) {
+        goal = 1;
+        least = n;
+        gx = cx[k];
+        gy = cy[k];
+    }
+}
+
+static void march(uint8_t i)
+{
+    static uint8_t n, x, y, k, d;
+
+    for (n = 0; n < 3; n++) {
+        x = ux[i];
+        y = uy[i];
+        if (!umoves[i] || (gap(gx, x) < 2 && gap(gy, y) < 2))
+            break;
+        d = toward[(gy > y ? 6 : gy == y ? 3 : 0) + (gx > x ? 2 : gx == x ? 1 : 0)];
+        k = rnd() & 3;
+        if (k == 1)
+            d++;
+        if (k == 2)
+            d--;
+        try_move(i, d & 7);
+    }
+}
+
 uint8_t brave_turn(uint8_t i)                           /* a brave whose people are at war, or whose village is: 1 when that decided his turn */
 {
-    static uint8_t v, t, n, d, x, y, k, goal, least, gx, gy, start;
+    static uint8_t v, t, n, d, x, y, k, start;
 
     v = uspec[i];
     t = v_tribe[v];
@@ -892,18 +943,8 @@ uint8_t brave_turn(uint8_t i)                           /* a brave whose people 
             }
         }
         for (k = 0; k < nc; k++)
-            if (cnation[k] == PLAYER && gap(cx[k], uhx[i]) <= REACH && gap(cy[k], uhy[i]) <= REACH) {
-                n = gap(cx[k], ux[i]);
-                d = gap(cy[k], uy[i]);
-                if (d > n)
-                    n = d;
-                if (!goal || n < least) {
-                    goal = 1;
-                    least = n;
-                    gx = cx[k];
-                    gy = cy[k];
-                }
-            }
+            if (cnation[k] == PLAYER && gap(cx[k], uhx[i]) <= REACH && gap(cy[k], uhy[i]) <= REACH)
+                towards(i, k);
     } else if (gap(ux[i], uhx[i]) > 2 || gap(uy[i], uhy[i]) > 2) {
         goal = 1;
         gx = uhx[i];
@@ -911,18 +952,95 @@ uint8_t brave_turn(uint8_t i)                           /* a brave whose people 
     }
     if (!goal)
         return 0;
-    for (n = 0; n < 3; n++) {
-        x = ux[i];
-        y = uy[i];
-        if (!umoves[i] || (gap(gx, x) < 2 && gap(gy, y) < 2))
-            break;
-        d = toward[(gy > y ? 6 : gy == y ? 3 : 0) + (gx > x ? 2 : gx == x ? 1 : 0)];
-        k = rnd() & 3;
-        if (k == 1)
-            d++;
-        if (k == 2)
-            d--;
-        try_move(i, d & 7);
+    march(i);
+    return 1;
+}
+
+/* ---- the other powers' soldiers ---- */
+static uint8_t foe_at(uint8_t me, uint8_t x, uint8_t y)                 /* has an enemy of theirs a town or a unit there? */
+{
+    static uint8_t k;
+
+    k = colony_at(x, y);
+    if (k != NONE && pact_of(me, cnation[k]) == WAR)
+        return 1;
+    for (k = 0; k < nu; k++)
+        if (ux[k] == x && uy[k] == y && pact_of(me, unation[k]) == WAR)
+            return 1;
+    return 0;
+}
+
+static void storm(uint8_t i, uint8_t x, uint8_t y)      /* one of them attacks an enemy at (x, y): odds() has been called */
+{
+    static uint8_t j, kind, foe, d, k;
+
+    d = o_who;
+    k = o_town;
+    foe = d != NONE ? unation[d] : cnation[k];
+    kind = d != NONE ? utype[d] : TOWNSMEN;
+    j = wins();
+    umoves[i] = 0;
+    if (!j) {
+        if (d != NONE)
+            improve(d, f_def, f_att);
+        if (foe == PLAYER)
+            news_of(EV_BEATEN, k, kind);
+        if (d != NONE)
+            casualty(i, d, 0);
+        else if (hurt(i) == NONE)
+            lose_unit(i);
+        return;
     }
+    if (d != NONE) {
+        casualty(d, i, 0);
+        improve(i, f_att, f_def);
+        if (foe == PLAYER)
+            news_of(EV_LOST, NONE, kind);
+        return;
+    }
+    ux[i] = uhx[i] = x;                                 /* nobody left to fight: the town is theirs */
+    uy[i] = uhy[i] = y;
+    uflag[i] |= FORT;
+    take_town(i);
+    if (foe == PLAYER)
+        news_of(EV_TAKEN, k, 0);
+}
+
+uint8_t rival_turn(uint8_t i)                           /* a soldier or gun of a power at war attacks or marches, in peace he goes home: 1 when that decided his turn */
+{
+    static uint8_t me, n, d, x, y, k, start;
+
+    me = unation[i];
+    if (is_ship(utype[i]) || attack_of[utype[i]] < 2)
+        return 0;
+    goal = 0;
+    if (embattled(me)) {
+        if (umoves[i] >= 3) {
+            start = rnd();
+            for (n = 0; n < 8; n++) {
+                d = (start + n) & 7;
+                x = ux[i] + DX[d];
+                y = uy[i] + DY[d];
+                if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || water_at(x, y) || !foe_at(me, x, y))
+                    continue;
+                odds(i, x, y);
+                if (f_att && f_att * 2 >= f_def) {
+                    storm(i, x, y);
+                    return 1;
+                }
+            }
+        }
+        for (k = 0; k < nc; k++)
+            if (gap(cx[k], uhx[i]) <= MARCH && gap(cy[k], uhy[i]) <= MARCH && pact_of(me, cnation[k]) == WAR)
+                towards(i, k);
+    }
+    if (!goal && (gap(ux[i], uhx[i]) > 4 || gap(uy[i], uhy[i]) > 4)) {
+        goal = 1;
+        gx = uhx[i];
+        gy = uhy[i];
+    }
+    if (!goal)
+        return 0;
+    march(i);
     return 1;
 }

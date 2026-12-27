@@ -15,10 +15,10 @@ build/next/palette.pal:
 # appmake packs build/zxn/<name>.bin, so the link output is removed first: a stale one would be packed silently
 ZXN = build/zxn/colonisation.nex
 # data.asm comes first: where its part of bank 5 starts matters
-ZXN_SRC = target/zxn/data.asm src/game.c src/colony.c src/economy.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/pioneer.c src/battle.c src/names.c target/zxn/plat_zxn.asm
+ZXN_SRC = target/zxn/data.asm src/game.c src/colony.c src/powers.c src/economy.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/pioneer.c src/battle.c src/names.c target/zxn/plat_zxn.asm
 
 zxn: $(ZXN)
-build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py tools/natives.py tools/combat.py tools/pioneers.py tools/rivals.py
+build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py tools/natives.py tools/combat.py tools/pioneers.py tools/rivals.py tools/powers.py
 	cd tools && python3 mkdata.py ../$(SAVE) ../build/zxn/data
 $(ZXN): build/zxn/data/atlas_0.bin $(ZXN_SRC) src/plat.h src/game.h src/visit.h src/combat.h target/zxn/zpragma.inc
 	rm -f build/zxn/colonisation.bin $@

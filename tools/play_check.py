@@ -28,7 +28,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='E', colony='F', battle='C')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', battle='C')         # the code bank each file is in
 
 
 def build(tmp):
@@ -36,7 +36,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'battle', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'battle', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -241,6 +241,38 @@ class Both:
         for k, h in enumerate(self.g.holds):
             for name, value in zip(('ship', 'good', 'tons'), h):
                 self.arr('hold_' + name, 64)[k] = value
+
+    def rivalry(self):
+        """peace, war or no treaty between the powers; and one of their soldiers beside an enemy"""
+        g, r = self.g, self.rnd
+        for p in range(6):
+            if r.random() < .5:
+                g.pact[p] = self.arr('pact', 6)[p] = r.choice((0, 1, 2, 2))
+                g.until[p] = self.arr('pact_until', 6, ctypes.c_uint16)[p] = r.choice((0, 0, g.turn, g.turn + 9))
+        if r.random() < .3:
+            g.gold = self.val('gold', ctypes.c_uint32).value = r.choice((0, 200, 290, 310, 450, 800, 5000, 40000))
+        if r.random() < .1:
+            g.fathers ^= 1 << 19
+            self.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        n = r.randrange(1, 4)
+        men = [i for i, u in enumerate(g.units) if u[3] == n and u[2] in (0, 1, 4, 11)]
+        foes = [m for m in range(4) if g.at_war(n, m)]
+        if not men or not foes:
+            return
+        m = r.choice(foes)
+        at = [c[:2] for c in g.cols if c[2] == m] if r.random() < .7 else [u[:2] for u in g.units if u[3] == m and u[0] < 240 and u[2] < 13 and not g.land.is_water(u[0], u[1])]
+        if not at:
+            return
+        a = r.choice(at)
+        spots = [(a[0] + dx, a[1] + dy) for dx, dy in game_ref.mv.DIRS]
+        spots = [(x, y) for x, y in spots if 1 <= x <= 56 and 1 <= y <= 70 and not g.land.is_water(x, y) and not g.blocked_for(n, x, y)]
+        if not spots:
+            return
+        i = r.choice(men)
+        self.put_unit(i, *r.choice(spots), r.choice((1, 1, 4, 11, 11, 0)), r.choice((28, 21, 25, 26, 24, 28)), n, 3, r.choice((0, 0, 2)))
+        for j, u in enumerate(g.units):                 # and now and then nobody is left to defend the place
+            if u[:2] == list(a) and u[3] == m and u[2] < 13 and r.random() < .6:
+                self.put_unit(j, *a, r.choice((0, 0, 1, 11, 12)), r.choice((28, 21, 26)), m, 3, r.choice((0, 0, 1, 2)))
 
     def dig(self):
         """a pioneer with some of his tools gone, near a town or a village or anywhere, perhaps on land bought from the natives; and a lumber mill"""
@@ -482,6 +514,11 @@ class Both:
                 yield 'fight: end', (v('f_end'), v('f_sum', ctypes.c_uint16)), (w['end'], w['sum'])
                 if w['end'] != cb.CASHED:
                     yield 'fight: result', (v('f_fate'), v('f_town'), v('f_extra')), (w['fate'], w['town'], w['extra'])
+        yield 'pacts', (a('pact', 6), a('pact_until', 6, ctypes.c_uint16), v('talk')), (g.pact, g.until, g.talk)
+        if g.fight == cb.ASK:
+            yield 'fight: breaks the peace', v('f_breaks'), int(g.breaks)
+        if g.talk:
+            yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk == 2 else ()), (g.them, g.reply) + ((g.demand,) if g.talk == 2 else ())
         yield 'port', [v('port_x'), v('port_y')], list(g.port)
         yield 'events', v('ev_count'), len(g.events)
         yield 'text off the screen', v('off_screen', ctypes.c_int), 0
@@ -494,12 +531,14 @@ def play(lib, seed, nkeys, seen):
     r, log = b.rnd, []
     for n in range(nkeys):
         g = b.g
-        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
+        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
         if war and quiet and r.random() < .15:
             b.war()
         elif quiet and r.random() < .08:
             b.dig()
-        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit:
+        elif quiet and r.random() < .08:
+            b.rivalry()
+        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk:
             b.gift()
         elif r.random() < .1 and quiet:
             b.native_gift()
@@ -509,6 +548,8 @@ def play(lib, seed, nkeys, seen):
             k = r.choice(('w', 'x', 'b', 'enter', 'l', 't'))
         elif g.fight:
             k = r.choice(('x', 'x', 'b', 'w', 'enter')) if g.fight == cb.ASK and not g.bat['pick'] else r.choice(('b', 'b', 'enter', 'x', 't'))
+        elif g.talk:
+            k = r.choice(('w', 'x', 'b', 'enter', 't'))
         elif g.visit:
             k = r.choice(('w', 'x', 'x', 'b', 'b', 'enter', 't')) if g.nat['pick'] == g.nat['n'] - 1 and g.visit != na.SAID else r.choice(('x', 'b', 'b', 'b', 'enter'))
         elif b.toward is not None and g.sel != 255 and g.open is None and not g.in_europe and not g.in_congress:
@@ -557,6 +598,8 @@ def play(lib, seed, nkeys, seen):
             seen[f'said {g.nat["said"]}'] += 1
         elif g.fight == cb.RESULT and k in ('b', 'enter', 'w', 'e', 'd', 'c', 'x', 'z', 'a', 'q') and not fighting:
             seen['fight ' + ' '.join(str(g.bat[x]) for x in ('end', 'fate', 'town', 'extra'))] += 1
+        elif g.talk and g.turn != before[0]:
+            seen[f'talk {g.talk}'] += 1
         elif g.visit:
             seen[f'visit {g.visit}'] += 1
         if g.turn != before[0]:
@@ -575,10 +618,47 @@ def play(lib, seed, nkeys, seen):
     return True
 
 
+def check_talks(lib, seed, count=4000):
+    """powers_turn alone, on random powers that are often exactly at the limits of its rules"""
+    b = Both(lib, seed)
+    g, r, i16, u16 = b.g, b.rnd, ctypes.c_int16, ctypes.c_uint16
+    said = Counter()
+    for n in range(count):
+        few = r.randint(1, 12)
+        g.units = [[10 + i, 10, r.choice((0, 1, 1, 4, 11, 13)), r.choice((0, 0, 1, 2, 3, 7))] for i in range(few)]
+        g.cols = [[10 + r.randrange(20), r.choice((10, 12, 13)), r.choice((0, 0, 0, 1, 2, 3)), r.randint(1, 5)] for _ in range(r.randint(1, 9))]
+        for k, name in enumerate(('ux', 'uy', 'utype', 'unation')):
+            to = b.arr(name, 160)
+            for i, u in enumerate(g.units): to[i] = u[k]
+        for k, name in enumerate(('cx', 'cy', 'cnation', 'cpop')):
+            to = b.arr(name, 64)
+            for i, c in enumerate(g.cols): to[i] = c[k]
+        b.val('nu').value, b.val('nc').value = few, len(g.cols)
+        g.turn = b.val('turn').value = r.choice((39, 40, 41, 79, 80, 81, 82, r.randint(1, 180)))
+        g.gold = b.val('gold', ctypes.c_uint32).value = r.choice((0, 299, 300, 301, 499, 500, 1000, 70000, 200000))
+        g.fathers = r.choice((0, 0, 0, 1 << 19))
+        b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        g.pact, g.until, g.talk = [r.randrange(3) for _ in range(6)], [r.choice((0, g.turn, g.turn + 1)) for _ in range(6)], 0
+        b.arr('pact', 6)[:], b.arr('pact_until', 6, u16)[:], b.val('talk').value = g.pact, g.until, 0
+        g.powers_turn(); b.c.powers_turn()
+        got = list(b.arr('pact', 6)), list(b.arr('pact_until', 6, u16)), b.val('talk').value, b.val('t_gold', u16).value if g.talk == 2 else 0, b.val('rng', u16).value
+        want = g.pact, g.until, g.talk, g.demand if g.talk == 2 else 0, g.rng
+        said[g.talk] += 1
+        if got != want:
+            print(f'talks, state {n}: C {got}, reference {want}')
+            return False
+    print(f'{count} random states of the powers: the talks agree (none, offers, demands, declarations: {[said[i] for i in range(4)]})')
+    return True
+
+
 def main(games=12, nkeys=2500, first=1):
     seen = Counter()
     with tempfile.TemporaryDirectory(prefix='colon_play_') as tmp:
         lib = build(tmp)
+        copy = Path(tmp) / 'talks.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_talks(copy, first):
+            return 1
         for s in range(first, first + games):
             copy = Path(tmp) / f'game{s}.so'                # (a fresh copy each: the state is the library's variables)
             copy.write_bytes(lib.read_bytes())

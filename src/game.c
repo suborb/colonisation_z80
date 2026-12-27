@@ -254,19 +254,31 @@ uint8_t full_moves(uint8_t i)
     return unation[i] == DEAD || ux[i] >= OFF_MAP ? 0 : (unit_moves[utype[i]] + (unation[i] == PLAYER && is_ship(utype[i]) && has_father(MAGELLAN))) * 3;
 }
 
-uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec)
+uint8_t free_slot(void)                         /* where a new unit goes: the first slot of the dead (a brave's is kept for his village's next: raise_braves), or a new one */
 {
-    if (nu >= MAXU)
+    uint8_t i;
+
+    for (i = 0; i < nu && !(unation[i] == DEAD && utype[i] < 19); i++)
+        ;
+    return i;
+}
+
+uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec)              /* 0 when there is no room, else its number + 1 */
+{
+    uint8_t i = free_slot();
+
+    if (i >= MAXU)
         return 0;
-    ux[nu] = uhx[nu] = x;
-    uy[nu] = uhy[nu] = y;
-    utype[nu] = type;
-    unation[nu] = PLAYER;
-    uspec[nu] = spec;
-    umoves[nu] = full_moves(nu);
-    uboard[nu] = 0;
-    nu++;
-    return 1;
+    ux[i] = uhx[i] = x;
+    uy[i] = uhy[i] = y;
+    utype[i] = type;
+    unation[i] = PLAYER;
+    uspec[i] = spec;
+    umoves[i] = full_moves(i);
+    uboard[i] = uflag[i] = uwork[i] = 0;
+    if (i == nu)
+        nu++;
+    return i + 1;
 }
 
 void brave_meets(uint8_t i, uint8_t k)
@@ -279,7 +291,7 @@ void brave_meets(uint8_t i, uint8_t k)
 uint8_t brave_fights(uint8_t i)
 {
     plat_code(4);
-    i = brave_turn(i);
+    i = unation[i] == NATIVE ? brave_turn(i) : rival_turn(i);
     plat_code(1);
     return i;
 }
@@ -326,6 +338,13 @@ void anger_tribe(uint8_t tribe, int16_t delta)
     plat_code(4);
 }
 
+void anger_owners(uint8_t tribe, int16_t delta)                 /* the same from code bank F (pioneer.c) */
+{
+    plat_code(3);
+    offend(tribe, delta);
+    plat_code(5);
+}
+
 void kill_colonist(uint8_t i)
 {
     plat_code(0);
@@ -352,7 +371,8 @@ static void end_turn(void)
     IN_CODE_D(natives_turn());
     rivals_turn();
     IN_CODE_B(ai_turn());
-    IN_CODE_E(pioneers_turn());
+    IN_CODE_F(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
+    IN_CODE_F(pioneers_turn());
     turn++;
     news = ev_kind != EV_NONE;
     sel = 255;
@@ -544,6 +564,8 @@ static void draw_map(void)
         IN_CODE_C(draw_village());
     else if (fight)
         IN_CODE_C(draw_fight());
+    else if (talk)
+        IN_CODE_F(draw_talk());
     else
         draw_all();
 }
@@ -582,6 +604,11 @@ void game_key(uint16_t keys)
         IN_CODE_E(fight_key(keys));
         if (!fight && (sel == 255 || !umoves[sel]))
             select_next();
+        draw_map();
+        return;
+    }
+    if (talk) {
+        IN_CODE_F(talk_key(keys));
         draw_map();
         return;
     }
@@ -632,7 +659,7 @@ void game_key(uint16_t keys)
             IN_CODE_B(sail_to_europe(sel));
             select_next();
         } else {                                    /* a pioneer: a road */
-            IN_CODE_E(k = order_work(sel, ROADWORK));
+            IN_CODE_F(k = order_work(sel, ROADWORK));
             if (k)
                 select_next();
         }
@@ -643,7 +670,7 @@ void game_key(uint16_t keys)
         if (sel != 255 && uflag[sel] & FORT)
             select_next();
     } else if (keys & KEY_GOOD) {                   /* G: a pioneer's ground, or gear */
-        IN_CODE_E(k = order_work(sel, PLOWING));
+        IN_CODE_F(k = order_work(sel, PLOWING));
         if (k)
             select_next();
         else

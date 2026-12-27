@@ -21,6 +21,7 @@ import natives
 import combat
 import pioneers
 import rivals
+import powers
 
 PLAYER = 0
 MAXU = 160
@@ -34,7 +35,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -71,6 +72,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.combat_start()
         self.pioneers_start()
         self.rivals_start()
+        self.powers_start()
         self.europe_start(start)                                                                        # tools/europe.py's state
 
     # --- queries
@@ -151,7 +153,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             u = self.units[i]
             if u[3] in (PLAYER, DEAD) or self.board[i] or self.flag[i] & combat.FORT:
                 continue
-            if u[3] == NATIVE and self.brave_turn(i):
+            if (self.brave_turn(i) if u[3] == NATIVE else self.rival_turn(i)):
                 continue
             ship = u[2] in mv.SHIPS
             leash = LEASH_NATIVE if u[3] == NATIVE else LEASH_EURO
@@ -184,6 +186,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.natives_turn()
         self.rivals_turn()
         self.ai_turn()
+        self.powers_turn()
         self.pioneers_turn()
         self.turn += 1
         self.sel = 255
@@ -247,17 +250,23 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             return None
         return next((k for k, c in enumerate(self.cols) if (c[0], c[1]) == (u[0], u[1]) and c[2] == PLAYER and c[3] < economy.MAX_COLONISTS), None)
 
+    def slot(self):
+        """where a new unit goes: the first slot of the dead (a brave's is kept for his village's next: tools/combat.py raise_braves), or a new one"""
+        return next((i for i, u in enumerate(self.units) if u[3] == DEAD and u[2] < combat.BRAVE), len(self.units))
+
     def new_unit(self, kind, x, y, who=economy.NO_SPECIALTY):
-        if len(self.units) >= MAXU:
-            return False
-        self.units.append([x, y, kind, PLAYER])
-        self.spec.append(who)
-        self.moves.append(self.full_moves(len(self.units) - 1))
-        self.board.append(0)
-        self.flag.append(0)
-        self.work.append(0)
-        self.home.append((x, y))
-        return True
+        """0 when there is no room, else its number + 1"""
+        i = self.slot()
+        if i >= MAXU:
+            return 0
+        if i == len(self.units):
+            for a in (self.units, self.spec, self.moves, self.board, self.flag, self.work, self.home):
+                a.append(0)
+        self.units[i] = [x, y, kind, PLAYER]
+        self.spec[i], self.home[i] = who, (x, y)
+        self.board[i] = self.flag[i] = self.work[i] = 0
+        self.moves[i] = self.full_moves(i)
+        return i + 1
 
     def colony_turn(self):
         people = rebels = 0
@@ -324,6 +333,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.fight_key(k)
             if not self.fight and (self.sel == 255 or not self.moves[self.sel]):
                 self.select_next()
+        elif self.talk:
+            self.talk_key(k)
         elif self.in_congress:
             self.in_congress = k not in ('enter', 'l')
         elif self.open is not None:

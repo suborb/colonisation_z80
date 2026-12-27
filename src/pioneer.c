@@ -1,8 +1,8 @@
 /* Pioneers: clearing forest, plowing and building roads.  The rules and where they come from are in tools/pioneers.py: tools/play_check.py compares this with it.
-   In code bank E (bank 33), as combat.c is: call it through IN_CODE_E.  The map itself is in bank 5; what a square turns into and whose land it is are in REGION_PAGE. */
-#pragma codeseg BANK_33
-#pragma constseg BANK_33
-#pragma bssseg BANK_33
+   In code bank F (bank 34): call it through IN_CODE_F.  The map itself is in bank 5; what a square turns into and whose land it is are in REGION_PAGE. */
+#pragma codeseg BANK_34
+#pragma constseg BANK_34
+#pragma bssseg BANK_34
 #include "game.h"
 #include "pioneer_tab.h"
 
@@ -85,7 +85,7 @@ static void trespass(uint8_t base)                      /* is it the land of a v
         }
     if (whose == NONE || best > v_reach[whose] || (land_byte(BOUGHT_AT + (w_at >> 3)) >> (w_at & 7)) & 1)
         return;
-    anger_tribe(v_people[whose], best <= 1 ? base * 3 : best == 2 ? base * 2 : base);
+    anger_owners(v_people[whose], best <= 1 ? base * 3 : best == 2 ? base * 2 : base);
 }
 
 static uint8_t toil(uint8_t i)                          /* a turn's work: 255, or what is finished */

@@ -60,7 +60,7 @@ def answered(keys):
     for k in keys:
         g.key(k)
         out.append(k)
-        while g.asked or g.choosing:
+        while g.asked or g.choosing or g.talk:
             g.key('b')
             out.append('b')
     return out
@@ -78,7 +78,7 @@ def economy_session(turns=70, colonies=3):
             if g.asked:                                 # the King's tax: pay
                 g.key('enter')
                 keys.append('enter')
-            while g.choosing:                           # a founding father, or an emigrant: the first on the list
+            while g.choosing or g.talk:                           # a founding father, or an emigrant: the first on the list
                 g.key('b')
                 keys.append('b')
 
@@ -132,7 +132,7 @@ def natives_session():
             g.key(k)
             keys.append(k)
             assert len(keys) < 600 and g.turn < 190, 'the session is stuck: ' + ' '.join(keys[-20:])
-            while g.asked or g.choosing:
+            while g.asked or g.choosing or g.talk:
                 g.key('b')
                 keys.append('b')
 
@@ -217,6 +217,25 @@ def natives_session():
     return keys
 
 
+def powers_session(turns=60):
+    """The keys of a game where the player refuses the other powers peace and gold, but once, and waits for their soldiers"""
+    g, keys, brought = new_game(), [], []
+
+    def press(k):
+        g.key(k)
+        keys.append(k)
+    while g.turn < turns:
+        press('t')
+        brought += [e[1] for e in g.events]
+        n = 0
+        while g.asked or g.choosing or g.talk:
+            if g.talk and g.turn > 6 and g.talk != 3 and not g.reply:
+                press('x')
+            press('b')
+    print(f'  what turns brought: { {k: brought.count(k) for k in sorted(set(brought))} }, pacts {g.pact}, towns {[sum(c[2] == n for c in g.cols) for n in range(4)]}')
+    return keys
+
+
 def war_session(turns=45, most=420):
     """The keys of a war: one soldier takes up other gear in his town and one digs in, the rest go for the nearest village, brave or foreign town they can walk to; then the braves come"""
     import combat
@@ -228,7 +247,7 @@ def war_session(turns=45, most=420):
         for k in ks:
             g.key(k)
             keys.append(k)
-            while g.asked or g.choosing:
+            while g.asked or g.choosing or g.talk:
                 g.key('b')
                 keys.append('b')
         if g.fight == combat.RESULT:
@@ -290,7 +309,7 @@ def pioneers_session(most=330):
             g.key(k)
             keys.append(k)
             done.extend(e[2] for e in g.worked)
-            while g.asked or g.choosing:
+            while g.asked or g.choosing or g.talk:
                 g.key('b')
                 keys.append('b')
 
@@ -355,7 +374,7 @@ def europe_session(voyages=3):
             if g.asked:                                 # the King's tax: throw a party
                 g.key('b')
                 keys.append('b')
-            while g.choosing:
+            while g.choosing or g.talk:
                 g.key('b')
                 keys.append('b')
 
@@ -502,7 +521,7 @@ def main(keys):
     if tribes != [[t[n] for t in ref.tribe] for n in ('anger', 'calm', 'horses', 'met')] + [[d for t in ref.tribe for d in t['drift']]]:
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
-                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
+                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
                          ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
@@ -538,4 +557,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else keys or answered(DEFAULT_KEYS)))

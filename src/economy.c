@@ -915,7 +915,7 @@ static void plan(void)                                  /* who does what in a ri
 
 static void arm(uint8_t k)                              /* a garrison for a town of three */
 {
-    static uint8_t i, guards;
+    static uint8_t i, guards, keep;
     static uint16_t muskets;
 
     muskets = stock(G_MUSKETS);
@@ -926,11 +926,12 @@ static void arm(uint8_t k)                              /* a garrison for a town
         if (ux[i] == cx[k] && uy[i] == cy[k] && (utype[i] == 1 || utype[i] == 4 || utype[i] == 11))
             guards++;
     i = rec[R_POP] >> 1;
-    if (muskets >= 50 && guards < (i > 3 ? 3 : i) && nu < MAXU - UNITS_LEFT) {
+    keep = guards < (i > 3 ? 3 : i);
+    if (muskets >= 50 && (keep || (rec[R_POP] >= 5 && embattled(cnation[k]))) && free_slot() < MAXU - UNITS_LEFT) {
         i = rec[R_POP] - 1;
-        new_unit(1, cx[k], cy[k], rec[R_FOLK + 1 + 2 * i]);
-        unation[nu - 1] = cnation[k];
-        uflag[nu - 1] = FORT;
+        guards = new_unit(1, cx[k], cy[k], rec[R_FOLK + 1 + 2 * i]) - 1;
+        unation[guards] = cnation[k];
+        uflag[guards] = keep ? FORT : 0;               /* (at war the rest go out to fight) */
         remove_colonist(i);
         muskets -= 50;
     }

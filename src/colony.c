@@ -87,7 +87,11 @@ void draw_colony(uint8_t k)
             }
         }
     } else
-        put_str(line, 1, nation_name[cnation[k]]);
+    {
+        p = put_str(line, 1, nation_name[cnation[k]]);
+        st = pact_of(PLAYER, cnation[k]);
+        put_str(line, p, st == WAR ? ": at war with us" : st == PEACE ? ": at peace" : "");
+    }
     show_on(0, 1, line, 32, BLACK, BG_HEAD);
 
     /* the land: the eight squares round the colony, on each one worked the colonist and what he makes there */

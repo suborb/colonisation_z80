@@ -20,6 +20,7 @@ TERRAIN = [r[2] for r in ec.RULES['UNFORESTED'] + ec.RULES['FORESTED'] + ec.RULE
 VETERAN, JESUIT, FREE = 21, 24, 28
 FORT, HURT = 1, 2                                               # flag: dug in; a damaged gun
 LACKS_BRAVE = 1                                                 # a village's flag (natives.py has the others)
+MARCH = 12
 REACH = 5
 ASK, RESULT = 1, 2                                              # the screens
 LOST, WON, EVADED, CASHED = range(4)                            # what came of it
@@ -32,6 +33,9 @@ GEAR = [0, 1, 4, 5, 2, 3]                                       # the order 'g' 
 BASE = [next(f[0] for f in ec.FAMILY if b in f) for b in range(42)]
 SAFE = (0, 1, 2, 21, 24, 27, 32, 35, 39)                        # raiders do not burn these
 WORKS_IN = {3: 15, 12: 18, 37: 16}                              # the job a burnt building ends
+
+
+import powers                                           # (it uses the tables above)
 
 
 class Combat:
@@ -123,7 +127,7 @@ class Combat:
             dfn *= 2
         if k is not None:
             towns = [c for c in self.cols if c[2] == self.cols[k][2]]
-            if native and len(towns) == 1: att = 0              # (the last town cannot fall)
+            if u[3] != 0 and len(towns) == 1: att = 0              # (the last town cannot fall)
             if mine and self.cols[k][3] >= sum(c[3] for c in towns) >> 1: dfn += (4 - europe.DIFFICULTY) * 4
         return att, dfn, d
 
@@ -233,6 +237,7 @@ class Combat:
         x, y = u[0] + mv.DIRS[d][0], u[1] + mv.DIRS[d][1]
         att, dfn, who = self.odds(i, x, y)
         self.fight = ASK
+        self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) == powers.PEACE
         self.bat.update(unit=i, x=x, y=y, pick=0, att=att, dfn=dfn, who=self.units[who][2] if who is not None else VILLAGERS if self.village_at(x, y) is not None else TOWNSMEN)
 
     def fight_key(self, k):
@@ -261,6 +266,8 @@ class Combat:
             if n is not None: v['anger'] += 256
             self.offend(tribe, (5 + europe.DIFFICULTY) * (1 if n is None else 6 if v['flags'] & na.CAPITAL else 2))
         won = self.range(1, max(1, att + dfn)) <= att
+        foe = self.units[d][3] if d is not None else self.cols[k][2] if k is not None else 4
+        if foe < 4: self.settle_pact(0, foe, powers.WAR)
         self.moves[i] = 0
         if d is not None and self.is_ship(i) and ATT[u[2]] > ATT[self.units[d][2]]:
             a, e = self.ship_speed(i), self.ship_speed(d)
@@ -447,6 +454,73 @@ class Combat:
             goal = home
         if goal is None:
             return False
+        self.march(i, goal)
+        return True
+
+    # --- the other powers' soldiers
+    def rival_turn(self, i):
+        """PORT: a soldier or gun of a power at war: True when that decided his turn.  He attacks beside him when the odds are not worse than 1 to 2, or marches on the nearest town of an enemy within MARCH of
+        his home; in peace he goes home"""
+        u, home, me = self.units[i], self.home[i], self.units[i][3]
+        if self.is_ship(i) or ATT[u[2]] < 2:
+            return False
+        goal = None
+        if self.embattled(me):
+            if self.moves[i] >= 3:
+                start = self.rnd()
+                for n in range(8):
+                    x, y = u[0] + mv.DIRS[start + n & 7][0], u[1] + mv.DIRS[start + n & 7][1]
+                    if not (1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2) or self.land.is_water(x, y):
+                        continue
+                    k = self.town_at(x, y)
+                    if k is not None and self.at_war(me, self.cols[k][2]) or any(w[0] == x and w[1] == y and self.at_war(me, w[3]) for w in self.units):
+                        att, dfn, d = self.odds(i, x, y)
+                        if att * 2 >= dfn and att:
+                            self.storm(i, x, y, att, dfn, d)
+                            return True
+            best = MARCH + 1
+            for c in self.cols:
+                if self.at_war(me, c[2]) and max(abs(c[0] - home[0]), abs(c[1] - home[1])) <= MARCH:
+                    n = max(abs(c[0] - u[0]), abs(c[1] - u[1]))
+                    if goal is None or n < best:
+                        best, goal = n, (c[0], c[1])
+        if goal is None and max(abs(u[0] - home[0]), abs(u[1] - home[1])) > 4:
+            goal = home
+        if goal is None:
+            return False
+        self.march(i, goal)
+        return True
+
+    def storm(self, i, x, y, att, dfn, d):
+        """one of them attacks an enemy of his, the player or another power, at (x, y)"""
+        k, u = self.town_at(x, y), self.units[i]
+        foe = self.units[d][3] if d is not None else self.cols[k][2]
+        kind = self.units[d][2] if d is not None else TOWNSMEN
+        won = self.range(1, max(1, att + dfn)) <= att
+        self.moves[i] = 0
+        if not won:
+            if d is not None: self.improve(d, dfn, att)
+            if foe == 0: self.events.append((k, 'beaten', kind))
+            if d is not None: self.casualty(i, d)
+            else: self.beaten(i)
+            return
+        if d is not None:
+            self.casualty(d, i)
+            self.improve(i, att, dfn)
+            if foe == 0: self.events.append((None, 'lost', kind))
+            return
+        u[0], u[1] = x, y                                       # nobody left to fight: the town is theirs
+        self.home[i] = x, y
+        self.flag[i] |= FORT
+        for j, w in enumerate(self.units):
+            if w[0] == x and w[1] == y and w[3] != u[3]: self.casualty(j, i)
+        r = self.recs[k]
+        self.cols[k][2] = u[3]
+        ec.put16(r, ec.R_BELLS, ec.u16(r, ec.R_BELLS) * 2 // 3)
+        if foe == 0: self.events.append((k, 'taken', 0))
+
+    def march(self, i, goal):
+        u = self.units[i]
         for _ in range(3):
             dx, dy = goal[0] - u[0], goal[1] - u[1]
             if not self.moves[i] or max(abs(dx), abs(dy)) < 2:
@@ -454,7 +528,6 @@ class Combat:
             d = mv.DIRS.index(((dx > 0) - (dx < 0), (dy > 0) - (dy < 0)))
             r = self.rnd() & 3
             self.try_move(i, d + (r == 1) - (r == 2) & 7)
-        return True
 
     def raid(self, i, x, y):
         """a brave attacks the player's people at (x, y)"""

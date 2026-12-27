@@ -4,7 +4,7 @@ Their economy is the player's (tools/economy.py), with what the Windows version 
 100 tons of lumber when it has none and no forest, and no famine for a shortage under 3.  Who does what is this port's own, far simpler than the original, but in its order (WINDOWS, colony_plan):
   farmers while a square gives 3 food and the town is to grow; a lumberjack when lumber is low; a carpenter; the rest at what pays best.  What it builds: the original's order, less what the port has no use for.
   * WINDOWS: people come from Europe as they do to the player, by crosses, less England's advantage.  PORT: they go straight to a town, and so do a town's own children.
-  * PORT: a town of 3 has a garrison of half its people, at most 3: soldiers, dug in, armed with muskets it makes or that a ship brings every 16 turns.
+  * PORT: a town of 3 has a garrison of half its people, at most 3: soldiers, dug in, armed with muskets it makes or that a ship brings every 16 turns.  At war a town of 5 with its garrison sends more of them out to fight.
 """
 import economy as ec
 
@@ -125,9 +125,10 @@ class Rivals:
                 if (self.turn + k) & 15 == 0:
                     muskets += 50
                 guards = sum(u[:2] == c[:2] and u[2] in (1, 4, 11) for u in self.units)
-                if muskets >= 50 and guards < min(3, pop >> 1) and len(self.units) < 160 - UNITS_LEFT:
-                    self.new_unit(SOLDIER, c[0], c[1], t.spec(pop - 1))
-                    self.units[-1][3], self.flag[-1] = c[2], FORT
+                keep = guards < min(3, pop >> 1)
+                if muskets >= 50 and (keep or pop >= 5 and self.embattled(c[2])) and self.slot() < 160 - UNITS_LEFT:
+                    i = self.new_unit(SOLDIER, c[0], c[1], t.spec(pop - 1)) - 1
+                    self.units[i][3], self.flag[i] = c[2], FORT if keep else 0
                     t.remove(pop - 1)
                     muskets -= 50
                 ec.put16(t.r, ec.R_GOODS + 2 * ec.MUSKETS, muskets)
