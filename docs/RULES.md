@@ -77,7 +77,9 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - A power's 316 bytes: tax at 1, the three recruits 2-4, how many were hired 6, Sons of Liberty 0x19, gold u32 0x2A, crosses and crosses needed 0x2E and 0x30, the square ships come back to
   0x32-0x33 (it is not the tax, as was thought), prices 0x4C, drift 0x5C, tons sold 0xFC (i32 each). The world's sales: 16 words at 0x7A of the file.
 - In: prices, sales and purchases, tax on sales and the King's changes to it, crosses and emigrants, recruiting, buying ships and guns, training, voyages, holds, what people are trained as.
-- Differences on purpose: the player cannot refuse a tax yet (no tea party, no boycott); our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
+- Tax rises can be refused: the good and town offered, the tons lost, the bells, the boycott (word at 0x20 of the power's block, by the Windows layout; 0 in every save looked at) and
+  the back taxes (500 x the asking price) are the Windows version's.
+- Differences on purpose: the King asks after the colonies' turn, not before it; a party cannot ring more bells than the town can count; our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
   ashore when their ship enters a town; the other powers do not trade.
 - Not in: the custom house, father effects (Brewster, Magellan, Fugger), the King's wars, gifts and frigates, treasure, the Royal University, selling units, repairs.
 

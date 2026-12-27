@@ -103,6 +103,12 @@ void draw_status(void)
     if (turn > MAX_TURNS) {
         p = put_str(line, 0, "Game over  population ");
         put_num(line, p, pop);
+    } else if (tax_rise) {
+        p = put_str(line, 0, "Tax up ");
+        p = put_num(line, p, tax_rise);
+        p = put_str(line, p, " to ");
+        p = put_num(line, p, tax);
+        put_str(line, p, "%. Enter: pay");
     } else if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
         p = 0;
         if (ev_col != 255) {
@@ -119,6 +125,9 @@ void draw_status(void)
             p = put_str(line, p, "The King's tax is now ");
             p = put_num(line, p, ev_arg);
             p = put_str(line, p, "%");
+        } else if (ev_kind == EV_PARTY) {
+            p = put_str(line, p, good_name[ev_arg]);
+            p = put_str(line, p, " in the sea!");
         } else if (ev_kind == EV_STARVED)
             p = put_str(line, p, "famine!");
         else if (ev_kind == EV_COLONIST)
@@ -146,7 +155,13 @@ void draw_status(void)
     }
     show_on(0, 22, line, 32, INK, PAPER);
     blank(line, 32);
-    if (sel != 255) {
+    if (tax_rise && turn <= MAX_TURNS) {
+        p = put_str(line, 0, "B: ");
+        p = put_colony_name(line, p, party_col);
+        p = put_str(line, p, " ");
+        p = put_str(line, p, good_name[party_good]);
+        put_str(line, p, " Party");
+    } else if (sel != 255) {
         p = put_str(line, 0, unit_name[utype[sel]]);
         p = put_str(line, p + 1, "moves ");
         p = put_num(line, p, (umoves[sel] + 2) / 3);

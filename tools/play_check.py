@@ -3,7 +3,7 @@
 compared after every one.  Now and then both are given gold, goods, a new price or a ship moved to the sea lane, so that trade, voyages and the docks come up often.
 It also checks that neither code bank calls the other.  What it cannot see: 16 bit overflows and the paging (tools/game_check.py plays on the emulated Next for that).
 Usage: play_check.py [games] [keys] [first seed]"""
-import ctypes, random, subprocess, sys, tempfile
+import ctypes, random, re, subprocess, sys, tempfile
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,6 +43,8 @@ def build(tmp):
         syms[name] = {l[-1] for l in nm if l[-2] == 'T'}, {l[-1] for l in nm if l[-2] == 'U'}
     for a, b in (('economy', 'world'), ('economy', 'europe'), ('world', 'economy'), ('europe', 'economy')):
         crossed = syms[a][1] & syms[b][0]
+        main_code = {'_' + n for n in re.findall(r'^\w+ \*?(\w+)\(', (ROOT / f'src/{b}.c').read_text().split('#pragma codeseg BANK_')[0], re.M)}
+        crossed -= main_code | {n[1:] for n in main_code}
         assert not crossed, f'{a}.c calls {b}.c, which is in the other code bank: {crossed}'
     subprocess.run(['cc', '-shared', '-o', str(tmp / 'game.so'), *objs], check=True)
     return tmp / 'game.so'
@@ -71,7 +73,11 @@ class Both:
     def gift(self):
         """change something in both"""
         g, r = self.g, self.rnd
-        what = r.randrange(7)
+        what = r.randrange(8)
+        if what == 7:                                   # some history of trade
+            i = r.randrange(16)
+            g.sold[i] = self.arr('sold', 16, ctypes.c_int32)[i] = r.randint(-3000, 9000)
+            return
         if what == 0:
             g.gold = self.val('gold', ctypes.c_uint32).value = r.choice((0, 90, 700, 3000, 20000, 150000))
         elif what == 1:
@@ -111,6 +117,35 @@ class Both:
                 g.moves[i] = self.arr('umoves', 160)[i] = 6
                 self.bound = tuple(port[at])
 
+    def probe_party(self):
+        """what the King's question offers, with random stocks, trade and boycotts and some towns moved inland; then everything is put back.  Play alone seldom gets there"""
+        g, r = self.g, self.rnd
+        page, cx, cy, sold = self.arr('page', 8192), self.arr('cx', 64), self.arr('cy', 64), self.arr('sold', 16, ctypes.c_int32)
+        boycott = self.val('boycott', ctypes.c_uint16)
+        party = [self.val(n) for n in ('party_good', 'party_col')]
+        was = [c[:] for c in g.cols], [x[:] for x in g.recs], g.sold[:], g.boycott, bytes(page), [p.value for p in party]
+        inland = next((x, y) for y in range(2, 70) for x in range(2, 56) if not g.land.is_water(x, y) and not g.land.coastal(x, y))
+        goods = r.sample(range(16), r.randint(1, 8))
+        for k, c in enumerate(g.cols):
+            if c[2] == 0:
+                if r.random() < .5:
+                    c[:2] = cx[k], cy[k] = inland
+                for n in goods:
+                    ec.put16(g.recs[k], ec.R_GOODS + 2 * n, r.choice((0, 50, 100, 150)))
+                page[k * ec.SIZE:(k + 1) * ec.SIZE] = bytes(g.recs[k])
+        g.sold = [r.randint(-3000, 3000) for _ in range(16)]
+        sold[:] = g.sold
+        g.boycott = boycott.value = r.randrange(65536) & r.randrange(65536)
+        want, found = g.party(1), self.c.find_party() & 255
+        got = (1, party[0].value, party[1].value) if found else None
+        g.cols, g.recs, g.sold, g.boycott = was[:4]
+        for k, c in enumerate(g.cols):
+            cx[k], cy[k] = c[:2]
+        page[:], sold[:], boycott.value = was[4], g.sold, g.boycott
+        for p, v in zip(party, was[5]):
+            p.value = v
+        return got, want
+
     def state(self):
         g, n, k = self.g, len(self.g.units), len(self.g.cols)
         i16, i32 = ctypes.c_int16, ctypes.c_int32
@@ -144,6 +179,8 @@ class Both:
         yield 'crosses, need', (v('crosses', i16), v('need', i16)), (g.crosses, g.need)
         yield 'docks', a('recruit', 3) + [v('recruits'), v('artillery'), v('unrest')], g.recruit + [g.recruits, g.artillery, g.unrest]
         yield 'tax, rebels', (v('tax'), v('rebels')), (g.tax, g.rebels)
+        yield 'boycott', v('boycott', ctypes.c_uint16), g.boycott
+        yield 'the King asks', (v('tax_rise'), v('party_good'), v('party_col')) if v('tax_rise') else None, g.asked
         yield 'port', [v('port_x'), v('port_y')], list(g.port)
         yield 'events', v('ev_count'), len(g.events)
         yield 'text off the screen', v('off_screen', ctypes.c_int), 0
@@ -155,9 +192,11 @@ def play(lib, seed, nkeys, seen):
     r, log = b.rnd, []
     for n in range(nkeys):
         g = b.g
-        if r.random() < .05:
+        if r.random() < .05 and not g.asked:
             b.gift()
-        if g.in_europe:
+        if g.asked:
+            k = r.choice('bbt') if r.random() < .8 else 'enter'
+        elif g.in_europe:
             k = r.choice('lluubbttgwxxxdaaxs') if r.random() < .93 else r.choice(('space', 'enter'))
         elif g.open is not None:
             k = r.choice(('space', 'enter', 's', 'g', 'g', 'l', 'l', 'l', 'u', 't', 'b', r.choice('wedcxzaq')))
@@ -173,7 +212,13 @@ def play(lib, seed, nkeys, seen):
             k = 'enter' if (dx, dy) == (0, 0) else next(n for n, v in game_ref.KEY_DIR.items() if game_ref.mv.DIRS[v] == (dx, dy))
         else:
             k = r.choice(('t', 't', 's', 'b', 'space', 'enter', r.choice('wedcxzaq'), r.choice('wedcxzaq')))
-        before = g.turn, g.gold, len(g.holds), g.in_europe, len(g.units), sum(map(bool, g.board))
+        if g.open is None and r.random() < .05:
+            got, want = b.probe_party()
+            seen['party probes'] += 1
+            if got != want:
+                print(f'game {seed}, key {n}: the party would be (rise, good, colony) C {got}, reference {want}')
+                return False
+        had, before = g.boycott, (g.turn, g.gold, len(g.holds), g.in_europe, len(g.units), sum(map(bool, g.board)))
         b.key(k)
         log.append(k)
         for name, got, want in b.state():
@@ -182,6 +227,8 @@ def play(lib, seed, nkeys, seen):
                     got, want = zip(*((( i, x), (i, y)) for i, (x, y) in enumerate(zip(got, want)) if x != y))
                 print(f'game {seed}, key {n} ({k}), turn {g.turn}: {name}: C {got}, reference {want}\n  last keys {" ".join(log[-12:])}')
                 return False
+        if g.boycott != had:
+            seen['tea party' if g.boycott > had else 'back taxes paid'] += 1
         if g.turn != before[0]:
             seen.update(e[1] for e in g.events)
         elif before[3]:

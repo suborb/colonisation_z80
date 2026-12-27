@@ -41,6 +41,7 @@ On the Europe screen (the docks' list, who waits on the docks, the chosen ship a
 | Space | the next ship in port |
 | A / D (or G) | the good (its line says what Europe pays / asks) |
 | U / L | sell the ship's first hold / buy up to 100 tons of the good |
+| L on a boycotted good (red) | pay the back taxes, 500 times its price, to end the boycott |
 | T | the ship sails for the New World; whoever waits on the docks boards while there are holds free |
 | S or Enter | back to the map |
 
@@ -53,7 +54,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - A colonist (only colonists) founds a colony on land that is not mountain, arctic, a village or a colony.
 - The colonies run on the original's economy (docs/RULES.md). Each colonist eats 2 food; 200 stored brings a new colonist, who appears as a unit; with none stored and too little made, one
   starves. Lumberjacks fell lumber, carpenters turn it into hammers, hammers (and tools) into buildings and units. Docks are needed to fish. A warehouse holds 100 of each good.
-- Europe: you start with no gold. Selling a good lowers its price in time, buying raises it; the King takes his tax from every sale, and from turn 30 on he changes it now and then. Churches,
+- Europe: you start with no gold. Selling a good lowers its price in time, buying raises it; the King takes his tax from every sale, and from turn 30 on he changes it now and then. When he raises it, Enter pays; B holds a
+  tea party instead: up to 100 tons of the good named go into the sea, that town rings as many bells, the tax stays as it was, and Europe stops trading that good. Churches,
   preachers and time bring emigrants for nothing: each needs more crosses than the last as you grow, and people left on the docks keep others away. A person takes a hold, like 100 tons
   of a good. A voyage takes a turn, sometimes two with three ships or more; ships come back where the last one left.
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
@@ -62,7 +64,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: combat, native contact and trade, founding fathers, refusing a tax (the tea party) and boycotts; the computer's colonies do not grow, trade or found
+Not in it yet: combat, native contact and trade, founding fathers; the computer's colonies do not grow, trade or found
 new ones, and its units do not pursue anything.
 
 ## Checking it

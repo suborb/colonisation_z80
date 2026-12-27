@@ -7,6 +7,7 @@ tools/save_pair_check.py (one turn, nothing traded).
 import json
 import struct
 from pathlib import Path
+import economy
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = json.loads((ROOT / 'build/rules.json').read_text())
@@ -36,7 +37,7 @@ def read_power(block):
     """a power's 316 bytes in a save.  SAVE: gold, prices, drift, crosses, threshold, tax (0x01) and recruits (checked by europe_check.py and save_pair_check.py); the layout is the
     Windows version's nation record"""
     return dict(tax=block[1], recruit=list(block[2:5]), recruits=block[6], sons_of_liberty=block[0x19], artillery=struct.unpack_from('<H', block, 0x1e)[0],
-                gold=struct.unpack_from('<I', block, 0x2A)[0], crosses=struct.unpack_from('<h', block, 0x2e)[0], need=struct.unpack_from('<h', block, 0x30)[0],
+                boycott=struct.unpack_from('<H', block, 0x20)[0], gold=struct.unpack_from('<I', block, 0x2A)[0], crosses=struct.unpack_from('<h', block, 0x2e)[0], need=struct.unpack_from('<h', block, 0x30)[0],
                 port=(block[0x32], block[0x33]), unrest=block[0] >> 6 & 1,
                 price=list(block[0x4C:0x5C]), drift=list(struct.unpack_from('<16h', block, 0x5C)), sold=list(struct.unpack_from('<16i', block, 0xFC)))
 
@@ -53,9 +54,10 @@ def sign(n): return (n > 0) - (n < 0)
 
 class Europe:
     def europe_start(self, s):
-        for k in ('gold', 'tax', 'recruit', 'recruits', 'artillery', 'crosses', 'need', 'price', 'drift', 'sold', 'base', 'unrest'):
+        for k in ('gold', 'tax', 'recruit', 'recruits', 'artillery', 'crosses', 'need', 'price', 'drift', 'sold', 'base', 'unrest', 'boycott'):
             setattr(self, k, list(s[k]) if isinstance(s[k], list) else s[k])
         self.port = list(s['port'])                             # where a ship comes back to the New World: where the last one left it
+        self.asked = None                                       # the King has raised the tax by [0]: pay, or throw good [1] of colony [2] into the sea?
         self.rebels = 0                                         # Sons of Liberty in all the colonies, percent
         self.holds = []                                         # [ship, good, tons], in the order they were filled
         self.ship = 255                                         # the ship chosen on the Europe or colony screen,
@@ -166,16 +168,16 @@ class Europe:
         if tons:
             self.holds.append([ship, good, tons])
 
-    def take_hold(self, ship):
-        """empty the ship's first hold: (good, tons), tons 0 when it has none"""
+    def take_hold(self, ship, but=0):
+        """empty the ship's first hold, passing over the goods in the bit mask `but`: (good, tons), tons 0 when it has none"""
         for k, h in enumerate(self.holds):
-            if h[0] == ship:
+            if h[0] == ship and not but >> h[1] & 1:
                 del self.holds[k]
                 return h[1], h[2]
         return 0, 0
 
     def sell_hold(self, ship):                                   # WINDOWS
-        g, n = self.take_hold(ship)
+        g, n = self.take_hold(ship, self.boycott)
         if n:
             gross = self.bid(g) * n
             self.drift[g] += n << SHIFT[g]
@@ -264,11 +266,12 @@ class Europe:
             self.arrive(who)
             self.unrest = 1
             self.events.append((None, 'emigrant', who))
-        self.taxes(people)
         self.ships_turn()
 
-    def taxes(self, people):
-        """WINDOWS: every 18 turns (15 after 1600) from turn 30 the King may change the tax.  PORT: the player cannot refuse it yet (the tea party)"""
+    def taxes(self):
+        """WINDOWS: every 18 turns (15 after 1600) from turn 30 the King may change the tax.  PORT: he does it after
+        the colonies' turn, and the player answers when the turn is over"""
+        people = sum(c[3] for c in self.cols if c[2] == 0)
         if self.turn < 30 or self.turn % (15 if self.year() > 1600 else 18) or not people:
             return
         score = (self.rnd() << 8 | self.rnd()) % 1000 + 1 - 5 * self.tax + people + min(self.gold // 100, 1000) + self.turn // 30 + 10 * self.rebels
@@ -285,6 +288,42 @@ class Europe:
         was, self.tax = self.tax, min(75, self.tax + by)
         if self.tax != was:
             self.events.append((None, 'tax', self.tax))
+            if self.tax > was:
+                self.asked = self.party(self.tax - was)
+
+    def party(self, rise):
+        """WINDOWS: what the colonists could throw into the sea rather than pay: of the goods in the ports' warehouses and not boycotted yet, the one in the middle of what has been
+        traded with Europe; from the port with the most of it"""
+        most, where = [0] * 16, [None] * 16
+        for k, c in enumerate(self.cols):
+            if c[2] == 0 and self.land.coastal(*c[:2]):
+                for g in range(16):
+                    n = self.colony(k).stock(g)
+                    if n > most[g] and not self.boycott >> g & 1:
+                        most[g], where[g] = n, k
+        value = [abs(n) // 100 >> {15: 2, 8: 2, 14: 1, 0: 1}.get(g, 0) for g, n in enumerate(self.sold)]
+        total = sum(v for v, n in zip(value, most) if n)
+        for g in range(16):
+            if most[g]:
+                total -= value[g]
+                if total <= 0:
+                    return rise, g, where[g]
+        return None
+
+    def answer(self, k):
+        """the player pays, or holds the party.  WINDOWS: up to 100 tons are lost, as many bells rung, the tax is as before and Europe will not trade the good"""
+        if k == 'b':
+            rise, g, col = self.asked
+            c = self.colony(col)
+            n = min(100, c.stock(g))
+            self.tax -= rise
+            economy.put16(c.r, economy.R_GOODS + 2 * g, c.stock(g) - n)
+            economy.put16(c.r, economy.R_BELLS, min(economy.u16(c.r, economy.R_BELLS_CAP), economy.u16(c.r, economy.R_BELLS) + n))    # (PORT: no more than there can be)
+            self.boycott |= 1 << g
+            self.events.append((col, 'party', g))
+        elif k != 'enter':
+            return
+        self.asked = None
 
     # --- the Europe screen (PORT)
     def open_europe(self):
@@ -306,6 +345,10 @@ class Europe:
             self.shop_buy(self.entry)
             if self.ship == 255:
                 self.next_ship(IN_PORT, 0)
+        elif k == 'l' and self.boycott >> self.good & 1:         # WINDOWS: the back taxes end a boycott
+            if self.gold >= self.ask(self.good) * 500:
+                self.gold -= self.ask(self.good) * 500
+                self.boycott &= ~(1 << self.good)
         elif self.ship == 255:
             return
         elif k == 'l':

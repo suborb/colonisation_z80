@@ -9,6 +9,8 @@ int16_t crosses, need;
 uint8_t tax, rebels, in_europe;
 uint8_t nhold, hold_ship[MAX_HOLDS], hold_good[MAX_HOLDS], hold_tons[MAX_HOLDS];
 uint8_t cur_ship = 255, cur_good;
+uint16_t boycott;
+uint8_t tax_rise, party_good, party_col;
 
 static uint8_t price[16];                               /* the market: what a good is worth, how near that is to changing, what we have sold (less what we bought) ... */
 static int16_t drift[16];
@@ -69,13 +71,13 @@ void stow(uint8_t ship, uint8_t good, uint8_t tons)
     }
 }
 
-uint8_t take_hold(uint8_t ship, uint8_t *good)
+uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good)
 {
     uint8_t i, tons;
 
     *good = 0;
     for (i = 0; i < nhold; i++)
-        if (hold_ship[i] == ship) {
+        if (hold_ship[i] == ship && !(but >> hold_good[i] & 1)) {
             *good = hold_good[i];
             tons = hold_tons[i];
             nhold--;
@@ -127,6 +129,7 @@ void europe_start(void)
     crosses = CROSSES0;
     need = NEED0;
     unrest = UNREST0;
+    boycott = BOYCOTT0;
     port_x = PORT_X0;
     port_y = PORT_Y0;
 }
@@ -207,7 +210,7 @@ static void adjust_prices(uint8_t only)
 
 static void sell_hold(uint8_t ship)
 {
-    uint8_t g, n = take_hold(ship, &g);
+    uint8_t g, n = take_hold(ship, boycott, &g);
     uint16_t gross;
 
     if (!n)
@@ -412,12 +415,85 @@ static void ships_turn(void)
 }
 
 /* ---- a turn, before the colonies' ---- */
-static void taxes(uint16_t people)                      /* every 18 turns (15 after 1600) from turn 30 the King may change the tax */
+/* what could go into the sea rather than pay: of the goods in the ports' warehouses and not boycotted yet, the one in the middle of what has been traded with Europe, from the
+   port with the most of it.  0 if there is nothing */
+static uint8_t find_party(void)
 {
+    uint16_t most[16], n;
+    int16_t value[16], total = 0;
+    int32_t t;
+    uint8_t where[16], g, k;
+
+    for (g = 0; g < 16; g++)
+        most[g] = 0;
+    for (k = 0; k < nc; k++) {
+        if (cnation[k] != PLAYER || !coastal(cx[k], cy[k]))
+            continue;
+        load_colony(k);
+        for (g = 0; g < 16; g++) {
+            n = stock(g);
+            if (n > most[g] && !(boycott >> g & 1)) {
+                most[g] = n;
+                where[g] = k;
+            }
+        }
+    }
+    for (g = 0; g < 16; g++) {
+        t = sold[g];
+        if (t < 0)
+            t = -t;
+        value[g] = t / 100;
+        if (g == G_MUSKETS || g == G_HORSES)
+            value[g] >>= 2;
+        else if (g == G_TOOLS || g == G_FOOD)
+            value[g] >>= 1;
+        if (most[g])
+            total += value[g];
+    }
+    for (g = 0; g < 16; g++)
+        if (most[g]) {
+            total -= value[g];
+            if (total <= 0) {
+                party_good = g;
+                party_col = where[g];
+                return 1;
+            }
+        }
+    return 0;
+}
+
+/* the player refuses: up to 100 tons are lost, as many bells rung, the tax is as before and Europe will not trade the good */
+void hold_party(void)
+{
+    uint16_t n, bells, cap;
+
+    load_colony(party_col);
+    n = stock(party_good);
+    if (n > 100)
+        n = 100;
+    add_stock(party_good, -(int16_t)n);
+    bells = get16(R_BELLS) + n;
+    cap = get16(R_BELLS_CAP);
+    put16(R_BELLS, bells > cap ? cap : bells);
+    save_colony();
+    tax -= tax_rise;
+    boycott |= (uint16_t)1 << party_good;
+    note(EV_PARTY, party_good);
+    ev_col = party_col;
+    news = 1;
+}
+
+void taxes(void)                                        /* every 18 turns (15 after 1600) from turn 30 the King may change the tax */
+{
+    uint8_t i;
+    uint16_t people = 0;
     uint16_t r;
     int16_t score;
     uint8_t was = tax, by;
 
+    for (i = 0; i < nc; i++)
+        if (cnation[i] == PLAYER)
+            people += cpop[i];
     if (turn < 30 || turn % (turn >= 110 ? 15 : 18) || !people)
         return;
     r = (uint16_t)rnd() << 8;
@@ -442,6 +518,8 @@ static void taxes(uint16_t people)                      /* every 18 turns (15 af
     }
     if (tax != was)
         note(EV_TAX, tax);
+    if (tax > was && find_party())
+        tax_rise = tax - was;
 }
 
 void europe_turn(void)
@@ -475,7 +553,6 @@ void europe_turn(void)
         unrest = 1;
         note(EV_EMIGRANT, who);
     }
-    taxes(people);
     ships_turn();
 }
 
@@ -560,10 +637,15 @@ static void draw_europe(void)
     show_on(0, 15, line, 20, BLACK, BG_HEAD);
     draw_ship(cur_ship, 140, 126, 16);
     blank(line, 32);
-    p = put_str(line, 1, good_name[cur_good]);
-    p = put_num(line, p + 1, bid(cur_good));
-    p = put_str(line, p, "/");
-    put_num(line, p, ask(cur_good));
+    if (boycott >> cur_good & 1) {
+        p = put_str(line, 1, "Boycott: L ");
+        put_num(line, p, (uint16_t)ask(cur_good) * 500);
+    } else {
+        p = put_str(line, 1, good_name[cur_good]);
+        p = put_num(line, p + 1, bid(cur_good));
+        p = put_str(line, p, "/");
+        put_num(line, p, ask(cur_good));
+    }
     show_on(0, 16, line, 17, BLACK, BG_HEAD);
 
     for (i = 0; i < 16; i++) {                          /* the market: what Europe pays */
@@ -572,7 +654,7 @@ static void draw_europe(void)
         blank(line, 3);
         n = bid(i);
         put_num(line, n > 9 ? 1 : 2, n);
-        show_on(x, 20 + (i >> 3) * 3, line, 3, BLACK, i == cur_good ? GOLD : BG_HEAD);
+        show_on(x, 20 + (i >> 3) * 3, line, 3, boycott >> i & 1 ? RED : BLACK, i == cur_good ? GOLD : BG_HEAD);
     }
 }
 
@@ -587,6 +669,8 @@ void open_europe(void)
 /* Space the next ship, west and east (or G) the good, north and south the docks' list, B buys the entry, L loads 100 tons of the good, U sells a hold, T sails, S or Enter leaves */
 void europe_key(uint16_t keys)
 {
+    uint16_t cost;
+
     if (keys & (KEY_OPEN | KEY_SHIPS)) {
         in_europe = 0;
         return;
@@ -605,6 +689,12 @@ void europe_key(uint16_t keys)
         shop_buy(entry);
         if (cur_ship == 255)
             next_ship(IN_PORT, 0);
+    } else if ((keys & KEY_LOAD) && (boycott >> cur_good & 1)) {       /* the back taxes end a boycott */
+        cost = (uint16_t)ask(cur_good) * 500;
+        if (gold >= cost) {
+            gold -= cost;
+            boycott &= ~((uint16_t)1 << cur_good);
+        }
     } else if (cur_ship == 255)
         return;
     else if (keys & KEY_LOAD)

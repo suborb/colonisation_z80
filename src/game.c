@@ -459,6 +459,7 @@ static void end_turn(void)
     ev_count = 0;
     IN_CODE_B(europe_turn());
     colony_turn();
+    IN_CODE_B(taxes());
     IN_CODE_B(ai_turn());
     turn++;
     news = ev_kind != EV_NONE;
@@ -608,7 +609,7 @@ static uint8_t colony_key(uint16_t keys)
     } else if (keys & KEY_UNLOAD) {
         if (cur_ship == 255)
             return 0;
-        n = take_hold(cur_ship, &d);
+        n = take_hold(cur_ship, 0, &d);
         add_stock(d, n);
     } else {
         for (d = 0; d < 8; d++)
@@ -647,6 +648,15 @@ void game_key(uint16_t keys)
 
     if (turn > MAX_TURNS)
         return;                                     /* the game is over */
+    if (tax_rise) {                                 /* the King waits for an answer */
+        if (keys & KEY_BUILD)
+            IN_CODE_B(hold_party());
+        else if (!(keys & KEY_OPEN))
+            return;
+        tax_rise = 0;
+        draw_view();
+        return;
+    }
     if (open_col != 255) {                          /* a colony screen is open: Enter closes it, the rest are orders */
         if (keys & KEY_OPEN) {
             open_col = 255;

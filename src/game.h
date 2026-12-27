@@ -93,16 +93,20 @@ void draw_status(void);
 extern uint32_t gold;
 extern int16_t crosses, need;            /* towards the next emigrant */
 extern uint8_t tax, rebels, in_europe;
+extern uint16_t boycott;                 /* a bit a good: Europe does not trade it */
+extern uint8_t tax_rise, party_good, party_col;                  /* the King has raised the tax by tax_rise: does the player pay, or throw this good of this colony into the sea?  0: no question */
 extern uint8_t nhold, hold_ship[MAX_HOLDS], hold_good[MAX_HOLDS], hold_tons[MAX_HOLDS];           /* the holds with goods in them, in the order they were filled */
 extern uint8_t cur_ship, cur_good;       /* chosen on the colony or Europe screen: a ship or wagon there (255 none), and a good */
 
 uint8_t free_holds(uint8_t ship);        /* in the main code */
 uint8_t hold_room(uint8_t ship, uint8_t good);                   /* tons, up to 200 */
 void stow(uint8_t ship, uint8_t good, uint8_t tons);
-uint8_t take_hold(uint8_t ship, uint8_t *good);                  /* empty its first hold: how many tons, 0 when it has none */
+uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good);    /* empty its first hold, passing over the goods in the bit mask `but`: how many tons, 0 when it has none */
 void next_ship(uint8_t x, uint8_t y);
 void europe_start(void);                 /* in code bank B */
 void europe_turn(void);
+void taxes(void);
+void hold_party(void);
 void open_europe(void);
 void europe_key(uint16_t keys);
 void sail_to_europe(uint8_t ship);
@@ -158,6 +162,7 @@ uint8_t sons(void);                      /* Sons of Liberty, percent */
 uint8_t has_building(uint8_t b);
 uint16_t stock(uint8_t good);
 void add_stock(uint8_t good, int16_t n);
+void put16(uint8_t at, uint16_t v);
 uint16_t get16(uint8_t at);
 uint16_t item_cost(uint8_t item, uint16_t *tools);               /* hammers */
 void order_field(uint8_t i, uint8_t d);  /* the player's orders on the colony screen */
@@ -174,6 +179,7 @@ void colony_turn(void);                  /* a turn for all the player's colonies
 #define EV_EMIGRANT 5                    /* ev_arg (a specialty) waits on the docks */
 #define EV_TAX 6                         /* it is ev_arg percent now */
 #define EV_STARVED 7
+#define EV_PARTY 8                       /* good ev_arg went into the sea */
 extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255: not in a colony; ev_count: how many things happened in all) */
 
 #endif

@@ -60,6 +60,9 @@ def economy_session(turns=70, colonies=3):
         for k in ks:
             g.key(k)
             keys.append(k)
+            if g.asked:                                 # the King's tax: pay
+                g.key('enter')
+                keys.append('enter')
 
     def visit(k):                                       # the cursor to colony k, and in
         if g.sel != 255:
@@ -110,6 +113,9 @@ def europe_session(voyages=3):
         for k in ks:
             g.key(k)
             keys.append(k)
+            if g.asked:                                 # the King's tax: throw a party
+                g.key('b')
+                keys.append('b')
 
     def visit(k):
         if g.sel != 255:
@@ -164,7 +170,7 @@ def europe_session(voyages=3):
             break
         c, free = g.colony(port), g.free(port)
         best = max((c.field_yield(d, j, c.spec(i)) * g.bid(j), i, d, j) for i in range(1, c.pop()) for j in (1, 2, 3, 4) for d in range(8)
-                   if c.r[economy.R_FIELD + d] in (economy.NOBODY, i) and free(d))
+                   if not g.boycott >> j & 1 and c.r[economy.R_FIELD + d] in (economy.NOBODY, i) and free(d))
         while g.csel != best[1]:
             press('space')
         for _ in range(9):
@@ -238,10 +244,13 @@ def main(keys):
     num = lambda n, size, count=1: [int.from_bytes(mem(sym['_' + n] + size * i, size), 'little', signed=n in ('drift', 'sold', 'base', 'crosses', 'need')) for i in range(count)]
     holds = list(zip(*(num('hold_' + n, 1, num('nhold', 1)[0]) for n in ('ship', 'good', 'tons'))))
     for what, g, r in [(n, num(n, size, 16), getattr(ref, n)) for n, size in (('price', 1), ('drift', 2), ('sold', 4), ('base', 2))] + [('holds', holds, [tuple(h) for h in ref.holds])] + [
-            (n, num(n, size), [getattr(ref, n)]) for n, size in (('gold', 4), ('crosses', 2), ('need', 2), ('tax', 1), ('rebels', 1), ('recruits', 1), ('artillery', 1))] + [
+            (n, num(n, size), [getattr(ref, n)]) for n, size in (('gold', 4), ('boycott', 2), ('crosses', 2), ('need', 2), ('tax', 1), ('rebels', 1), ('recruits', 1), ('artillery', 1))] + [
             ('recruit', num('recruit', 1, 3), ref.recruit), ('specialties', num('uspec', 1, min(nu, len(ref.units))), ref.spec[:nu])]:
         if g != r:
             bad.append(f'{what}: game {g}, reference {r}')
+    asked = (num('tax_rise', 1)[0], num('party_good', 1)[0], num('party_col', 1)[0])
+    if (asked if asked[0] else None) != ref.asked:
+        bad.append(f'the King asks: game {asked}, reference {ref.asked}')
     if mem(sym['_ev_count'])[0] != len(getattr(ref, 'events', [])):
         bad.append(f"events: game {mem(sym['_ev_count'])[0]}, reference {ref.events}")
     for i, u in enumerate(ref.units[:nu_game]):
@@ -257,7 +266,7 @@ def main(keys):
             print('  ' + b)
         return 1
     print(f'game state matches the reference: turn, selection, all {nu} units and all {nc} colonies, every byte of their records, the market, the docks and the holds')
-    print(f'  (gold {ref.gold}, tax {ref.tax}%, sold {[n for n in ref.sold if n]} tons, holds {ref.holds}, hired {ref.recruits})')
+    print(f'  (gold {ref.gold}, tax {ref.tax}%, boycott {ref.boycott:#x}, sold {[n for n in ref.sold if n]} tons, holds {ref.holds}, hired {ref.recruits})')
     mine = [k for k, c in enumerate(ref.cols) if c[2] == game_ref.PLAYER]
     print(f'  (England: {len(mine)} colonies, population {sum(ref.cols[k][3] for k in mine)}; in the whole game: {[(t, k, *e) for t, k, *e in log][:12]}{' ...' if len(log) > 12 else ''})')
     return 0

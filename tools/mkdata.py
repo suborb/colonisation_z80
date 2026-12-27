@@ -213,7 +213,7 @@ def make_europe_h(out, d, info):
                   ('up', europe.UP), ('down', europe.DOWN), ('sale_shift', europe.SHIFT), ('price0', s['price'])))
         + f'static const int8_t drift_turn[16] = {{{row(europe.DRIFT)}}};\nstatic const int16_t drift0[16] = {{{row(s["drift"])}}};\nstatic const int16_t base0[16] = {{{row(s["base"])}}};\n'
         + f'static const int16_t sold0[16] = {{{row(s["sold"])}}};\nstatic const uint8_t recruit0[3] = {{{row(s["recruit"])}}};\n'
-        + ''.join(f'#define {n.upper()}0 {s[n]}\n' for n in ('gold', 'tax', 'recruits', 'artillery', 'crosses', 'need', 'unrest')) + f'#define PORT_X0 {s["port"][0]}\n#define PORT_Y0 {s["port"][1]}\n'
+        + ''.join(f'#define {n.upper()}0 {s[n]}\n' for n in ('gold', 'tax', 'recruits', 'artillery', 'crosses', 'need', 'unrest', 'boycott')) + f'#define PORT_X0 {s["port"][0]}\n#define PORT_Y0 {s["port"][1]}\n'
         + f'#define NBUY {len(europe.PURCHASE)}\n#define NTRAIN {len(europe.TRAIN)}\n'
         + f'static const uint8_t buy_type[NBUY] = {{{row(t for t, _ in europe.PURCHASE)}}};\nstatic const uint16_t buy_price[NBUY] = {{{row(p for _, p in europe.PURCHASE)}}};\n'
         + f'static const uint8_t train_job[NTRAIN] = {{{row(t for t, _ in europe.TRAIN)}}};\nstatic const uint16_t train_price[NTRAIN] = {{{row(p for _, p in europe.TRAIN)}}};\n'

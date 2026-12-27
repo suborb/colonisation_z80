@@ -1,6 +1,5 @@
 /* The colony economy: what the colonists make, the warehouse, construction, growth and liberty.  tools/economy.py is the reference, with where each rule comes from;
    tools/economy_check.py compares the two.  Portable C.  On the Next it is in the code bank (bank 25, $C000-$FFFF), like the colony screen. */
-#pragma codeseg BANK_25
 #pragma constseg BANK_25
 #include "game.h"
 #include "econ.h"
@@ -28,20 +27,11 @@
 
 uint8_t rec[REC_SIZE];
 uint8_t rec_col;
-uint8_t ev_kind, ev_col, ev_arg, ev_count;
 
-static int16_t prod[19], used[16], shrt[16];    /* made (as if no raw material ran short), wanted, and wanted but not there */
-static int8_t morale;                           /* what the Sons of Liberty and the Tories add to each worker's output */
-
-static const int8_t dirx[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };      /* N NE E SE S SW W NW */
-static const int8_t diry[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-static const uint8_t job_building[9] = { 27, 24, 21, 32, 35, 39, 3, 37, 9 };                      /* jobs 9-17 */
-static const uint8_t input[19] = { 255, 255, 255, 255, 255, 255, 255, 255, 8, 1, 2, 3, 4, 255, 6, 14, 5, 255, 255 };      /* what is short when a good is not made */
-
-/* ---- the record ---- */
+/* ---- the record: in the main code, for both code banks ---- */
 uint16_t get16(uint8_t at) { return rec[at] | (uint16_t)rec[at + 1] << 8; }
 
-static void put16(uint8_t at, uint16_t v)
+void put16(uint8_t at, uint16_t v)
 {
     rec[at] = v;
     rec[at + 1] = v >> 8;
@@ -64,6 +54,18 @@ void save_colony(void)
     plat_poke(REC_PAGE, (uint16_t)rec_col * REC_SIZE, rec, REC_SIZE);
     cpop[rec_col] = rec[R_POP];
 }
+
+#pragma codeseg BANK_25
+
+uint8_t ev_kind, ev_col, ev_arg, ev_count;
+
+static int16_t prod[19], used[16], shrt[16];    /* made (as if no raw material ran short), wanted, and wanted but not there */
+static int8_t morale;                           /* what the Sons of Liberty and the Tories add to each worker's output */
+
+static const int8_t dirx[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };      /* N NE E SE S SW W NW */
+static const int8_t diry[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+static const uint8_t job_building[9] = { 27, 24, 21, 32, 35, 39, 3, 37, 9 };                      /* jobs 9-17 */
+static const uint8_t input[19] = { 255, 255, 255, 255, 255, 255, 255, 255, 8, 1, 2, 3, 4, 255, 6, 14, 5, 255, 255 };      /* what is short when a good is not made */
 
 static uint16_t warehouse(void) { return 100 + 100 * (uint16_t)rec[R_WAREHOUSES]; }
 

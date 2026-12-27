@@ -4,6 +4,7 @@ tools/movement.py's (checked against the saves); this adds what the game does on
 Keys: 'space' select the next unit with moves, 't' end turn, 'b' found a colony (or join one) with the selected colonist, 'w e d c x z a q' move the selected unit (or the
 map cursor) N NE E SE S SW W NW, 'enter' let go of the unit, or open the colony under the cursor; there 'space' selects the next colonist, a direction sends him to that
 square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves; 's' the next ship in port, 'g' the next good, 'l' load it, 'u' unload a hold.
+When the King has raised the tax only 'enter' (pay) and 'b' (the tea party) work.
 A ship on the sea lane: 'b' sails to Europe.  's' on the map opens the Europe screen (europe.py europe_key)."""
 import sys
 from pathlib import Path
@@ -151,6 +152,7 @@ class Game(europe.Europe):
         self.moves = [self.full_moves(i) for i in range(len(self.units))]
         self.europe_turn()
         self.colony_turn()
+        self.taxes()
         self.ai_turn()
         self.turn += 1
         self.sel = 255
@@ -272,7 +274,9 @@ class Game(europe.Europe):
     def key(self, k):
         if self.turn > MAX_TURNS:
             return
-        if self.open is not None:
+        if self.asked:
+            self.answer(k)
+        elif self.open is not None:
             self.colony_key(k)
         elif self.in_europe:
             self.europe_key(k)
