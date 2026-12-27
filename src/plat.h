@@ -1,0 +1,42 @@
+/* The platform API: everything the game needs from a machine.  The game (src/) is portable C written against
+   this; each target (target/<name>/) implements it.  Routines are called the smallc way (first argument first). */
+#ifndef PLAT_H
+#define PLAT_H
+
+#include <stdint.h>
+
+/* the map view, in 16x16 tiles: the screen's top 11 rows; the bottom two rows of 8x8 characters are the status line */
+#define VIEW_W 16
+#define VIEW_H 11
+
+/* plat_keys() word: the low byte the eight directions (a unit moves, or the view pans) ... */
+#define DIR_N  0x0001
+#define DIR_NE 0x0002
+#define DIR_E  0x0004
+#define DIR_SE 0x0008
+#define DIR_S  0x0010
+#define DIR_SW 0x0020
+#define DIR_W  0x0040
+#define DIR_NW 0x0080
+#define KEY_DIRS    0x00FF
+/* ... and the high byte the actions */
+#define KEY_SELECT  0x0100
+#define KEY_ENDTURN 0x0200
+#define KEY_BUILD   0x0400
+#define KEY_OPEN    0x0800      /* Enter */
+
+void plat_init(void);                                    /* video, palette, CPU speed */
+void plat_tile(uint8_t tx, uint8_t ty, uint8_t tile) __smallc;   /* draw tile number `tile` at view cell (tx, ty) */
+void plat_sprite(uint8_t tx, uint8_t ty, uint8_t sprite) __smallc; /* draw 16x16 sprite number `sprite` over view cell (tx, ty): its transparent pixels leave the tile */
+void plat_quad(uint8_t tx, uint8_t ty, uint8_t pq) __smallc;   /* an 8x8 coast piece (pq = piece | quadrant << 5, quadrant 0-3 = TL TR BL BR) over view cell (tx, ty); its transparent pixels leave the cell */
+void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;   /* a 5x5 flag, black edged, in the top left of view cell (tx, ty): `colour` is a palette entry */
+void plat_cursor(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;  /* a one pixel outline of palette entry `colour` round view cell (tx, ty) */
+void plat_char(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc;  /* character ch (32-127) in the 8x8 cell (col 0-31, row 0-23) of the screen */
+void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour);   /* a rectangle in pixels (w = 0 means 256) of palette entry `colour` */
+void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel (x, y): desc = page, offset (u16), w, h; pixels of the transparent colour are not drawn; y + h < 256, x + w <= 256 */
+void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len);  /* copy len bytes from 8 KB page `page`, offset off, to dest (which must be below $C000) */
+void plat_clear(uint8_t colour);                         /* fill the whole screen (all 256x192) with palette entry `colour` */
+uint16_t plat_keys(void);                                /* the keys held now: DIR_* and KEY_* bits */
+void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */
+
+#endif

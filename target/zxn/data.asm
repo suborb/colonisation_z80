@@ -1,0 +1,36 @@
+; The prototype's data, made by tools/mkdata.py (paths are relative to the project root, where the Makefile runs the compiler).
+; The picture atlas is in three 16 KB banks (20 to 22: 8 KB pages 40 to 45, ZXN_ATLAS_PAGE in plat_zxn.asm) that appmake puts in the NEX; the
+; program maps a picture's page into slot 6 ($C000) while it draws.
+; The map data (terrain, resources) and the palette are in bank 5, which the NEX loader puts at $4000-$7FFF, where the program can read them without paging: that
+; leaves the whole of $8000-$BFFF for the program's code, variables and stack.
+        SECTION BANK_20
+        BINARY "build/zxn/data/atlas_0.bin"
+
+        SECTION BANK_21
+        BINARY "build/zxn/data/atlas_1.bin"
+
+        SECTION BANK_22
+        BINARY "build/zxn/data/atlas_2.bin"
+
+        INCLUDE "build/zxn/data/art.inc"      ; the colony screen's sprites and the colonies' details, banks 26 on (tools/mkdata.py)
+
+        SECTION BANK_5
+        PUBLIC  _terrain_map
+        PUBLIC  _resource_map
+        PUBLIC  _scenario
+        PUBLIC  _colony_names
+        PUBLIC  _ocean_bits
+        PUBLIC  _road_bits
+        PUBLIC  _palette
+
+_terrain_map:   BINARY "build/zxn/data/terrain.bin"
+_resource_map:  BINARY "build/zxn/data/resource_map.bin"
+; $5B00-$5CFF holds the ROM's system variables (BORDCR at $5C48 is rewritten after loading), so no data may live there: skip to $5D00
+        IF $ < 0x1B00
+        DEFS 0x1D00 - $
+        ENDIF
+_scenario:      BINARY "build/zxn/data/scenario.bin"
+_colony_names:  BINARY "build/zxn/data/names.bin"
+_ocean_bits:    BINARY "build/zxn/data/ocean.bin"
+_road_bits:     BINARY "build/zxn/data/road.bin"
+_palette:       BINARY "build/zxn/data/palette.pal"

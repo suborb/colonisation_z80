@@ -1,0 +1,30 @@
+# Colonisation.  Needs z88dk (~/z88dk) on the PATH with ZCCCFG set, and Python 3 with Pillow.
+#   make assets   decode the Amiga game's art (tools/) into build/next
+#   make zxn      build/zxn/colonisation.nex, the ZX Spectrum Next prototype (Layer 2, 256 colours)
+#   make test-zxn run it headless in JNext and check the screen (JNEXT=/Applications/jnext.app/Contents/MacOS/jnext)
+
+AMIGA = poc/amiga/Colonization/Exe
+SAVE ?= $(AMIGA)/Colony04.sav
+ZCC ?= zcc
+
+assets: build/next/palette.pal
+build/next/palette.pal:
+	python3 tools/rnc_all.py $(AMIGA) build/unpacked
+	cd tools && python3 mknext.py ../build/unpacked ../build/next
+
+# appmake packs build/zxn/<name>.bin, so the link output is removed first: a stale one would be packed silently
+ZXN = build/zxn/colonisation.nex
+ZXN_SRC = src/game.c target/zxn/plat_zxn.asm target/zxn/data.asm
+
+zxn: $(ZXN)
+build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py
+	cd tools && python3 mkdata.py ../$(SAVE) ../build/zxn/data
+$(ZXN): build/zxn/data/atlas_0.bin $(ZXN_SRC) src/plat.h target/zxn/zpragma.inc
+	rm -f build/zxn/colonisation.bin $@
+	$(ZCC) +zxn -clib=classic -subtype=nex -Isrc -Ibuild/zxn/data -pragma-include:target/zxn/zpragma.inc $(ZXN_SRC) -m -create-app -o build/zxn/colonisation.bin
+	@ls -l $@
+
+clean:
+	rm -rf build/zxn
+
+.PHONY: assets zxn clean

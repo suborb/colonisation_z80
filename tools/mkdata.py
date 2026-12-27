@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Export the data the Next prototype embeds: usage mkdata.py SAVE OUTDIR
+  atlas_0.bin, atlas_1.bin, atlas_2.bin   the picture atlas, 192 pictures of 16x16 8bpp (256 bytes) in three 16 KB banks: the 12 base terrain tiles, the
+               mountain, hill, forest and river pictures, the colony, village and unit pictures, the resource pictures (tools/terrain.py)
+  resource_map.bin   2088 bytes, a nibble a square (low nibble the even square): the prime resource there, terrain.RES_* or 0
+  atlas.h, atlas.inc   the picture numbers for C and for the assembler
+  terrain.bin  the save's terrain layer, 58x72 raw bytes (low 5 bits = terrain, high bits = flags)
+  sprites.bin  16x16 8bpp sprites, 256 bytes each, transparent = 0xE3: 0 colony, 1 native village, 2 + type the units
+  scenario.bin the game's starting state: colonies, villages and units from the save (see make_scenario); the runtime builds its lists from it
+  ocean.bin    522 bytes: a bit a square, set where a ship may sail (the water connected to the sea lane; tools/movement.py)
+  road.bin     522 bytes: a bit a square, set where the save has a road (the mask layer's 0x08 bit)
+  names.bin    the colonies' names, 24 bytes each, in the scenario's order (zero padded)
+  art_N.bin, art.h, art.inc   the colony screen's art in 16 KB banks from ART_BANK0: the building sprites, the goods icons and the colonists' portraits (Amiga Building.ss and Icons.ss),
+               each inside one 8 KB page, then the colonies' detail records; art.h has the sprite descriptors (page, offset, w, h) for the C code (see make_art)
+  rules.h      the rule tables the C game uses, generated from build/rules.json (unit moves, terrain move costs)
+  overlay.bin  58x72 bytes (what the scenario looks like drawn: the checker's expectation): 0 = nothing, else (sprite + 1) | flag << 5, flag 0 = none or 1 + nation (a flag in that power's colour)
+  palette.pal  the Layer 2 palette (256 x 2 bytes, Next format)
+Reads build/next (tools/mknext.py's output)."""
+import json, struct, sys
+from pathlib import Path
+import sav, mknext, terrain, pattern, movement
+
+NEXT = Path(__file__).resolve().parent.parent / 'build/next'
+
+
+# Icons.ss picture for each unit type: the unit table of the game itself (NamesENG @UNIT) gives each type's picture number, which is the Icons.ss index plus one
+# (checked on the ships: caravel 6, merchantman 7, galleon 8 ... are Icons.ss 5, 6, 7 ...).
+ICON_COLONY = 0
+# A native village's picture is by its tribe's level (sav.TRIBE_LEVEL): Icons.ss 10 small tents (semi-nomadic camp), 11 big huts (agrarian village),
+# 12 a stepped pyramid (advanced city, Aztec), 13 blue-white terraces (civilized city, Inca).  Icon 3, the tents with a red flag, is probably the capital's;
+# which village is the capital is not known (the record's capital byte is not found), so it is unused.  Tribes of one level are told apart by a flag.
+ICON_VILLAGE_LEVEL = [10, 11, 12, 13]
+ICON_FOR_TYPE = [u['picture'] - 1 for u in json.loads((Path(__file__).resolve().parent.parent / 'build/rules.json').read_text())['UNIT']]
+SPRITE_COLONY, SPRITE_VILLAGE, SPRITE_UNIT = 0, 1, 5      # the village pictures are 1-4 by level, the units 5 + type
+
+
+def icon16(n):
+    """Icons.ss picture n on a 16x16 canvas: centred across (a wider one is cropped to its middle 16), at the bottom."""
+    idx = (NEXT / 'Icons.idx').read_bytes()
+    o = 2 + n * 10
+    off = idx[o] | idx[o + 1] << 8 | idx[o + 2] << 16
+    w, h = idx[o + 3], idx[o + 4]
+    assert h <= 16, f'icon {n} is {w}x{h}'
+    px = (NEXT / 'Icons.bin').read_bytes()
+    canvas = [[mknext.TRANSPARENT] * 16 for _ in range(16)]
+    for y in range(h):
+        for x in range(w):
+            cx = x + (16 - w) // 2 if w <= 16 else x - (w - 16) // 2
+            if 0 <= cx < 16:
+                canvas[16 - h + y][cx] = px[off + y * w + x]
+    return b''.join(bytes(r) for r in canvas)
+
+
+def make_overlay(d, info):
+    """58x72 bytes: 0 nothing, else (sprite + 1) | flag << 5 with flag 0 none or 1 + the nation (a flag colour for the four powers).
+    When several things share a square the highest priority is drawn: colony, ship, village, any other unit."""
+    best = {}
+
+    def put(x, y, pri, sprite, flag):
+        if (x, y) not in best or best[(x, y)][0] < pri:
+            best[(x, y)] = (pri, (sprite + 1) | flag << 5)
+
+    for i, col in enumerate(sav.colonies(d, info['colonies'])):
+        put(col['x'], col['y'], 4, SPRITE_COLONY, d[sav.HDR_COLONY0 + i * sav.COLONY_SIZE + 26] + 1)
+    for v in sav.villages(d, info):
+        level = sav.TRIBE_LEVEL[v['tribe']]
+        mates = [t for t in range(8) if sav.TRIBE_LEVEL[t] == level]       # a lone tribe of its level needs no flag
+        put(v['x'], v['y'], 2, SPRITE_VILLAGE + level, 5 + mates.index(v['tribe']) if len(mates) > 1 else 0)
+    for u in sav.units(d, info):
+        if u['on_map']:
+            put(u['x'], u['y'], 3 if u['type'] in sav.SHIPS else 1, SPRITE_UNIT + u['type'], u['nation'] + 1 if u['nation'] < 4 else 0)
+    ov = bytearray(sav.LAYER)
+    for (x, y), (_, v) in best.items():
+        ov[y * sav.W + x] = v
+    return bytes(ov)
+
+
+def sheet_picture(sheet, n):
+    """picture n of a build/next sheet: (w, h, x hint, y hint, pixels)"""
+    idx = (NEXT / f'{sheet}.idx').read_bytes()
+    o = 2 + n * 10
+    off = idx[o] | idx[o + 1] << 8 | idx[o + 2] << 16
+    w, h = idx[o + 3], idx[o + 4]
+    x, y = idx[o + 6] | idx[o + 7] << 8, idx[o + 8] | idx[o + 9] << 8
+    return w, h, x, y, (NEXT / f'{sheet}.bin').read_bytes()[off:off + w * h]
+
+
+def placed16(sheet, n):
+    """a Phys0/Terrain picture on a 16x16 canvas at the position the sheet gives it"""
+    w, h, ex, ey, px = sheet_picture(sheet, n)
+    canvas = [[mknext.TRANSPARENT] * 16 for _ in range(16)]
+    for y in range(h):
+        for x in range(w):
+            canvas[ey + y][ex + x] = px[y * w + x]
+    return b''.join(bytes(r) for r in canvas)
+
+
+def make_atlas(out):
+    pics = [bytes([mknext.TRANSPARENT]) * 256] * terrain.NPICS
+    for n in range(12):                                     # the base tiles are opaque 16x16 pictures at 0,0
+        w, h, ex, ey, px = sheet_picture('Terrain', n)
+        assert (w, h, ex, ey) == (16, 16, 0, 0), f'terrain tile {n}'
+        pics[n] = bytes(px)
+    for first, phys, count in terrain.ATLAS_FROM_PHYS0:
+        for i in range(count):
+            pics[first + i] = placed16('Phys0', phys + i)
+    for i, (phys, mirror, flip) in enumerate(terrain.FOREST_INTERIOR_FROM):
+        rows = [placed16('Phys0', phys)[r * 16:r * 16 + 16] for r in range(16)]
+        if mirror:
+            rows = [r[::-1] for r in rows]
+        if flip:
+            rows = rows[::-1]
+        pics[terrain.PIC_FOREST_INTERIOR + i] = b''.join(rows)
+    for slot in range(7):                                   # the 28 coast pieces, four 8x8 pieces (64 bytes each) to a picture
+        block = b''
+        for i in range(4):
+            n = slot * 4 + i
+            w, h, ex, ey, px = sheet_picture('Phys0', terrain.COAST_PHYS0 + n)
+            assert (w, h, ex, ey) == (8, 8, 0, 0) or (w, h) == (8, 7), f'coast piece {n}: {w}x{h} at {ex},{ey}'
+            canvas = [mknext.TRANSPARENT] * 64
+            for y in range(h):
+                for x in range(w):
+                    canvas[(ey + y) * 8 + ex + x] = px[y * w + x]
+            if n in terrain.COAST_ROTATED:                  # made from another piece, turned through 180 degrees
+                src = terrain.COAST_ROTATED[n]
+                w2, h2, ex2, ey2, px2 = sheet_picture('Phys0', terrain.COAST_PHYS0 + src)
+                other = [mknext.TRANSPARENT] * 64
+                for y in range(h2):
+                    for x in range(w2):
+                        other[(ey2 + y) * 8 + ex2 + x] = px2[y * w2 + x]
+                canvas = other[::-1]
+            if n in terrain.COAST_FIXED:
+                canvas = [terrain.COAST_PALETTE_FIX.get(v, v) for v in canvas]
+            block += bytes(canvas)
+        pics[terrain.PIC_COAST + slot] = block
+    icons = [ICON_COLONY] + ICON_VILLAGE_LEVEL + ICON_FOR_TYPE
+    assert terrain.PIC_UNITS + len(icons) <= terrain.PIC_RESOURCE
+    for res, phys in terrain.PHYS0_FOR_RESOURCE.items():
+        pic = placed16('Phys0', phys)
+        fix = terrain.PALETTE_FIX.get(res)
+        pics[terrain.PIC_RESOURCE + res - 1] = bytes(fix.get(v, v) for v in pic) if fix else pic
+    for i, icon in enumerate(icons):
+        pics[terrain.PIC_UNITS + i] = icon16(icon)
+    atlas = b''.join(pics)
+    for bank in range(terrain.NPICS // 64):
+        (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
+    (out / 'atlas.h').write_text(
+        '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py) */\n'
+        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST'))
+        + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
+        + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')
+    (out / 'atlas.inc').write_text(f'; made by tools/mkdata.py\n        defc    PIC_COAST = {terrain.PIC_COAST}\n')
+    return len(icons)
+
+
+def make_scenario(d, info):
+    """The starting state the game plays from.  Layout (all bytes): nc, nv, nu, then nc colonies (x, y, nation, population), nv villages (x, y, sprite, flag) and
+    nu units (x, y, type, nation: 0-3 a power, 4 for the natives).  Units off the map (in Europe, aboard a ship) are not included.  Colonies and units keep
+    the order of the save; villages likewise, with the picture and flag they are drawn with (tribe level, tribe flag)."""
+    cols = sav.colonies(d, info['colonies'])
+    colonies = [(c['x'], c['y'], d[sav.HDR_COLONY0 + i * sav.COLONY_SIZE + 26], d[sav.HDR_COLONY0 + i * sav.COLONY_SIZE + 31]) for i, c in enumerate(cols)]
+    villages = []
+    for v in sav.villages(d, info):
+        level = sav.TRIBE_LEVEL[v['tribe']]
+        mates = [t for t in range(8) if sav.TRIBE_LEVEL[t] == level]
+        villages.append((v['x'], v['y'], SPRITE_VILLAGE + level, 5 + mates.index(v['tribe']) if len(mates) > 1 else 0))
+    units = [(u['x'], u['y'], u['type'], u['nation'] if u['nation'] < 4 else 4) for u in sav.units(d, info) if u['on_map']]
+    out = bytes([len(colonies), len(villages), len(units)])
+    for rec in colonies + villages + units:
+        out += bytes(rec)
+    return out
+
+
+def make_rules_h(out):
+    """rules.h: the numbers of the game's rules as C arrays, from the game's own tables (tools/rules.py -> build/rules.json) through tools/movement.py"""
+    moves = movement.UNIT_MOVES
+    open_cost = [movement._COST[('UNFORESTED', n)] for n in movement.BASE]
+    forest_cost = [movement._COST[('FORESTED', n)] for n in movement.FOREST]
+    other = {n: movement._COST[('OTHER', n)] for n in ('Arctic', 'Ocean', 'Sea Lane', 'Mountains', 'Hills')}
+    import economy
+    best = lambda row: max(row['food'], row['fish'])            # what one colonist makes in food on a square: farming or fishing, whichever is more
+    food_open = [best(economy._ROWS[('UNFORESTED', n)]) for n in economy.BASE]
+    food_forest = [best(economy._ROWS[('FORESTED', n)]) for n in economy.FOREST]
+    food_other = {n: best(economy._ROWS[('OTHER', n)]) for n in ('Arctic', 'Ocean', 'Sea Lane', 'Mountains', 'Hills')}
+    (out / 'rules.h').write_text(
+        '/* made by tools/mkdata.py from the game\'s tables (build/rules.json): do not edit */\n'
+        f'#define NUNIT_TYPES {len(moves)}\n'
+        'static const uint8_t unit_moves[NUNIT_TYPES] = {' + ', '.join(map(str, moves)) + '};      /* movement points a turn */\n'
+        'static const uint8_t open_cost[8] = {' + ', '.join(map(str, open_cost)) + '};      /* terrain move cost: tundra .. swamp */\n'
+        'static const uint8_t forest_cost[8] = {' + ', '.join(map(str, forest_cost)) + '};    /* boreal .. rain forest */\n'
+        f'#define COST_ARCTIC {other["Arctic"]}\n#define COST_HILLS {other["Hills"]}\n#define COST_MOUNTAINS {other["Mountains"]}\n'
+        'static const uint8_t food_open[8] = {' + ', '.join(map(str, food_open)) + '};       /* food a colonist makes on a square (farming or fishing, the better), by terrain */\n'
+        'static const uint8_t food_forest[8] = {' + ', '.join(map(str, food_forest)) + '};\n'
+        f'#define FOOD_ARCTIC {food_other["Arctic"]}\n#define FOOD_OCEAN {food_other["Ocean"]}\n#define FOOD_LANE {food_other["Sea Lane"]}\n#define FOOD_HILLS {food_other["Hills"]}\n#define FOOD_MOUNTAINS {food_other["Mountains"]}\n'
+        'static const char *const open_name[8] = {' + ', '.join('"%s"' % n for n in movement.BASE) + '};\n'
+        'static const char *const forest_name[8] = {' + ', '.join('"%s"' % n for n in movement.FOREST) + '};\n'
+        'static const char *const other_name[5] = {"Arctic", "Ocean", "Sea Lane", "Mountains", "Hills"};\n'
+        'static const char *const unit_name[NUNIT_TYPES] = {' + ', '.join('"%s"' % u['name'] for u in json.loads((Path(__file__).resolve().parent.parent / 'build/rules.json').read_text())['UNIT']) + '};\n')
+
+
+def make_ocean(d, info, layers):
+    cols = sav.colonies(d, info['colonies'])
+    world = movement.World(layers[0], layers[1], cols)
+    bits = bytearray((sav.LAYER + 7) // 8)
+    for (x, y) in world.ocean:
+        i = y * sav.W + x
+        bits[i >> 3] |= 1 << (i & 7)
+    return bytes(bits)
+
+
+ART_BANK0 = 26                  # the first art bank: 8 KB pages 52, 53, ... (the code bank is 25, page 50: see zpragma.inc)
+ART_GOODS, ART_PORTRAIT, ART_SKY = 48, 64, 92        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37), 64-91 a portrait for each of the 28 specialties (Icons.ss 81 + n)
+DETAIL = 112                    # bytes of a colony's detail record: 6 building flag bytes, item, pad, hammers (u16), pad, 16 goods (u16), 32 colonists (job, specialty), saved pop, pad
+
+
+def idx_sprite(sheet, n):
+    """(w, h, pixels) of picture n of a mknext sheet"""
+    idx = (NEXT / f'{sheet}.idx').read_bytes()
+    o = 2 + n * 10
+    off = idx[o] | idx[o + 1] << 8 | idx[o + 2] << 16
+    w, h = idx[o + 3], idx[o + 4]
+    return w, h, (NEXT / f'{sheet}.bin').read_bytes()[off:off + w * h]
+
+
+def pik_backdrop():
+    """The scenery of the Amiga colony screen (Colony.pik: 320x200, 5 bitplanes a plane after another, the pixel being its palette entry): the sky, hills and grass of its left and
+    right land panels (the middle one is the dock), 108 + 84 columns side by side, 192x34, which end in the field's own grass green (entry 7)."""
+    pik = (Path(__file__).resolve().parent.parent / 'build/unpacked/Colony.pik').read_bytes()
+
+    def at(x, y):
+        return sum((pik[p * 8000 + y * 40 + x // 8] >> (7 - x % 8) & 1) << p for p in range(5))
+    cols = list(range(9, 117)) + list(range(212, 296))
+    return 192, 34, bytes(at(x, y) for y in range(134, 168) for x in cols)
+
+
+def make_art(out, d, info):
+    rules = json.loads((NEXT.parent / 'rules.json').read_text())
+    """The colony screen's sprites and the colonies' detail records, in 8 KB pages (a sprite never crosses a page: it is mapped into slot 6 to be drawn)."""
+    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', 81 + n) for n in range(28)] + [pik_backdrop()]
+    pages = [bytearray()]
+    table = bytearray()
+    for w, h, px in sprites:
+        if len(pages[-1]) + len(px) > 8192:
+            pages.append(bytearray())
+        table += bytes([len(pages) - 1, len(pages[-1]) & 255, len(pages[-1]) >> 8, w, h])
+        pages[-1] += px
+    detail = bytearray()
+    for i in range(info['colonies']):
+        o = sav.HDR_COLONY0 + i * sav.COLONY_SIZE
+        r = d[o:o + sav.COLONY_SIZE]
+        pop = r[31]
+        rec = bytearray(DETAIL)
+        rec[0:6] = r[132:138]                    # building bits: bit n = building n of the table (all 631 saved colonies have the seven starting ones)
+        rec[6] = r[148]                          # what it is building: a building number, 255 nothing (42 and up are not buildings: units, not named yet)
+        rec[8:10] = r[146:148]                   # hammers so far
+        rec[12:44] = r[154:186]                  # the 16 goods, u16 each
+        for k in range(min(pop, 32)):
+            rec[44 + 2 * k] = r[32 + k]
+            rec[45 + 2 * k] = r[64 + k]
+        rec[108] = pop
+        detail += rec
+    assert len(detail) <= 8192
+    pages.append(bytearray(detail))
+    nbanks = (len(pages) + 1) // 2
+    for b in range(nbanks):
+        blob = bytes(pages[2 * b].ljust(8192, b'\0')) + bytes((pages[2 * b + 1] if 2 * b + 1 < len(pages) else b'').ljust(8192, b'\0'))
+        (out / f'art_{b}.bin').write_bytes(blob)
+    first_page = ART_BANK0 * 2
+    tab = bytearray()
+    for e in range(len(table) // 5):
+        pg, lo, hi, w, h = table[5 * e:5 * e + 5]
+        tab += bytes([first_page + pg, lo, hi, w, h])
+    (out / 'art.h').write_text(
+        '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n, ART_PORTRAIT + specialty) as page, offset low, offset high, w, h */\n'
+        f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n#define ART_DETAIL_PAGE {first_page + len(pages) - 1}\n#define ART_DETAIL_SIZE {DETAIL}\n'
+        'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n'
+        '/* the 42 buildings (NamesENG @BUILDING): name and hammers to build */\n'
+        'static const char *const build_name[42] = {' + ', '.join('"%s"' % b['name'] for b in rules['BUILDING']) + '};\n'
+        'static const uint16_t build_cost[42] = {' + ', '.join(str(b['hammers']) for b in rules['BUILDING']) + '};\n')
+    (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "build/zxn/data/art_{b}.bin"\n\n' for b in range(nbanks)))
+    return len(sprites), len(pages), nbanks
+
+
+def main(save, out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    nsprites = make_atlas(out)
+    d, info = sav.load(save)
+    _, layers = sav.layers(d)
+    overlay = make_overlay(d, info)
+    scenario = make_scenario(d, info)
+    (out / 'scenario.bin').write_bytes(scenario)
+    (out / 'names.bin').write_bytes(b''.join(c['name'].encode('latin1')[:23].ljust(24, b'\0') for c in sav.colonies(d, info['colonies'])))
+    roads = bytearray((sav.LAYER + 7) // 8)
+    for i in range(sav.LAYER):
+        if layers[1][i] & 8:
+            roads[i >> 3] |= 1 << (i & 7)
+    (out / 'road.bin').write_bytes(bytes(roads))
+    (out / 'ocean.bin').write_bytes(make_ocean(d, info, layers))
+    art = make_art(out, d, info)
+    make_rules_h(out)
+    trans = pattern.fit_translation(layers[0], layers[1])
+    res = bytes(terrain.resource(layers[0], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) if trans else 0 for i in range(sav.LAYER))
+    (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))
+    (out / 'overlay.bin').write_bytes(overlay)
+    (out / 'terrain.bin').write_bytes(bytes(layers[0]))
+    (out / 'palette.pal').write_bytes((NEXT / 'palette.pal').read_bytes())
+    print('atlas', terrain.NPICS, 'pictures', 'terrain', len(layers[0]), 'sprites', nsprites, 'occupied squares', sum(1 for b in overlay if b), 'resources', sum(1 for b in res if b), 'translation', trans, 'art sprites/pages/banks', art)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2])

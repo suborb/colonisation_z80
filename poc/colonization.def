@@ -1,0 +1,64 @@
+;Definitions for colonization tables...
+
+
+
+;European Colony information
+;(need to do one for indian village as well!)
+
+DEFVARS 0
+{
+        col_flags       ds.b  1         ;76 = nation
+                                        ;54 = last known status
+                                        ;3210 = undef
+        col_kinhab      ds.b  1         ;known number (for foreign)
+
+        col_goods       ds.w  16        ;tradable goods (number of)
+        col_crosses     ds.b  1         ;number of crosses
+        col_bells       ds.b  1         ;number of liberty bells
+        col_hammers     ds.b  1         ;number of hammers made
+        col_indy        ds.b  1         ;% supporting independence
+        col_popul       ds.b  1         ;population of colony
+;Now some building defs
+        col_build1      ds.b  1         ;76 = fortitude
+                                        ;54 = weapon manufacture
+                                        ;32 = dock level
+                                        ;10 = education level
+
+        col_build2      ds.b  1         ;76 = warehouse
+                                        ;54 = textiles
+                                        ;32 = tobacco
+                                        ;10 = rum
+
+        col_build3      ds.b  1         ;76 = fur
+                                        ;54 = woodworks
+                                        ;32 = religion
+                                        ;10 = iron
+
+;Buildings where we can only have one type..
+        col_build4      ds.b  1         ;7 = stable
+                                        ;6 = customhouse
+                                        ;5 = printing press
+                                        ;4 = newspaper
+                                        ;3210 = undefined
+
+;Now, the number present in each building (we're wasting 4 bits here)
+
+        col_work1       ds.b  1         ;76 = weopans
+                                        ;54 = education?
+                                        ;32 = textiles
+                                        ;10 = tobacco
+
+        col_work2       ds.b  1         ;76 = rum
+                                        ;54 = fur
+                                        ;32 = wood
+                                        ;10 = iron
+
+        col_work3       ds.b  1         ;76 = religion
+                                        ;54 = town hall
+                                        ;3210 = undefined
+}
+        
+
+;Table for people
+
+        
