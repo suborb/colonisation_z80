@@ -32,6 +32,10 @@ _resource_map:  BINARY "build/zxn/data/resource_map.bin"
 _colony_names:  BINARY "build/zxn/data/names.bin"
 _ocean_bits:    BINARY "build/zxn/data/ocean.bin"
 _road_bits:     BINARY "build/zxn/data/road.bin"
+; which continent or ocean each square belongs to (page 64: src/natives.c)
+        SECTION BANK_32
+        BINARY "build/zxn/data/regions.bin"
+
 ; what is only read once is in the second code bank
         SECTION BANK_24
 _scenario:      BINARY "build/zxn/data/scenario.bin"

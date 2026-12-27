@@ -9,8 +9,9 @@
 
         defc    ZXN_SCREEN_PAGE = 18
         defc    ZXN_ATLAS_PAGE = 40     ; the atlas's first 8 KB page: banks 20 to 22 (tools/mkdata.py, target/zxn/data.asm)
+        defc    CODE_PAGE_D = 62        ; (the first page of code bank D: bank 31)
         defc    CODE_PAGE = 50          ; slots 6 and 7 hold a code bank, assembled at $C000: A is bank 25 (pages 50 and 51: the colony screen and the economy), B bank 24
-                                        ; (pages 48 and 49: Europe, the status line, the computer's units), C bank 23 (46 and 47: the Congress).  code_page is the one there now.  The atlas, art and screen pages are mapped over it only inside the routines here, which are below $C000
+                                        ; (pages 48 and 49: Europe, the status line, the computer's units), C bank 23 (46 and 47: the Congress), D bank 31 (62 and 63: the natives).  code_page is the one there now.  The atlas, art and screen pages are mapped over it only inside the routines here, which are below $C000
         defc    TRANSPARENT = $E3       ; the pixel value of a sprite's transparent pixels (tools/mknext.py)
 
         INCLUDE "build/zxn/data/atlas.inc"     ; PIC_COAST (tools/mkdata.py)
@@ -91,15 +92,20 @@ pic_src:
         ld      l,0
         ret
 
-; void plat_code(uint8_t b): code bank A (0), B (1) or C (2) in slots 6 and 7 from now on
+; void plat_code(uint8_t b): code bank A (0), B (1), C (2) or D (3) in slots 6 and 7 from now on
         PUBLIC  _plat_code
 _plat_code:
         ld      hl,2
         add     hl,sp
         ld      a,(hl)
+        cp      3
+        jr      z,code_d
         add     a,a
         neg
         add     a,CODE_PAGE
+        jr      code_set
+code_d: ld      a,CODE_PAGE_D
+code_set:
         ld      (code_page),a
 
 ; Puts the code bank back in slots 6 and 7.

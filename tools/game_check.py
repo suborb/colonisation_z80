@@ -3,7 +3,7 @@
 selected unit, every unit's position, movement points and boarding, and every byte of every colony's record.  The emulator's memory is read from a .jns snapshot (a zip holding the machine's 2 MB RAM):
 the program's variables are in $8000-$BFFF, which is bank 2 = physical RAM at $8000, and the dump's RAM starts at 0x40000 (so address $A518 is at 0x4A518).  Addresses come from the linker map.
     JNEXT=/Applications/jnext.app/Contents/MacOS/jnext python3 tools/game_check.py [keys...]      (space, enter, letters; key:n repeats a key n times;
-    or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session)"""
+    or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session; or natives: visits to villages by natives_session)"""
 import os, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,7 +19,7 @@ SAVE = ROOT / 'poc/amiga/Colonization/Exe/Colony04.sav'
 DEFAULT_KEYS = ['space', 'a', 'a', 'a', 'a', 'a', 't', 'space', 'w', 'w', 'd', 'd', 't', 'space', 'x', 'z', 'c', 'space', 'e', 'e', 'e', 't',
                 'space', 'a', 'a', 'z', 'z', 'z', 't', 'space', 'q', 'q', 'a', 'a', 'a', 'a']
 RAM_BASE = 0x40000             # where the Next's RAM starts in the snapshot's ram.bin
-GAP = 45                       # frames between key presses: JNext drops keys closer than about 40
+GAP = 70                       # frames between key presses: the end of a turn takes about 25, later more, and a key pressed meanwhile is lost
 
 
 def symbols():
@@ -115,6 +115,102 @@ def economy_session(turns=70, colonies=3):
             press('t')
         press('enter')
     press(*['t'] * (turns - 10))
+    return keys
+
+
+def natives_session():
+    """The keys of a game of visits: pioneers learn from the villages near them (and the tribes are met), a town turns out goods for the ship, and it trades with a village on the coast"""
+    import natives
+    g, keys = new_game(), []
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+            assert len(keys) < 600 and g.turn < 190, 'the session is stuck: ' + ' '.join(keys[-20:])
+            while g.asked or g.choosing:
+                g.key('b')
+                keys.append('b')
+
+    def path(start, goal, ship):
+        seen, todo = {start: None}, [start]
+        for at in todo:
+            if goal(*at):
+                while seen[at] and seen[at][0] != start:
+                    at = seen[at][0]
+                return seen[at][1] if seen[at] else None
+            for d, (dx, dy) in enumerate(mv.DIRS):
+                to = at[0] + dx, at[1] + dy
+                if to not in seen and 1 <= to[0] <= 56 and 1 <= to[1] <= 70 and not g.blocked_for(0, *to) and (g.world.can_enter(13, *to) if ship else not g.land.is_water(*to)):
+                    seen[to] = at, d
+                    todo.append(to)
+
+    def sail(goal):
+        for _ in range(500):
+            x, y = g.units[ship][:2]
+            if goal(x, y):
+                return
+            if not g.moves[ship]:
+                press('t')
+                continue
+            while g.sel != ship:
+                press('space')
+            press(name[path((x, y), goal, True)])
+
+    def beside(n):
+        v = g.village[n]
+        return lambda a, b: max(abs(a - v['x']), abs(b - v['y'])) == 1
+
+    def enter(i, n):
+        """unit i into village n, which it is beside"""
+        while not g.moves[i]:
+            press('t')
+        while g.sel != i:
+            press('space')
+        press(name[mv.DIRS.index((g.village[n]['x'] - g.units[i][0], g.village[n]['y'] - g.units[i][1]))])
+    ship, pioneer, near = 0, 1, 46                      # a pioneer steps from the Caravel into the Tupi village at 47,40
+    sail(beside(near))
+    enter(pioneer, near)
+    shown = len(keys)
+    press('x', 'w', 'b')                                # (down, up, and yes)
+    while g.visit:
+        press('b')
+    def crop(k):                                        # the best square for tobacco or cotton: (tons, direction, job)
+        return max((g.colony(k).field_yield(d, job, 28), d, job) for d in range(8) for job in (2, 3) if g.free(k)(d))
+    towns = [k for k, c in enumerate(g.cols) if c[2] == 0 and g.land.coastal(*c[:2])]
+    port = min(towns, key=lambda k: (-crop(k)[0], natives.dist(g.cols[k][0] - 47, g.cols[k][1] - 40)))
+    sail(lambda x, y: [x, y] == g.cols[port][:2])
+    press('enter')
+    while g.cur != g.cols[port][:2]:
+        press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.cols[port], g.cur)))])
+    c = g.colony(port)                                  # the town grows it, for 30 turns
+    press('enter')
+    n, d, job = crop(port)
+    while (c.job(0), c.r[economy.R_FIELD + d]) != (job, 0):
+        press(name[d])
+    press('enter')
+    for _ in range(30):
+        press('t')
+    press('enter')
+    while g.cur != g.cols[port][:2]:
+        press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.cols[port], g.cur)))])
+    press('enter')
+    while g.good != job:
+        press('g')
+    press('l', 'enter')
+    tribe = g.village[near]['tribe']
+    tried = 0
+    for n in [n for n, v in enumerate(g.village) if v['tribe'] == tribe and any(g.land.bit(g.land.ocean, v['x'] + dx, v['y'] + dy) for dx, dy in mv.DIRS)]:
+        if not g.ships_holds_of(ship):
+            break
+        sail(beside(n))
+        enter(ship, n)
+        tried += 1
+        while g.visit:
+            press(*(('x', 'b') if g.visit == natives.SELL and not g.nat['round'] else ('b',)))      # ask for more once
+    print(f'  the pioneer learned trade {g.spec[pioneer]}, tribes met: {sum(t["met"] for t in g.tribe)}, '
+          f'villages the ship went to: {tried}, sold there: {[v["sold"] for v in g.village if v["sold"] != 255]}, gold {g.gold}')
     return keys
 
 
@@ -231,6 +327,9 @@ def main(keys):
         sna, bank5 = run_emulator(keys, tmp)
     # $8000-$BFFF is bank 2 (in ram.bin at 0x40000 + address); $4000-$7FFF is bank 5, which the snapshot keeps in its own member: the variables are in bank 5
     def mem(addr, n=1):
+        if addr > 0xFFFF:                       # in a code bank: the map gives its first 8 KB page and the address in $C000-$FFFF
+            at = RAM_BASE + (addr >> 16) * 8192 + (addr & 0x3FFF)
+            return sna[at: at + n]
         if 0x4000 <= addr < 0x8000:
             return bank5[addr - 0x4000: addr - 0x4000 + n]
         return sna[RAM_BASE + addr: RAM_BASE + addr + n]
@@ -259,13 +358,21 @@ def main(keys):
         g = recs[i * economy.SIZE:(i + 1) * economy.SIZE]
         if g != bytes(r):
             bad.append(f'colony {i} record: (byte, game, reference) {[(k, g[k], r[k]) for k in range(economy.SIZE) if g[k] != r[k]]}')
-    num = lambda n, size, count=1: [int.from_bytes(mem(sym['_' + n] + size * i, size), 'little', signed=n in ('drift', 'sold', 'base', 'crosses', 'need')) for i in range(count)]
+    num = lambda n, size, count=1: [int.from_bytes(mem(sym['_' + n] + size * i, size), 'little', signed=n in ('drift', 'sold', 'base', 'crosses', 'need', 'v_anger', 't_anger', 't_calm', 't_drift', 't_horses')) for i in range(count)]
     holds = list(zip(*(num('hold_' + n, 1, num('nhold', 1)[0]) for n in ('ship', 'good', 'tons'))))
     for what, g, r in [(n, num(n, size, 16), getattr(ref, n)) for n, size in (('price', 1), ('drift', 2), ('sold', 4), ('base', 2))] + [('holds', holds, [tuple(h) for h in ref.holds])] + [
             (n, num(n, size), [getattr(ref, n)]) for n, size in (('gold', 4), ('liberty', 2), ('next_father', 1), ('choosing', 1), ('boycott', 2), ('crosses', 2), ('need', 2), ('tax', 1), ('rebels', 1), ('recruits', 1), ('artillery', 1))] + [
             ('recruit', num('recruit', 1, 3), ref.recruit), ('specialties', num('uspec', 1, min(nu, len(ref.units))), ref.spec[:nu])]:
         if g != r:
             bad.append(f'{what}: game {g}, reference {r}')
+    for n in ('flags', 'size', 'mission', 'growth', 'refused', 'sold', 'bought', 'anger'):
+        if num('v_' + n, 2 if n == 'anger' else 1, len(ref.village)) != [v[n] for v in ref.village]:
+            bad.append(f"villages' {n}: game {num('v_' + n, 2 if n == 'anger' else 1, len(ref.village))}, reference {[v[n] for v in ref.village]}")
+    tribes = [num('t_' + n, 2, 8) for n in ('anger', 'calm', 'horses')] + [num('t_met', 1, 8), num('t_drift', 2, 128)]
+    if tribes != [[t[n] for t in ref.tribe] for n in ('anger', 'calm', 'horses', 'met')] + [[d for t in ref.tribe for d in t['drift']]]:
+        bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
+    if num('visit', 1)[0] != ref.visit:
+        bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
     if num('father_bits', 4)[0] != ref.fathers:
         bad.append(f"fathers: game {num('father_bits', 4)[0]:#x}, reference {ref.fathers:#x}")
     asked = (num('tax_rise', 1)[0], num('party_good', 1)[0], num('party_col', 1)[0])
@@ -285,7 +392,7 @@ def main(keys):
         for b in bad[:12]:
             print('  ' + b)
         return 1
-    print(f'game state matches the reference: turn, selection, all {nu} units and all {nc} colonies, every byte of their records, the market, the docks and the holds')
+    print(f'game state matches the reference: turn, selection, all {nu} units and all {nc} colonies, every byte of their records, the market, the docks, the holds, the villages and the tribes')
     print(f'  (gold {ref.gold}, tax {ref.tax}%, boycott {ref.boycott:#x}, fathers {[congress.NAMES[f] for f in range(25) if ref.has_father(f)]}, sold {[n for n in ref.sold if n]} tons, holds {ref.holds}, hired {ref.recruits})')
     mine = [k for k, c in enumerate(ref.cols) if c[2] == game_ref.PLAYER]
     print(f'  (England: {len(mine)} colonies, population {sum(ref.cols[k][3] for k in mine)}; in the whole game: {[(t, k, *e) for t, k, *e in log][:12]}{' ...' if len(log) > 12 else ''})')
@@ -294,4 +401,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else keys or answered(DEFAULT_KEYS)))

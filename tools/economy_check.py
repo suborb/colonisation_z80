@@ -20,7 +20,7 @@ uint32_t fathers, soldsum;
 uint8_t has_father(uint8_t f) { return fathers >> f & 1; }
 void earn(uint8_t g, uint16_t n) { soldsum = soldsum * 31 + g * 1000 + n; }
 uint8_t page[8192], made[64], nmade, room;
-static uint16_t rng;
+uint16_t rng;
 void seed(uint16_t s) { rng = s; }
 uint8_t rnd(void) { rng ^= rng << 7; rng ^= rng >> 9; rng ^= rng << 8; return rng >> 8; }
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, page + off, len); }

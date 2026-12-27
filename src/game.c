@@ -27,7 +27,7 @@ uint8_t news;                     /* show what the last turn brought (ev_kind ..
 uint8_t umoves[MAXU];             /* movement points left, in thirds of a point */
 uint8_t uboard[MAXU];             /* 0, or 1 + the ship a land unit is aboard */
 uint8_t uhx[MAXU], uhy[MAXU];      /* where a unit started: the computer's land units wander near it */
-static uint16_t rng = 0xACE1;            /* 16 bit xorshift (7, 9, 8): the same generator in tools/game_ref.py, so a game can be replayed */
+uint16_t rng = 0xACE1;                   /* 16 bit xorshift (7, 9, 8): the same generator in tools/game_ref.py, so a game can be replayed */
 
 uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
 
@@ -412,7 +412,7 @@ uint8_t can_sail(uint8_t i)
     return is_ship(utype[i]) && (terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]] & 31) == 26;
 }
 
-static void remove_unit(uint8_t i)
+void remove_unit(uint8_t i)
 {
     ux[i] = uy[i] = 255;
     unation[i] = DEAD;
@@ -449,6 +449,13 @@ uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec)
     return 1;
 }
 
+void brave_meets(uint8_t i, uint8_t k)
+{
+    plat_code(3);
+    brave_in_town(i, k);
+    plat_code(1);
+}
+
 static void end_turn(void)
 {
     uint8_t i;
@@ -461,7 +468,10 @@ static void end_turn(void)
     IN_CODE_C(freedom_level());
     colony_turn();
     IN_CODE_B(taxes());
+    i = joined;
     IN_CODE_C(congress_turn());
+    IN_CODE_D(natives_father(i));                   /* (255: nobody joined) */
+    IN_CODE_D(natives_turn());
     IN_CODE_B(ai_turn());
     turn++;
     news = ev_kind != EV_NONE;
@@ -649,6 +659,8 @@ static void draw_map(void)
 {
     if (choosing && !tax_rise && turn <= MAX_TURNS)
         IN_CODE_C(draw_congress());
+    else if (visit)
+        IN_CODE_C(draw_village());
     else
         draw_view();
 }
@@ -673,6 +685,13 @@ void game_key(uint16_t keys)
         IN_CODE_C(d = congress_key(keys));
         if (d != 255)
             IN_CODE_B(emigrate(d));
+        draw_map();
+        return;
+    }
+    if (visit) {
+        IN_CODE_D(native_key(keys));
+        if (!visit)
+            select_next();
         draw_map();
         return;
     }
@@ -749,6 +768,12 @@ void game_key(uint16_t keys)
         if (d == 8)
             return;
         if (sel != 255) {
+            for (k = 0; k < nv; k++)
+                if (umoves[sel] && wx[k] == (uint8_t)(ux[sel] + DX[d]) && wy[k] == (uint8_t)(uy[sel] + DY[d])) {
+                    IN_CODE_D(enter_village(sel, k));
+                    draw_map();
+                    return;
+                }
             if (try_move(sel, d)) {
                 if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
                     center_on(ux[sel], uy[sel]);
@@ -768,6 +793,7 @@ void main(void)
     plat_init();
     IN_CODE_C(congress_start());
     IN_CODE_B(start_game());
+    IN_CODE_D(natives_start());
     draw_view();
     for (;;) {
         plat_frame();

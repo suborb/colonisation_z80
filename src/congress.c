@@ -130,7 +130,7 @@ void congress_turn(void)                                /* after the colonies' t
 }
 
 /* ---- the Congress screen: a question (choosing), or a look at who sits there ---- */
-static void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper)
+void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper)
 {
     char line[32];
 

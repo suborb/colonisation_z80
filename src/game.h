@@ -26,10 +26,11 @@ extern const char colony_names[];        /* 24 bytes each, for the scenario's co
 extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[5];
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has three code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c) in IN_CODE_C(). None may call another. */
+/* The program has four code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
+#define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -149,6 +150,24 @@ void congress_turn(void);
 void draw_congress(void);
 uint8_t congress_key(uint16_t keys);
 
+/* ---- natives.c (code bank D), visit.c (C).  The rules, with their sources, are in tools/natives.py. ---- */
+#define CORONADO 6                       /* more fathers */
+#define POCAHONTAS 16
+#define BREBEUF 22
+extern uint8_t visit;                    /* a unit of the player's is in a village: which screen of the visit, 0 none */
+extern uint16_t rng;
+
+void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper);          /* congress.c */
+void natives_start(void);
+void natives_turn(void);
+void natives_father(uint8_t f);
+void enter_village(uint8_t i, uint8_t v);
+void native_key(uint16_t keys);
+void draw_village(void);
+void brave_in_town(uint8_t i, uint8_t k);
+void brave_meets(uint8_t i, uint8_t k);  /* the same, from code bank B */
+void remove_unit(uint8_t i);
+
 /* ---- economy.c (code bank A).  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
 
 /* a colony's record, kept in the bank of the colonies' details (one 8 KB page); the first ones are made from the save (tools/economy.py record_from_save) */
@@ -215,12 +234,15 @@ void colony_turn(void);                  /* a turn for all the player's colonies
 #define EV_TOOLS 1                       /* the building or unit ev_arg waits for tools */
 #define EV_COLONIST 2                    /* a new colonist */
 #define EV_BUILT 3                       /* ev_arg is finished */
-#define EV_PORT 4                        /* a ship of type ev_arg is in Europe */
-#define EV_EMIGRANT 5                    /* ev_arg (a specialty) waits on the docks */
-#define EV_TAX 6                         /* it is ev_arg percent now */
-#define EV_STARVED 7
-#define EV_FATHER 8                      /* founding father ev_arg joined the Congress */
-#define EV_PARTY 9                       /* good ev_arg went into the sea */
+#define EV_GIFT 4                        /* braves brought some of good ev_arg */
+#define EV_PORT 5                        /* a ship of type ev_arg is in Europe */
+#define EV_EMIGRANT 6                    /* ev_arg (a specialty) waits on the docks */
+#define EV_TAX 7                         /* it is ev_arg percent now */
+#define EV_STARVED 8
+#define EV_CONVERT 9                     /* a convert came from a mission */
+#define EV_MET 10                        /* braves of a tribe we had not met */
+#define EV_FATHER 11                     /* founding father ev_arg joined the Congress */
+#define EV_PARTY 12                      /* good ev_arg went into the sea */
 extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255: not in a colony; ev_count: how many things happened in all) */
 
 #endif

@@ -70,6 +70,13 @@ void ai_turn(void)
                 dy = ny > uhy[i] ? ny - uhy[i] : uhy[i] - ny;
                 if (dx > leash || dy > leash)
                     continue;
+                if (unation[i] == NATIVE) {
+                    nx = colony_at(nx, ny);
+                    if (nx != 255 && cnation[nx] == PLAYER) {
+                        brave_meets(i, nx);
+                        continue;
+                    }
+                }
             }
             try_move(i, d);
         }
@@ -131,7 +138,14 @@ void draw_status(void)
         } else if (ev_kind == EV_PARTY) {
             p = put_str(line, p, good_name[ev_arg]);
             p = put_str(line, p, " in the sea!");
-        } else if (ev_kind == EV_STARVED)
+        } else if (ev_kind == EV_GIFT) {
+            p = put_str(line, p, "braves give ");
+            p = put_str(line, p, good_name[ev_arg]);
+        } else if (ev_kind == EV_MET)
+            p = put_str(line, p, "natives, in peace");
+        else if (ev_kind == EV_CONVERT)
+            p = put_str(line, p, "a convert");
+        else if (ev_kind == EV_STARVED)
             p = put_str(line, p, "famine!");
         else if (ev_kind == EV_COLONIST)
             p = put_str(line, p, "colonist");

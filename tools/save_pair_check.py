@@ -41,7 +41,38 @@ def main():
     for n, d in bad:
         print('  differs (ours, Amiga):', n, d)
     # Europe: England's prices, crosses and the world's sales (tools/europe.py)
-    import europe, game_check
+    import europe, game_check, natives
+    g = game_check.new_game()
+    # the natives: how each village has grown, and what it and its tribe hold against each power after a turn (tools/natives.py)
+    va, vb = (natives.read_natives(d, ia) for d in (a, b))
+    o = sav.HDR_COLONY0 + ia['colonies'] * sav.COLONY_SIZE + ia['units'] * sav.UNIT_SIZE + sav.POWERS_SIZE
+    i16 = lambda d, at: int.from_bytes(d[at:at + 2], 'little', signed=True)
+    i8 = lambda d, at: int.from_bytes(d[at:at + 1], 'little', signed=True)
+    o2 = o + ia['villages'] * sav.VILLAGE_SIZE
+    calm = [[0] * 4 for _ in range(8)]
+    wrong, angry = [], 0
+    for n, v in enumerate(va['village']):
+        by, strength = g.anger_by(n)
+        sub = strength << int(v['flags'] & natives.CAPITAL != 0)
+        for p in range(4):
+            want = i16(b, o + n * 18 + 10 + 2 * p) - i16(a, o + n * 18 + 10 + 2 * p)
+            mine = sub + i16(a, o2 + v['tribe'] * 78 + 70 + 2 * p) // 5 if by == p else 0
+            angry += mine > 0
+            if mine != want:
+                wrong.append((n, p, mine, want))
+        if by is not None:
+            calm[v['tribe']][by] -= sub
+        dull = dict(v, anger=0)
+        t = dict(va['tribe'][v['tribe']], met=0, calm=0, anger=0)
+        g.anger_by, keep = (lambda n: (None, 0)), g.anger_by
+        g.village_turn(n, dull, t)
+        g.anger_by = keep
+        wrong += [(n, k, dull[k], vb['village'][n][k]) for k in ('size', 'growth') if dull[k] != vb['village'][n][k]]
+    # (a tribe that has met a power also calms down now and then, by chance: those are left out)
+    met = [[a[o2 + t * 78 + 58 + p] & 0x20 for p in range(4)] for t in range(8)]
+    wrong += [('tribe', t, p, calm[t][p], i8(b, o2 + t * 78 + 54 + p)) for t in range(8) for p in range(4) if not met[t][p] and calm[t][p] != i8(b, o2 + t * 78 + 54 + p)]
+    print(f'  the natives: the growth of the {len(va["village"])} villages, the {angry} that grew angrier and by how much, and the tribes\' tempers: '
+          + ('exactly the Amiga game\'s' if not wrong else f'WRONG {wrong}'))
     g = game_check.new_game()
     o = sav.HDR_COLONY0 + ia['colonies'] * sav.COLONY_SIZE + ia['units'] * sav.UNIT_SIZE
     want = europe.read_power(b[o:o + 316])

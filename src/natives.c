@@ -1,0 +1,935 @@
+/* The natives: visits to their villages, how angry a tribe is, what braves bring to the player's towns.  The rules and where they come from are in tools/natives.py:
+   tools/play_check.py compares this with it.  All of it, with its variables, is in code bank D (bank 31): call it through IN_CODE_D (bank B: brave_meets in game.c), and call
+   nothing in the other banks from here.  (A file's variables all go to its last bssseg: what others use of them is in visit.c, which draws the visits.)
+   Many variables are static because that makes much smaller code on the Z80. */
+#pragma codeseg BANK_31
+#pragma constseg BANK_31
+#pragma bssseg BANK_31
+#include "game.h"
+#include "visit.h"
+#include "natives.h"
+
+#define TAUGHT 2                        /* v_flags */
+#define CAPITAL 4
+#define SPOKE 8
+
+static uint8_t v_flags[MAXV], v_size[MAXV], v_mission[MAXV], v_growth[MAXV], v_refused[MAXV], v_sold[MAXV], v_bought[MAXV];
+static int16_t v_anger[MAXV];
+static int16_t t_muskets[8], t_herds[8], t_horses[8], t_drift[128], t_calm[8], t_anger[8];
+static uint8_t t_met[8], t_count[8];
+static int16_t n_sell[16], n_buy[16];                   /* supply(): what the village has and needs of each good */
+static uint8_t n_order[16];                             /* sort_goods() */
+static uint8_t used[25];
+static int16_t c_worth[MAXC], c_force[25], c_near[4], n_strength;
+static uint8_t c_half[MAXC], c_region[MAXC], c_owner[25], c_army[MAXU], c_narmy;
+static uint8_t n_vil, n_hold, n_disc;                   /* the visit: the rest of it is in visit.h */
+static int16_t n_mood;
+
+static int16_t range(int16_t a, int16_t b)              /* a to b, both included */
+{
+    uint16_t n = b - a + 1, r = rnd();
+
+    if (n > 256)
+        r = r << 8 | rnd();
+    return a + r % n;
+}
+
+static uint8_t factor(uint8_t tribe) { return t_anger[tribe] >= 75 ? 3 : t_anger[tribe] / 25; }
+
+static int16_t at_least(int16_t n, int16_t low) { return n < low ? low : n; }
+
+static uint8_t gap(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
+
+void natives_start(void)
+{
+    uint8_t i, n = 0;
+
+    for (i = 0; i < nv; i++) {
+        v_flags[i] = v_flags0[i];
+        v_size[i] = v_size0[i];
+        v_mission[i] = v_mission0[i];
+        v_growth[i] = v_growth0[i];
+        v_refused[i] = v_sold[i] = v_bought[i] = NONE;
+        v_anger[i] = v_anger0[i];
+        t_count[v_tribe[i]]++;
+    }
+    for (i = 0; i < 8; i++) {
+        t_anger[i] = t_anger0[i];
+        t_met[i] = t_met0[i];
+    }
+    for (i = 0; i < nu; i++)                            /* a brave's uspec is the village he is from */
+        if (unation[i] == NATIVE)
+            uspec[i] = brave_home[n++];
+}
+
+/* ---- what a village has and needs ---- */
+static void supply(uint8_t v)
+{
+    static uint8_t x, y, r, d, i, k, tribe, level, sea, s1, mountains, hills, cold_forest, deep, cold, warm, food, sugar, cotton, tobacco, ore, s0, b0;
+    static int16_t a, b, drift;
+    static int8_t dx, dy;
+
+    tribe = v_tribe[v];
+    level = tribe_level[tribe];
+    s1 = v_size[v] + 1;
+    sea = mountains = hills = cold_forest = deep = cold = warm = food = sugar = cotton = tobacco = ore = 0;
+
+    for (i = 0; i < 25; i++)
+        used[i] = 0;
+    for (k = 0; k < nc; k++)                            /* the squares colonies use are not theirs */
+        if (gap(cx[k], wx[v]) <= 3 && gap(cy[k], wy[v]) <= 3) {
+            load_colony(k);
+            for (d = 0; d < 9; d++) {
+                dx = cx[k] - wx[v];
+                dy = cy[k] - wy[v];
+                if (d < 8) {
+                    if (rec[R_FIELD + d] == NONE)
+                        continue;
+                    dx += DX[d];
+                    dy += DY[d];
+                }
+                if (dx >= -2 && dx <= 2 && dy >= -2 && dy <= 2)
+                    used[(dy + 2) * 5 + dx + 2] = 1;
+            }
+        }
+    for (i = 0; i < 25; i++) {
+        x = wx[v] + i % 5 - 2;
+        y = wy[v] + i / 5 - 2;
+        if (used[i] || x < 1 || x >= MAP_W || y < 1 || y >= MAP_H)
+            continue;
+        r = terrain_map[(uint16_t)y * MAP_W + x];
+        d = r >> 5;
+        r &= 31;
+        if (r == 24)
+            cold += 4;
+        else if (r > 24) {
+            for (sea += level + 1; sea >= 3; sea -= 3)
+                food += 2;
+        } else if (d == 5)
+            mountains++;
+        else if (d == 1 || d == 3)
+            hills++;
+        else {
+            r &= 15;
+            if (r >= 8) {
+                food++;
+                if (r >= 11) {
+                    deep++;
+                    warm++;
+                    if (r == 13)
+                        sugar += 2;
+                    else if (r == 12)
+                        tobacco += 2;
+                    else if (r == 11)
+                        cotton += 2;
+                } else {
+                    cold_forest++;
+                    cold += 2;
+                }
+            } else {
+                r *= 7;
+                sugar += open_land[r];
+                tobacco += open_land[r + 1];
+                cotton += open_land[r + 2];
+                ore += open_land[r + 3];
+                food += open_land[r + 4];
+                cold += open_land[r + 5];
+                warm += open_land[r + 6];
+            }
+        }
+    }
+    for (i = 0; i < 16; i++)
+        n_sell[i] = n_buy[i] = 0;
+    n_sell[0] = (level + s1) * food / (7 - level);
+    n_buy[0] = level > 1 ? s1 * s1 * 2 : s1 * s1 * 4;
+    if (level >= 2)
+        n_sell[7] = t_silver[tribe] / t_count[tribe] + mountains * (level > 2 ? 8 : 4);
+    if (level >= 1)
+        n_sell[6] = hills * 2 + mountains + ore;
+    n_sell[4] = (cold_forest * 2 + deep / 2) / (level + 1);
+    n_sell[12] = (level + n_sell[4]) * 2 / 4 * 2;
+    n_sell[3] = cotton;
+    n_sell[2] = tobacco;
+    n_sell[1] = sugar;
+    n_sell[11] = (level + cotton) * 2 / 4 * 2;
+    n_buy[11] = (level + s1) * s1 + warm / 2 + cold;
+    n_buy[3] = n_sell[11] + warm;
+    n_buy[2] = (6 - level) * s1 + cold * 2 + 5;
+    n_buy[10] = s1 * 4 + (5 - level) * 2 + 4;
+    n_buy[12] = cold * 8 + n_sell[4];
+    n_buy[9] = s1 * 4 + level * 8 + warm * 2;
+    n_buy[13] = (level + 2) * (s1 + 3) + 8;
+    a = level * s1;
+    for (b = cold / 2 + 1; b > 0 && a && a < 50; b--)
+        a += a;
+    n_buy[14] = a;
+    n_buy[15] = (7 - level - t_muskets[tribe]) * 4;
+    n_sell[8] = t_horses[tribe] / (t_count[tribe] / 2 + 1);
+    n_buy[8] = (9 - level - t_herds[tribe]) * 4;
+    for (i = 0; i < 16; i++) {
+        a = n_buy[i] > 50 ? 50 : at_least(n_buy[i], 0);
+        b = n_sell[i];
+        if (v_flags[v] & CAPITAL) {
+            if (i < 8)
+                a += a;
+            else if (i >= 13)
+                a += a / 2;
+            if (i >= 7)
+                b += b;
+        }
+        s0 = b > 0;
+        b0 = a > 0;
+        drift = t_drift[tribe * 16 + i];
+        if (drift > 0)
+            a -= (drift + 50) / 100 * 2;
+        else if (drift < 0)
+            b += (drift + 50) / 100 * 2;
+        n_sell[i] = at_least(b - (a >> 1), s0);
+        n_buy[i] = at_least(a - (b >> 1), b0);
+    }
+}
+
+static void sort_goods(int16_t *by)                     /* n_order: the goods from the least; equal ones keep their order */
+{
+    uint8_t i, j;
+
+    for (i = 0; i < 16; i++) {
+        for (j = i; j && by[n_order[j - 1]] > by[i]; j--)
+            n_order[j] = n_order[j - 1];
+        n_order[j] = i;
+    }
+}
+
+static void trade_lists(uint8_t v)                      /* they do not buy what they have most of */
+{
+    supply(v);
+    if (n_sell[0] > 0)
+        n_buy[0] = 0;
+    n_sell[0] = 0;
+    sort_goods(n_sell);
+    n_buy[n_order[15]] = n_buy[n_order[14]] = n_buy[n_order[13]] = 0;
+}
+
+static void find_wants(uint8_t v)                       /* what they need most, for what they say; it uses up n_buy and n_order */
+{
+    if (v_sold[v] != NONE)
+        n_buy[v_sold[v]] = 0;
+    if (v_bought[v] != NONE)
+        n_buy[v_bought[v]] = 0;
+    sort_goods(n_buy);
+    n_wants[0] = n_order[15];
+    n_wants[1] = n_order[14];
+    n_wants[2] = n_order[13];
+}
+
+static uint8_t skill(uint8_t v)                         /* what the village teaches: always the same draw */
+{
+    uint8_t s, i, x, y, level = tribe_level[v_tribe[v]], water = 0;
+    uint16_t was = rng;
+    int16_t roll = 0;
+
+    supply(v);
+    n_sell[8] = 0;
+    if (level < 1) {
+        n_sell[12] = n_sell[6] = 0;
+        n_sell[0] >>= 1;
+    }
+    if (level < 2) {
+        n_sell[11] = n_sell[10] = n_sell[7] = 0;
+        n_sell[0] -= n_sell[0] >> 2;
+    }
+    if (level < 3)
+        n_sell[9] = 0;
+    else
+        n_sell[7] += n_sell[7] >> 1;
+    for (i = 0; i < 16; i++)
+        roll += n_sell[i];
+    rng = ((uint16_t)wy[v] << 8 | wx[v]) ^ 0x5A5A;
+    rnd();
+    roll = range(1, at_least(roll, 1));
+    for (s = 0; s < 15 && roll > n_sell[s]; s++)
+        roll -= n_sell[s];
+    if (s == 4 && (wx[v] + wy[v]) % 3 == 0)
+        s = 22;                                         /* a scout */
+    if (s == 0) {
+        for (i = 0; i < 25; i++) {
+            x = wx[v] + i % 5 - 2;
+            y = wy[v] + i / 5 - 2;
+            if (i != 0 && i != 4 && i != 20 && i != 24 && x < MAP_W && y < MAP_H && is_water_sq(terrain_map[(uint16_t)y * MAP_W + x]))
+                water++;
+        }
+        if (range(1, 20) < water)
+            s = 8;                                      /* a fisherman */
+    }
+    rng = was;
+    return s;
+}
+
+/* ---- anger ---- */
+static void colony_worths(void)                         /* what the towns weigh, and which units are soldiers on land, for anger_by() */
+{
+    uint8_t k, i, b, pop;
+    int16_t n;
+
+    for (k = 0; k < nc; k++) {
+        load_colony(k);
+        n = -8;
+        for (i = 0; i < 6; i++)
+            for (b = rec[R_BLD + i]; b; b >>= 1)
+                n += b & 1;
+        n >>= 2;
+        if (cnation[k] == PLAYER)
+            n += DIFFICULTY;
+        pop = rec[R_POP];
+        c_worth[k] = n + pop + (pop > 6 ? pop - 6 : 0);
+        c_half[k] = pop >> 1;
+        plat_peek(REGION_PAGE, (uint16_t)cy[k] * MAP_W + cx[k], &b, 1);
+        c_region[k] = b;
+    }
+    c_narmy = 0;
+    for (k = 0; k < nu; k++)
+        if (unation[k] < 4 && attack_of[utype[k]] && ux[k] < MAP_W && !is_water_sq(terrain_map[(uint16_t)uy[k] * MAP_W + ux[k]]))
+            c_army[c_narmy++] = k;
+}
+
+static uint8_t anger_by(uint8_t v)                      /* which power most troubles the village (255 none), and how much: n_strength */
+{
+    static uint8_t i, k, dx, dy, d, x, y, level, here, by, any = 1;
+    static int16_t n;
+
+    x = wx[v];
+    y = wy[v];
+    level = tribe_level[v_tribe[v]];
+    here = v_region[v];
+    by = NONE;
+
+    if (any) {
+        for (i = 0; i < 25; i++)
+            c_force[i] = 0;
+        for (i = 0; i < 4; i++)
+            c_near[i] = 0;
+        any = 0;
+    }
+    x -= 2;
+    for (d = 0; d < c_narmy; d++) {                     /* soldiers within 2 squares */
+        i = c_army[d];
+        dx = ux[i] - x;
+        if (dx > 4)
+            continue;
+        dy = uy[i] - y + 2;
+        if (dy > 4 || ((dx == 0 || dx == 4) && (dy == 0 || dy == 4)))
+            continue;
+        k = dy * 5 + dx;
+        c_force[k] += attack_of[utype[i]];
+        c_owner[k] = unation[i];
+        any = 1;
+    }
+    for (i = 0; any && i < 25; i++)
+        if (c_force[i]) {
+            dx = i % 5;
+            dy = i / 5;
+            n = c_force[i];
+            if (colony_at(x + dx, y + dy - 2) != 255)
+                n >>= 1;
+            if (dx == 0 || dx == 4 || dy == 0 || dy == 4)
+                n >>= 1;
+            c_near[c_owner[i]] += n;
+        }
+    n_strength = 0;
+    x -= 4;                                             /* (6 to the left of the village, and above it) */
+    y -= 6;
+    for (k = 0; k < nc; k++) {
+        dx = cx[k] - x;
+        if (dx > 12)
+            continue;
+        dy = cy[k] - y;
+        if (dy > 12)
+            continue;
+        dx = dx > 6 ? dx - 6 : 6 - dx;
+        dy = dy > 6 ? dy - 6 : 6 - dy;
+        d = dx > dy ? dx + dy / 2 : dy + dx / 2;
+        if (d > 6)
+            continue;
+        n = ((c_half[k] < level ? c_half[k] : level) + c_worth[k]) * 2 - (d + 1);
+        n /= d + 4;
+        if (c_region[k] != here)
+            n >>= 1;
+        n += c_near[cnation[k]];
+        if (cnation[k] == 1 || (cnation[k] == PLAYER && has_father(POCAHONTAS)))
+            n >>= 1;
+        if (n > n_strength) {
+            n_strength = n;
+            by = cnation[k];
+        }
+    }
+    if (by != NONE && v_mission[v] != NONE) {
+        if (by != PLAYER)
+            n_strength += v_mission[v] & EXPERT ? n_strength : n_strength >> 1;
+        else
+            n_strength -= v_mission[v] & EXPERT ? n_strength - (n_strength >> 1) : n_strength >> 2;
+    }
+    return by;
+}
+
+static void offend(uint8_t tribe, int16_t delta)        /* the tribe is angrier (or, below 0, less) */
+{
+    uint8_t v;
+    int16_t was = t_anger[tribe], now, top;
+
+    if (delta > 0 && has_father(POCAHONTAS))
+        delta >>= 1;
+    now = at_least(was + delta, 0);
+    if (now > 100)
+        now = 100;
+    t_anger[tribe] = now;
+    if (now == 100 && t_met[tribe]) {
+        if (range(0, 10) <= DIFFICULTY + 1)             /* they burn the missions */
+            for (v = 0; v < nv; v++)
+                if (v_tribe[v] == tribe)
+                    v_mission[v] = NONE;
+    } else if (delta < 0 && was / 5 != (now > 99 ? 99 : now) / 5) {
+        top = now < 50 ? 32 : 96;
+        for (v = 0; v < nv; v++)
+            if (v_tribe[v] == tribe && v_anger[v] > top)
+                v_anger[v] = top;
+    }
+}
+
+static void village_turn(uint8_t v, uint8_t t)
+{
+    uint8_t i, q, by, capital = (v_flags[v] & CAPITAL) != 0, level = tribe_level[t];
+    int16_t c;
+
+    if (v_size[v] < level * 2 + 3 + (capital ? level + 1 : 0)) {
+        v_growth[v] += v_size[v];
+        if (v_growth[v] >= 20) {
+            v_growth[v] = 0;
+            v_size[v]++;
+        }
+    }
+    if (t_met[t]) {
+        q = factor(t);
+        q *= q;
+        for (i = 0; i <= q; i++)
+            if (range(0, 12 - q) == 0)
+                t_calm[t]++;
+    }
+    by = anger_by(v);
+    if (v_mission[v] != NONE) {
+        c = v_mission[v] & EXPERT ? 4 : 1;
+        c <<= capital;
+        if (has_father(LAS_CASAS))
+            c += c;
+        t_calm[t] += c;
+        v_anger[v] = at_least(v_anger[v] - 3 * c, 0);
+    }
+    if (by == PLAYER) {
+        c = n_strength << capital;
+        t_calm[t] -= c;
+        if (v_mission[v] != NONE)
+            c >>= 1;
+        v_anger[v] += c + t_anger[t] / 5;
+    }
+    while (t_calm[t] >= 8) {
+        t_calm[t] -= 8;
+        offend(t, -1);
+    }
+    while (t_calm[t] <= -8) {
+        t_calm[t] += 8;
+        offend(t, 1);
+    }
+}
+
+void natives_turn(void)
+{
+    uint8_t t, v, i, step;
+    int16_t pop, *d;
+
+    colony_worths();
+    for (t = 0; t < 8; t++) {
+        if (t_muskets[t] < 0)
+            t_muskets[t] = 0;
+        pop = 0;
+        for (v = 0; v < nv; v++)
+            if (v_tribe[v] == t) {
+                village_turn(v, t);
+                pop += v_size[v];
+            }
+        step = tribe_level[t] + 1;
+        d = t_drift + t * 16;
+        for (i = 0; i < 16; i++, d++)
+            if (*d > 0)
+                *d = at_least(*d - step, 0);
+            else if (*d < 0)
+                *d = *d + step > 0 ? 0 : *d + step;
+        if (t_herds[t]) {
+            t_horses[t] += t_herds[t];
+            if (t_horses[t] > 2 * pop + 50)
+                t_horses[t] = 2 * pop + 50;
+        }
+    }
+}
+
+static uint8_t meet(uint8_t t)                          /* the first meeting: peace.  1 if it is */
+{
+    if (t_met[t])
+        return 0;
+    t_met[t] = 1;
+    if (t_anger[t] > 20)
+        t_anger[t] = 20;
+    return 1;
+}
+
+/* ---- a brave comes to one of the player's towns ---- */
+static void town_news(uint8_t kind, uint8_t k, uint8_t arg)
+{
+    ev_count++;
+    if (kind > ev_kind) {
+        ev_kind = kind;
+        ev_col = k;
+        ev_arg = arg;
+    }
+}
+
+void brave_in_town(uint8_t i, uint8_t k)
+{
+    static uint8_t v, t, level, angry, at, g;
+    static int16_t cap, n, anger;
+
+    v = uspec[i];
+    t = v_tribe[v];
+    level = tribe_level[t];
+    if (meet(t)) {
+        umoves[i] = 0;
+        town_news(EV_MET, k, t);
+        return;
+    }
+    if (t_anger[t] >= 75)
+        return;
+    angry = v_anger[v] >= 128;
+    if (angry && v_anger[v] - 128 > range(1, 128))
+        return;
+    anger = at_least(t_anger[t] - 25, 0) * 4 + v_anger[v];
+    if (anger > range(1, 328) || angry || t_anger[t] >= 50)
+        return;
+    v_anger[v] = 0;
+    umoves[i] = 0;
+    if (v_mission[v] != NONE && range(0, 15) < (level + 2) * (v_mission[v] & EXPERT ? 2 : 1)) {
+        if (new_unit(0, cx[k], cy[k], CONVERT))
+            town_news(EV_CONVERT, k, 0);
+        return;
+    }
+    supply(v);
+    load_colony(k);
+    if (n_sell[0] > n_buy[0] && stock(0) <= 25) {
+        put16(R_GOODS, 75);
+        save_colony();
+        town_news(EV_GIFT, k, 0);
+        return;
+    }
+    cap = 100 + 100 * rec[R_WAREHOUSES];
+    n_sell[0] = 0;
+    for (g = 1; g < 16; g++)
+        if ((int16_t)stock(g) > cap - 10)
+            n_sell[g] = 1;
+    sort_goods(n_sell);
+    at = 16 - range(1, 3);
+    while (n_order[at] == 0 || (n_order[at] == 7 && level < 2))
+        at--;
+    g = n_order[at];
+    n = n_sell[g] + 5;
+    if (n > 100 / (bid(g) + 1))
+        n = 100 / (bid(g) + 1);
+    n = at_least(n, 5);
+    if (n > cap - (int16_t)stock(g))
+        n = cap - stock(g);
+    add_stock(g, at_least(n, 2));
+    save_colony();
+    town_news(EV_GIFT, k, g);
+}
+
+/* ---- the player's unit in a village ---- */
+static void screen(uint8_t what, uint8_t lines)
+{
+    uint8_t t = v_tribe[n_vil];
+
+    visit = what;
+    n_pick = 0;
+    n_tribe = t;
+    n_mission = v_mission[n_vil] != NONE;
+    n_feel = factor(t);
+    if (!n_feel && v_anger[n_vil] >= 128)
+        n_feel = 1;
+    n_lines = lines;
+}
+
+static void say(uint8_t what, uint8_t arg)
+{
+    n_said = what;
+    n_arg = arg;
+    screen(SAID, 1);
+}
+
+static uint8_t what_can(uint8_t type)
+{
+    return type == 0 || type == 2 ? LIVE : type == 5 ? CHIEF : type == 3 ? FOUND : type == 12 || is_ship(type) ? TRADE : 0;
+}
+
+void enter_village(uint8_t i, uint8_t v)
+{
+    uint8_t t = v_tribe[v];
+
+    umoves[i] = 0;
+    n_unit = i;
+    n_vil = v;
+    if (is_ship(utype[i])) {
+        if (!t_met[t]) {
+            say(NOT_MET, 0);
+            return;
+        }
+        if (t_anger[t] >= 75 || v_anger[v] >= 64) {
+            say(MAD_AT_SHIPS, 0);
+            return;
+        }
+    }
+    n_can = what_can(utype[i]);
+    n_arg = meet(t);                                    /* (they welcome you) */
+    screen(GREET, n_can ? 2 : 1);
+}
+
+static uint8_t hold_at(uint8_t n) { return hold_of(n_unit, n); }
+
+static int16_t part(int16_t price, uint8_t tons) { return (int32_t)price * tons / 100; }
+
+static void offer_hold(void)                            /* what they pay for a hold */
+{
+    uint8_t t = v_tribe[n_vil], h = hold_at(n_hold), g = hold_good[h], roll;
+    int16_t bonus, b, price;
+
+    trade_lists(n_vil);
+    n_good = g;
+    n_tons = hold_tons[h];
+    b = n_buy[g];
+    if (g == v_sold[n_vil] || g == v_bought[n_vil] || !b) {
+        find_wants(n_vil);
+        say(NO_NEED, 0);
+        return;
+    }
+    if (g == v_refused[n_vil]) {
+        say(NO_MORE, 0);
+        return;
+    }
+    roll = range(1, 5);
+    bonus = g > 8 ? 7 : 6;
+    n_disc = factor(t) * 2;
+    if (g == 13)
+        bonus -= range(0, 7);
+    else if (g == 14)
+        bonus++;
+    else if (g == 15) {
+        bonus += 12 - t_muskets[t];
+        n_disc = 0;
+    } else if (g == 8) {
+        bonus += 10 - t_herds[t];
+        n_disc = 0;
+    }
+    if (b >= 20)
+        n_disc >>= 1;
+    price = at_least(b * (4 - DIFFICULTY + bonus + roll - n_disc) * 2, 0) + roll * 5;
+    n_price = at_least(part(price, n_tons) / 2, 1);
+    n_arg = b;
+    b += 4 - n_disc;
+    n_kind = at_least(b, 0) / 10;
+    if (n_kind > 3)
+        n_kind = 3;
+    n_mood = (b >> 2) + range(0, 1) - 4;
+    n_limit = (n_arg + 1) * 4 + n_price;
+    n_round = 0;
+    b = n_arg;
+    screen(SELL, 4);
+    n_arg = b;
+}
+
+static void trade(void)
+{
+    if (t_anger[v_tribe[n_vil]] >= 75) {
+        say(NO_TRADE, 0);
+        return;
+    }
+    n_hold = 0;
+    if (hold_at(0) == 255) {
+        trade_lists(n_vil);
+        find_wants(n_vil);
+        say(EMPTY, 0);
+    } else if (hold_at(1) != 255) {
+        for (n_lines = 2; hold_at(n_lines) != 255; n_lines++)
+            ;
+        screen(HOLD, n_lines + 1);
+    } else
+        offer_hold();
+}
+
+static void soothe(uint16_t much)
+{
+    v_anger[n_vil] = n_tons == 100 ? 0 : at_least(v_anger[n_vil] - much, 0);
+}
+
+static void sell_key(uint8_t choice)                    /* 0 accept, 1 ask for more, 2 give it, 3 leave */
+{
+    uint8_t t = v_tribe[n_vil], g = n_good, i, k;
+    int16_t n;
+
+    if (choice == 3) {
+        visit = 0;
+        return;
+    }
+    if (choice == 1) {
+        if (n_mood > 0 && range(1, n_mood * 8) > DIFFICULTY) {
+            n_mood--;
+            n = range((n_arg >> 1) + 1, n_arg * 2 + 1);
+            n_price += at_least(part(n, n_tons), 1);
+            if (n_price >= n_limit)
+                n_limit = n_price + 10;
+            n_round = 1;
+            screen(SELL, 3);
+        } else {
+            v_refused[n_vil] = g;
+            offend(t, (n_disc >> 1) + 1);
+            say(HAGGLED, 0);
+        }
+        return;
+    }
+    nhold--;
+    for (i = hold_at(n_hold); i < nhold; i++) {
+        hold_ship[i] = hold_ship[i + 1];
+        hold_good[i] = hold_good[i + 1];
+        hold_tons[i] = hold_tons[i + 1];
+    }
+    v_refused[n_vil] = NONE;
+    v_sold[n_vil] = g;
+    n = (n_tons >= 25) + (n_tons >= 50);                /* how much better armed or mounted they are */
+    if (choice == 0) {
+        gold += n_price;
+        t_drift[t * 16 + g] += n_tons;
+        if (n_mood > 0) {
+            offend(t, -2 * n_mood);
+            soothe(n_tons);
+        }
+    } else {
+        n = 1;
+        if (n_mood >= 0) {
+            offend(t, -4 * (n_mood + 1));
+            soothe(n_tons * 2);
+        }
+    }
+    if (g == 15)
+        t_muskets[t] += n;
+    if (g == 8) {
+        t_horses[t] += n_tons >> 2;
+        t_herds[t] += n;
+    }
+    if (!free_holds(n_unit)) {
+        say(DONE, 0);
+        return;
+    }
+    trade_lists(n_vil);
+    for (i = 16, k = 0; k < 3; ) {                      /* three of the goods they have most of, but no food, muskets, tools or trade goods */
+        g = n_order[--i];
+        if (g == 0 && i >= 13)
+            g = 12;
+        if (g && g < 13)
+            n_offer[k++] = g;
+    }
+    screen(BUY_WHICH, 4);
+}
+
+static void price_of(uint8_t g)                         /* what they ask: for as many tons as you brought, a ship a quarter of that */
+{
+    uint8_t t = v_tribe[n_vil];
+    int16_t have, price = 200;
+
+    if (is_ship(utype[n_unit])) {
+        n_tons >>= 2;
+        if (!n_tons)
+            n_tons = 1;
+    }
+    trade_lists(n_vil);
+    have = n_sell[g];
+    if (g >= 8)
+        price += (4 - tribe_level[t]) * 50;
+    if (g >= 7)
+        price += bid(g) * (DIFFICULTY * 2 + 15);
+    price += range(0, price);
+    price += t_anger[t] * 4 - have * 4;
+    price = part(price, n_tons);
+    n_price = at_least(price + (DIFFICULTY + range(0, 2)) * 10, 50);
+    n_limit = at_least(n_price >> 1, 10);
+    n_good = g;
+    n_arg = have > 255 ? 255 : have;
+    screen(BUY, 3);
+}
+
+static void buy_key(uint8_t choice)                     /* 0 pay, 1 offer less */
+{
+    uint8_t t = v_tribe[n_vil];
+
+    if (choice == 0) {
+        if (gold < (uint16_t)n_price) {
+            offend(t, 1);
+            say(POOR, 0);
+            return;
+        }
+        gold -= n_price;
+        v_bought[n_vil] = n_good == 9 ? NONE : n_good;
+        t_drift[t * 16 + n_good] -= n_tons;
+        stow(n_unit, n_good, n_tons);
+        offend(t, -range(0, n_price / 25 + 1));
+        say(DONE, 0);
+    } else if (range(0, n_arg / 25 + 8) > DIFFICULTY + 1 && n_price > 10) {
+        n_price = at_least(n_price - at_least(n_price >> 2, 1), 10);
+        n_limit = at_least(n_price >> 1, 10);
+        if (range(1, 8 - DIFFICULTY) == 1)
+            offend(t, 1);
+        screen(BUY, 3);
+    } else {
+        offend(t, 2);
+        say(HAGGLED, 0);
+    }
+}
+
+static void live(void)
+{
+    uint8_t t = v_tribe[n_vil], s = skill(n_vil), who = uspec[n_unit];
+
+    if (t_anger[t] >= 50) {
+        offend(t, 3);
+        say(LEARN_MAD, 0);
+    } else if (who == CRIMINAL)
+        say(LEARN_CRIMINAL, 0);
+    else if (who == CONVERT)
+        say(LEARN_CONVERT, 0);
+    else if (who != NO_SPECIALTY && who != SERVANT)
+        say(LEARN_MASTER, who);
+    else if ((v_flags[n_vil] & TAUGHT) && !(v_flags[n_vil] & CAPITAL))
+        say(LEARN_ALREADY, 0);
+    else if (t_anger[t] >= 25 && range(1, 1000) < DIFFICULTY * 200 + 100)
+        say(LEARN_SLOW, 0);
+    else {
+        uspec[n_unit] = s;
+        v_flags[n_vil] |= TAUGHT;
+        say(LEARNED, s);
+    }
+}
+
+static void see_chief(void)
+{
+    uint8_t t = v_tribe[n_vil], scout = uspec[n_unit] == 22, kill, k, n;
+    int16_t roll = range(0, scout ? 140 : 100), anger = t_anger[t];
+
+    kill = anger >= 75 || (anger >= 25 && anger >> 2 >= roll) || (t == 2 && range(0, (8 - DIFFICULTY) << scout) == 0);
+    trade_lists(n_vil);
+    find_wants(n_vil);
+    if (kill && !has_father(CORONADO)) {
+        remove_unit(n_unit);
+        say(CHIEF_KILL, 0);
+        return;
+    }
+    n = skill(n_vil);
+    if (kill || roll <= anger || (v_flags[n_vil] & SPOKE)) {
+        say(CHIEF_BORED, n);
+        return;
+    }
+    v_flags[n_vil] |= SPOKE;
+    k = range(1, 3);
+    if (k == 1 && !scout) {
+        uspec[n_unit] = 22;
+        say(CHIEF_GUIDES, n);
+    } else if (k < 3)
+        say(CHIEF_TALES, n);
+    else {
+        n_price = range(1, 10 - DIFFICULTY);
+        n_price += range(1, 10 - DIFFICULTY);
+        n_price += range(1, 10 - DIFFICULTY);
+        n_price *= range(1, 6) * 4;
+        n_price *= tribe_level[t] + 1;
+        gold += n_price;
+        say(CHIEF_GIFT, n);
+    }
+}
+
+static void found_mission(void)                         /* the missionary stays */
+{
+    uint8_t v, t = v_tribe[n_vil], mood = factor(t), n = 0;
+    int16_t alarm;
+
+    for (v = 0; v < nv; v++)
+        if (v_tribe[v] == t && v_mission[v] != NONE)
+            n++;
+    if (has_father(LAS_CASAS))
+        n >>= 1;
+    if (has_father(POCAHONTAS))
+        n >>= 1;
+    alarm = n * 8 - (mood == 0 ? 25 : 20 - 5 * mood);
+    if (v_flags[n_vil] & CAPITAL)
+        alarm += (alarm < 0 ? -alarm : alarm) * 8;
+    if (alarm >= -5 && mood < 1)
+        mood = 1;
+    if (alarm > 0 && mood < 2)
+        mood = 2;
+    if (alarm >= 10)
+        mood = 3;
+    v_mission[n_vil] = uspec[n_unit] == 24 || has_father(BREBEUF) ? EXPERT : 0;
+    remove_unit(n_unit);
+    offend(t, alarm);
+    say(MISSION_SAID + mood, 0);
+}
+
+void native_key(uint16_t keys)                          /* the last line is always to leave */
+{
+    uint8_t last = n_pick == n_lines - 1, what;
+
+    if (keys & DIR_N)
+        n_pick = n_pick ? n_pick - 1 : n_lines - 1;
+    else if (keys & DIR_S)
+        n_pick = last ? 0 : n_pick + 1;
+    else if (keys & (KEY_BUILD | KEY_OPEN)) {
+        if (visit == SAID || (last && visit != SELL))
+            visit = 0;
+        else if (visit == GREET) {
+            what = n_can;
+            if (what == TRADE)
+                trade();
+            else if (what == LIVE)
+                live();
+            else if (what == CHIEF)
+                see_chief();
+            else
+                found_mission();
+        } else if (visit == HOLD) {
+            n_hold = n_pick;
+            offer_hold();
+        } else if (visit == SELL)
+            sell_key(last ? 3 : n_pick);
+        else if (visit == BUY_WHICH)
+            price_of(n_offer[n_pick]);
+        else
+            buy_key(n_pick);
+    }
+}
+
+void natives_father(uint8_t f)                          /* what a father who joins changes at once */
+{
+    uint8_t i;
+
+    if (f == POCAHONTAS) {
+        for (i = 0; i < 8; i++)
+            if (t_anger[i])
+                offend(i, -t_anger[i]);
+        for (i = 0; i < nv; i++)
+            v_anger[i] = 0;
+    }
+    if (f == BREBEUF)
+        for (i = 0; i < nv; i++)
+            if (v_mission[i] != NONE)
+                v_mission[i] = EXPERT;
+}

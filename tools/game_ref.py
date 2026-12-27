@@ -6,7 +6,8 @@ map cursor) N NE E SE S SW W NW, 'enter' let go of the unit, or open the colony 
 square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves; 's' the next ship in port, 'g' the next good, 'l' load it, 'u' unload a hold (or: the custom house sells
 the good or not).
 When the King has raised the tax only 'enter' (pay) and 'b' (the tea party) work.
-A ship on the sea lane: 'b' sails to Europe.  's' on the map opens the Europe screen (europe.py europe_key), 'l' the Congress; there may be a question on that (congress.py)."""
+A ship on the sea lane: 'b' sails to Europe.  's' on the map opens the Europe screen (europe.py europe_key), 'l' the Congress; there may be a question on that (congress.py).
+A step towards a native village opens the visit (natives.py)."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -14,6 +15,7 @@ import movement as mv
 import economy
 import europe
 import congress
+import natives
 
 PLAYER = 0
 MAXU = 160
@@ -27,7 +29,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress):
+class Game(europe.Europe, congress.Congress, natives.Natives):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -58,6 +60,7 @@ class Game(europe.Europe, congress.Congress):
         self.sel = 255
         self.events = []
         self.congress_start(start)                                                                      # tools/congress.py's state
+        self.natives_start(start['natives'])                                                            # tools/natives.py's state
         self.europe_start(start)                                                                        # tools/europe.py's state
 
     # --- queries
@@ -117,6 +120,10 @@ class Game(europe.Europe, congress.Congress):
             self.board[i] = 0 if aboard == 255 else aboard + 1
         return True
 
+    def village_beside(self, i, d):
+        at = self.units[i][0] + mv.DIRS[d][0], self.units[i][1] + mv.DIRS[d][1]
+        return next((n for n, v in enumerate(self.vils) if (v[0], v[1]) == at), None)
+
     def select_next(self):
         n = len(self.units)
         i = n - 1 if self.sel == 255 else self.sel
@@ -144,6 +151,10 @@ class Game(europe.Europe, congress.Congress):
                     nx, ny = u[0] + mv.DIRS[d][0], u[1] + mv.DIRS[d][1]
                     if abs(nx - self.home[i][0]) > leash or abs(ny - self.home[i][1]) > leash:
                         continue
+                    town = next((k for k, c in enumerate(self.cols) if c[2] == PLAYER and (c[0], c[1]) == (nx, ny)), None)
+                    if u[3] == NATIVE and town is not None:
+                        self.brave_meets(i, town)
+                        continue
                 self.try_move(i, d)
 
     def full_moves(self, i):
@@ -157,6 +168,7 @@ class Game(europe.Europe, congress.Congress):
         self.colony_turn()
         self.taxes()
         self.congress_turn()
+        self.natives_turn()
         self.ai_turn()
         self.turn += 1
         self.sel = 255
@@ -287,6 +299,10 @@ class Game(europe.Europe, congress.Congress):
             self.answer(k)
         elif self.choosing:
             self.congress_key(k)
+        elif self.visit:
+            self.native_key(k)
+            if not self.visit:
+                self.select_next()
         elif self.in_congress:
             self.in_congress = k not in ('enter', 'l')
         elif self.open is not None:
@@ -324,6 +340,8 @@ class Game(europe.Europe, congress.Congress):
             self.select_next()
         elif k == 't':
             self.end_turn()
+        elif k in KEY_DIR and self.sel != 255 and self.moves[self.sel] and self.village_beside(self.sel, KEY_DIR[k]) is not None:
+            self.enter_village(self.sel, self.village_beside(self.sel, KEY_DIR[k]))
         elif k in KEY_DIR and self.sel != 255:
             if self.try_move(self.sel, KEY_DIR[k]) and self.moves[self.sel] == 0:
                 self.select_next()

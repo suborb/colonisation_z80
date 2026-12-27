@@ -11,6 +11,7 @@ s = {m[1]: int(m[2], 16) for m in re.finditer(r'^(__\w+)\s+= \$([0-9A-Fa-f]+)', 
 rows = [('code bank A (bank 25, $C000-$FFFF)', 16384 - s['__BANK_25_size']),
         ('code bank B (bank 24, the same addresses)', 16384 - s['__BANK_24_size']),
         ('code bank C (bank 23, the same addresses)', 16384 - s['__BANK_23_size']),
+        ('code bank D (bank 31, the same addresses)', 16384 - s['__BANK_31_size']),
         ('bank 5 data, below the variables', s['__BSS_head'] - 0x4000 - s['__BANK_5_size']),
         ('variables, below $8000', 0x8000 - s['__BSS_END_tail']),
         (f'main code, below {STACK_ROOM} bytes of stack', STACK - STACK_ROOM - s['__DATA_END_tail'])]

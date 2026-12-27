@@ -22,7 +22,7 @@
 Reads build/next (tools/mknext.py's output)."""
 import json, struct, sys
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy, europe, congress
+import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -232,6 +232,33 @@ def make_europe_h(out, d, info):
         f'static const char *const cat_name[NCAT] = {{{words(congress.CATEGORIES)}}};\n')
 
 
+
+def make_natives_h(out, d, info):
+    """natives.h: the tables of src/natives.c and how the villages start, from tools/natives.py"""
+    s = natives.read_natives(d, info)
+    row = lambda v: ', '.join(map(str, v))
+    words = lambda v: ', '.join(f'"{n}"' for n in v)
+    vil, tribe, r = s['village'], s['tribe'], s['region']
+    assert [v['tribe'] for v in vil] == sorted(v['tribe'] for v in vil)
+    assert all(v[k] == 255 for v in vil for k in ('refused', 'sold', 'bought')) and not any(t[k] for t in tribe for k in ('muskets', 'herds', 'horses', 'calm')) and not any(any(t['drift']) for t in tribe)
+    assert max(map(len, natives.SAY + natives.MOOD + natives.ACT)) <= 31
+    # what an open square (tundra ... swamp) adds to: sugar, tobacco, cotton, ore, food, cold, warm (tools/natives.py supply)
+    (out / 'natives.h').write_text(
+        '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
+        f'#define DIFFICULTY {europe.DIFFICULTY}\n'
+        + ''.join(f'static const uint8_t v_{k}0[] = {{{row(v[k] for v in vil)}}};\n' for k in ('flags', 'size', 'mission', 'growth', 'anger'))
+        + f'static const uint8_t v_tribe[] = {{{row(v["tribe"] for v in vil)}}};\nstatic const uint8_t brave_home[] = {{{row(s["home"])}}};\n'
+        + ''.join(f'static const uint8_t t_{k}0[8] = {{{row(t[k] for t in tribe)}}};\n' for k in ('anger', 'met')) + f'static const int16_t t_silver[8] = {{{row(t["silver"] for t in tribe)}}};\n'
+        + f'static const uint8_t tribe_level[8] = {{{row(natives.LEVEL)}}};\nstatic const uint8_t open_land[56] = {{{row(n for r in natives.OPEN_LAND for n in r)}}};\n'
+        + f'static const uint8_t attack_of[23] = {{{row(natives.ATTACK.get(t, 0) for t in range(23))}}};\n'
+        + f'#define REGION_PAGE 64\nstatic const uint8_t v_region[] = {{{row(r[v["y"] * sav.W + v["x"]] for v in vil)}}};\n')
+    (out / 'regions.bin').write_bytes(r)          # (a page of its own: target/zxn/data.asm)
+    (out / 'visit_text.h').write_text(
+        '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
+        + ''.join(f'static const char *const {n}[] = {{{words(v)}}};\n' for n, v in (('tribe_name', sav.TRIBES), ('place_word', [natives.PLACE[n] for n in natives.LEVEL]), ('mood_word', natives.MOOD),
+                  ('value_word', natives.VALUE), ('what_word', natives.ACT), ('said_word', natives.SAY))))
+
+
 def make_econ_h(out, page):
     """econ.h: the tables of src/economy.c, from tools/economy.py.  `page` is the 8 KB page of the colonies' records"""
     costs = [economy.item_cost(i) for i in range(economy.NITEMS)]
@@ -342,6 +369,7 @@ def main(save, out):
     art = make_art(out, d, info)
     make_rules_h(out)
     make_europe_h(out, d, info)
+    make_natives_h(out, d, info)
     trans = pattern.fit_translation(layers[0], layers[1])
     res = bytes(terrain.resource(layers[0], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) if trans else 0 for i in range(sav.LAYER))
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))

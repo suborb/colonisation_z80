@@ -44,9 +44,9 @@ def read_power(block):
 
 def start_state(d, info):
     """what Europe starts from: England's block and the world's sales in a save (d, info from sav.load)"""
-    import sav, congress
+    import sav, congress, natives
     o = sav.HDR_COLONY0 + info['colonies'] * sav.COLONY_SIZE + info['units'] * sav.UNIT_SIZE
-    return dict(read_power(d[o:o + 316]), **congress.read_congress(d[o:o + 316]), base=list(struct.unpack_from('<16h', d, 0x7a)))
+    return dict(read_power(d[o:o + 316]), **congress.read_congress(d[o:o + 316]), natives=natives.read_natives(d, info), base=list(struct.unpack_from('<16h', d, 0x7a)))
 
 
 def sign(n): return (n > 0) - (n < 0)

@@ -32,7 +32,7 @@ Fur factory 6 vs 8; Cathedral 16 vs 8; Capitol 16 (no Pedia number).
 The other 16 buildings with a Pedia number agree. Which governs is undecided: the Pedia may describe the PC game and the table this Amiga build.
 
 ## Not yet known (needs a reference or an experiment)
-Combat odds, native trade and attitude rules, AI behaviour. (OpenCol may answer these too: it did for the colony economy and Europe.)
+Combat odds, AI behaviour. (OpenCol may answer these too: it did for the colony economy and Europe.)
 
 ## The Amiga game itself, for one turn: tools/save_pair_check.py
 **Colony04.sav and Colony09.sav are the same game at turn 0 and turn 1.** A turn of our reference on the first gives the second exactly for every colony whose orders are the same in both
@@ -92,11 +92,24 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - What they do here: Smith (factories, arsenal, iron works), Fugger (ends the boycotts), Stuyvesant (custom house), Magellan (ships +1 move, no two-turn voyages), Hudson (furs x2),
   La Salle (stockade at 3 people), Jones (a frigate), Jefferson (bells +50%), Paine (bells + the tax rate), Bolivar (Sons of Liberty +20 points), Brewster (no criminals or servants, and
   the player chooses who emigrates), Penn (preachers +50%), las Casas (converts become colonists).
-- **No effect yet**, as what they change is not in the game: Minuit, de Witt, Coronado, de Soto, Cortes, Washington, Revere, Drake, Pocahontas, Franklin, Brebeuf, Sepulveda. The screen says so.
+- Among the natives: Coronado (no chief kills a scout), Pocahontas (all anger forgotten, later anger halved), Brebeuf (every missionary an expert), las Casas (missions calm twice as much).
+- **No effect yet**, as what they change is not in the game: Minuit, de Witt, de Soto, Cortes, Washington, Revere, Drake, Franklin, Sepulveda. The screen says so.
 - The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
   cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
 - Differences on purpose: who is elected joins after all the colonies have had their turn, not between two of them, and the question comes then too; a boycotted good is still sold by the
   custom house, as in the Windows version.
+
+## Implemented: tools/natives.py = src/natives.c, src/visit.c (the natives)
+- SAVE: the 18 bytes of a village and the 78 of a tribe (tools/natives.py lists them) are laid out as in the Windows version, and a brave's unit record has his village at 6.
+  **The save pair confirms the growth of the 51 villages and the anger rule**: which power troubles a village, how much, and what the tribe holds against it come out exactly, for the four
+  villages that grew angrier and all that did not.  It is one early turn: soldiers near a village, big towns, missions and everything below rest on the Windows version.
+- WINDOWS: what a village has and needs (from the land within 2 squares, its size, its tribe's level and what was traded), the price they pay, haggling, gifts, what they sell; what
+  a village teaches (once; a capital always); the chief's answers; missions and how they are received; what braves bring to a town (goods, food when it is short, converts from a mission).
+- Differences on purpose: peace is not a question; braves neither beg nor demand; the squares that towns use are left out of what a village has (the original looks for them on the wrong side
+  of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game; the braves still wander at
+  random, and what they bring happens when they walk into a town.
+- Not in: fighting, tribute, whose land it is (Minuit), begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing). A tribe at war with you only stops talking.
+- Not tested: the Arawak chief's temper (no Arawak village on this map).
 
 Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
 ... 2000 educated elite).
