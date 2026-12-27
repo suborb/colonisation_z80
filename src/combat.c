@@ -492,7 +492,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         j = n != NONE ? n : uspec[o_who];
         tribe = v_tribe[j];
         flags = d_get(v_flags + j);
-        d_put(t_met + tribe, 1);
+        d_put(t_met + tribe, d_get(t_met + tribe) | 1);
         t = DIFFICULTY + 5;
         if (n != NONE) {
             d_add(v_anger + n, 256);

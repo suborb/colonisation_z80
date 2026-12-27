@@ -16,7 +16,7 @@
 uint8_t v_flags[MAXV], v_size[MAXV], v_mission[MAXV], v_growth[MAXV], v_refused[MAXV], v_sold[MAXV], v_bought[MAXV];
 int16_t v_anger[MAXV];
 int16_t t_muskets[8], t_herds[8], t_horses[8], t_drift[128], t_calm[8], t_anger[8];
-uint8_t t_met[8], t_count[8];
+uint8_t t_met[8], t_count[8];                          /* (t_met: bit 0 met; the rest the squares of land it has sold us, pioneer.c) */
 static int16_t n_sell[16], n_buy[16];                   /* supply(): what the village has and needs of each good */
 static uint8_t n_order[16];                             /* sort_goods() */
 static uint8_t used[25];

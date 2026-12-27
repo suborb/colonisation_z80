@@ -255,11 +255,11 @@ static void found_colony(uint8_t i)
     add_town(x, y, PLAYER, uspec[i]);
 }
 
-void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)             /* for code bank F */
+void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)             /* for code bank G */
 {
     plat_code(0);
     add_town(x, y, nation, spec);
-    plat_code(5);
+    plat_code(6);
 }
 
 /* the movement points a turn gives unit i: none in Europe or on the ocean */
@@ -359,11 +359,51 @@ void anger_owners(uint8_t tribe, int16_t delta)                 /* the same from
     plat_code(5);
 }
 
-void sink(uint8_t i)                            /* lose_unit() for bank F */
+uint8_t claim, c_say, c_dir;                                    /* (here, as the main code reads them: a variable of a bank is only there with its bank) */
+uint16_t c_price;
+uint8_t o_met, o_capital;
+int16_t o_anger;
+extern uint8_t t_met[], v_flags[];                                         /* natives.c, in bank D */
+extern int16_t t_anger[];
+
+void tribe_facts(uint8_t tribe, uint8_t village)                                 /* from code bank F, as the next */
+{
+    plat_code(3);
+    o_met = t_met[tribe];
+    o_anger = t_anger[tribe];
+    o_capital = v_flags[village] & 4;
+    plat_code(5);
+}
+
+void land_sold(uint8_t tribe)
+{
+    plat_code(3);
+    if (t_met[tribe] < 254)
+        t_met[tribe] += 2;
+    plat_code(5);
+}
+
+uint8_t native_land(uint8_t x, uint8_t y)                       /* from code bank A, as the next */
+{
+    plat_code(5);
+    x = claimed(x, y);
+    plat_code(0);
+    return x;
+}
+
+uint8_t field_objection(uint8_t x, uint8_t y, uint8_t d)
+{
+    plat_code(5);
+    x = object(CLAIM_FIELD, x, y, d);
+    plat_code(0);
+    return x;
+}
+
+void sink(uint8_t i)                            /* lose_unit() for bank G */
 {
     plat_code(4);
     lose_unit(i);
-    plat_code(5);
+    plat_code(6);
 }
 
 void kill_colonist(uint8_t i)
@@ -391,7 +431,7 @@ static void end_turn(void)
     IN_CODE_E(raise_braves());
     IN_CODE_D(natives_turn());
     rivals_turn();
-    IN_CODE_F(voyages_turn());
+    IN_CODE_G(voyages_turn());
     IN_CODE_B(ai_turn());
     IN_CODE_F(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     IN_CODE_F(pioneers_turn());
@@ -543,7 +583,7 @@ static uint8_t colony_key(uint16_t keys)
     } else {
         for (d = 0; d < 8; d++)
             if (keys & (1 << d)) {
-                order_field(csel, d);
+                order_field(csel, d, 0);
                 return 1;
             }
         return 0;
@@ -588,6 +628,8 @@ static void draw_map(void)
         IN_CODE_C(draw_fight());
     else if (talk)
         IN_CODE_F(draw_talk());
+    else if (claim)
+        IN_CODE_F(draw_claim());
     else
         draw_all();
 }
@@ -634,6 +676,22 @@ void game_key(uint16_t keys)
         draw_map();
         return;
     }
+    if (claim) {                                    /* the natives and their land */
+        IN_CODE_F(claim_key(keys));
+        if (!claim && open_col != 255) {
+            load_colony(open_col);
+            if (c_say != C_LEAVE) {
+                order_field(csel, c_dir, 1);
+                save_colony();
+            }
+            show_colony();
+            return;
+        }
+        if (!claim)
+            select_next();
+        draw_map();
+        return;
+    }
     if (disk) {
         IN_CODE_F(disk_key(keys));
         if (disk)
@@ -659,7 +717,10 @@ void game_key(uint16_t keys)
             draw_all();
         } else if (cnation[open_col] == PLAYER && colony_key(keys)) {
             save_colony();
-            show_colony();
+            if (claim)
+                IN_CODE_F(draw_claim());
+            else
+                show_colony();
         }
         return;
     }
@@ -695,7 +756,7 @@ void game_key(uint16_t keys)
             select_next();
         } else {                                    /* a pioneer: a road */
             IN_CODE_F(k = order_work(sel, ROADWORK));
-            if (k)
+            if (k && !claim)
                 select_next();
         }
     } else if (keys & KEY_SELECT)
@@ -706,10 +767,10 @@ void game_key(uint16_t keys)
             select_next();
     } else if (keys & KEY_GOOD) {                   /* G: a pioneer's ground, or gear */
         IN_CODE_F(k = order_work(sel, PLOWING));
-        if (k)
-            select_next();
-        else
+        if (!k)
             IN_CODE_E(gear());
+        else if (!claim)
+            select_next();
     }
     else if (keys & KEY_ENDTURN)
         end_turn();

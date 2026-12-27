@@ -282,7 +282,9 @@ def make_pioneer_h(out, d, info):
         f'#define DIFFICULTY {europe.DIFFICULTY}\n/* this page: a byte a square, its continent or ocean; then a nibble a square, its prime resource once it is cleared; then a bit, bought from the natives */\n'
         f'#define REGION_PAGE 64\n#define CLEARED_AT {sav.LAYER}\n#define BOUGHT_AT {sav.LAYER * 3 // 2}\n'
         + tab('work_turns', pioneers.WORK) + tab('wood', [20 * (r[5] + 1) for r in economy.YIELD[8:16]])
-        + tab('v_people', tribes) + tab('v_reach', [pioneers.REACH[natives.LEVEL[t]] for t in tribes]))
+        + tab('v_people', tribes) + tab('v_reach', [pioneers.REACH[natives.LEVEL[t]] for t in tribes])
+        + '/* the level of its tribe */\n' + tab('v_seat', [natives.LEVEL[t] for t in tribes])
+        + '#define TRIBE_WORDS ' + ', '.join(f'"{t}"' for t in sav.TRIBES) + '\n')
 
 
 def make_econ_h(out, page):

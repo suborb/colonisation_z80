@@ -33,7 +33,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', voyages='F', battle='C')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', voyages='G', battle='C')         # the code bank each file is in
 
 
 def build(tmp):
@@ -57,6 +57,12 @@ def build(tmp):
         main_code = {'_' + n for n in re.findall(r'^\w+ \*?(\w+)\(', (ROOT / f'src/{b}.c').read_text().split('#pragma codeseg BANK_')[0], re.M)}
         crossed -= main_code | {n[1:] for n in main_code}
         assert not crossed, f'{a}.c calls {b}.c, which is in the other code bank: {crossed}'
+    for b in BANK:                                          # and a bank's own variables are only there while it is (natives.c's are fetched with d_get and the like)
+        parts = (ROOT / f'src/{b}.c').read_text().split('#pragma bssseg BANK_', 1)
+        own = {v for l in re.findall(r'^u?int\d+_t ([^()=]*);', parts[-1] if len(parts) > 1 else '', re.M) for v in re.findall(r'(\w+)(?:\[[^]]*\])*(?:,|$)', l)} if b != 'natives' else set()
+        for a in syms:
+            used = own & {n.lstrip('_') for n in syms[a][1]} if BANK.get(a) != BANK[b] else set()
+            assert not used, f'{a}.c uses {used}, in the code bank of {b}.c'
     subprocess.run(['cc', '-shared', '-o', str(tmp / 'game.so'), *objs], check=True)
     return tmp / 'game.so'
 
@@ -72,6 +78,7 @@ class Both:
         self.g.rng = self.rnd.randrange(1, 65536)
         self.val('rng', ctypes.c_uint16).value = self.g.rng
         self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150)))
+        self.plan = []
         self.toward = None                              # the way to the village a unit has been put beside
         self.bound = None                               # the port a ship has been put beside
 
@@ -217,7 +224,8 @@ class Both:
         room = eu.HOLDS[kind]
         g.holds = [h for h in g.holds if h[0] != i]
         if sea:
-            g.tribe[t]['met'] = self.arr('t_met', 8)[t] = r.choice((1, 1, 1, g.tribe[t]['met']))
+            g.tribe[t]['met'] = r.choice((1, 1, 1, g.tribe[t]['met']))
+            self.arr('t_met', 8)[t] = g.tribe[t]['met'] + 2 * g.sold_land[t]
         for _ in range(min(room, r.randrange(4))):
             if len(g.holds) < 60:
                 g.holds.append([i, r.randrange(16), r.choice((100, 100, 50, 25, 7))])
@@ -366,6 +374,36 @@ class Both:
         ec.put16(g.recs[k], ec.R_GOODS + 10, r.choice((0, 60, 190)))
         self.put_town(k)
 
+    def plot(self):
+        """into a town with natives' land beside it (or a pioneer on such land), with a tribe that knows us, some mood, some money and few or many people; the next key is likely to raise the matter"""
+        g, r, i16 = self.g, self.rnd, ctypes.c_int16
+        for t in range(8):
+            if r.random() < .2 and not g.sold_land[t]:          # (one that does not know us says nothing)
+                g.tribe[t]['met'] = self.arr('t_met', 8)[t] = 0
+            else:
+                g.tribe[t]['met'], g.tribe[t]['anger'] = 1, r.choice((0, 24, 25, 49, 50, 74, 75, 90))
+                if r.random() < .1: g.sold_land[t] = r.choice((3, 40, 126, 127))
+                self.arr('t_met', 8)[t], self.arr('t_anger', 8, i16)[t] = 1 + 2 * g.sold_land[t], g.tribe[t]['anger']
+        g.gold = self.val('gold', ctypes.c_uint32).value = r.choice((0, 300, 1000, 5000, 150000))
+        if r.random() < .3:
+            spots = [(x, y) for x in range(1, 57) for y in range(1, 71) if g.whose_land(x, y) and not g.blocked_for(0, x, y) and g.town_at(x, y) is None]
+            people = [i for i, u in enumerate(g.units) if u[3] == 0]
+            if spots and people:
+                i = r.choice(people)
+                self.put_unit(i, *r.choice(spots), 2, r.choice((28, 20)), 0, 3)
+                g.work[i] = self.arr('uwork', 160)[i] = 0
+                g.sel = self.val('sel').value = i
+                self.plan = [r.choice('bg')]
+            return
+        towns = [(k, d) for k, c in enumerate(g.cols) if c[2] == 0 for d, (dx, dy) in enumerate(game_ref.mv.DIRS) if g.whose_land(c[0] + dx, c[1] + dy) and g.recs[k][ec.R_FIELD + d] == ec.NOBODY]
+        if towns:
+            k, d = r.choice(towns)
+            g.sel = self.val('sel').value = 255
+            g.cur = list(g.cols[k][:2])
+            self.val('curx').value, self.val('cury').value = g.cur
+            name = {v: n for n, v in game_ref.KEY_DIR.items()}
+            self.plan = ['enter'] + ['space'] * r.randrange(3) + [name[d]]
+
     def put_town(self, k):
         self.arr('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = bytes(self.g.recs[k])
 
@@ -379,7 +417,7 @@ class Both:
         for t in range(8):                              # tribes with a grudge, guns and horses
             if r.random() < .3:
                 g.tribe[t].update(met=1, anger=r.choice((10, 60, 76, 90, 99)), muskets=r.choice((0, 0, 1, 5)), horses=r.choice((0, 0, 25, 60)), herds=r.choice((0, 0, 1, 7)))
-                self.arr('t_met', 8)[t] = 1
+                self.arr('t_met', 8)[t] = 1 + 2 * g.sold_land[t]
                 for name in ('anger', 'muskets', 'horses', 'herds'):
                     self.arr('t_' + name, 8, i16)[t] = g.tribe[t][name]
         alive = [n for n, v in enumerate(g.village) if v['x'] != 255]
@@ -458,7 +496,8 @@ class Both:
             g.home[i] = spot[:2]
             self.arr('uhx', 160)[i], self.arr('uhy', 160)[i] = spot[:2]
             t = g.village[g.spec[i]]['tribe']
-            g.tribe[t]['met'], g.tribe[t]['anger'] = self.arr('t_met', 8)[t], self.arr('t_anger', 8, i16)[t] = 1, 95
+            g.tribe[t]['met'], g.tribe[t]['anger'] = 1, 95
+            self.arr('t_met', 8)[t], self.arr('t_anger', 8, i16)[t] = 1 + 2 * g.sold_land[t], 95
             a, b = (spot[n] + game_ref.mv.DIRS[spot[2]][n] for n in (0, 1))
             if people and r.random() < .7:
                 kind = r.choice((0, 1, 1, 4, 5, 11, 12, 13, 14, 17) if what == 5 else (0, 1, 4, 5, 11))
@@ -549,7 +588,7 @@ class Both:
             yield 'villages: ' + name, a('v_' + name, len(g.village), i16 if name == 'anger' else ctypes.c_uint8), [w[name] for w in g.village]
         for name in ('muskets', 'herds', 'horses', 'calm', 'anger'):
             yield 'tribes: ' + name, a('t_' + name, 8, i16), [t[name] for t in g.tribe]
-        yield 'tribes: met', a('t_met', 8), [t['met'] for t in g.tribe]
+        yield 'tribes: met, land sold', a('t_met', 8), [t['met'] + 2 * n for t, n in zip(g.tribe, g.sold_land)]
         yield 'tribes: drift', a('t_drift', 128, i16), [n for t in g.tribe for n in t['drift']]
         yield 'visit', v('visit'), g.visit
         if g.visit:
@@ -585,6 +624,7 @@ class Both:
             yield 'fight: breaks the peace', v('f_breaks'), int(g.breaks)
         if g.talk:
             yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk == 2 else ()), (g.them, g.reply) + ((g.demand,) if g.talk == 2 else ())
+        yield 'claim', (v('claim'),) + ((v('c_say'), v('c_price', ctypes.c_uint16), v('c_dir')) if g.claim else ()), (g.claim,) + ((g.claim_say, g.claim_price, g.claim_dir) if g.claim else ())
         yield 'port', [v('port_x'), v('port_y')], list(g.port)
         yield 'events', v('ev_count'), len(g.events)
         yield 'text off the screen', v('off_screen', ctypes.c_int), 0
@@ -597,7 +637,7 @@ def play(lib, seed, nkeys, seen):
     r, log = b.rnd, []
     for n in range(nkeys):
         g = b.g
-        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
+        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
         if quiet and r.random() < .02:
             b.disks(lib, seen)
             log.append('(disks)')
@@ -607,11 +647,17 @@ def play(lib, seed, nkeys, seen):
             b.dig()
         elif quiet and r.random() < .08:
             b.rivalry()
-        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.disk:
+        elif quiet and not b.plan and r.random() < .06:
+            b.plot()
+        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.claim and not g.disk:
             b.gift()
         elif r.random() < .1 and quiet:
             b.native_gift()
-        if g.asked:
+        if quiet and g.sel != 255 and g.units[g.sel][3] != 0:       # (a set-up took the chosen unit away: the game itself never leaves one that is gone chosen)
+            g.sel = b.val('sel').value = 255
+        if b.plan and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.disk or g.in_europe or g.in_congress):
+            k = b.plan.pop(0)
+        elif g.asked:
             k = r.choice('bbt') if r.random() < .8 else 'enter'
         elif g.disk:
             k = r.choice(('w', 'x', 'x', 'b', 't')) if g.disk == 1 else r.choice(('b', 'x', 'enter', 't'))
@@ -621,6 +667,10 @@ def play(lib, seed, nkeys, seen):
             k = r.choice(('x', 'x', 'b', 'w', 'enter')) if g.fight == cb.ASK and not g.bat['pick'] else r.choice(('b', 'b', 'enter', 'x', 't'))
         elif g.talk:
             k = r.choice(('w', 'x', 'b', 'enter', 't'))
+        elif g.claim:
+            if r.random() < .3:                         # just enough, or just not
+                g.gold = b.val('gold', ctypes.c_uint32).value = g.claim_price - (r.randrange(2) if g.claim_say != 1 else 0)
+            k = r.choice(('w', 'x', 'x', 'b', 'enter', 't'))
         elif g.visit:
             k = r.choice(('w', 'x', 'x', 'b', 'b', 'enter', 't')) if g.nat['pick'] == g.nat['n'] - 1 and g.visit != na.SAID else r.choice(('x', 'b', 'b', 'b', 'enter'))
         elif b.toward is not None and g.sel != 255 and g.open is None and not g.in_europe and not g.in_congress:
@@ -653,6 +703,7 @@ def play(lib, seed, nkeys, seen):
             if got != want:
                 print(f'game {seed}, key {n}: who angers a village and how much (village, C, reference): {[(i, x, y) for i, (x, y) in enumerate(zip(got, want)) if x != y][:4]}')
                 return False
+        asking = g.claim, g.claim_say
         had, before = g.boycott, (g.turn, g.gold, len(g.holds), g.in_europe, len(g.units), sum(map(bool, g.board)))
         fighting = g.fight == cb.RESULT
         b.key(k)
@@ -663,6 +714,8 @@ def play(lib, seed, nkeys, seen):
                     got, want = zip(*((( i, x), (i, y)) for i, (x, y) in enumerate(zip(got, want)) if x != y))
                 print(f'game {seed}, key {n} ({k}), turn {g.turn}: {name}: C {got}, reference {want}\n  last keys {" ".join(log[-12:])}')
                 return False
+        if asking[0] and not g.claim:
+            seen[f'claim {asking[0]}, answer {asking[1]}'] += 1
         if g.boycott != had:
             seen['tea party' if g.boycott > had else 'back taxes paid'] += 1
         if g.visit == na.SAID:

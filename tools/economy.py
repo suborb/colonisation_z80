@@ -382,7 +382,7 @@ class Colony:
         self.leave_field(i)
         best, where, job = 0, None, IDLE
         for d in range(8):
-            if self.r[R_FIELD + d] == NOBODY and free(d):
+            if self.r[R_FIELD + d] == NOBODY and free(d) and not self.claimed(d):
                 for j in (FARMER, FISHERMAN):
                     n = self.field_yield(d, j, self.spec(i))
                     if n > best:
@@ -409,6 +409,10 @@ class Colony:
             self.r[0] |= 1                                                             # (building 0: the stockade)
 
     # --- the player's orders on the colony screen (PORT)
+    def claimed(self, d): return False          # (tools/game_ref.py: is it the natives' land?)
+
+    def would_field(self, i, d, free): return self.r[R_FIELD + d] == NOBODY and free(d) and bool(self.best_job(d, self.spec(i), range(9))[0])
+
     def order_field(self, i, d, free):
         """colonist i to the square in direction d; if he is there already, on to the next crop that grows there"""
         r = self.r

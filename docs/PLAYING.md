@@ -91,12 +91,15 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Pioneers: each job takes 3 to 9 turns (half for a trained pioneer) and 20 of his 100 tools; out of tools he is a colonist again (G in a town with 100 tools makes him a pioneer). Forest must be cleared
   before it can be plowed; clearing brings lumber to your nearest town within 3 squares, most with a lumber mill. Plowed land grows more food, sugar, tobacco and cotton; a road helps furs, lumber,
   ore and silver, and is quick to walk along. Plow the square of a new town before founding it. Clearing and roads close to a village anger its tribe.
+- Land near a village is its tribe's (red corners on a town's squares; 1 square round a village, 2 or 3 for the Aztec and Inca). Once a tribe has met you it objects when you farm it, clear forest or build a
+  road there: W, X choose and B answers. You can leave it (a pioneer loses his turn), pay, or take it, which makes them angry. A square paid for is yours for good; so is a field you took. The price goes up with
+  their anger, with each square they have sold, near their capital, and doubles for a prime resource. New colonists do not go to such land by themselves. With Peter Minuit in the Congress it is all free.
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: land bought from natives; the computer's colonies do not trade, and its other ships and its wagons only wander.
+Not in it yet: the computer's colonies do not trade, and its other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and

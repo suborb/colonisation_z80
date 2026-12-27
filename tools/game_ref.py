@@ -24,6 +24,7 @@ import rivals
 import powers
 import disk
 import voyages
+import land as native_land
 
 PLAYER = 0
 MAXU = 160
@@ -37,7 +38,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -73,6 +74,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.natives_start(start['natives'])                                                            # tools/natives.py's state
         self.combat_start()
         self.pioneers_start()
+        self.land_start()
         self.rivals_start()
         self.powers_start()
         self.disk_start()
@@ -213,7 +215,10 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def colony(self, k):
         c = self.cols[k]
-        return economy.Colony(self.land, c[0], c[1], self.recs[k], c[2] == PLAYER, self.fathers, self.tax)
+        col = economy.Colony(self.land, c[0], c[1], self.recs[k], c[2] == PLAYER, self.fathers, self.tax)
+        if c[2] == PLAYER:
+            col.claimed = lambda d: self.claimed(c[0] + mv.DIRS[d][0], c[1] + mv.DIRS[d][1]) is not None
+        return col
 
     def free(self, k):
         """a function saying whether colony k may work the square in direction d: on the map, not a town or village, not worked by another colony"""
@@ -307,7 +312,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         elif k == 'b':
             c.order_build()
         elif k in KEY_DIR:
-            c.order_field(self.csel, KEY_DIR[k], self.free(self.open))
+            x, y = (a + b for a, b in zip(self.cols[self.open][:2], mv.DIRS[KEY_DIR[k]]))
+            if not (c.would_field(self.csel, KEY_DIR[k], self.free(self.open)) and self.object(native_land.FIELD, x, y, KEY_DIR[k])):
+                c.order_field(self.csel, KEY_DIR[k], self.free(self.open))
         elif k == 's':
             self.next_ship(*self.cols[self.open][:2])
         elif k == 'g':
@@ -342,6 +349,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 self.select_next()
         elif self.talk:
             self.talk_key(k)
+        elif self.claim:
+            self.claim_key(k)
         elif self.disk:
             self.disk_key(k)
         elif self.in_congress:
@@ -378,7 +387,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             elif self.sel != 255 and self.can_sail(self.sel):
                 self.sail_to_europe(self.sel)
                 self.select_next()
-            elif self.order_work(self.sel, pioneers.ROAD):
+            elif self.order_work(self.sel, pioneers.ROAD) and not self.claim:
                 self.select_next()
         elif k == 'space':
             self.select_next()
@@ -386,7 +395,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.dig_in()
         elif k == 'g':
             if self.order_work(self.sel, pioneers.PLOW):
-                self.select_next()
+                if not self.claim: self.select_next()
             else:
                 self.gear()
         elif k == 't':

@@ -27,13 +27,14 @@ extern const char colony_names[];        /* 24 bytes each, for the scenario's co
 extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[5];
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has six code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c, voyages.c) in IN_CODE_F(). None may call another. */
+/* The program has seven code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c) in IN_CODE_G(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
 #define IN_CODE_E(call) do { plat_code(4); call; plat_code(0); } while (0)
 #define IN_CODE_F(call) do { plat_code(5); call; plat_code(0); } while (0)
+#define IN_CODE_G(call) do { plat_code(6); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -227,11 +228,11 @@ void talk_key(uint16_t keys);
 void draw_talk(void);
 #define EV_TAKEN 22                      /* another power has taken the town */
 
-/* ---- voyages.c (code bank F).  The rules are in tools/voyages.py. ---- */
+/* ---- voyages.c (code bank G).  The rules are in tools/voyages.py. ---- */
 void voyages_turn(void);
 void lose_unit(uint8_t i);               /* combat.c */
-void sink(uint8_t i);                    /* the same, from bank F */
-void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);             /* from bank F */
+void sink(uint8_t i);                    /* the same, from bank G */
+void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);             /* from bank G */
 #define EV_LANDED 23                     /* enemies have come ashore near the town */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
@@ -261,6 +262,26 @@ extern int32_t sold[16];
 extern uint8_t uwork[MAXU];              /* a pioneer: turns at the job in the low 4 bits, jobs done with his tools in the high ones */
 uint8_t order_work(uint8_t i, uint8_t job);
 void pioneers_turn(void);
+/* the natives' land (the rules: tools/land.py) */
+#define CLAIM_FIELD 1                    /* claim: what they object to */
+#define CLAIM_FOREST 2
+#define CLAIM_ROAD 3
+#define C_LEAVE 0                        /* c_say: the answer */
+#define C_PAY 1
+#define C_TAKE 2
+extern uint8_t claim, c_say, c_dir;      /* 0 when nobody objects to anything; for a field, the direction */
+extern uint16_t c_price;
+extern uint8_t o_met;                    /* (main code) of the tribe asked about: met, and from bit 1 up the squares it has sold */
+extern int16_t o_anger;
+extern uint8_t o_capital;
+void tribe_facts(uint8_t tribe, uint8_t village);
+void land_sold(uint8_t tribe);
+uint8_t claimed(uint8_t x, uint8_t y);
+uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d);
+void claim_key(uint16_t keys);
+void draw_claim(void);
+uint8_t native_land(uint8_t x, uint8_t y);                       /* claimed() and object() for a field, from bank A */
+uint8_t field_objection(uint8_t x, uint8_t y, uint8_t d);
 
 /* ---- economy.c (code bank A).  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
 
@@ -330,7 +351,7 @@ void add_stock(uint8_t good, int16_t n);
 void put16(uint8_t at, uint16_t v);
 uint16_t get16(uint8_t at);
 uint16_t item_cost(uint8_t item, uint16_t *tools);               /* hammers */
-void order_field(uint8_t i, uint8_t d);  /* the player's orders on the colony screen */
+void order_field(uint8_t i, uint8_t d, uint8_t sure);  /* the player's orders on the colony screen */
 void order_indoors(uint8_t i);
 void order_build(void);
 void colony_turn(void);                  /* a turn for all the player's colonies, */

@@ -467,7 +467,7 @@ static void place(uint8_t i)
     find_morale();
     leave_field(i);
     for (d = 0; d < 8; d++) {
-        if (rec[R_FIELD + d] != NOBODY || !square_free(d))
+        if (rec[R_FIELD + d] != NOBODY || !square_free(d) || (cnation[rec_col] == PLAYER && native_land(cx[rec_col] + dirx[d], cy[rec_col] + diry[d])))
             continue;
         for (job = 0; job <= JOB_FISHERMAN; job += JOB_FISHERMAN) {
             n = field_yield(d, job, spec);
@@ -574,7 +574,7 @@ void join_colony(uint8_t k, uint8_t type, uint8_t spec)
 }
 
 /* ---- the player's orders on the colony screen ---- */
-void order_field(uint8_t i, uint8_t d)                 /* to the square in direction d; if he is there already, on to the next crop that grows there */
+void order_field(uint8_t i, uint8_t d, uint8_t sure)                 /* to the square in direction d; if he is there already, on to the next crop that grows there */
 {
     uint8_t job = rec[R_FOLK + 2 * i], spec = rec[R_FOLK + 1 + 2 * i], j, n, best = 0, at = 0;
 
@@ -600,6 +600,8 @@ void order_field(uint8_t i, uint8_t d)                 /* to the square in direc
     }
     if (!best)
         return;
+    if (!sure && field_objection(cx[rec_col] + dirx[d], cy[rec_col] + diry[d], d))
+        return;                                         /* (the natives' land: he goes there when they have been answered) */
     if (job > JOB_FISHERMAN || !field_yield(d, job, spec))
         job = at;                                       /* (he keeps his trade if there is work for it) */
     leave_field(i);

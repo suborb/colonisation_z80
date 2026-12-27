@@ -52,7 +52,7 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
   what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
 - Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer from the save is taken to have 100 tools (all of them do).
 - Not in: no upkeep; no
-  teaching or learning on the job; mines do not run out; natives do not mind their land being farmed; the computer's colonies: see rivals below.
+  teaching or learning on the job; mines do not run out; the natives' land: see tools/land.py below; the computer's colonies: see rivals below.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.
@@ -95,7 +95,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Among the natives: Coronado (no chief kills a scout), Pocahontas (all anger forgotten, later anger halved), Brebeuf (every missionary an expert), las Casas (missions calm twice as much).
 - In a fight: Drake (privateers half as strong again), Washington (every winning soldier without a trade is promoted), Revere (a town's people defend it with muskets when 50 are stored), Cortes (always treasure, and
   half as much again or more; the King takes only the tax rate), Sepulveda (more converts from a beaten village; that he makes missions less welcome is not in).
-- **No effect yet**, as what they change is not in the game: Minuit, de Witt, de Soto, Franklin. The screen says so.
+- **No effect yet**, as what they change is not in the game: de Witt, de Soto, Franklin. The screen says so.
 - The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
   cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
 - Differences on purpose: who is elected joins after all the colonies have had their turn, not between two of them, and the question comes then too; a boycotted good is still sold by the
@@ -110,7 +110,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Differences on purpose: peace is not a question; braves neither beg nor demand; the squares that towns use are left out of what a village has (the original looks for them on the wrong side
   of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game; the braves still wander at
   random, and what they bring happens when they walk into a town.
-- Not in: tribute, whose land it is (Minuit), begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing).
+- Not in: tribute, begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing).
 - Not tested: the Arawak chief's temper (no Arawak village on this map).
 
 ## Implemented: tools/combat.py = src/combat.c, src/battle.c (combat)
@@ -136,7 +136,14 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Yields: plowed land 1 more food, sugar, tobacco or cotton (an expert planter 2), a road the same for furs, lumber (2), ore and silver; a town on plowed land 1 more food. A town counts as road.
 - On a village's land (within 1 square; 2 or 3 for the advanced tribes), unless bought: clearing angers the tribe by 5 and the difficulty, a road by 3 and the difficulty; twice at 2 squares, three times beside it.
 - Differences on purpose (PORT): the keys; no work inside a town; work that is interrupted starts again.
-- Not in: buying the land first (Minuit), roads and plowing by the computer's pioneers.
+- Not in: roads and plowing by the computer's pioneers.
+
+## Implemented: tools/land.py = the second half of src/pioneer.c (the natives' land)
+- WINDOWS: a tribe that has met us objects to a field, a clearing or a road within its village's reach, unless the square is settled; leave it, pay, or take it. The price: (the tribe's level + twice the
+  difficulty + 6 + squares sold - distance - half of what England's people are short of 10, at least 1, double for a prime resource) x 65 / 2, x 1 to 4 by anger, half as much again near a capital.
+- WINDOWS: a field taken angers the tribe once (5 and the difficulty; x 2 at 2 squares, x 3 beside the village; double for a prime resource). Colonists who place themselves keep off such land.
+- TABLE (Colonizopedia): Minuit makes it free. PORT: and nobody is angry; the other powers farm such land without a word.
+- The squares a tribe has sold are counted in the high bits of t_met, so that saved games stay valid (SAVE_VERSION is still 1).
 
 ## Implemented: tools/rivals.py = the end of src/economy.c (the other powers' towns)
 - SAVE: a computer's town has the player's economy and half the difficulty level in food besides (11 of its towns come out exactly as in the save pair). WINDOWS: it is given the tools a building needs, and lumber if it has no forest, and does

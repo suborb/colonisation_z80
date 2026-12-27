@@ -100,8 +100,11 @@ void draw_colony(uint8_t k)
         tx = 1 + DX[d];
         ty = 2 + DY[d];
         i = rec[R_FIELD + d];
-        if (i == 255)
+        if (i == 255) {
+            if (mine && claimed(cx[k] + DX[d], cy[k] + DY[d]))
+                plat_fill(tx * 16 + 1, ty * 16 + 1, 4, 4, RED);         /* the natives' land */
             continue;
+        }
         art(tx * 16 + 1, ty * 16, portrait(rec[R_FOLK + 1 + 2 * i]));
         p = put_num(line, 0, cs_yield[i]);
         show_on(tx * 2 + 2 - p, ty * 2 + 1, line, p, WHITE, BLACK);

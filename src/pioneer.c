@@ -11,12 +11,15 @@
 #define EXPERT 20
 #define JESUIT 24
 #define B_LUMBER_MILL 36
+#define MINUIT 2                        /* a father */
 #define JOBS 5                          /* with 100 tools */
 
 static uint8_t w_x, w_y, w_town;
 static uint16_t w_at;
 
 static void set_bit(uint8_t *map, uint16_t at) { map[at >> 3] |= 1 << (at & 7); }
+
+static uint8_t prime(uint16_t at) { return at & 1 ? resource_map[at >> 1] >> 4 : resource_map[at >> 1] & 15; }
 
 static uint8_t land_byte(uint16_t off)
 {
@@ -71,21 +74,34 @@ static void lumber(uint8_t row, uint8_t expert)         /* for the player's near
         w_town = NONE;
 }
 
-static void trespass(uint8_t base)                      /* is it the land of a village? */
-{
-    static uint8_t v, d, best, whose, here;
+static uint8_t o_village, o_dist;       /* the owner whose_land found */
 
-    best = 3;
-    whose = NONE;
+static uint8_t whose_land(uint8_t x, uint8_t y)         /* 1 if it is the land of a village */
+{
+    static uint8_t v, d, here;
+
+    w_x = x;
+    w_y = y;
+    if (has_father(MINUIT) || x >= MAP_W || y >= MAP_H)
+        return 0;
+    w_at = (uint16_t)y * MAP_W + x;
+    if (is_water_sq(terrain_map[w_at]) || (land_byte(BOUGHT_AT + (w_at >> 3)) >> (w_at & 7)) & 1)
+        return 0;
+    o_dist = 3;
+    o_village = NONE;
     here = land_byte(w_at) & 15;
     for (v = 0; v < nv; v++)
-        if (wx[v] != NONE && (d = dist(wx[v], wy[v])) <= best && (land_byte((uint16_t)wy[v] * MAP_W + wx[v]) & 15) == here) {
-            best = d;
-            whose = v;
+        if (wx[v] != NONE && (d = dist(wx[v], wy[v])) <= o_dist && (land_byte((uint16_t)wy[v] * MAP_W + wx[v]) & 15) == here) {
+            o_dist = d;
+            o_village = v;
         }
-    if (whose == NONE || best > v_reach[whose] || (land_byte(BOUGHT_AT + (w_at >> 3)) >> (w_at & 7)) & 1)
-        return;
-    anger_owners(v_people[whose], best <= 1 ? base * 3 : best == 2 ? base * 2 : base);
+    return o_village != NONE && o_dist <= v_reach[o_village];
+}
+
+static void trespass(uint8_t base)                      /* angers the owners of the land, if it has any */
+{
+    if (whose_land(w_x, w_y))
+        anger_owners(v_people[o_village], o_dist <= 1 ? base * 3 : o_dist == 2 ? base * 2 : base);
 }
 
 static uint8_t toil(uint8_t i)                          /* a turn's work: 255, or what is finished */
@@ -147,13 +163,153 @@ static uint8_t land_jobs(uint8_t i)
     return jobs;
 }
 
-uint8_t order_work(uint8_t i, uint8_t job)              /* 1 when he has begun */
+/* ---- the natives' land: the rules are in tools/land.py ---- */
+static uint8_t c_village, c_dist, c_x, c_y;
+
+uint8_t claimed(uint8_t x, uint8_t y)                   /* do its owners, whom we have met, still hold it? */
 {
-    if (!(land_jobs(i) & job))
+    if (!whose_land(x, y))
         return 0;
+    tribe_facts(v_people[o_village], o_village);
+    return o_met & 1;
+}
+
+static uint16_t land_price(void)                        /* of the square claimed() looked at */
+{
+    static uint8_t i;
+    static int16_t n;
+    static uint16_t people, price;
+
+    people = 0;
+    for (i = 0; i < nc; i++)
+        if (cnation[i] == PLAYER)
+            people += cpop[i];
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && utype[i] < 6)
+            people++;
+    n = v_seat[o_village] + 2 * DIFFICULTY + 6 - o_dist + (o_met >> 1);
+    if (people < 10)
+        n -= (10 - people) >> 1;
+    if (prime(w_at))
+        n += n;
+    if (n < 1)
+        n = 1;
+    price = (uint16_t)n * 65;
+    i = o_anger < 25 ? 1 : o_anger < 50 ? 2 : o_anger < 75 ? 3 : 4;
+    return o_capital ? (uint16_t)(((uint32_t)price * i * 3 >> 1) >> 1) : (uint16_t)((uint32_t)price * i >> 1);
+}
+
+uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d)          /* they come to us about it: 0 when it is not their land */
+{
+    if (!claimed(x, y))
+        return 0;
+    c_price = land_price();
+    claim = kind;
+    c_village = o_village;
+    c_dist = o_dist;
+    c_x = x;
+    c_y = y;
+    c_dir = d;
+    c_say = C_LEAVE;
+    return 1;
+}
+
+static void begin(uint8_t i, uint8_t job)
+{
     uflag[i] = job;
     uwork[i] &= 0xF0;
     toil(i);
+}
+
+void claim_key(uint16_t keys)                           /* claim becomes 0 when it is answered; a field is left to the colony screen */
+{
+    static uint8_t kind, base, b;
+    static uint16_t off;
+
+    if (keys & (DIR_N | DIR_S)) {
+        base = keys & DIR_S ? 1 : 2;
+        c_say = (c_say + base) % 3;
+        if (c_say == C_PAY && gold < c_price)
+            c_say = (c_say + base) % 3;
+        return;
+    }
+    if (!(keys & (KEY_BUILD | KEY_OPEN)))
+        return;
+    kind = claim;
+    claim = 0;
+    w_at = (uint16_t)c_y * MAP_W + c_x;
+    if (c_say == C_PAY) {
+        gold -= c_price;
+        land_sold(v_people[c_village]);
+    } else if (c_say == C_TAKE && kind == CLAIM_FIELD) {
+        base = DIFFICULTY + 5;
+        base = c_dist <= 1 ? base * 3 : c_dist == 2 ? base * 2 : base;
+        anger_owners(v_people[c_village], prime(w_at) ? base * 2 : base);
+    }
+    if (c_say == C_PAY || (c_say == C_TAKE && kind == CLAIM_FIELD)) {
+        off = BOUGHT_AT + (w_at >> 3);
+        b = land_byte(off) | 1 << (w_at & 7);
+        plat_poke(REGION_PAGE, off, &b, 1);
+    }
+    if (kind == CLAIM_FIELD)
+        return;
+    if (c_say == C_LEAVE)
+        umoves[sel] = 0;
+    else
+        begin(sel, kind == CLAIM_ROAD ? ROADWORK : PLOWING);
+}
+
+static void words(uint8_t row, const char *a, const char *b, const char *c, uint8_t paper)
+{
+    char line[32];
+    uint8_t p;
+
+    blank(line, 32);
+    p = put_str(line, 1, a);
+    p = put_str(line, p, b);
+    put_str(line, p, c);
+    show_on(0, row, line, 32, BLACK, paper);
+}
+
+/* (not inside the function: in a bank z88dk would put them between its name and its code) */
+static const char *const tribes[8] = { TRIBE_WORDS };
+static const char *const plea[3][3] = {
+    { "\"You are trespassing on", " land. We ask", "that you leave at once.\"" },
+    { "\"This forest sustains the", " way of life.", "Please do not destroy it.\"" },
+    { "\"A road here would disrupt the", " way of life.", "Please stop.\"" } };
+static const char *const leave[3] = { "We shall respect your wishes.", "Let these trees stand, friend.", "Then we shall not build it." };
+static const char *const take[3] = { "This is OUR land now!", "Timmmmmbeeeeerrrrrr!", "Sorry, this road is necessary." };
+
+void draw_claim(void)
+{
+    char number[6], have[11];
+    uint8_t k = claim - 1;
+
+    plat_fill(0, 0, 0, 192, BG_HEAD);
+    words(0, "Word from the ", tribes[v_people[c_village]], "", BG_HEAD);
+    words(3, plea[k][0], "", "", BG_HEAD);
+    words(4, tribes[v_people[c_village]], plea[k][1], "", BG_HEAD);
+    words(5, plea[k][2], "", "", BG_HEAD);
+    number[put_num(number, 0, c_price)] = 0;
+    have[put_num(have, 0, gold > 65000 ? 65000 : gold)] = 0;
+    words(8, "You have ", have, " gold.", BG_HEAD);
+    words(12, leave[k], "", "", c_say == C_LEAVE ? GOLD : BG_HEAD);
+    if (gold < c_price)
+        words(14, "(They want ", number, " gold.)", BG_HEAD);
+    else
+        words(14, "We offer ", number, k ? " gold for it." : " gold for this land.", c_say == C_PAY ? GOLD : BG_HEAD);
+    words(16, take[k], "", "", c_say == C_TAKE ? GOLD : BG_HEAD);
+    words(23, "W, X: choose    B: do it", "", "", BG_HEAD);
+}
+
+/* ---- orders ---- */
+uint8_t order_work(uint8_t i, uint8_t job)              /* 1 when he has begun, or the natives object (claim) */
+{
+    if (!(land_jobs(i) & job))
+        return 0;
+    if ((job == ROADWORK || (row_at(w_at) >= 8 && row_at(w_at) < 16)) && object(job == ROADWORK ? CLAIM_ROAD : CLAIM_FOREST, ux[i], uy[i], 0))
+        return 1;
+    begin(i, job);
     return 1;
 }
 

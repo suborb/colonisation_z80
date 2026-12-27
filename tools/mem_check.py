@@ -18,9 +18,13 @@ rows = [('code bank A (bank 25, $C000-$FFFF)', 16384 - s['__BANK_25_size']),
         ('code bank D (bank 31, the same addresses)', 16384 - s['__BANK_31_size']),
         ('code bank E (bank 33, the same addresses)', 16384 - s['__BANK_33_size']),
         ('code bank F (bank 34, the same addresses)', 16384 - s['__BANK_34_size']),
+        ('code bank G (bank 35, the same addresses)', 16384 - s['__BANK_35_size']),
         ('bank 5 data, below the variables', s['__BSS_head'] - 0x4000 - s['__BANK_5_size']),
         ('variables, below $8000', 0x8000 - s['__BSS_END_tail']),
         (f'main code, below {STACK_ROOM} bytes of stack', STACK - STACK_ROOM - s['__DATA_END_tail'])]
+for f in sorted((MAP.parent.parent.parent / 'src').glob('*.c')):          # z88dk puts a table declared inside a function between the function's name and its code when both go to a bank
+    inside = re.findall(r'^[ \t]+static const [^;]*\{.*', f.read_text(), re.M)
+    assert not inside, f'{f.name}: a constant table inside a function would be run as code: {inside[0].strip()}'
 for name, left in rows:
     print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))
 sys.exit(any(left < 0 for _, left in rows))

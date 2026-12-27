@@ -41,10 +41,15 @@ class Pioneers:
         row = ec.terrain_row(self.land.at(x, y))
         if self.land.bit(self.land.road, x, y) if job == ROAD else not 8 <= row < 16 and self.land.bit(self.land.plow, x, y):
             return False
+        if (job == ROAD or 8 <= row < 16) and self.object(3 if job == ROAD else 2, x, y):      # (tools/land.py: the natives object first)
+            return True
+        self.begin(i, job)
+        return True
+
+    def begin(self, i, job):
         self.flag[i] = job
         self.work[i] &= 0xF0
         self.toil(i)
-        return True
 
     def toil(self, i):
         x, y = self.units[i][:2]
@@ -91,13 +96,9 @@ class Pioneers:
         return k if n else None
 
     def trespass(self, x, y, base):
-        best, v = 99, None
-        for n, w in enumerate(self.village):
-            d = na.dist(w['x'] - x, w['y'] - y)
-            if w['x'] != 255 and d <= best and self.region[w['y'] * self.land.w + w['x']] == self.region[y * self.land.w + x]:
-                best, v = d, n
-        if v is not None and best <= REACH[na.LEVEL[self.village[v]['tribe']]] and not self.land.bit(self.land.bought, x, y):
-            self.offend(self.village[v]['tribe'], base * (3 if best <= 1 else 2 if best == 2 else 1))
+        w = self.whose_land(x, y)
+        if w:
+            self.offend(self.village[w[0]]['tribe'], base * (3 if w[1] <= 1 else 2 if w[1] == 2 else 1))
 
     def pioneers_turn(self):
         """as the turn ends: for the player this is the start of his next one"""

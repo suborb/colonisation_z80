@@ -9,6 +9,7 @@
 
         defc    ZXN_SCREEN_PAGE = 18
         defc    ZXN_ATLAS_PAGE = 40     ; the atlas's first 8 KB page: banks 20 to 22 (tools/mkdata.py, target/zxn/data.asm)
+        defc    CODE_PAGE_G = 70        ; (and G: bank 35)
         defc    CODE_PAGE_F = 68        ; (and F: bank 34)
         defc    CODE_PAGE_E = 66        ; (and of code bank E: bank 33)
         defc    CODE_PAGE_D = 62        ; (the first page of code bank D: bank 31)
@@ -94,7 +95,7 @@ pic_src:
         ld      l,0
         ret
 
-; void plat_code(uint8_t b): code bank A (0), B (1), C (2) or D (3) in slots 6 and 7 from now on
+; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5) or G (6) in slots 6 and 7 from now on
         PUBLIC  _plat_code
 _plat_code:
         ld      hl,2
@@ -102,16 +103,14 @@ _plat_code:
         ld      a,(hl)
         cp      3
         jr      z,code_d
-        jr      nc,code_ef
+        jr      nc,code_efg
         add     a,a
         neg
         add     a,CODE_PAGE
         jr      code_set
-code_ef:
-        cp      4
-        ld      a,CODE_PAGE_E
-        jr      z,code_set
-        ld      a,CODE_PAGE_F
+code_efg:                               ; (E, F and G are one after the other)
+        add     a,a
+        add     a,CODE_PAGE_E - 8
         jr      code_set
 code_d: ld      a,CODE_PAGE_D
 code_set:

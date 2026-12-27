@@ -29,6 +29,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i] == x && cy[i] == y) return i; return 255; }
 uint8_t coastal(uint8_t x, uint8_t y) { for (int d = 0; d < 8; d++) { int at = (y + diry[d]) * MAP_W + x + dirx[d]; if (ocean_bits[at >> 3] >> (at & 7) & 1) return 1; } return 0; }
 uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
+uint8_t native_land(uint8_t x, uint8_t y) { return 0; } uint8_t field_objection(uint8_t x, uint8_t y, uint8_t d) { return 0; }
 uint8_t embattled(uint8_t n) { return 0; } uint8_t free_slot(void) { return nu; }
 void turn_of_town(void) { one_turn(); save_colony(); }
 void plan_town(void) { plan(); save_colony(); }
@@ -141,7 +142,7 @@ def main(count, seed):
                         print(f'colony {n}: the custom house or the bells differ', sales); return 1
                     if (ctypes.c_int16.in_dll(c, 'crosses').value, val('rebels').value) != (col.net(ec.CROSSES), col.sons()):
                         print(f'colony {n}: crosses or rebels differ'); return 1
-                elif op == 'field': c.order_field(i, d); c.save_colony(); col.order_field(i, d, free)
+                elif op == 'field': c.order_field(i, d, 0); c.save_colony(); col.order_field(i, d, free)
                 elif op == 'indoors': c.order_indoors(i); c.save_colony(); col.order_indoors(i)
                 elif op == 'build': c.order_build(); c.save_colony(); col.order_build()
                 elif r[ec.R_POP] < 32: t, who = rnd.randrange(6), rnd.randrange(29); c.join_colony(0, t, who); col.join(who, free, t)

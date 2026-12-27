@@ -1,8 +1,8 @@
 /* The rivals' ships from Europe, with settlers or, in a war, soldiers.  The rules are in tools/voyages.py: tools/play_check.py compares this with it.
-   In code bank F (bank 34): call it through IN_CODE_F.  A ship's errand is its specialty (uspec), its goal is its home (uhx, uhy), and uwork counts its turns: so it is all in a saved game. */
-#pragma codeseg BANK_34
-#pragma constseg BANK_34
-#pragma bssseg BANK_34
+   In code bank G (bank 35): call it through IN_CODE_G.  A ship's errand is its specialty (uspec), its goal is its home (uhx, uhy), and uwork counts its turns: so it is all in a saved game. */
+#pragma codeseg BANK_35
+#pragma constseg BANK_35
+#pragma bssseg BANK_35
 #include "game.h"
 
 #define SETTLERS 100                    /* errands */
