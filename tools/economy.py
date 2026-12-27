@@ -17,9 +17,9 @@ RULES = json.loads((ROOT / 'build/rules.json').read_text())
 
 # --- the record.  tools/mkdata.py makes the first ones from the save
 SIZE = 128
-R_BLD, R_ITEM, R_WAREHOUSES, R_HAMMERS, R_BELLS, R_GOODS, R_FOLK, R_POP, R_STATUS, R_FIELD, R_BELLS_CAP = 0, 6, 7, 8, 10, 12, 44, 108, 109, 110, 118
+R_BLD, R_ITEM, R_WAREHOUSES, R_HAMMERS, R_BELLS, R_GOODS, R_FOLK, R_POP, R_STATUS, R_FIELD, R_BELLS_CAP, R_CUSTOM = 0, 6, 7, 8, 10, 12, 44, 108, 109, 110, 118, 120
 # R_BLD 6 bytes, bit n = building n; R_ITEM what is being built: 0-41 a building, 42-48 unit types 11-17, 255 nothing; R_HAMMERS, R_BELLS, R_BELLS_CAP u16;
-# R_GOODS 16 u16; R_FOLK 32 pairs (job, specialty); R_FIELD the colonist on each of the 8 squares in the order of DIRS, 255 none
+# R_GOODS 16 u16; R_FOLK 32 pairs (job, specialty); R_FIELD the colonist on each of the 8 squares in the order of DIRS, 255 none; R_CUSTOM u16, a bit for each good the custom house sells
 ST_MAJORITY, ST_UNANIMOUS = 1, 2        # Sons of Liberty have reached 50%, 100%
 NOBODY = NOTHING = 255
 
@@ -69,9 +69,12 @@ for _f in FAMILY:
 DOCKS, DRYDOCK, SHIPYARD, WAREHOUSE, EXPANSION, STABLE, PRESS, NEWSPAPER, MILL, CHURCH, CATHEDRAL, ARMORY = 6, 7, 8, 15, 16, 17, 19, 20, 36, 37, 38, 3
 JOB_BUILDING = {9: 27, 10: 24, 11: 21, 12: 32, 13: 35, 14: 39, 15: 3, 16: 37, 17: 9}
 NEVER = 255
-# WINDOWS: the later town halls and the capitol cannot be built; the factories, the arsenal and the iron works need Adam Smith and the custom house Peter Stuyvesant,
-# and there are no founding fathers in this game yet
-MIN_POP = [NEVER if i in (10, 11, 30, 31, 5, 23, 26, 29, 34, 41, 18) else b['colonists'] for i, b in enumerate(RULES['BUILDING'])]        # TABLE
+# WINDOWS: the later town halls and the capitol cannot be built; the factories, the arsenal and the iron works need Adam Smith and the custom house Peter Stuyvesant
+SMITH, STUYVESANT, HUDSON, LA_SALLE, JEFFERSON, PAINE, BOLIVAR, PENN = 0, 3, 8, 9, 15, 17, 18, 21                  # (the fathers are in tools/congress.py)
+CUSTOM_HOUSE = 18
+NEEDS_FATHER = {**{b: SMITH for b in (5, 23, 26, 29, 34, 41)}, CUSTOM_HOUSE: STUYVESANT}
+CUSTOM_GOODS = 0x1ede           # what a new custom house sells: sugar to furs, ore, silver, rum to coats.  WINDOWS; SAVE: the word at 138 of 202 colony records
+MIN_POP = [NEVER if i in (10, 11, 30, 31) else b['colonists'] for i, b in enumerate(RULES['BUILDING'])]        # TABLE
 NITEMS = 49
 UNIT_ITEM = 42                  # items 42-48 are unit types 11-17: artillery, wagon train, caravel ... frigate
 
@@ -110,8 +113,11 @@ class Land:
 
 class Colony:
     """the rules, applied to one record"""
-    def __init__(self, land, x, y, rec, human=True):
+    def __init__(self, land, x, y, rec, human=True, fathers=0, tax=0):
         self.land, self.x, self.y, self.r, self.human = land, x, y, rec, human
+        self.fathers, self.tax = fathers if human else 0, tax
+
+    def father(self, f): return self.fathers >> f & 1
 
     # --- the record
     def has(self, b): return self.r[b >> 3] >> (b & 7) & 1
@@ -123,7 +129,7 @@ class Colony:
     def cap(self): return 100 + 100 * self.r[R_WAREHOUSES]                                # TABLE (Pedia BUILDING15/16)
     def sons(self):                                                                       # WINDOWS
         cap = u16(self.r, R_BELLS_CAP)
-        return min(100, u16(self.r, R_BELLS) * 100 // cap) if cap else 0
+        return min(100, (u16(self.r, R_BELLS) * 100 // cap if cap else 0) + 20 * self.father(BOLIVAR))
 
     def morale(self):
         """WINDOWS: +1 for a rebel majority and +1 more for unanimity, less 1 for every TORY_LIMIT Tories (only a human player's colony minds its Tories)"""
@@ -171,6 +177,8 @@ class Colony:
             n += extra
         if job == FISHERMAN and not self.has(DOCKS):
             n = 0
+        if job == FURS and self.father(HUDSON):
+            n *= 2
         if spec == CONVERT and job in (0, 1, 2, 3, 4, 8):
             n += 1
         if n and morale < 0:
@@ -185,6 +193,8 @@ class Colony:
             n = (6 if expert else rate) + m
             if self.has(MILL if job == CARPENTER else CATHEDRAL):
                 n *= 2
+            if job == PREACHER and self.father(PENN):
+                n += half(n)
         elif job == STATESMAN:
             n = (rate + m) * (2 if expert else 1)
         elif DISTILLER <= job <= GUNSMITH:
@@ -233,6 +243,10 @@ class Colony:
             p[good] += n
         p[CROSSES] += 1 + self.has(CHURCH) + self.has(CATHEDRAL)
         p[BELLS] += 1
+        if self.father(JEFFERSON):
+            p[BELLS] += half(p[BELLS])
+        if self.father(PAINE):
+            p[BELLS] += self.tax * p[BELLS] // 100
         if self.has(NEWSPAPER):
             p[BELLS] *= 2
         elif self.has(PRESS):
@@ -275,15 +289,21 @@ class Colony:
             return bool(self.has(ARMORY) if t == 11 else 1 if t == 12 else self.has(SHIPYARD))
         if self.has(item) or MIN_POP[item] == NEVER or self.pop() < MIN_POP[item] or (PREV[item] != NOTHING and not self.has(PREV[item])):
             return False
+        if item in NEEDS_FATHER and not self.father(NEEDS_FATHER[item]):
+            return False
         return item not in (DOCKS, DRYDOCK) or self.land.coastal(self.x, self.y)
 
-    # --- a turn.  Returns the events as (kind, argument); make_unit(type) puts a new unit in the colony and says whether there was room, rnd() is the game's generator
-    def turn(self, make_unit, rnd):
+    # --- a turn.  Returns the events as (kind, argument); make_unit(type) puts a new unit in the colony and says whether there was room, rnd() is the game's generator,
+    # sell(good, tons) sells in Europe
+    def turn(self, make_unit, rnd, sell=lambda good, tons: None):
         r, events = self.r, []
         self.compute()
         had_food = self.stock(FOOD)
         for g in range(16):
             put16(r, R_GOODS + 2 * g, max(0, self.stock(g) + self.net(g)))
+            if self.has(CUSTOM_HOUSE) and u16(r, R_CUSTOM) >> g & 1 and self.stock(g) >= 100:          # WINDOWS: down to 50
+                sell(g, self.stock(g) - 50)
+                put16(r, R_GOODS + 2 * g, 50)
         # liberty (WINDOWS): both counts fade by a 64th
         bells, cap, sons = u16(r, R_BELLS), u16(r, R_BELLS_CAP), self.sons()
         made = self.prod[BELLS]
@@ -379,6 +399,8 @@ class Colony:
         self.r[R_FOLK + 2 * i], self.r[R_FOLK + 2 * i + 1] = IDLE, spec
         put16(self.r, R_BELLS_CAP, u16(self.r, R_BELLS_CAP) + 100)                    # WINDOWS (SAVE: 200 for a colony of one)
         self.place(i, free)
+        if self.pop() >= 3 and self.father(LA_SALLE):
+            self.r[0] |= 1                                                             # (building 0: the stockade)
 
     # --- the player's orders on the colony screen (PORT)
     def order_field(self, i, d, free):
@@ -427,6 +449,7 @@ def new_record(coastal):
     r[R_ITEM] = DOCKS if coastal else WAREHOUSE
     r[R_FIELD:R_FIELD + 8] = bytes([NOBODY] * 8)
     put16(r, R_BELLS_CAP, 100)
+    put16(r, R_CUSTOM, CUSTOM_GOODS)
     return r
 
 
@@ -436,6 +459,7 @@ def record_from_save(c):
     pop = min(c[31], MAX_COLONISTS)
     r[0:6] = c[132:138]
     r[R_ITEM], r[R_WAREHOUSES] = c[148], c[149]
+    r[R_CUSTOM:R_CUSTOM + 2] = c[138:140]
     r[R_HAMMERS:R_HAMMERS + 2] = c[146:148]
     r[R_GOODS:R_GOODS + 32] = c[154:186]
     for i in range(pop):

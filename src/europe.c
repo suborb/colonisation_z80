@@ -16,7 +16,7 @@ static uint8_t price[16];                               /* the market: what a go
 static int16_t drift[16];
 static int32_t sold[16];
 static int16_t base[16];                                /* ... and what the rest of the world has */
-static uint8_t recruit[3];                              /* who waits to emigrate (specialties) */
+uint8_t recruit[3];                              /* who waits to emigrate (specialties) */
 static uint8_t recruits, artillery;                     /* how many were hired, and guns bought: both get dearer */
 static uint8_t unrest;                                  /* there have been emigrants: from now on those left on the docks keep others away */
 static uint8_t port_x, port_y;                          /* where a ship comes back to the New World */
@@ -108,6 +108,27 @@ void next_ship(uint8_t x, uint8_t y)
     cur_ship = first;
 }
 
+void note(uint8_t kind, uint8_t arg)
+{
+    ev_count++;
+    if (kind > ev_kind) {
+        ev_kind = kind;
+        ev_col = 255;
+        ev_arg = arg;
+    }
+}
+
+uint8_t bid(uint8_t g) { return price[g] ? price[g] - 1 : 0; }
+
+void earn(uint8_t g, uint16_t n)
+{
+    uint16_t gross = (uint16_t)bid(g) * n;
+
+    drift[g] += (int16_t)n << sale_shift[g];
+    sold[g] += n;
+    gold += gross - (uint16_t)((uint32_t)gross * tax / 100);
+}
+
 #pragma codeseg BANK_24
 
 void europe_start(void)
@@ -134,20 +155,9 @@ void europe_start(void)
     port_y = PORT_Y0;
 }
 
-static void note(uint8_t kind, uint8_t arg)
-{
-    ev_count++;
-    if (kind > ev_kind) {
-        ev_kind = kind;
-        ev_col = 255;
-        ev_arg = arg;
-    }
-}
-
 static uint8_t roll(uint8_t n) { return rnd() % n; }            /* 0 .. n - 1 */
 
 /* ---- the market ---- */
-static uint8_t bid(uint8_t g) { return price[g] ? price[g] - 1 : 0; }
 static uint8_t ask(uint8_t g) { return price[g] + spread[g]; }
 
 /* a good's price is drawn towards the share it has of its group's sales */
@@ -211,14 +221,10 @@ static void adjust_prices(uint8_t only)
 static void sell_hold(uint8_t ship)
 {
     uint8_t g, n = take_hold(ship, boycott, &g);
-    uint16_t gross;
 
     if (!n)
         return;
-    gross = (uint16_t)bid(g) * n;
-    drift[g] += (int16_t)n << sale_shift[g];
-    sold[g] += n;
-    gold += gross - (uint16_t)((uint32_t)gross * tax / 100);
+    earn(g, n);
     adjust_prices(g);
 }
 
@@ -249,9 +255,9 @@ static uint8_t fill_docks(uint8_t pool)
 
     if (!pool) {
         if (roll(15) < 2)
-            return 26;
+            return has_father(BREWSTER) ? NO_SPECIALTY : 26;
         if (roll(10) < 2)
-            return 25;
+            return has_father(BREWSTER) ? NO_SPECIALTY : 25;
         if (roll(8) < 2)
             return NO_SPECIALTY;
     }
@@ -282,6 +288,12 @@ static void arrive(uint8_t who)
     else if (who == 21)
         type = roll(7) ? 1 : 4;
     new_unit(type, IN_PORT, 0, who);
+}
+
+void emigrate(uint8_t n)                                /* the one the player chose */
+{
+    arrive(recruit[n]);
+    recruit[n] = fill_docks(0);
 }
 
 /* the docks' list: the three who wait, then what is for sale, then who can be trained */
@@ -344,7 +356,7 @@ static void voyage(uint8_t ship, uint8_t where)         /* one turn; one time in
     for (i = 0; i < nu; i++)
         if (i == ship || uboard[i] == ship + 1) {
             ux[i] = where;
-            uy[i] = slow && n >= 3 ? 2 : 1;
+            uy[i] = slow && n >= 3 && !has_father(MAGELLAN) ? 2 : 1;
             umoves[i] = 0;
         }
 }
@@ -546,12 +558,17 @@ void europe_turn(void)
         crosses = 0;
     if (crosses > need && nu < MAXU) {
         crosses = 0;
-        i = roll(3);
-        who = recruit[i];
-        recruit[i] = fill_docks((turn & 3) == 0);
-        arrive(who);
-        unrest = 1;
-        note(EV_EMIGRANT, who);
+        if (has_father(BREWSTER)) {                     /* the player chooses, on the Congress screen */
+            choosing |= CHOOSE_EMIGRANT;
+            pick = 0;
+        } else {
+            i = roll(3);
+            who = recruit[i];
+            recruit[i] = fill_docks((turn & 3) == 0);
+            arrive(who);
+            unrest = 1;
+            note(EV_EMIGRANT, who);
+        }
     }
     ships_turn();
 }

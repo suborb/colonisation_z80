@@ -44,9 +44,9 @@ def read_power(block):
 
 def start_state(d, info):
     """what Europe starts from: England's block and the world's sales in a save (d, info from sav.load)"""
-    import sav
+    import sav, congress
     o = sav.HDR_COLONY0 + info['colonies'] * sav.COLONY_SIZE + info['units'] * sav.UNIT_SIZE
-    return dict(read_power(d[o:o + 316]), base=list(struct.unpack_from('<16h', d, 0x7a)))
+    return dict(read_power(d[o:o + 316]), **congress.read_congress(d[o:o + 316]), base=list(struct.unpack_from('<16h', d, 0x7a)))
 
 
 def sign(n): return (n > 0) - (n < 0)
@@ -101,8 +101,8 @@ class Europe:
     def fill_docks(self, pool):
         """WINDOWS: who takes a place among the three waiting to emigrate"""
         if not pool:
-            if self.rand(15) < 2: return 26
-            if self.rand(10) < 2: return 25
+            if self.rand(15) < 2: return 28 if self.has_father(20) else 26              # (20: Brewster)
+            if self.rand(10) < 2: return 28 if self.has_father(20) else 25
             if self.rand(8) < 2: return 28
         if all(SPECIALISTS[r] for r in self.recruit):
             return 28
@@ -122,6 +122,11 @@ class Europe:
         if who == 21:
             kind = 1 if self.rand(7) else 4
         return self.new_unit(kind, IN_PORT, 0, who)
+
+    def emigrate(self, n):
+        """WINDOWS: the one the player chose"""
+        self.arrive(self.recruit[n])
+        self.recruit[n] = self.fill_docks(False)
 
     def recruit_price(self):                                     # WINDOWS
         price = (DIFFICULTY + self.recruits) * 20 + 140
@@ -176,13 +181,16 @@ class Europe:
                 return h[1], h[2]
         return 0, 0
 
+    def earn(self, g, n):                                        # WINDOWS: n tons sold in Europe
+        gross = self.bid(g) * n
+        self.drift[g] += n << SHIFT[g]
+        self.sold[g] += n
+        self.gold += gross - gross * self.tax // 100
+
     def sell_hold(self, ship):                                   # WINDOWS
         g, n = self.take_hold(ship, self.boycott)
         if n:
-            gross = self.bid(g) * n
-            self.drift[g] += n << SHIFT[g]
-            self.sold[g] += n
-            self.gold += gross - gross * self.tax // 100
+            self.earn(g, n)
             self.adjust_prices(g)
 
     def buy_goods(self, ship, g):                                # WINDOWS; PORT: as many tons as there is room and gold for, at most 100
@@ -206,7 +214,7 @@ class Europe:
     def voyage(self, ship, where):
         """WINDOWS: one turn, but one time in ten two, for a nation with three ships or more"""
         slow = self.rand(100) >= 89
-        turns = 2 if slow and sum(u[3] == 0 and u[2] in SHIPS for u in self.units) >= 3 else 1
+        turns = 2 if slow and sum(u[3] == 0 and u[2] in SHIPS for u in self.units) >= 3 and not self.has_father(5) else 1                 # (5: Magellan)
         for i, u in enumerate(self.units):
             if i == ship or self.board[i] == ship + 1:
                 u[0], u[1] = where, turns
@@ -260,12 +268,16 @@ class Europe:
         self.crosses = max(0, self.crosses + (-2 * waiting if self.unrest and waiting else 2))
         if self.crosses > self.need and len(self.units) < 160:
             self.crosses = 0
-            n = self.rand(3)
-            who = self.recruit[n]
-            self.recruit[n] = self.fill_docks(self.turn & 3 == 0)
-            self.arrive(who)
-            self.unrest = 1
-            self.events.append((None, 'emigrant', who))
+            if self.has_father(20):                              # Brewster: the player chooses (tools/congress.py)
+                self.choosing |= 2
+                self.pick = 0
+            else:
+                n = self.rand(3)
+                who = self.recruit[n]
+                self.recruit[n] = self.fill_docks(self.turn & 3 == 0)
+                self.arrive(who)
+                self.unrest = 1
+                self.events.append((None, 'emigrant', who))
         self.ships_turn()
 
     def taxes(self):

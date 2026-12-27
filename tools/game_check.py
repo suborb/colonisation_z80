@@ -7,7 +7,7 @@ the program's variables are in $8000-$BFFF, which is bank 2 = physical RAM at $8
 import os, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sav, game_ref, economy, europe
+import sav, game_ref, economy, europe, congress
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
@@ -51,6 +51,18 @@ def new_game():
                          europe.start_state(d, info))
 
 
+def answered(keys):
+    """the keys, with an answer put in wherever the game asks something"""
+    g, out = new_game(), []
+    for k in keys:
+        g.key(k)
+        out.append(k)
+        while g.asked or g.choosing:
+            g.key('b')
+            out.append('b')
+    return out
+
+
 def economy_session(turns=70, colonies=3):
     """The keys of a game that uses the economy: every soldier and pioneer in a colony settles there, then in the first few colonies with two people one fells trees and
     one farms, and later the lumberjack turns carpenter, until something is built.  Played on the reference to know which keys to press."""
@@ -63,6 +75,9 @@ def economy_session(turns=70, colonies=3):
             if g.asked:                                 # the King's tax: pay
                 g.key('enter')
                 keys.append('enter')
+            while g.choosing:                           # a founding father, or an emigrant: the first on the list
+                g.key('b')
+                keys.append('b')
 
     def visit(k):                                       # the cursor to colony k, and in
         if g.sel != 255:
@@ -114,6 +129,9 @@ def europe_session(voyages=3):
             g.key(k)
             keys.append(k)
             if g.asked:                                 # the King's tax: throw a party
+                g.key('b')
+                keys.append('b')
+            while g.choosing:
                 g.key('b')
                 keys.append('b')
 
@@ -244,10 +262,12 @@ def main(keys):
     num = lambda n, size, count=1: [int.from_bytes(mem(sym['_' + n] + size * i, size), 'little', signed=n in ('drift', 'sold', 'base', 'crosses', 'need')) for i in range(count)]
     holds = list(zip(*(num('hold_' + n, 1, num('nhold', 1)[0]) for n in ('ship', 'good', 'tons'))))
     for what, g, r in [(n, num(n, size, 16), getattr(ref, n)) for n, size in (('price', 1), ('drift', 2), ('sold', 4), ('base', 2))] + [('holds', holds, [tuple(h) for h in ref.holds])] + [
-            (n, num(n, size), [getattr(ref, n)]) for n, size in (('gold', 4), ('boycott', 2), ('crosses', 2), ('need', 2), ('tax', 1), ('rebels', 1), ('recruits', 1), ('artillery', 1))] + [
+            (n, num(n, size), [getattr(ref, n)]) for n, size in (('gold', 4), ('liberty', 2), ('next_father', 1), ('choosing', 1), ('boycott', 2), ('crosses', 2), ('need', 2), ('tax', 1), ('rebels', 1), ('recruits', 1), ('artillery', 1))] + [
             ('recruit', num('recruit', 1, 3), ref.recruit), ('specialties', num('uspec', 1, min(nu, len(ref.units))), ref.spec[:nu])]:
         if g != r:
             bad.append(f'{what}: game {g}, reference {r}')
+    if num('father_bits', 4)[0] != ref.fathers:
+        bad.append(f"fathers: game {num('father_bits', 4)[0]:#x}, reference {ref.fathers:#x}")
     asked = (num('tax_rise', 1)[0], num('party_good', 1)[0], num('party_col', 1)[0])
     if (asked if asked[0] else None) != ref.asked:
         bad.append(f'the King asks: game {asked}, reference {ref.asked}')
@@ -266,7 +286,7 @@ def main(keys):
             print('  ' + b)
         return 1
     print(f'game state matches the reference: turn, selection, all {nu} units and all {nc} colonies, every byte of their records, the market, the docks and the holds')
-    print(f'  (gold {ref.gold}, tax {ref.tax}%, boycott {ref.boycott:#x}, sold {[n for n in ref.sold if n]} tons, holds {ref.holds}, hired {ref.recruits})')
+    print(f'  (gold {ref.gold}, tax {ref.tax}%, boycott {ref.boycott:#x}, fathers {[congress.NAMES[f] for f in range(25) if ref.has_father(f)]}, sold {[n for n in ref.sold if n]} tons, holds {ref.holds}, hired {ref.recruits})')
     mine = [k for k, c in enumerate(ref.cols) if c[2] == game_ref.PLAYER]
     print(f'  (England: {len(mine)} colonies, population {sum(ref.cols[k][3] for k in mine)}; in the whole game: {[(t, k, *e) for t, k, *e in log][:12]}{' ...' if len(log) > 12 else ''})')
     return 0
@@ -274,4 +294,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else keys or DEFAULT_KEYS))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else keys or answered(DEFAULT_KEYS)))

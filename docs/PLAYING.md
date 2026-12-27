@@ -12,6 +12,7 @@ Spain, the Netherlands, the natives) wander about at random. Very simple on purp
 | W E / A D / Z X C  and Q | move the selected unit north, north-east / west, east / south-west, south, south-east, and north-west (the letters round S make a compass) |
 | B | the selected colonist founds a colony where he stands; in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses; a ship on the sea lane (the lighter, speckled water at the map's east and west) sails to Europe |
 | S | the Europe screen (below) |
+| L | the Continental Congress: the bells so far, who comes next, who has joined (Enter or L closes it) |
 | T | end the turn |
 | (nothing selected) the direction keys | move the map cursor (a white frame; the map scrolls when it nears the edge); the status line says what is under it |
 | Enter | on a colony: open its colony screen (below). With a unit selected, Enter lets go of it and returns to the cursor |
@@ -27,6 +28,7 @@ On the colony screen (your own colonies; others can only be looked at):
 | S | with ships or wagons in port: the next one (bottom right, with its cargo) |
 | G | the next good in the warehouse (gold) |
 | L / U | load up to 100 tons of that good / unload the ship's first hold |
+| U with nothing to unload | in a town with a custom house: sell the chosen good there, or stop (a gold mark on the good: it is sold) |
 | Enter | close |
 
 The left panel has the food left over each turn, turns to the next colonist, hammers, bells, rebels and what is being built (hammers so far / needed, and tools, red if short). In the
@@ -58,13 +60,17 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   tea party instead: up to 100 tons of the good named go into the sea, that town rings as many bells, the tax stays as it was, and Europe stops trading that good. Churches,
   preachers and time bring emigrants for nothing: each needs more crosses than the last as you grow, and people left on the docks keep others away. A person takes a hold, like 100 tons
   of a good. A voyage takes a turn, sometimes two with three ships or more; ships come back where the last one left.
+- Founding fathers: your towns' liberty bells add up in the Congress. When there is nobody to work towards, you are asked to choose: W and X go through up to five, B appoints. When
+  there are enough bells he joins, and you choose the next, who costs more. Those marked "nothing to do here yet" change things that are not in the game (natives, combat, exploration):
+  they cost as much as the others. With William Brewster you also choose who emigrates, on the same screen.
+- A custom house (needs Peter Stuyvesant) sells the marked goods by itself when the town has 100 tons, and keeps 50; no ship is needed.
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. Its squares are closed to you and yours to it (no combat yet), so a
   wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: combat, native contact and trade, founding fathers; the computer's colonies do not grow, trade or found
+Not in it yet: combat, native contact and trade; the computer's colonies do not grow, trade or found
 new ones, and its units do not pursue anything.
 
 ## Checking it

@@ -14,10 +14,10 @@ build/next/palette.pal:
 
 # appmake packs build/zxn/<name>.bin, so the link output is removed first: a stale one would be packed silently
 ZXN = build/zxn/colonisation.nex
-ZXN_SRC = src/game.c src/economy.c src/world.c src/europe.c src/names.c target/zxn/plat_zxn.asm target/zxn/data.asm
+ZXN_SRC = src/game.c src/economy.c src/world.c src/europe.c src/congress.c src/names.c target/zxn/plat_zxn.asm target/zxn/data.asm
 
 zxn: $(ZXN)
-build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py
+build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py
 	cd tools && python3 mkdata.py ../$(SAVE) ../build/zxn/data
 $(ZXN): build/zxn/data/atlas_0.bin $(ZXN_SRC) src/plat.h src/game.h target/zxn/zpragma.inc
 	rm -f build/zxn/colonisation.bin $@

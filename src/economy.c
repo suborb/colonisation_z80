@@ -57,6 +57,8 @@ void save_colony(void)
 
 #pragma codeseg BANK_25
 
+static uint8_t father(uint8_t f) { return cnation[rec_col] == PLAYER && has_father(f); }
+
 uint8_t ev_kind, ev_col, ev_arg, ev_count;
 
 static int16_t prod[19], used[16], shrt[16];    /* made (as if no raw material ran short), wanted, and wanted but not there */
@@ -76,9 +78,9 @@ uint8_t sons(void)
     uint16_t cap = get16(R_BELLS_CAP);
     uint32_t n;
 
-    if (cap == 0)
-        return 0;
-    n = (uint32_t)get16(R_BELLS) * 100 / cap;
+    n = cap ? (uint32_t)get16(R_BELLS) * 100 / cap : 0;
+    if (father(BOLIVAR))
+        n += 20;
     return n > 100 ? 100 : (uint8_t)n;
 }
 
@@ -186,6 +188,8 @@ static uint8_t field_yield(uint8_t d, uint8_t job, uint8_t spec)
     }
     if (job == JOB_FISHERMAN && !has_building(B_DOCKS))
         n = 0;
+    if (job == 4 && father(HUDSON))
+        n += n;
     if (spec == CONVERT && (job < G_LUMBER || job == JOB_FISHERMAN))
         n++;
     if (n && morale < 0) {
@@ -212,6 +216,8 @@ static uint8_t indoor_yield(uint8_t job, uint8_t spec)
         n = (expert ? 6 : rate) + morale;
         if (has_building(job == JOB_CARPENTER ? B_MILL : B_CATHEDRAL))
             n += n;
+        if (job == JOB_PREACHER && n > 0 && father(PENN))
+            n += n / 2;
     } else {
         n = rate + morale;
         if (job != JOB_STATESMAN) {
@@ -302,6 +308,10 @@ void compute_colony(void)
     }
     prod[G_CROSSES] += 1 + has_building(B_CHURCH) + has_building(B_CATHEDRAL);
     prod[G_BELLS]++;
+    if (father(JEFFERSON))
+        prod[G_BELLS] += prod[G_BELLS] / 2;
+    if (father(PAINE))
+        prod[G_BELLS] += prod[G_BELLS] * tax / 100;
     if (has_building(B_NEWSPAPER))
         prod[G_BELLS] += prod[G_BELLS];
     else if (has_building(B_PRESS))
@@ -373,6 +383,10 @@ static uint8_t eligible(uint8_t item)                  /* may the colony start o
     if (has_building(item) || build_pop[item] == 255 || rec[R_POP] < build_pop[item])
         return 0;
     if (build_prev[item] != NOTHING && !has_building(build_prev[item]))
+        return 0;
+    if (item == B_CUSTOM_HOUSE && !father(STUYVESANT))
+        return 0;
+    if ((item == 5 || item == 23 || item == 26 || item == 29 || item == 34 || item == 41) && !father(SMITH))        /* the arsenal, the factories, the iron works */
         return 0;
     if (item == B_DOCKS || item == B_DRYDOCK)
         return coastal(cx[rec_col], cy[rec_col]);
@@ -517,6 +531,7 @@ void new_colony(uint8_t k, uint8_t spec)
     for (i = 0; i < 8; i++)
         rec[R_FIELD + i] = NOBODY;
     put16(R_BELLS_CAP, 100);
+    put16(R_CUSTOM, CUSTOM_GOODS);
     save_colony();                                      /* (before clear_square: square_free looks at every colony's record) */
     clear_square(cx[k], cy[k]);
     load_colony(k);
@@ -533,6 +548,8 @@ void join_colony(uint8_t k, uint8_t type, uint8_t spec)
     put16(R_GOODS + 2 * G_HORSES, stock(G_HORSES) + p[1]);
     put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) + p[2]);
     add_colonist(spec);
+    if (rec[R_POP] >= 3 && father(LA_SALLE))
+        rec[R_BLD] |= 1;                                /* the stockade */
     save_colony();
 }
 
@@ -611,7 +628,7 @@ static void event(uint8_t kind, uint8_t arg)
     }
 }
 
-static void liberty(void)                               /* both counts fade by a 64th */
+static void sentiment(void)                              /* both counts fade by a 64th */
 {
     uint16_t bells = get16(R_BELLS), cap = get16(R_BELLS_CAP);
     int16_t made = prod[G_BELLS];
@@ -689,8 +706,12 @@ static void one_turn(void)
     for (g = 0; g < 16; g++) {
         n = stock(g) + colony_net(g);
         put16(R_GOODS + 2 * g, n < 0 ? 0 : n);
+        if (n >= 100 && has_building(B_CUSTOM_HOUSE) && (get16(R_CUSTOM) >> g & 1)) {
+            earn(g, n - 50);                            /* the custom house sells, down to 50 */
+            put16(R_GOODS + 2 * g, 50);
+        }
     }
-    liberty();
+    sentiment();
     if (stock(G_FOOD) >= GROWTH_FOOD && new_unit(0, cx[rec_col], cy[rec_col], NO_SPECIALTY)) {
         put16(R_GOODS, stock(G_FOOD) - GROWTH_FOOD);
         event(EV_COLONIST, 0);
@@ -718,6 +739,14 @@ void colony_turn(void)
             one_turn();
             save_colony();
             crosses += colony_net(G_CROSSES);
+            liberty += colony_net(G_BELLS);
+            if (liberty >= (int16_t)freedom) {          /* somebody is elected: he joins after this (congress_turn) */
+                if (next_father != NO_FATHER) {
+                    joined = next_father;
+                    next_father = NO_FATHER;
+                }
+                liberty = 0;
+            }
             people += rec[R_POP];
             sum += (uint16_t)rec[R_POP] * sons();
         }

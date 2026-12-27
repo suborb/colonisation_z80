@@ -7,7 +7,7 @@ import ctypes, random, re, subprocess, sys, tempfile
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import economy as ec, europe as eu, game_check, game_ref
+import congress, economy as ec, europe as eu, game_check, game_ref
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
@@ -33,15 +33,16 @@ def build(tmp):
     arrays = ''.join(f'const uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'names')]:
         o = tmp / f'{name}.o'
         # `static` is taken away so that the state can be read; __smallc is z88dk's
-        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe') else []
+        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe', 'congress') else []
         subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
         objs.append(str(o))
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
         syms[name] = {l[-1] for l in nm if l[-2] == 'T'}, {l[-1] for l in nm if l[-2] == 'U'}
-    for a, b in (('economy', 'world'), ('economy', 'europe'), ('world', 'economy'), ('europe', 'economy')):
+    for a, b in (('economy', 'world'), ('economy', 'europe'), ('world', 'economy'), ('europe', 'economy'), ('congress', 'economy'), ('congress', 'world'), ('congress', 'europe'), ('economy', 'congress'),
+                 ('world', 'congress'), ('europe', 'congress')):
         crossed = syms[a][1] & syms[b][0]
         main_code = {'_' + n for n in re.findall(r'^\w+ \*?(\w+)\(', (ROOT / f'src/{b}.c').read_text().split('#pragma codeseg BANK_')[0], re.M)}
         crossed -= main_code | {n[1:] for n in main_code}
@@ -57,7 +58,7 @@ class Both:
         self.rnd = random.Random(seed)
         page = (DATA / 'colonies.bin').read_bytes()
         self.arr('page', 8192)[:len(page)] = page
-        c.start_game()
+        c.congress_start(); c.start_game()
         self.g.rng = self.rnd.randrange(1, 65536)
         self.val('rng', ctypes.c_uint16).value = self.g.rng
         self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150)))
@@ -73,7 +74,24 @@ class Both:
     def gift(self):
         """change something in both"""
         g, r = self.g, self.rnd
-        what = r.randrange(8)
+        what = r.randrange(11)
+        if what == 10 and g.open is None:               # every town full of rebels
+            for k, c in enumerate(g.cols):
+                if c[2] == 0:
+                    g.recs[k][ec.R_BELLS:ec.R_BELLS + 2] = g.recs[k][ec.R_BELLS_CAP:ec.R_BELLS_CAP + 2]
+                    self.arr('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = bytes(g.recs[k])
+            if r.random() < .5:
+                g.liberty = self.val('liberty', ctypes.c_int16).value = g.freedom_level() - 1
+            return
+        if what == 8:                                   # nearly enough bells
+            g.liberty = self.val('liberty', ctypes.c_int16).value = max(0, g.freedom_level() - r.randint(1, 60))
+            return
+        if what == 9 and g.open is None:                # a town with a custom house, or converts
+            k = r.choice([k for k, c in enumerate(g.cols) if c[2] == 0])
+            g.recs[k][2] |= 4
+            g.recs[k][ec.R_FOLK + 1] = r.choice((27, 27, 4, 16, 17))
+            self.arr('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = bytes(g.recs[k])
+            return
         if what == 7:                                   # some history of trade
             i = r.randrange(16)
             g.sold[i] = self.arr('sold', 16, ctypes.c_int32)[i] = r.randint(-3000, 9000)
@@ -181,6 +199,11 @@ class Both:
         yield 'tax, rebels', (v('tax'), v('rebels')), (g.tax, g.rebels)
         yield 'boycott', v('boycott', ctypes.c_uint16), g.boycott
         yield 'the King asks', (v('tax_rise'), v('party_good'), v('party_col')) if v('tax_rise') else None, g.asked
+        yield 'fathers', int.from_bytes(bytes(a('father_bits', 4)), 'little'), g.fathers
+        yield 'bells, next, joined', (v('liberty', i16), v('next_father'), v('joined')), (g.liberty, g.next_father, g.joined)
+        yield 'choosing', (v('choosing'), v('pick'), v('in_congress')), (g.choosing, g.pick, int(g.in_congress))
+        if g.choosing & 1:
+            yield 'candidates', a('cand', v('ncand')), g.cand
         yield 'port', [v('port_x'), v('port_y')], list(g.port)
         yield 'events', v('ev_count'), len(g.events)
         yield 'text off the screen', v('off_screen', ctypes.c_int), 0
@@ -192,10 +215,12 @@ def play(lib, seed, nkeys, seen):
     r, log = b.rnd, []
     for n in range(nkeys):
         g = b.g
-        if r.random() < .05 and not g.asked:
+        if r.random() < .05 and not g.asked and not g.choosing:
             b.gift()
         if g.asked:
             k = r.choice('bbt') if r.random() < .8 else 'enter'
+        elif g.choosing or g.in_congress:
+            k = r.choice(('w', 'x', 'b', 'enter', 'l', 't'))
         elif g.in_europe:
             k = r.choice('lluubbttgwxxxdaaxs') if r.random() < .93 else r.choice(('space', 'enter'))
         elif g.open is not None:
@@ -211,7 +236,7 @@ def play(lib, seed, nkeys, seen):
             dx, dy = ((p > q) - (p < q) for p, q in zip(c, g.cur))
             k = 'enter' if (dx, dy) == (0, 0) else next(n for n, v in game_ref.KEY_DIR.items() if game_ref.mv.DIRS[v] == (dx, dy))
         else:
-            k = r.choice(('t', 't', 's', 'b', 'space', 'enter', r.choice('wedcxzaq'), r.choice('wedcxzaq')))
+            k = r.choice(('t', 't', 's', 'b', 'space', 'l', 'enter', r.choice('wedcxzaq'), r.choice('wedcxzaq')))
         if g.open is None and r.random() < .05:
             got, want = b.probe_party()
             seen['party probes'] += 1
@@ -230,7 +255,7 @@ def play(lib, seed, nkeys, seen):
         if g.boycott != had:
             seen['tea party' if g.boycott > had else 'back taxes paid'] += 1
         if g.turn != before[0]:
-            seen.update(e[1] for e in g.events)
+            seen.update('father ' + congress.NAMES[e[2]].split()[-1] if e[1] == 'father' else e[1] for e in g.events)
         elif before[3]:
             seen['sold' if k == 'u' and g.gold > before[1] else 'bought' if k == 'l' and len(g.holds) > before[2] else 'hired or built' if len(g.units) > before[4] else 'other in Europe'] += 1
         elif sum(map(bool, g.board)) < before[5] and g.sel != 255 and g.units[g.sel][2] in eu.SHIPS:

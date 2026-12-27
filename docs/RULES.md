@@ -32,7 +32,7 @@ Fur factory 6 vs 8; Cathedral 16 vs 8; Capitol 16 (no Pedia number).
 The other 16 buildings with a Pedia number agree. Which governs is undecided: the Pedia may describe the PC game and the table this Amiga build.
 
 ## Not yet known (needs a reference or an experiment)
-Founding father effects (numbers), combat odds, native trade and attitude rules, AI behaviour. (OpenCol may answer these too: it did for the colony economy and Europe.)
+Combat odds, native trade and attitude rules, AI behaviour. (OpenCol may answer these too: it did for the colony economy and Europe.)
 
 ## The Amiga game itself, for one turn: tools/save_pair_check.py
 **Colony04.sav and Colony09.sav are the same game at turn 0 and turn 1.** A turn of our reference on the first gives the second exactly for every colony whose orders are the same in both
@@ -51,7 +51,7 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
 - Settled by the reference: unit col7 x32 = hammers (at least 39), col8 x10 = tools; building tools x10. Save record: 149 warehouse level, 194 and 198 (u32) the bells and
   what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
 - Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer is always taken to have 100 tools.
-- Not in: no upkeep, custom house or founding fathers, so the factories, arsenal and iron works cannot be built; no
+- Not in: no upkeep; no
   teaching or learning on the job; mines do not run out; no plowing or road building; natives do not mind their land being worked; the computer's colonies stand still.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
@@ -81,8 +81,22 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the back taxes (500 x the asking price) are the Windows version's.
 - Differences on purpose: the King asks after the colonies' turn, not before it; a party cannot ring more bells than the town can count; our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
   ashore when their ship enters a town; the other powers do not trade.
-- Not in: the custom house, father effects (Brewster, Magellan, Fugger), the King's wars, gifts and frigates, treasure, the Royal University, selling units, repairs.
+- Not in: the King's wars, gifts and frigates, treasure, the Royal University, selling units, repairs.
+
+## Implemented: tools/congress.py = src/congress.c (the Continental Congress)
+- SAVE: a power's block has the fathers it has as bits at 7-10 (they add up to the count at 20 in every save), its bells at 12, and the father it is working towards at 18 (-1 none).
+  England's 23 bells after one turn (Colony04 -> Colony09) are exactly what our colonies ring.
+- WINDOWS: all else. Every colony's bells go to the Congress as well as to its own Sons of Liberty. At (fathers + 1) x 80 + 1 bells (120 from 1600; half for the first father) the chosen
+  one joins and the count starts again at 0. The next is chosen from up to five, one from each category, drawn by the weights in the FATHERS table (before 1600, 1600-1699, from 1700;
+  ours stops in 1646, so the last column and the dearer levels from 1650 on are not used).
+- What they do here: Smith (factories, arsenal, iron works), Fugger (ends the boycotts), Stuyvesant (custom house), Magellan (ships +1 move, no two-turn voyages), Hudson (furs x2),
+  La Salle (stockade at 3 people), Jones (a frigate), Jefferson (bells +50%), Paine (bells + the tax rate), Bolivar (Sons of Liberty +20 points), Brewster (no criminals or servants, and
+  the player chooses who emigrates), Penn (preachers +50%), las Casas (converts become colonists).
+- **No effect yet**, as what they change is not in the game: Minuit, de Witt, Coronado, de Soto, Cortes, Washington, Revere, Drake, Pocahontas, Franklin, Brebeuf, Sepulveda. The screen says so.
+- The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
+  cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
+- Differences on purpose: who is elected joins after all the colonies have had their turn, not between two of them, and the question comes then too; a boycotted good is still sold by the
+  custom house, as in the Windows version.
 
 Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
-... 2000 educated elite). Founding fathers (Pedia): Smith (factories), Magellan (+1 naval move, shorter voyage), Hudson (furs +100%), La Salle (stockade at population 3), Drake (privateers +50%),
-Jefferson (bells +50%), Pocahontas (tension and alarm), Bolivar (Sons of Liberty +20%), Penn (crosses +50%); their table is [category, a, b, c], a to c unexplained.
+... 2000 educated elite).

@@ -115,7 +115,10 @@ void draw_status(void)
             p = put_colony_name(line, 0, ev_col);
             p = put_str(line, p, ": ");
         }
-        if (ev_kind == EV_PORT) {
+        if (ev_kind == EV_FATHER) {
+            p = put_father(line, p, ev_arg);
+            p = put_str(line, p, " joins us");
+        } else if (ev_kind == EV_PORT) {
             p = put_str(line, p, unit_name[ev_arg]);
             p = put_str(line, p, " reaches London");
         } else if (ev_kind == EV_EMIGRANT) {

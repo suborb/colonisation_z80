@@ -3,15 +3,17 @@
 tools/movement.py's (checked against the saves); this adds what the game does on top: selecting units, boarding ships, blocked squares, the turn.  The colonies are tools/economy.py's.
 Keys: 'space' select the next unit with moves, 't' end turn, 'b' found a colony (or join one) with the selected colonist, 'w e d c x z a q' move the selected unit (or the
 map cursor) N NE E SE S SW W NW, 'enter' let go of the unit, or open the colony under the cursor; there 'space' selects the next colonist, a direction sends him to that
-square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves; 's' the next ship in port, 'g' the next good, 'l' load it, 'u' unload a hold.
+square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves; 's' the next ship in port, 'g' the next good, 'l' load it, 'u' unload a hold (or: the custom house sells
+the good or not).
 When the King has raised the tax only 'enter' (pay) and 'b' (the tea party) work.
-A ship on the sea lane: 'b' sails to Europe.  's' on the map opens the Europe screen (europe.py europe_key)."""
+A ship on the sea lane: 'b' sails to Europe.  's' on the map opens the Europe screen (europe.py europe_key), 'l' the Congress; there may be a question on that (congress.py)."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import movement as mv
 import economy
 import europe
+import congress
 
 PLAYER = 0
 MAXU = 160
@@ -25,7 +27,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe):
+class Game(europe.Europe, congress.Congress):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -55,6 +57,7 @@ class Game(europe.Europe):
         self.turn = 1
         self.sel = 255
         self.events = []
+        self.congress_start(start)                                                                      # tools/congress.py's state
         self.europe_start(start)                                                                        # tools/europe.py's state
 
     # --- queries
@@ -145,7 +148,7 @@ class Game(europe.Europe):
 
     def full_moves(self, i):
         u = self.units[i]
-        return 0 if u[3] == DEAD or u[0] >= 240 else mv.UNIT_MOVES[u[2]] * mv.THIRD              # (none for a unit in Europe or on the ocean)
+        return 0 if u[3] == DEAD or u[0] >= 240 else (mv.UNIT_MOVES[u[2]] + (u[3] == PLAYER and u[2] in mv.SHIPS and self.has_father(congress.MAGELLAN))) * mv.THIRD              # (none for a unit in Europe or on the ocean)
 
     def end_turn(self):
         self.events = []
@@ -153,6 +156,7 @@ class Game(europe.Europe):
         self.europe_turn()
         self.colony_turn()
         self.taxes()
+        self.congress_turn()
         self.ai_turn()
         self.turn += 1
         self.sel = 255
@@ -175,7 +179,7 @@ class Game(europe.Europe):
 
     def colony(self, k):
         c = self.cols[k]
-        return economy.Colony(self.land, c[0], c[1], self.recs[k], c[2] == PLAYER)
+        return economy.Colony(self.land, c[0], c[1], self.recs[k], c[2] == PLAYER, self.fathers, self.tax)
 
     def free(self, k):
         """a function saying whether colony k may work the square in direction d: on the map, not a town or village, not worked by another colony"""
@@ -228,11 +232,13 @@ class Game(europe.Europe):
 
     def colony_turn(self):
         people = rebels = 0
+        self.level = self.freedom_level()
         for k, c in enumerate(self.cols):
             if c[2] == PLAYER:
                 col = self.colony(k)
-                self.events += [(k, *e) for e in col.turn(lambda kind: self.new_unit(kind, c[0], c[1]), self.rnd)]
+                self.events += [(k, *e) for e in col.turn(lambda kind: self.new_unit(kind, c[0], c[1]), self.rnd, self.earn)]
                 self.crosses += col.net(economy.CROSSES)
+                self.ring(col.net(economy.BELLS))
                 c[3] = self.recs[k][economy.R_POP]
                 people += c[3]
                 rebels += c[3] * col.sons()
@@ -261,6 +267,9 @@ class Game(europe.Europe):
             self.next_ship(*self.cols[self.open][:2])
         elif k == 'g':
             self.good = (self.good + 1) % 16
+        elif k == 'u' and not any(h[0] == self.ship for h in self.holds):       # nothing to unload: does the custom house sell the good?
+            if c.has(economy.CUSTOM_HOUSE):
+                economy.put16(c.r, economy.R_CUSTOM, economy.u16(c.r, economy.R_CUSTOM) ^ 1 << self.good)
         elif self.ship != 255:                                  # PORT: 100 tons at a time; what the warehouse cannot hold is lost as the turn ends
             g, n = self.good, 0
             if k == 'l':
@@ -276,12 +285,18 @@ class Game(europe.Europe):
             return
         if self.asked:
             self.answer(k)
+        elif self.choosing:
+            self.congress_key(k)
+        elif self.in_congress:
+            self.in_congress = k not in ('enter', 'l')
         elif self.open is not None:
             self.colony_key(k)
         elif self.in_europe:
             self.europe_key(k)
         elif k == 's':
             self.open_europe()
+        elif k == 'l':
+            self.in_congress = True
         elif k == 'enter':
             if self.sel != 255:
                 self.cur = self.units[self.sel][:2]

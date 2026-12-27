@@ -431,7 +431,7 @@ static void found_colony(uint8_t i)
 /* the movement points a turn gives unit i: none in Europe or on the ocean */
 uint8_t full_moves(uint8_t i)
 {
-    return unation[i] == DEAD || ux[i] >= OFF_MAP ? 0 : unit_moves[utype[i]] * 3;
+    return unation[i] == DEAD || ux[i] >= OFF_MAP ? 0 : (unit_moves[utype[i]] + (unation[i] == PLAYER && is_ship(utype[i]) && has_father(MAGELLAN))) * 3;
 }
 
 uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec)
@@ -458,8 +458,10 @@ static void end_turn(void)
     ev_kind = EV_NONE;
     ev_count = 0;
     IN_CODE_B(europe_turn());
+    IN_CODE_C(freedom_level());
     colony_turn();
     IN_CODE_B(taxes());
+    IN_CODE_C(congress_turn());
     IN_CODE_B(ai_turn());
     turn++;
     news = ev_kind != EV_NONE;
@@ -607,10 +609,11 @@ static uint8_t colony_key(uint16_t keys)
         stow(cur_ship, cur_good, n);
         add_stock(cur_good, -(int16_t)n);
     } else if (keys & KEY_UNLOAD) {
-        if (cur_ship == 255)
-            return 0;
-        n = take_hold(cur_ship, 0, &d);
-        add_stock(d, n);
+        n = cur_ship == 255 ? 0 : take_hold(cur_ship, 0, &d);
+        if (n)
+            add_stock(d, n);
+        else if (has_building(B_CUSTOM_HOUSE))          /* nothing to unload: does the custom house sell the good? */
+            put16(R_CUSTOM, get16(R_CUSTOM) ^ (uint16_t)1 << cur_good);
     } else {
         for (d = 0; d < 8; d++)
             if (keys & (1 << d)) {
@@ -641,6 +644,15 @@ static void move_cursor(uint8_t d)
         vy++;
 }
 
+/* the map, or the question that has come up (the King's is on the status line) */
+static void draw_map(void)
+{
+    if (choosing && !tax_rise && turn <= MAX_TURNS)
+        IN_CODE_C(draw_congress());
+    else
+        draw_view();
+}
+
 /* act on the keys that have just gone down */
 void game_key(uint16_t keys)
 {
@@ -654,7 +666,21 @@ void game_key(uint16_t keys)
         else if (!(keys & KEY_OPEN))
             return;
         tax_rise = 0;
-        draw_view();
+        draw_map();
+        return;
+    }
+    if (choosing) {                                 /* who shall join the Congress, or emigrate? */
+        IN_CODE_C(d = congress_key(keys));
+        if (d != 255)
+            IN_CODE_B(emigrate(d));
+        draw_map();
+        return;
+    }
+    if (in_congress) {
+        if (keys & (KEY_OPEN | KEY_LOAD)) {
+            in_congress = 0;
+            draw_view();
+        }
         return;
     }
     if (open_col != 255) {                          /* a colony screen is open: Enter closes it, the rest are orders */
@@ -676,6 +702,11 @@ void game_key(uint16_t keys)
     news = 0;
     if (keys & KEY_SHIPS) {
         IN_CODE_B(open_europe());
+        return;
+    }
+    if (keys & KEY_LOAD) {                          /* L: liberty */
+        in_congress = 1;
+        IN_CODE_C(draw_congress());
         return;
     }
     if (keys & KEY_BUILD) {
@@ -727,7 +758,7 @@ void game_key(uint16_t keys)
         } else
             move_cursor(d);
     }
-    draw_view();
+    draw_map();
 }
 
 void main(void)
@@ -735,6 +766,7 @@ void main(void)
     uint16_t keys, last = 0;
 
     plat_init();
+    IN_CODE_C(congress_start());
     IN_CODE_B(start_game());
     draw_view();
     for (;;) {
@@ -952,7 +984,9 @@ static void draw_colony(uint8_t k)
         p = n > 99 ? 0 : n > 9 ? 1 : 2;
         put_num(line, p, n);
         net = colony_net(i);
-        show_on(tx, 20 + (i >> 3) * 3, line, 3, net > 0 ? WHITE : net < 0 ? RED : BLACK, mine && cur_ship != 255 && i == cur_good ? GOLD : BG_HEAD);
+        show_on(tx, 20 + (i >> 3) * 3, line, 3, net > 0 ? WHITE : net < 0 ? RED : BLACK, mine && i == cur_good && (cur_ship != 255 || has_building(B_CUSTOM_HOUSE)) ? GOLD : BG_HEAD);
+        if (mine && has_building(B_CUSTOM_HOUSE) && (get16(R_CUSTOM) >> i & 1))
+            plat_fill(tx * 8 + 25, ty + 2, 5, 5, GOLD);             /* the custom house sells it */
     }
     if (mine)
         draw_ship(cur_ship, 200, 126, 6);                       /* the chosen ship in port and what is in its holds */

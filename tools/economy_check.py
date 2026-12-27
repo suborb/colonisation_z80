@@ -15,7 +15,10 @@ HARNESS = r'''
 #include "economy.c"
 uint8_t terrain_map[4176], resource_map[2088], road_bits[522], ocean_bits[522];
 uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV];
-int16_t crosses; uint8_t rebels;
+int16_t crosses, liberty; uint16_t freedom = 30000; uint8_t rebels, tax, next_father = 255, joined;
+uint32_t fathers, soldsum;
+uint8_t has_father(uint8_t f) { return fathers >> f & 1; }
+void earn(uint8_t g, uint16_t n) { soldsum = soldsum * 31 + g * 1000 + n; }
 uint8_t page[8192], made[64], nmade, room;
 static uint16_t rng;
 void seed(uint16_t s) { rng = s; }
@@ -66,6 +69,7 @@ def random_record(rnd, coastal):
     cap = rnd.choice((1, 200, 100 * pop + 100, 4000))
     ec.put16(r, ec.R_BELLS_CAP, cap)
     ec.put16(r, ec.R_BELLS, rnd.choice((0, cap // 3, cap // 2, cap * 96 // 100, cap)))
+    ec.put16(r, ec.R_CUSTOM, rnd.randrange(65536))
     r[ec.R_STATUS] = rnd.choice((0, 0, 1, 3))
     return r
 
@@ -91,7 +95,9 @@ def main(count, seed):
             x, y = rnd.choice(spots)
             human = rnd.random() < .9
             r = random_record(rnd, land.coastal(x, y))
-            col = ec.Colony(land, x, y, r, human)
+            fathers, tax = rnd.randrange(1 << 25) if rnd.random() < .6 else 0, rnd.randrange(76)
+            ctypes.c_uint32.in_dll(c, 'fathers').value, val('tax').value = fathers, tax
+            col = ec.Colony(land, x, y, r, human, fathers, tax)
             cx[0], cy[0], cn[0] = x, y, 0 if human else 1
             val('nc').value, val('nv').value, val('nmade').value = 1, 0, 0
             page[0:128] = r
@@ -116,8 +122,12 @@ def main(count, seed):
                 if op == 'turn':
                     
                     val('ev_kind').value = val('ev_count').value = 0
-                    ctypes.c_int16.in_dll(c, 'crosses').value = 0
-                    c.colony_turn(); ev = col.turn(make_unit, prng)
+                    ctypes.c_int16.in_dll(c, 'crosses').value = ctypes.c_int16.in_dll(c, 'liberty').value = ctypes.c_uint32.in_dll(c, 'soldsum').value = 0
+                    c.colony_turn(); sales = []; ev = col.turn(make_unit, prng, lambda g, n: sales.append((g, n)))
+                    total = 0
+                    for g_, n_ in sales: total = (total * 31 + g_ * 1000 + n_) & 0xFFFFFFFF; seen['custom'] = seen.get('custom', 0) + 1
+                    if ctypes.c_uint32.in_dll(c, 'soldsum').value != total or ctypes.c_int16.in_dll(c, 'liberty').value != col.net(ec.BELLS):
+                        print(f'colony {n}: the custom house or the bells differ', sales); return 1
                     if (ctypes.c_int16.in_dll(c, 'crosses').value, val('rebels').value) != (col.net(ec.CROSSES), col.sons()):
                         print(f'colony {n}: crosses or rebels differ'); return 1
                 elif op == 'field': c.order_field(i, d); c.save_colony(); col.order_field(i, d, free)
@@ -149,7 +159,7 @@ def main(count, seed):
                 col.place(r[ec.R_FIELD + d], free2(0))
                 seen['evicted'] = seen.get('evicted', 0) + 1
             who = rnd.randrange(29)
-            ec.Colony(land, *at[1], two[1], True).join(who, free2(1))
+            ec.Colony(land, *at[1], two[1], True, fathers, tax).join(who, free2(1))
             cx[1], cy[1], cn[1], val('nc').value = *at[1], 0, 2
             c.new_colony(1, who)
             seen['founded'] = seen.get('founded', 0) + 1

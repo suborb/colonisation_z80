@@ -22,7 +22,7 @@
 Reads build/next (tools/mknext.py's output)."""
 import json, struct, sys
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy, europe
+import sav, mknext, terrain, pattern, movement, economy, europe, congress
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -210,7 +210,7 @@ def make_europe_h(out, d, info):
     (out / 'europe.h').write_text(
         '/* made by tools/mkdata.py from tools/europe.py: do not edit */\n'
         + ''.join(f'static const uint8_t {n}[16] = {{{row(v)}}};\n' for n, v in (('price_min', europe.PRICE_MIN), ('price_max', europe.PRICE_MAX), ('spread', europe.SPREAD),
-                  ('up', europe.UP), ('down', europe.DOWN), ('sale_shift', europe.SHIFT), ('price0', s['price'])))
+                  ('up', europe.UP), ('down', europe.DOWN), ('price0', s['price'])))
         + f'static const int8_t drift_turn[16] = {{{row(europe.DRIFT)}}};\nstatic const int16_t drift0[16] = {{{row(s["drift"])}}};\nstatic const int16_t base0[16] = {{{row(s["base"])}}};\n'
         + f'static const int16_t sold0[16] = {{{row(s["sold"])}}};\nstatic const uint8_t recruit0[3] = {{{row(s["recruit"])}}};\n'
         + ''.join(f'#define {n.upper()}0 {s[n]}\n' for n in ('gold', 'tax', 'recruits', 'artillery', 'crosses', 'need', 'unrest', 'boycott')) + f'#define PORT_X0 {s["port"][0]}\n#define PORT_Y0 {s["port"][1]}\n'
@@ -219,7 +219,17 @@ def make_europe_h(out, d, info):
         + f'static const uint8_t train_job[NTRAIN] = {{{row(t for t, _ in europe.TRAIN)}}};\nstatic const uint16_t train_price[NTRAIN] = {{{row(p for _, p in europe.TRAIN)}}};\n'
         + f'static const uint8_t remap[25] = {{{row(europe.REMAP.get(i, i) for i in range(25))}}};      /* who emigrates in whose place */\n'
         + f'#define DIFFICULTY {europe.DIFFICULTY}\n')
-    (out / 'holds.h').write_text(f'/* made by tools/mkdata.py: holds, by unit type */\nstatic const uint8_t unit_holds[{len(europe.HOLDS)}] = {{{row(europe.HOLDS)}}};\n')
+    (out / 'holds.h').write_text(f'/* made by tools/mkdata.py: holds, by unit type */\nstatic const uint8_t unit_holds[{len(europe.HOLDS)}] = {{{row(europe.HOLDS)}}};\nstatic const uint8_t sale_shift[16] = {{{row(europe.SHIFT)}}};\n')
+    words = lambda v: ', '.join(f'"{n}"' for n in v)
+    assert max(map(len, congress.EFFECT)) <= 32 and max(map(len, congress.NAMES)) <= 21
+    (out / 'congress.h').write_text(
+        '/* made by tools/mkdata.py from tools/congress.py: do not edit */\n'
+        f'#define NFATHERS 25\n#define NCAT {congress.NCAT}\n#define DIFFICULTY {europe.DIFFICULTY}\n#define LIBERTY0 {s["liberty"]}\n#define NEXT_FATHER0 {s["next_father"]}\n'
+        f'static const uint8_t fathers0[4] = {{{row(s["fathers"].to_bytes(4, "little"))}}};\n'
+        f'static const uint8_t father_cat[25] = {{{row(congress.CATEGORY)}}};\n'
+        f'static const uint8_t father_weight[50] = {{{row(w for f in congress.WEIGHT for w in f[:2])}}};      /* before 1600, after */\n'
+        f'static const char *const father_name[25] = {{{words(congress.NAMES)}}};\nstatic const char *const father_effect[25] = {{{words(congress.EFFECT)}}};\n'
+        f'static const char *const cat_name[NCAT] = {{{words(congress.CATEGORIES)}}};\n')
 
 
 def make_econ_h(out, page):
@@ -230,6 +240,7 @@ def make_econ_h(out, page):
     (out / 'econ.h').write_text(
         '/* made by tools/mkdata.py from tools/economy.py: do not edit */\n'
         f'#define REC_PAGE {page}\n#define MAX_IN_BUILDING {economy.MAX_IN_BUILDING}\n#define TORY_LIMIT {economy.TORY_LIMIT}\n'
+        f'#define CUSTOM_GOODS {economy.CUSTOM_GOODS}\n'
         f'#define RES_OASIS {terrain.RES_OASIS}\n#define RES_WHEAT {terrain.RES_WHEAT}\n#define RES_GAME {terrain.RES_GAME}\n'
         '/* by terrain row (8 open, 8 forested, arctic, ocean, sea lane, mountains, hills), then field job */\n'
         'static const uint8_t yield_tab[21 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.YIELD) + '};\n'

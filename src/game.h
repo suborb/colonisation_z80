@@ -26,9 +26,10 @@ extern const char colony_names[];        /* 24 bytes each, for the scenario's co
 extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[5];
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has two code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B(). Neither may call the other. */
+/* The program has three code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c) in IN_CODE_C(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
+#define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -92,18 +93,24 @@ void draw_status(void);
 #define MAX_HOLDS 64
 extern uint32_t gold;
 extern int16_t crosses, need;            /* towards the next emigrant */
-extern uint8_t tax, rebels, in_europe;
+extern uint8_t tax, rebels, in_europe, pick;
 extern uint16_t boycott;                 /* a bit a good: Europe does not trade it */
 extern uint8_t tax_rise, party_good, party_col;                  /* the King has raised the tax by tax_rise: does the player pay, or throw this good of this colony into the sea?  0: no question */
 extern uint8_t nhold, hold_ship[MAX_HOLDS], hold_good[MAX_HOLDS], hold_tons[MAX_HOLDS];           /* the holds with goods in them, in the order they were filled */
 extern uint8_t cur_ship, cur_good;       /* chosen on the colony or Europe screen: a ship or wagon there (255 none), and a good */
+
+extern uint8_t recruit[3];               /* who waits to emigrate (specialties) */
 
 uint8_t free_holds(uint8_t ship);        /* in the main code */
 uint8_t hold_room(uint8_t ship, uint8_t good);                   /* tons, up to 200 */
 void stow(uint8_t ship, uint8_t good, uint8_t tons);
 uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good);    /* empty its first hold, passing over the goods in the bit mask `but`: how many tons, 0 when it has none */
 void next_ship(uint8_t x, uint8_t y);
+uint8_t bid(uint8_t good);               /* what Europe pays */
+void earn(uint8_t good, uint16_t tons);  /* sold in Europe: the money, less the tax, and the market's reaction */
+void note(uint8_t kind, uint8_t arg);    /* something happened (EV_*), not in a colony */
 void europe_start(void);                 /* in code bank B */
+void emigrate(uint8_t n);
 void europe_turn(void);
 void taxes(void);
 void hold_party(void);
@@ -111,6 +118,36 @@ void open_europe(void);
 void europe_key(uint16_t keys);
 void sail_to_europe(uint8_t ship);
 uint8_t put_gold(char *line, uint8_t pos);
+
+/* ---- congress.c.  The rules, with their sources, are in tools/congress.py. ---- */
+#define SMITH 0                          /* the founding fathers who do something here */
+#define FUGGER 1
+#define STUYVESANT 3
+#define MAGELLAN 5
+#define HUDSON 8
+#define LA_SALLE 9
+#define JONES 14
+#define JEFFERSON 15
+#define PAINE 17
+#define BOLIVAR 18
+#define BREWSTER 20
+#define PENN 21
+#define LAS_CASAS 24
+#define NO_FATHER 255
+extern int16_t liberty;                  /* bells towards the next father, */
+extern uint16_t freedom;                 /* and how many he costs (freedom_level) */
+extern uint8_t next_father, joined;      /* chosen; and elected in this colony_turn() */
+extern uint8_t choosing, in_congress;    /* a question to the player on the Congress screen (both bits: the father first); or he is looking at it */
+#define CHOOSE_FATHER 1
+#define CHOOSE_EMIGRANT 2
+
+uint8_t has_father(uint8_t f);           /* in the main code */
+uint8_t put_father(char *line, uint8_t pos, uint8_t f);          /* only from code bank B */
+void congress_start(void);               /* in code bank C */
+void freedom_level(void);
+void congress_turn(void);
+void draw_congress(void);
+uint8_t congress_key(uint16_t keys);
 
 /* ---- economy.c (code bank A).  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
 
@@ -127,6 +164,9 @@ uint8_t put_gold(char *line, uint8_t pos);
 #define R_STATUS 109                     /* 1 a rebel majority, 2 unanimous */
 #define R_FIELD 110                      /* the colonist on each of the 8 squares (N NE E SE S SW W NW), 255 none */
 #define R_BELLS_CAP 118                  /* u16: ... and what they are measured against */
+
+#define R_CUSTOM 120                     /* u16: a bit for each good the custom house sells */
+#define B_CUSTOM_HOUSE 18
 
 #define G_FOOD 0
 #define G_LUMBER 5
@@ -179,7 +219,8 @@ void colony_turn(void);                  /* a turn for all the player's colonies
 #define EV_EMIGRANT 5                    /* ev_arg (a specialty) waits on the docks */
 #define EV_TAX 6                         /* it is ev_arg percent now */
 #define EV_STARVED 7
-#define EV_PARTY 8                       /* good ev_arg went into the sea */
+#define EV_FATHER 8                      /* founding father ev_arg joined the Congress */
+#define EV_PARTY 9                       /* good ev_arg went into the sea */
 extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255: not in a colony; ev_count: how many things happened in all) */
 
 #endif
