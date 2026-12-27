@@ -52,7 +52,7 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
   what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
 - Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer from the save is taken to have 100 tools (all of them do).
 - Not in: no upkeep; no
-  teaching or learning on the job; mines do not run out; natives do not mind their land being farmed; the computer's colonies stand still.
+  teaching or learning on the job; mines do not run out; natives do not mind their land being farmed; the computer's colonies: see rivals below.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.
@@ -137,6 +137,14 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - On a village's land (within 1 square; 2 or 3 for the advanced tribes), unless bought: clearing angers the tribe by 5 and the difficulty, a road by 3 and the difficulty; twice at 2 squares, three times beside it.
 - Differences on purpose (PORT): the keys; no work inside a town; work that is interrupted starts again.
 - Not in: buying the land first (Minuit), roads and plowing by the computer's pioneers.
+
+## Implemented: tools/rivals.py = the end of src/economy.c (the other powers' towns)
+- SAVE: a computer's town has the player's economy and half the difficulty level in food besides (11 of its towns come out exactly as in the save pair). WINDOWS: it is given the tools a building needs, and lumber if it has no forest, and does
+  not starve for a shortage under 3. People come from Europe by crosses, as to the player, less England's advantage.
+- PORT: who does what, planned every 8 turns: farmers until there is 4 food to spare, a lumberjack, a carpenter, the rest at what pays best; the building order (the original's, shortened); at most 12 people;
+  newcomers go straight to a town; a town of 3 or more has half its people, at most 3, as soldiers dug in, with muskets from a ship every 16 turns.
+- Their size is a little over the saves': by turn 200, 6 to 8 people a town on average; the Amiga's have roughly 3 to 6 at turns 206 and 331.
+- Not in: new towns, trade and money, their ships and wagons (which still wander), attacking anybody, treaties.
 
 Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
 ... 2000 educated elite).

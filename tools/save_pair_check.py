@@ -33,8 +33,6 @@ def main():
             waiting += 1
             continue
         c.turn(lambda t: True, lambda: 0)
-        if ra[26]:                                      # the computer's colonies get half the difficulty level in food (WINDOWS)
-            ec.put16(mine, ec.R_GOODS, c.stock(0) + ec.DIFFICULTY // 2)
         diff = [(k, mine[k], want[k]) for k in range(ec.SIZE) if mine[k] != want[k]]
         (ok if not diff else bad if same else skipped).append((name, [(ec_name(k), m, w) for k, m, w in diff]))
     print(f'{len(ok)} colonies come out exactly as in the Amiga game, {len(bad)} do not, {len(skipped)} had their orders changed, {waiting} had not had their turn')

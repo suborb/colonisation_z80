@@ -22,7 +22,7 @@
 Reads build/next (tools/mknext.py's output)."""
 import json, struct, sys
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers
+import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -293,7 +293,10 @@ def make_econ_h(out, page):
     (out / 'econ.h').write_text(
         '/* made by tools/mkdata.py from tools/economy.py: do not edit */\n'
         f'#define REC_PAGE {page}\n#define MAX_IN_BUILDING {economy.MAX_IN_BUILDING}\n#define TORY_LIMIT {economy.TORY_LIMIT}\n'
-        f'#define CUSTOM_GOODS {economy.CUSTOM_GOODS}\n'
+        f'#define CUSTOM_GOODS {economy.CUSTOM_GOODS}\n#define DIFFICULTY {economy.DIFFICULTY}\n'
+        f'/* the rivals\' towns: tools/rivals.py */\n#define TOWN_LIMIT {rivals.LIMIT}\n#define SPARE_FOOD {rivals.SPARE}\n#define LOW_LUMBER {rivals.LOW_LUMBER}\n#define RAW_ENOUGH {rivals.RAW}\n'
+        f'#define UNITS_LEFT {rivals.UNITS_LEFT}\n#define BELL_VALUE {rivals.BELL_VALUE}\n#define NBUILD {len(rivals.BUILD)}\n'
+        f'static const uint8_t build_order[NBUILD] = {{{row(rivals.BUILD)}}};\nstatic const uint8_t ton_value[16] = {{{row(rivals.VALUE)}}};\n'
         f'#define RES_OASIS {terrain.RES_OASIS}\n#define RES_WHEAT {terrain.RES_WHEAT}\n#define RES_GAME {terrain.RES_GAME}\n'
         '/* by terrain row (8 open, 8 forested, arctic, ocean, sea lane, mountains, hills), then field job */\n'
         'static const uint8_t yield_tab[21 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.YIELD) + '};\n'
@@ -370,8 +373,9 @@ def make_art(out, d, info):
         tab += bytes([first_page + pg, lo, hi, w, h])
     (out / 'art.h').write_text(
         '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n, ART_PORTRAIT + specialty) as page, offset low, offset high, w, h */\n'
-        f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n'
+        '#include "art_ids.h"\n'
         'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n')
+    (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n')
     (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "build/zxn/data/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 

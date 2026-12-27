@@ -78,6 +78,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   of your ports, where the King takes his share (60% or more). A foreign town falls when nobody is left to defend it.
 - Attacks on natives, big towns and soldiers near them make a tribe angry. At war its braves walk to your nearest town and attack: keep a soldier dug in there, and build a stockade. A town of
   one colonist that loses is destroyed; your last town cannot be.
+- The other powers' towns grow too: they farm, build stockades and docks, take in people from Europe, and from 3 people on keep soldiers dug in. Take the ones you want early. Enter with the cursor on
+  one shows you inside.
 - Pioneers: each job takes 3 to 9 turns (half for a trained pioneer) and 20 of his 100 tools; out of tools he is a colonist again (G in a town with 100 tools makes him a pioneer). Forest must be cleared
   before it can be plowed; clearing brings lumber to your nearest town within 3 squares, most with a lumber mill. Plowed land grows more food, sugar, tobacco and cotton; a road helps furs, lumber,
   ore and silver, and is quick to walk along. Plow the square of a new town before founding it. Clearing and roads close to a village anger its tribe.
@@ -86,8 +88,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: land bought from natives, other powers that fight back; the computer's colonies do not grow, trade or found
-new ones, and its units do not pursue anything.
+Not in it yet: land bought from natives, other powers that attack; the computer's colonies do not trade or found new ones,
+and its units, but for braves at war, do not pursue anything.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and

@@ -27,8 +27,8 @@ extern const char colony_names[];        /* 24 bytes each, for the scenario's co
 extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[5];
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has five code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c, pioneer.c) in IN_CODE_E(). None may call another. */
+/* The program has six code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c, pioneer.c) in IN_CODE_E(), or shows the colony screen (colony.c, bank F). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -253,6 +253,18 @@ void pioneers_turn(void);
 #define UNIT_ITEM 42
 #define NITEMS 49
 
+/* the colony screen: colony.c (code bank F), with what it shows, worked out in bank A */
+extern uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short;     /* each colonist's yield and of what; the raw material the selected one lacks, or 255 */
+extern int16_t cs_net[19];
+extern uint16_t cs_hammers, cs_tools;    /* the cost of what is being built */
+extern uint8_t csel;                     /* the selected colonist */
+void colony_facts(uint8_t who);
+void draw_colony(uint8_t k);
+void show_land(uint8_t k);               /* only from code bank F */
+uint8_t portrait(uint8_t spec);
+void art(uint8_t x, uint8_t y, uint8_t id);
+const uint8_t *art_size(uint8_t id);     /* width, height */
+
 extern uint8_t rec[REC_SIZE];            /* the record of the colony being looked at: load_colony() reads it, save_colony() writes it back */
 extern uint8_t rec_col;                  /* and which it is */
 
@@ -274,7 +286,9 @@ uint16_t item_cost(uint8_t item, uint16_t *tools);               /* hammers */
 void order_field(uint8_t i, uint8_t d);  /* the player's orders on the colony screen */
 void order_indoors(uint8_t i);
 void order_build(void);
-void colony_turn(void);                  /* a turn for all the player's colonies */
+void colony_turn(void);                  /* a turn for all the player's colonies, */
+void rivals_turn(void);                  /* and for the other powers' (tools/rivals.py) */
+extern int16_t pilgrims[4];
 
 /* the most important thing that happened in the last turn */
 #define EV_NONE 0

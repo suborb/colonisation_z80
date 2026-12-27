@@ -20,6 +20,7 @@ import congress
 import natives
 import combat
 import pioneers
+import rivals
 
 PLAYER = 0
 MAXU = 160
@@ -33,7 +34,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -69,6 +70,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.natives_start(start['natives'])                                                            # tools/natives.py's state
         self.combat_start()
         self.pioneers_start()
+        self.rivals_start()
         self.europe_start(start)                                                                        # tools/europe.py's state
 
     # --- queries
@@ -147,7 +149,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         """the computer's units: a random walk (see src/game.c ai_turn)"""
         for i in range(len(self.units)):
             u = self.units[i]
-            if u[3] in (PLAYER, DEAD) or self.board[i]:
+            if u[3] in (PLAYER, DEAD) or self.board[i] or self.flag[i] & combat.FORT:
                 continue
             if u[3] == NATIVE and self.brave_turn(i):
                 continue
@@ -180,6 +182,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.congress_turn()
         self.raise_braves()
         self.natives_turn()
+        self.rivals_turn()
         self.ai_turn()
         self.pioneers_turn()
         self.turn += 1

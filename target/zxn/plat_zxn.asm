@@ -9,6 +9,7 @@
 
         defc    ZXN_SCREEN_PAGE = 18
         defc    ZXN_ATLAS_PAGE = 40     ; the atlas's first 8 KB page: banks 20 to 22 (tools/mkdata.py, target/zxn/data.asm)
+        defc    CODE_PAGE_F = 68        ; (and F: bank 34)
         defc    CODE_PAGE_E = 66        ; (and of code bank E: bank 33)
         defc    CODE_PAGE_D = 62        ; (the first page of code bank D: bank 31)
         defc    CODE_PAGE = 50          ; slots 6 and 7 hold a code bank, assembled at $C000: A is bank 25 (pages 50 and 51: the colony screen and the economy), B bank 24
@@ -101,12 +102,16 @@ _plat_code:
         ld      a,(hl)
         cp      3
         jr      z,code_d
-        jr      nc,code_e
+        jr      nc,code_ef
         add     a,a
         neg
         add     a,CODE_PAGE
         jr      code_set
-code_e: ld      a,CODE_PAGE_E
+code_ef:
+        cp      4
+        ld      a,CODE_PAGE_E
+        jr      z,code_set
+        ld      a,CODE_PAGE_F
         jr      code_set
 code_d: ld      a,CODE_PAGE_D
 code_set:

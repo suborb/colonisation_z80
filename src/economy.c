@@ -55,6 +55,10 @@ void save_colony(void)
     cpop[rec_col] = rec[R_POP];
 }
 
+uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short;
+int16_t cs_net[19];
+uint16_t cs_hammers, cs_tools;
+
 #pragma codeseg BANK_25
 
 static uint8_t father(uint8_t f) { return cnation[rec_col] == PLAYER && has_father(f); }
@@ -365,6 +369,22 @@ uint8_t short_of(uint8_t good)
     return raw != 255 && shrt[raw] ? raw : 255;
 }
 
+/* what the colony screen (another bank) shows of the loaded colony; `who` is the selected colonist */
+void colony_facts(uint8_t who)
+{
+    uint8_t i;
+
+    compute_colony();
+    for (i = 0; i < rec[R_POP]; i++)
+        cs_yield[i] = worker_yield(i, cs_good + i);
+    for (i = 0; i < 19; i++)
+        cs_net[i] = colony_net(i);
+    cs_sons = sons();
+    cs_short = short_of(cs_good[who]);
+    if (rec[R_ITEM] < NITEMS)
+        cs_hammers = item_cost(rec[R_ITEM], &cs_tools);
+}
+
 /* ---- construction ---- */
 uint16_t item_cost(uint8_t item, uint16_t *tools)
 {
@@ -620,6 +640,8 @@ void order_build(void)
 /* ---- a turn ---- */
 static void event(uint8_t kind, uint8_t arg)
 {
+    if (cnation[rec_col] != PLAYER)
+        return;
     ev_count++;
     if (kind > ev_kind) {
         ev_kind = kind;
@@ -679,8 +701,12 @@ static void construct(void)
         return;
     }
     if (stock(G_TOOLS) < tools) {
-        event(EV_TOOLS, item);
-        return;
+        if (cnation[rec_col] != PLAYER)                 /* the computer's towns are given them */
+            put16(R_GOODS + 2 * G_TOOLS, tools);
+        else {
+            event(EV_TOOLS, item);
+            return;
+        }
     }
     if (item >= UNIT_ITEM && !new_unit(item - UNIT_ITEM + 11, cx[rec_col], cy[rec_col], NO_SPECIALTY))
         return;
@@ -695,9 +721,17 @@ static void construct(void)
     event(EV_BUILT, item);
 }
 
+static uint8_t settle(void)                            /* somebody comes to live in a rival's town */
+{
+    if (rec[R_POP] >= TOWN_LIMIT)
+        return 0;
+    add_colonist(NO_SPECIALTY);
+    return 1;
+}
+
 static void one_turn(void)
 {
-    uint8_t g, had_food;
+    uint8_t g, had_food, rival = cnation[rec_col] != PLAYER;
     uint16_t cap;
     int16_t n;
 
@@ -705,18 +739,20 @@ static void one_turn(void)
     had_food = stock(G_FOOD) != 0;
     for (g = 0; g < 16; g++) {
         n = stock(g) + colony_net(g);
+        if (rival && !g)
+            n += DIFFICULTY / 2;
         put16(R_GOODS + 2 * g, n < 0 ? 0 : n);
-        if (n >= 100 && has_building(B_CUSTOM_HOUSE) && (get16(R_CUSTOM) >> g & 1)) {
+        if (n >= 100 && !rival && has_building(B_CUSTOM_HOUSE) && (get16(R_CUSTOM) >> g & 1)) {
             earn(g, n - 50);                            /* the custom house sells, down to 50 */
             put16(R_GOODS + 2 * g, 50);
         }
     }
     sentiment();
-    if (stock(G_FOOD) >= GROWTH_FOOD && new_unit(0, cx[rec_col], cy[rec_col], NO_SPECIALTY)) {
+    if (stock(G_FOOD) >= GROWTH_FOOD && (rival ? settle() : new_unit(0, cx[rec_col], cy[rec_col], NO_SPECIALTY))) {
         put16(R_GOODS, stock(G_FOOD) - GROWTH_FOOD);
         event(EV_COLONIST, 0);
     }
-    if (shrt[G_FOOD] && !had_food && rec[R_POP] > 1) {
+    if (shrt[G_FOOD] > (rival ? 2 : 0) && !had_food && rec[R_POP] > 1) {
         remove_colonist(rnd() % rec[R_POP]);
         event(EV_STARVED, 0);
     }
@@ -725,6 +761,8 @@ static void one_turn(void)
     for (g = 1; g < 16; g++)
         if (stock(g) > cap)
             put16(R_GOODS + 2 * g, cap);
+    if (rival && stock(G_FOOD) > GROWTH_FOOD)
+        put16(R_GOODS, GROWTH_FOOD);
 }
 
 void colony_turn(void)
@@ -751,4 +789,206 @@ void colony_turn(void)
             sum += (uint16_t)rec[R_POP] * sons();
         }
     rebels = people ? sum / people : 0;                 /* what the King looks at when he sets the tax */
+}
+
+/* ---- the other powers' towns: tools/rivals.py is the reference ---- */
+static uint8_t open_land, best_d, best_job;             /* a bit for each square that may be worked; best_square */
+
+static uint8_t choose(uint8_t job)                      /* who is best for it: with that trade, without one, or anybody idle; 255 when all are at work */
+{
+    static uint8_t i, s, tier, best, who;
+
+    best = 0;
+    who = 255;
+    for (i = 0; i < rec[R_POP]; i++) {
+        if (rec[R_FOLK + 2 * i] != JOB_IDLE)
+            continue;
+        s = rec[R_FOLK + 1 + 2 * i];
+        tier = s == job || (!job && s == JOB_FISHERMAN) ? 3 : s >= JOB_IDLE ? 2 : 1;
+        if (tier > best) {
+            best = tier;
+            who = i;
+        }
+    }
+    return who;
+}
+
+/* the free square where colonist i makes most of the field jobs in the bit mask `jobs`; what each ton is worth counts if `priced` */
+static uint8_t best_square(uint8_t i, uint16_t jobs, uint8_t priced)
+{
+    static uint8_t d, j, n, best, spec;
+
+    spec = rec[R_FOLK + 1 + 2 * i];
+    best = 0;
+    for (d = 0; d < 8; d++) {
+        if (!((open_land >> d) & 1) || rec[R_FIELD + d] != NOBODY)
+            continue;
+        for (j = 0; j <= JOB_FISHERMAN; j++) {
+            if (!((jobs >> j) & 1))
+                continue;
+            n = field_yield(d, j, spec);
+            if (priced)
+                n *= ton_value[j];
+            if (n > best) {
+                best = n;
+                best_d = d;
+                best_job = j;
+            }
+        }
+    }
+    return best;
+}
+
+static void send(uint8_t i)
+{
+    rec[R_FIELD + best_d] = i;
+    rec[R_FOLK + 2 * i] = best_job;
+}
+
+static void plan(void)                                  /* who does what in a rival's town */
+{
+    static uint8_t i, n, j, best, eat;
+    static int16_t made;
+
+    for (i = 0; i < rec[R_POP]; i++)
+        rec[R_FOLK + 2 * i] = JOB_IDLE;
+    open_land = 0;
+    for (i = 0; i < 8; i++) {
+        rec[R_FIELD + i] = NOBODY;
+        if (square_free(i))
+            open_land |= 1 << i;
+    }
+    compute_colony();
+    made = prod[G_FOOD];
+    eat = 2 * rec[R_POP];
+    while (made < eat + (rec[R_POP] < TOWN_LIMIT ? SPARE_FOOD : 0)) {
+        i = choose(0);
+        if (i == 255)
+            return;
+        n = best_square(i, 0x101, 0);
+        if (n < 3 && (made >= eat || !n))
+            break;
+        send(i);
+        made += n;
+    }
+    n = stock(G_LUMBER) > 200 ? 200 : stock(G_LUMBER);
+    if (n < LOW_LUMBER) {
+        i = choose(G_LUMBER);
+        if (i == 255)
+            return;
+        j = best_square(i, 1 << G_LUMBER, 0);
+        if (j) {
+            send(i);
+            n += j;
+        } else if (n < 2) {                             /* no forest: a ship brings some */
+            add_stock(G_LUMBER, 100);
+            n = 100;
+        }
+    }
+    if (n && rec[R_ITEM] != NOTHING) {
+        i = choose(JOB_CARPENTER);
+        if (i == 255)
+            return;
+        rec[R_FOLK + 2 * i] = JOB_CARPENTER;
+    }
+    for (i = 0; i < rec[R_POP]; i++) {
+        if (rec[R_FOLK + 2 * i] != JOB_IDLE)
+            continue;
+        best = best_square(i, 0xDE, 1);                 /* (not food or lumber) */
+        for (j = 9; j <= JOB_STATESMAN; j++) {
+            if (j == JOB_CARPENTER || j == JOB_PREACHER || (j != JOB_STATESMAN && stock(input[j]) < RAW_ENOUGH) || !has_building(job_building[j - 9]) || count(j) >= MAX_IN_BUILDING)
+                continue;
+            n = indoor_yield(j, rec[R_FOLK + 1 + 2 * i]) * (j == JOB_STATESMAN ? BELL_VALUE : ton_value[j]);
+            if (n > best) {
+                best = n;
+                best_job = j;
+            }
+        }
+        if (!best)
+            continue;
+        if (best_job <= JOB_FISHERMAN)
+            send(i);
+        else
+            rec[R_FOLK + 2 * i] = best_job;
+    }
+}
+
+static void arm(uint8_t k)                              /* a garrison for a town of three */
+{
+    static uint8_t i, guards;
+    static uint16_t muskets;
+
+    muskets = stock(G_MUSKETS);
+    if (((turn + k) & 15) == 0)                         /* a ship brings some */
+        muskets += 50;
+    guards = 0;
+    for (i = 0; i < nu; i++)
+        if (ux[i] == cx[k] && uy[i] == cy[k] && (utype[i] == 1 || utype[i] == 4 || utype[i] == 11))
+            guards++;
+    i = rec[R_POP] >> 1;
+    if (muskets >= 50 && guards < (i > 3 ? 3 : i) && nu < MAXU - UNITS_LEFT) {
+        i = rec[R_POP] - 1;
+        new_unit(1, cx[k], cy[k], rec[R_FOLK + 1 + 2 * i]);
+        unation[nu - 1] = cnation[k];
+        uflag[nu - 1] = FORT;
+        remove_colonist(i);
+        muskets -= 50;
+    }
+    put16(R_GOODS + 2 * G_MUSKETS, muskets);
+}
+
+int16_t pilgrims[4];                                    /* crosses towards each power's next immigrant */
+
+void rivals_turn(void)
+{
+    static uint8_t k, i, n;
+    static int16_t people;
+
+    for (n = 1; n < 4; n++)
+        pilgrims[n] += 2;
+    for (k = 0; k < nc; k++) {
+        n = cnation[k];
+        if (!n || n > 3)
+            continue;
+        load_colony(k);
+        if (rec[R_ITEM] >= UNIT_ITEM) {                 /* nothing, or a unit for whoever had the town before */
+            for (i = 0; i < NBUILD && !eligible(build_order[i]); i++)
+                ;
+            rec[R_ITEM] = i < NBUILD ? build_order[i] : NOTHING;
+        }
+        if (((turn + k) & 7) == 0)
+            plan();
+        one_turn();
+        pilgrims[n] += colony_net(G_CROSSES);
+        if (rec[R_POP] >= 3)
+            arm(k);
+        save_colony();
+    }
+    for (n = 1; n < 4; n++) {
+        people = 0;
+        for (k = 0; k < nc; k++)
+            if (cnation[k] == n)
+                people += cpop[k];
+        if (!people) {
+            pilgrims[n] = 0;
+            continue;
+        }
+        for (i = 0; i < nu; i++)
+            if (unation[i] == n)
+                people++;
+        if (pilgrims[n] <= 2 * people + 8)
+            continue;
+        pilgrims[n] = 0;
+        k = rnd() % nc;
+        for (i = 0; i < nc; i++) {
+            if (cnation[k] == n && cpop[k] < TOWN_LIMIT) {
+                load_colony(k);
+                settle();
+                save_colony();
+                break;
+            }
+            if (++k == nc)
+                k = 0;
+        }
+    }
 }

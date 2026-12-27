@@ -4,7 +4,7 @@ people, goods) and the same orders and turns, and compares every byte of the col
 import ctypes, random, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import economy as ec
+import economy as ec, rivals
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
@@ -15,7 +15,7 @@ HARNESS = r'''
 #include "economy.c"
 uint8_t terrain_map[4176], resource_map[2088], road_bits[522], plow_bits[522], ocean_bits[522];
 uint8_t bit(const uint8_t *map, uint16_t at) { return (map[at >> 3] >> (at & 7)) & 1; }
-uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV];
+uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV], turn, ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uflag[MAXU];
 int16_t crosses, liberty; uint16_t freedom = 30000; uint8_t rebels, tax, next_father = 255, joined;
 uint32_t fathers, soldsum;
 uint8_t has_father(uint8_t f) { return fathers >> f & 1; }
@@ -29,6 +29,8 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i] == x && cy[i] == y) return i; return 255; }
 uint8_t coastal(uint8_t x, uint8_t y) { for (int d = 0; d < 8; d++) { int at = (y + diry[d]) * MAP_W + x + dirx[d]; if (ocean_bits[at >> 3] >> (at & 7) & 1) return 1; } return 0; }
 uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
+void turn_of_town(void) { one_turn(); save_colony(); }
+void plan_town(void) { plan(); save_colony(); }
 '''
 
 
@@ -95,11 +97,13 @@ def main(count, seed):
         steps, seen = 0, {}
         for n in range(count):
             x, y = rnd.choice(spots)
-            human = rnd.random() < .9
+            human = rnd.random() < .7
             r = random_record(rnd, land.coastal(x, y))
+            if not human and r[ec.R_ITEM] >= ec.UNIT_ITEM:
+                r[ec.R_ITEM] = ec.NOTHING
             fathers, tax = rnd.randrange(1 << 25) if rnd.random() < .6 else 0, rnd.randrange(76)
             ctypes.c_uint32.in_dll(c, 'fathers').value, val('tax').value = fathers, tax
-            col = ec.Colony(land, x, y, r, human, fathers, tax)
+            col = ec.Colony(land, x, y, r, human, fathers, tax) if human else rivals.Town(land, x, y, r, False)
             cx[0], cy[0], cn[0] = x, y, 0 if human else 1
             val('nc').value, val('nv').value, val('nmade').value = 1, 0, 0
             page[0:128] = r
@@ -113,7 +117,7 @@ def main(count, seed):
             for _ in range(8):
                 val_room = [rnd.choice((0, 5, 5, 5))]
                 val('room').value = val_room[0]
-                op = rnd.choice(('turn', 'turn', 'turn', 'field', 'field', 'indoors', 'build', 'join')) if human else 'field'
+                op = rnd.choice(('turn', 'turn', 'turn', 'field', 'field', 'indoors', 'build', 'join')) if human else rnd.choice(('rival turn', 'rival turn', 'plan', 'field'))
                 i, d = rnd.randrange(r[ec.R_POP]), rnd.randrange(8)
                 before, ev = bytes(r), []
                 c.load_colony(0)
@@ -121,7 +125,11 @@ def main(count, seed):
                 nets = [c.colony_net(g) for g in range(19)], [col.net(g) for g in range(19)]
                 good = ctypes.c_uint8()
                 work = [(c.worker_yield(j, ctypes.byref(good)), good.value) for j in range(r[ec.R_POP])], [col.worker_yield(j)[::-1] for j in range(r[ec.R_POP])]
-                if op == 'turn':
+                if op == 'plan':
+                    c.plan_town(); col.plan(free)
+                elif op == 'rival turn':
+                    c.turn_of_town(); col.turn(lambda t: col.pop() < rivals.LIMIT and (col.join(ec.NO_SPECIALTY, free) or True), prng)
+                elif op == 'turn':
                     
                     val('ev_kind').value = val('ev_count').value = 0
                     ctypes.c_int16.in_dll(c, 'crosses').value = ctypes.c_int16.in_dll(c, 'liberty').value = ctypes.c_uint32.in_dll(c, 'soldsum').value = 0

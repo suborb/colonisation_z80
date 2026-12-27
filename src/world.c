@@ -57,7 +57,7 @@ void ai_turn(void)
     uint8_t i, n, d, ship, leash, nx, ny, dx, dy;
 
     for (i = 0; i < nu; i++) {
-        if (unation[i] == PLAYER || unation[i] == DEAD || uboard[i])
+        if (unation[i] == PLAYER || unation[i] == DEAD || uboard[i] || uflag[i] & FORT)
             continue;
         if (unation[i] == NATIVE && brave_fights(i))
             continue;

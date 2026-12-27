@@ -304,8 +304,8 @@ class Colony:
         self.compute()
         had_food = self.stock(FOOD)
         for g in range(16):
-            put16(r, R_GOODS + 2 * g, max(0, self.stock(g) + self.net(g)))
-            if self.has(CUSTOM_HOUSE) and u16(r, R_CUSTOM) >> g & 1 and self.stock(g) >= 100:          # WINDOWS: down to 50
+            put16(r, R_GOODS + 2 * g, max(0, self.stock(g) + self.net(g) + (0 if self.human or g else DIFFICULTY // 2)))        # WINDOWS, SAVE: the computer's towns get some food
+            if self.human and self.has(CUSTOM_HOUSE) and u16(r, R_CUSTOM) >> g & 1 and self.stock(g) >= 100:          # WINDOWS: down to 50
                 sell(g, self.stock(g) - 50)
                 put16(r, R_GOODS + 2 * g, 50)
         # liberty (WINDOWS): both counts fade by a 64th
@@ -325,7 +325,7 @@ class Colony:
         if self.stock(FOOD) >= GROWTH_FOOD and make_unit(0):
             put16(r, R_GOODS, self.stock(FOOD) - GROWTH_FOOD)
             events.append(('colonist', 0))
-        if self.short[FOOD] and not had_food and self.pop() > 1:           # (PORT: the last colonist holds on; in the original the colony is abandoned)
+        if self.short[FOOD] > (0 if self.human else 2) and not had_food and self.pop() > 1:           # (PORT: the last colonist holds on; in the original the colony is abandoned)
             self.remove(rnd() % self.pop())
             events.append(('starved', 0))
         # construction (WINDOWS)
@@ -336,10 +336,10 @@ class Colony:
             if u16(r, R_HAMMERS) >= hammers:
                 if item < UNIT_ITEM and self.has(item):
                     r[R_ITEM] = NOTHING
-                elif self.stock(TOOLS) < tools:
+                elif self.stock(TOOLS) < tools and self.human:            # (WINDOWS: the computer's towns are given them)
                     events.append(('tools', item))
                 elif item < UNIT_ITEM or make_unit(item - UNIT_ITEM + 11):
-                    put16(r, R_GOODS + 2 * TOOLS, self.stock(TOOLS) - tools)
+                    put16(r, R_GOODS + 2 * TOOLS, max(0, self.stock(TOOLS) - tools))
                     put16(r, R_HAMMERS, 0)
                     if item < UNIT_ITEM:
                         r[item >> 3] |= 1 << (item & 7)
@@ -351,6 +351,8 @@ class Colony:
         for g in range(1, 16):
             if self.stock(g) > self.cap():
                 put16(r, R_GOODS + 2 * g, self.cap())
+        if not self.human:
+            put16(r, R_GOODS, min(self.stock(FOOD), GROWTH_FOOD))                   # PORT
         return events
 
     # --- people
