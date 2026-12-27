@@ -1,6 +1,6 @@
 /* The natives: visits to their villages, how angry a tribe is, what braves bring to the player's towns.  The rules and where they come from are in tools/natives.py:
    tools/play_check.py compares this with it.  All of it, with its variables, is in code bank D (bank 31): call it through IN_CODE_D (bank B: brave_meets in game.c), and call
-   nothing in the other banks from here.  (A file's variables all go to its last bssseg: what others use of them is in visit.c, which draws the visits.)
+   nothing in the other banks from here.  (A file's variables all go to its last bssseg: what others use of them is in visit.c, which draws the visits; combat.c gets at the villages and tribes with d_get() ...)
    Many variables are static because that makes much smaller code on the Z80. */
 #pragma codeseg BANK_31
 #pragma constseg BANK_31
@@ -13,10 +13,10 @@
 #define CAPITAL 4
 #define SPOKE 8
 
-static uint8_t v_flags[MAXV], v_size[MAXV], v_mission[MAXV], v_growth[MAXV], v_refused[MAXV], v_sold[MAXV], v_bought[MAXV];
-static int16_t v_anger[MAXV];
-static int16_t t_muskets[8], t_herds[8], t_horses[8], t_drift[128], t_calm[8], t_anger[8];
-static uint8_t t_met[8], t_count[8];
+uint8_t v_flags[MAXV], v_size[MAXV], v_mission[MAXV], v_growth[MAXV], v_refused[MAXV], v_sold[MAXV], v_bought[MAXV];
+int16_t v_anger[MAXV];
+int16_t t_muskets[8], t_herds[8], t_horses[8], t_drift[128], t_calm[8], t_anger[8];
+uint8_t t_met[8], t_count[8];
 static int16_t n_sell[16], n_buy[16];                   /* supply(): what the village has and needs of each good */
 static uint8_t n_order[16];                             /* sort_goods() */
 static uint8_t used[25];
@@ -340,7 +340,7 @@ static uint8_t anger_by(uint8_t v)                      /* which power most trou
     y -= 6;
     for (k = 0; k < nc; k++) {
         dx = cx[k] - x;
-        if (dx > 12)
+        if (dx > 12 || cnation[k] == DEAD)              /* (a lost town is at 255, 255, which would wrap round to the west coast) */
             continue;
         dy = cy[k] - y;
         if (dy > 12)
@@ -371,7 +371,7 @@ static uint8_t anger_by(uint8_t v)                      /* which power most trou
     return by;
 }
 
-static void offend(uint8_t tribe, int16_t delta)        /* the tribe is angrier (or, below 0, less) */
+void offend(uint8_t tribe, int16_t delta)        /* the tribe is angrier (or, below 0, less) */
 {
     uint8_t v;
     int16_t was = t_anger[tribe], now, top;
@@ -400,7 +400,7 @@ static void village_turn(uint8_t v, uint8_t t)
     uint8_t i, q, by, capital = (v_flags[v] & CAPITAL) != 0, level = tribe_level[t];
     int16_t c;
 
-    if (v_size[v] < level * 2 + 3 + (capital ? level + 1 : 0)) {
+    if (!(v_flags[v] & 1) && v_size[v] < level * 2 + 3 + (capital ? level + 1 : 0)) {          /* (1: it brings up a brave instead, combat.c) */
         v_growth[v] += v_size[v];
         if (v_growth[v] >= 20) {
             v_growth[v] = 0;
@@ -451,7 +451,7 @@ void natives_turn(void)
             t_muskets[t] = 0;
         pop = 0;
         for (v = 0; v < nv; v++)
-            if (v_tribe[v] == t) {
+            if (v_tribe[v] == t && wx[v] != 255) {      /* (255: burnt) */
                 village_turn(v, t);
                 pop += v_size[v];
             }

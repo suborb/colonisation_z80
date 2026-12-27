@@ -32,7 +32,7 @@ Fur factory 6 vs 8; Cathedral 16 vs 8; Capitol 16 (no Pedia number).
 The other 16 buildings with a Pedia number agree. Which governs is undecided: the Pedia may describe the PC game and the table this Amiga build.
 
 ## Not yet known (needs a reference or an experiment)
-Combat odds, AI behaviour. (OpenCol may answer these too: it did for the colony economy and Europe.)
+AI behaviour. (OpenCol may answer these too: it did for the colony economy and Europe.)
 
 ## The Amiga game itself, for one turn: tools/save_pair_check.py
 **Colony04.sav and Colony09.sav are the same game at turn 0 and turn 1.** A turn of our reference on the first gives the second exactly for every colony whose orders are the same in both
@@ -93,7 +93,9 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   La Salle (stockade at 3 people), Jones (a frigate), Jefferson (bells +50%), Paine (bells + the tax rate), Bolivar (Sons of Liberty +20 points), Brewster (no criminals or servants, and
   the player chooses who emigrates), Penn (preachers +50%), las Casas (converts become colonists).
 - Among the natives: Coronado (no chief kills a scout), Pocahontas (all anger forgotten, later anger halved), Brebeuf (every missionary an expert), las Casas (missions calm twice as much).
-- **No effect yet**, as what they change is not in the game: Minuit, de Witt, de Soto, Cortes, Washington, Revere, Drake, Franklin, Sepulveda. The screen says so.
+- In a fight: Drake (privateers half as strong again), Washington (every winning soldier without a trade is promoted), Revere (a town's people defend it with muskets when 50 are stored), Cortes (always treasure, and
+  half as much again or more; the King takes only the tax rate), Sepulveda (more converts from a beaten village; that he makes missions less welcome is not in).
+- **No effect yet**, as what they change is not in the game: Minuit, de Witt, de Soto, Franklin. The screen says so.
 - The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
   cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
 - Differences on purpose: who is elected joins after all the colonies have had their turn, not between two of them, and the question comes then too; a boycotted good is still sold by the
@@ -108,8 +110,23 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Differences on purpose: peace is not a question; braves neither beg nor demand; the squares that towns use are left out of what a village has (the original looks for them on the wrong side
   of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game; the braves still wander at
   random, and what they bring happens when they walk into a town.
-- Not in: fighting, tribute, whose land it is (Minuit), begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing). A tribe at war with you only stops talking.
+- Not in: tribute, whose land it is (Minuit), begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing).
 - Not tested: the Arawak chief's temper (no Arawak village on this map).
+
+## Implemented: tools/combat.py = src/combat.c, src/battle.c (combat)
+- TABLE: each unit's attack, defence, guns and hull, and what terrain adds to a defender. **Nothing here is confirmed by the Amiga saves**: no pair of saves has a fight in it. The rest is WINDOWS.
+- Strength is 8 times the table's number; veterans and Drake's privateers half as much again; ships lose 1 for each hold in use; a damaged gun counts 2 less. The attacker then gets half as much again. The
+  attacker wins with a chance of attack / (attack + defence).
+- The defender adds quarters: terrain 0 to 6, a town 2 and 2 more for each level of its walls, a village 2 (4 for the two most advanced levels, doubled in a capital), dug in 2. In open country the
+  terrain helps the braves who attack instead (an ambush). Guns are worth a quarter in the open unless dug in, and twice as much in a town against braves. A unit with less than a move left is weaker.
+- Losers: dragoons become soldiers, soldiers colonists; a gun is damaged, then lost; colonists, wagons and treasure are captured; a ship loses its cargo to the winner, and is damaged or sunk. A slower or
+  laden ship is easier to catch.
+- A village loses a size each time it is beaten, and burns at size 1: treasure by the tribe's level (most in a capital, whose fall makes the whole tribe submit), perhaps a convert when it had your mission.
+- Attacking makes a tribe angrier: 7, twice that for a village, 42 for a capital. At 75 (or 128 for one village) its braves attack. A raid that is beaten off may still steal goods or gold, burn a
+  building or damage a ship; walls help. One that wins kills a colonist, or destroys a town of one; your last town cannot fall. Each raid calms the tribe. A village raises a new brave for each it lost.
+- Differences on purpose (PORT): the question before every attack; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
+  drydock, and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
+- Not in: other powers fighting back or making peace, forts firing on ships, tribute, attacks from a ship, the score for burnt villages.
 
 Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
 ... 2000 educated elite).

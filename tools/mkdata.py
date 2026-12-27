@@ -22,7 +22,7 @@
 Reads build/next (tools/mknext.py's output)."""
 import json, struct, sys
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives
+import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -259,6 +259,20 @@ def make_natives_h(out, d, info):
                   ('value_word', natives.VALUE), ('what_word', natives.ACT), ('said_word', natives.SAY))))
 
 
+def make_combat_h(out, d, info):
+    """combat_tab.h: the tables of src/combat.c, from tools/combat.py"""
+    vil = natives.read_natives(d, info)['village']
+    row = lambda v: ', '.join(map(str, v))
+    tab = lambda n, v: f'static const uint8_t {n}[{len(v)}] = {{{row(v)}}};\n'
+    cover = [combat.TERRAIN[economy.terrain_row(v)] for v in range(24)]
+    (out / 'combat_tab.h').write_text(
+        '/* made by tools/mkdata.py from tools/combat.py: do not edit */\n'
+        f'#define DIFFICULTY {europe.DIFFICULTY}\n#define COVER_MOUNTAINS {combat.TERRAIN[economy.MOUNTAINS]}\n#define COVER_HILLS {combat.TERRAIN[economy.HILLS]}\n'
+        + tab('v_tribe', [v['tribe'] for v in vil]) + tab('tribe_level', natives.LEVEL) + tab('cover_tab', cover)
+        + tab('attack_of', combat.ATT) + tab('defence_of', combat.DEF) + tab('guns_of', combat.GUNS) + tab('hull_of', combat.HULL) + tab('hold_count', europe.HOLDS)
+        + tab('building_base', combat.BASE) + tab('raiders_burn', [int(b not in combat.SAFE and combat.BASE[b] != 9) for b in range(42)]))
+
+
 def make_econ_h(out, page):
     """econ.h: the tables of src/economy.c, from tools/economy.py.  `page` is the 8 KB page of the colonies' records"""
     costs = [economy.item_cost(i) for i in range(economy.NITEMS)]
@@ -370,6 +384,7 @@ def main(save, out):
     make_rules_h(out)
     make_europe_h(out, d, info)
     make_natives_h(out, d, info)
+    make_combat_h(out, d, info)
     trans = pattern.fit_translation(layers[0], layers[1])
     res = bytes(terrain.resource(layers[0], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) if trans else 0 for i in range(sav.LAYER))
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))

@@ -59,6 +59,8 @@ void ai_turn(void)
     for (i = 0; i < nu; i++) {
         if (unation[i] == PLAYER || unation[i] == DEAD || uboard[i])
             continue;
+        if (unation[i] == NATIVE && brave_fights(i))
+            continue;
         ship = is_ship(utype[i]);
         leash = unation[i] == NATIVE ? LEASH_NATIVE : LEASH_EURO;
         for (n = 0; n < (ship ? 4 : 3) && umoves[i]; n++) {
@@ -82,6 +84,8 @@ void ai_turn(void)
         }
     }
 }
+
+static const char *const war_word[8] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten by braves", "destroyed!" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 static const char *terrain_name(uint8_t v)
@@ -143,7 +147,15 @@ void draw_status(void)
             p = put_str(line, p, good_name[ev_arg]);
         } else if (ev_kind == EV_MET)
             p = put_str(line, p, "natives, in peace");
-        else if (ev_kind == EV_CONVERT)
+        else if (ev_kind >= EV_BEATEN) {
+            if (ev_kind == EV_LOST)
+                p = put_str(line, p, unit_name[ev_arg]);
+            else if (ev_kind == EV_STOLEN)
+                p = put_str(line, p, good_name[ev_arg]);
+            else if (ev_kind == EV_BURNT)
+                p = put_str(line, p, build_name[ev_arg]);
+            p = put_str(line, p, war_word[ev_kind - EV_BEATEN]);
+        } else if (ev_kind == EV_CONVERT)
             p = put_str(line, p, "a convert");
         else if (ev_kind == EV_STARVED)
             p = put_str(line, p, "famine!");

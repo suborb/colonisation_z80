@@ -214,6 +214,63 @@ def natives_session():
     return keys
 
 
+def war_session(turns=45, most=420):
+    """The keys of a war: one soldier takes up other gear in his town and one digs in, the rest go for the nearest village, brave or foreign town they can walk to; then the braves come"""
+    import combat
+    g, keys = new_game(), []
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    came = []
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+            while g.asked or g.choosing:
+                g.key('b')
+                keys.append('b')
+        if g.fight == combat.RESULT:
+            came.append(tuple(g.bat[n] for n in ('end', 'fate', 'town', 'extra')))
+            press('b')
+
+    def way(i):
+        """the first step to the nearest fight"""
+        seen, todo = {tuple(g.units[i][:2]): None}, [tuple(g.units[i][:2])]
+        for at in todo:
+            for d, (dx, dy) in enumerate(mv.DIRS):
+                to = at[0] + dx, at[1] + dy
+                if to in seen or not (1 <= to[0] <= 56 and 1 <= to[1] <= 70) or g.land.is_water(*to):
+                    continue
+                seen[to] = d if seen[at] is None else seen[at]
+                if g.blocked_for(0, *to):
+                    return seen[to]
+                todo.append(to)
+    home = next(i for i, u in enumerate(g.units) if u[2] == 1 and u[3] == 0 and any(c[:2] == u[:2] and c[2] == 0 for c in g.cols))
+    raids = []
+    dug = False
+    while g.turn < turns and len(keys) < most:
+        for i in [i for i, u in enumerate(g.units) if u[3] == 0 and u[2] in (1, 4) and not g.board[i] and not g.flag[i] & combat.FORT]:
+            for _ in range(4):
+                if not g.moves[i] or g.units[i][3] != 0 or g.units[i][2] not in (1, 4) or way(i) is None or len(keys) >= most:
+                    break
+                for _ in range(40):
+                    if g.sel != i:
+                        press('space')
+                if i == home and not dug:
+                    press('g', 'g', 'u')                # (hands in his muskets, and takes up what there is; then he digs in)
+                    dug = True
+                    break
+                at = g.units[i][:2]
+                press(name[way(i)])
+                if g.fight:
+                    press('x', 'b')
+                elif g.units[i][:2] == at:
+                    break                               # (somebody in the way)
+        press('t')
+        raids += [e[1] for e in g.events]
+    print(f'  fights (end, fate, town, extra): {came}; what turns brought: {sorted(set(raids))}')
+    return keys
+
+
 def europe_session(voyages=3):
     """The keys of a trading game: the Caravel lands its people, two towns grow what sells, and the ship carries it to Europe and brings back tools and people"""
     g, keys = new_game(), []
@@ -371,6 +428,11 @@ def main(keys):
     tribes = [num('t_' + n, 2, 8) for n in ('anger', 'calm', 'horses')] + [num('t_met', 1, 8), num('t_drift', 2, 128)]
     if tribes != [[t[n] for t in ref.tribe] for n in ('anger', 'calm', 'horses', 'met')] + [[d for t in ref.tribe for d in t['drift']]]:
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
+    for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
+                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
+                         ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
+        if got != want:
+            bad.append(f"units' or tribes' {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
     if num('visit', 1)[0] != ref.visit:
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
     if num('father_bits', 4)[0] != ref.fathers:
@@ -401,4 +463,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else keys or answered(DEFAULT_KEYS)))

@@ -276,15 +276,15 @@ class Natives:
             t = self.tribe[tribe]
             t['muskets'] = max(0, t['muskets'])
             for n, v in enumerate(self.village):
-                if v['tribe'] == tribe:
+                if v['tribe'] == tribe and v['x'] != 255:       # (255: burnt)
                     self.village_turn(n, v, t)
             step = LEVEL[tribe] + 1
             t['drift'] = [max(0, d - step) if d > 0 else min(0, d + step) for d in t['drift']]
             if t['herds']:
-                t['horses'] = min(t['horses'] + t['herds'], 2 * sum(v['size'] for v in self.village if v['tribe'] == tribe) + 50)
+                t['horses'] = min(t['horses'] + t['herds'], 2 * sum(v['size'] for v in self.village if v['tribe'] == tribe and v['x'] != 255) + 50)
 
     def village_turn(self, n, v, t):
-        if v['size'] < base_size(v['tribe'], v['flags']):
+        if not v['flags'] & 1 and v['size'] < base_size(v['tribe'], v['flags']):      # (1: it brings up a brave instead, tools/combat.py)
             v['growth'] += v['size']
             if v['growth'] >= 20:
                 v['growth'] = 0

@@ -26,11 +26,12 @@ extern const char colony_names[];        /* 24 bytes each, for the scenario's co
 extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[5];
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has four code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D(). None may call another. */
+/* The program has five code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
+#define IN_CODE_E(call) do { plat_code(4); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -164,9 +165,41 @@ void natives_father(uint8_t f);
 void enter_village(uint8_t i, uint8_t v);
 void native_key(uint16_t keys);
 void draw_village(void);
+void draw_view(void);                                /* the map: view.c, bank C */
+void draw_land(uint8_t k);
+extern uint8_t vx, vy;                               /* the map square at the view's top left */
 void brave_in_town(uint8_t i, uint8_t k);
 void brave_meets(uint8_t i, uint8_t k);  /* the same, from code bank B */
 void remove_unit(uint8_t i);
+
+/* ---- combat.c (code bank E), battle.c (C).  The rules, with their sources, are in tools/combat.py. ---- */
+#define CORTES 10                        /* more fathers */
+#define WASHINGTON 11
+#define REVERE 12
+#define DRAKE 13
+#define SEPULVEDA 23
+#define FORT 1                           /* uflag: dug in; */
+#define HURT 2                           /* a damaged gun */
+extern uint8_t uflag[MAXU];
+extern uint8_t fight;                    /* the screen of a fight: 0 none */
+void draw_fight(void);
+uint8_t can_attack(uint8_t i, uint8_t d);
+void ask_fight(uint8_t i, uint8_t d);
+void fight_key(uint16_t keys);
+uint8_t treasure_home(uint8_t i);
+void dig_in(void);
+void gear(void);
+void raise_braves(void);
+uint8_t brave_turn(uint8_t i);
+uint8_t brave_fights(uint8_t i);         /* the same, from code bank B; and for bank E: */
+uint8_t d_get(const uint8_t *p);         /* a variable of natives.c (bank D) */
+int16_t d_get16(const int16_t *p);
+void d_put(uint8_t *p, uint8_t n);
+void d_put16(int16_t *p, int16_t n);
+void anger_tribe(uint8_t tribe, int16_t delta);
+void offend(uint8_t tribe, int16_t delta);                       /* natives.c */
+void kill_colonist(uint8_t i);           /* of the loaded colony */
+void remove_colonist(uint8_t i);
 
 /* ---- economy.c (code bank A).  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
 
@@ -242,6 +275,14 @@ void colony_turn(void);                  /* a turn for all the player's colonies
 #define EV_CONVERT 9                     /* a convert came from a mission */
 #define EV_MET 10                        /* braves of a tribe we had not met */
 #define EV_FATHER 11                     /* founding father ev_arg joined the Congress */
+#define EV_BEATEN 13                     /* braves were beaten off, by unit type ev_arg, or 255: the town */
+#define EV_SHIP_HIT 14                   /* raiders: a ship of type ev_arg is damaged, */
+#define EV_STOLEN 15                     /* good ev_arg stolen, */
+#define EV_LOOTED 16                     /* gold, */
+#define EV_BURNT 17                      /* building ev_arg burnt, */
+#define EV_KILLED 18                     /* a colonist killed, */
+#define EV_LOST 19                       /* a unit of type ev_arg lost, */
+#define EV_DESTROYED 20                  /* the town destroyed */
 #define EV_PARTY 12                      /* good ev_arg went into the sea */
 extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255: not in a colony; ev_count: how many things happened in all) */
 

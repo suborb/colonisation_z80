@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Continental Congress: liberty bells elect founding fathers.  The Python reference that src/congress.c is tested against.  Tags as in tools/economy.py.
 What a father does is where it happens: tools/economy.py (Smith, Stuyvesant, Hudson, La Salle, Jefferson, Paine, Bolivar, Penn), tools/europe.py (Magellan, Brewster), tools/natives.py (Coronado, Pocahontas, Brebeuf, las Casas),
-game_ref.full_moves (Magellan), and join() below.  The others wait for what they change (combat, land claims, exploration).
+game_ref.full_moves (Magellan), and join() below.  tools/combat.py (Cortes, Washington, Revere, Drake, Sepulveda).  The others wait for what they change (land claims, exploration, diplomacy).
 
 `Congress` is a part of game_ref.Game."""
 import json
@@ -24,9 +24,9 @@ NONE = 255
 # what he does (Pedia), in a line of the screen; * for those with nothing to change in this game yet
 EFFECT = ['Factories can be built', 'Ends every boycott, unpaid', '*Natives give land for nothing', 'Custom houses can be built', '*Trade with foreign colonies',
           'Ships move 1 more, fast voyages', 'No chief kills your scouts', '*Good news from lost cities', 'Fur trappers make double', 'Stockade in towns of 3 or more',
-          '*More treasure from conquest', '*Winning soldiers are promoted', '*Townsmen take up muskets', '*Privateers fight half better', 'A frigate, for nothing',
+          'More treasure from conquest', 'Winning soldiers are promoted', 'Townsmen take up muskets', 'Privateers fight half better', 'A frigate, for nothing',
           'Half as many bells again', 'Natives forgive, anger halved', 'More bells, by the tax rate', 'Sons of Liberty 20% stronger', '*Europeans offer peace', 'You choose who emigrates',
-          'Preachers: half more crosses', 'All missionaries are experts', '*More natives convert', 'Converts become colonists']
+          'Preachers: half more crosses', 'All missionaries are experts', 'More natives convert', 'Converts become colonists']
 
 
 def read_congress(block):

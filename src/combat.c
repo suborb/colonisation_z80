@@ -1,0 +1,926 @@
+/* Combat: the player's attacks, raids by angry braves, and what becomes of whoever loses.  The rules and where they come from are in tools/combat.py: tools/play_check.py compares
+   this with it.  All of it, with its variables, is in code bank E (bank 33): call it through IN_CODE_E (bank B: brave_fights in game.c), and call nothing in the other banks from
+   here.  The natives' variables are in bank D: they are read and written with d_get() ... in the main code.  Many variables are static: that makes much smaller code on the Z80. */
+#pragma codeseg BANK_33
+#pragma constseg BANK_33
+#pragma bssseg BANK_33
+#include "game.h"
+#include "combat.h"
+#include "combat_tab.h"
+
+#define NONE 255
+#define EXPERT 16
+#define SOLDIER 1
+#define MISSIONARY 3
+#define DRAGOON 4
+#define SCOUT 5
+#define TREASURE 10
+#define ARTILLERY 11
+#define WAGON 12
+#define GALLEON 15
+#define PRIVATEER 16
+#define FRIGATE 17
+#define BRAVE 19
+#define VETERAN 21
+#define JESUIT 24
+#define SERVANT 25
+#define CRIMINAL 26
+#define CONVERT 27
+#define FREE 28
+#define LACKS_BRAVE 1                   /* v_flags */
+#define CAPITAL 4
+#define DRYDOCK 7
+#define REACH 5
+#define EASE (4 - DIFFICULTY)
+#define JOB_NONE 19
+#define B_CHURCH 37
+#define B_WAREHOUSE 15
+
+/* natives.c */
+extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], t_count[], t_met[];
+extern int16_t v_anger[], t_muskets[], t_herds[], t_horses[], t_anger[];
+
+static uint8_t o_town, o_village, o_forts, o_who, o_ambush, best;       /* odds() */
+
+static int16_t range(int16_t a, int16_t b)              /* a to b, both included */
+{
+    uint16_t n = b - a + 1, r = rnd();
+
+    if (n > 256)
+        r = r << 8 | rnd();
+    return a + r % n;
+}
+
+static const uint8_t toward[9] = { 7, 0, 1, 6, 0, 2, 5, 4, 3 };         /* the direction, by where it is: north-west, north ... south-east */
+
+static uint8_t gap(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
+
+static void d_add(int16_t *p, int16_t n) { d_put16(p, d_get16(p) + n); }
+
+static void news_of(uint8_t kind, uint8_t k, uint8_t arg)
+{
+    ev_count++;
+    if (kind > ev_kind) {
+        ev_kind = kind;
+        ev_col = k;
+        ev_arg = arg;
+    }
+}
+
+static uint8_t village_at(uint8_t x, uint8_t y)
+{
+    uint8_t n;
+
+    for (n = 0; n < nv; n++)
+        if (wx[n] == x && wy[n] == y)
+            return n;
+    return NONE;
+}
+
+static uint8_t water_at(uint8_t x, uint8_t y) { return is_water_sq(terrain_map[(uint16_t)y * MAP_W + x]); }
+
+static uint8_t count_forts(void) { return has_building(0) + has_building(1) + has_building(2); }
+
+/* ---- strengths ---- */
+static uint8_t used_holds(uint8_t i) { return hold_count[utype[i]] - free_holds(i); }
+
+static int16_t strength(uint8_t i, const uint8_t *table)
+{
+    static uint8_t t;
+    static int16_t s;
+
+    t = utype[i];
+    s = table[t];
+    if (t == ARTILLERY && uflag[i] & HURT)
+        s -= 2;
+    s *= 8;
+    if (((t == SOLDIER || t == DRAGOON) && uspec[i] == VETERAN) || (t == PRIVATEER && unation[i] == PLAYER && has_father(DRAKE)))
+        s += s >> 1;
+    if (is_ship(t))
+        s -= used_holds(i);
+    return s;
+}
+
+/* what the place adds to the defender, in quarters; and to the attacker: o_ambush.  (odds() has looked the place up) */
+static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t by_native, uint8_t fort)
+{
+    static uint8_t bonus, v, f;
+
+    o_ambush = 0;
+    if (o_village != NONE) {
+        bonus = tribe_level[v_tribe[o_village]] >= 2 ? 4 : 2;
+        if (d_get(v_flags + o_village) & CAPITAL)
+            bonus += bonus;
+    } else if (o_town != NONE)
+        bonus = 2 + 2 * o_forts;
+    else {
+        v = terrain_map[(uint16_t)y * MAP_W + x];
+        f = v >> 5;
+        v &= 31;
+        bonus = v >= 24 ? 0 : f == 5 ? COVER_MOUNTAINS : f == 1 || f == 3 ? COVER_HILLS : cover_tab[v];
+        if (by_native && !native) {                     /* an ambush: the land helps the braves */
+            o_ambush = bonus;
+            bonus = 0;
+        }
+    }
+    if (fort && bonus < 5)
+        bonus += 2;
+    return bonus;
+}
+
+static int16_t defence(uint8_t i, uint8_t by_native)
+{
+    uint8_t b = cover(ux[i], uy[i], unation[i] == NATIVE, by_native, uflag[i] & FORT && !is_ship(utype[i]));
+
+    return (b + 4) * strength(i, defence_of) >> 2;
+}
+
+static uint8_t defender(uint8_t x, uint8_t y, uint8_t nation)           /* the best defender of a square, the last of equals; NONE when nobody there can fight */
+{
+    static uint8_t i, sea;
+    static int16_t d, s, top, tops;
+
+    best = NONE;
+    sea = water_at(x, y);
+    for (i = 0; i < nu; i++) {
+        if (ux[i] != x || uy[i] != y || unation[i] == nation || unation[i] == DEAD || is_ship(utype[i]) != sea || (o_town != NONE && !attack_of[utype[i]]))
+            continue;
+        d = defence(i, nation == NATIVE);
+        if (utype[i] == ARTILLERY) {
+            if (o_town != NONE) {
+                if (nation == NATIVE)
+                    d += d;
+            } else if (!(uflag[i] & FORT))
+                d >>= 3;
+        }
+        s = strength(i, defence_of);
+        if (best == NONE || d > top || (d == top && s <= tops)) {
+            top = d;
+            tops = s;
+            best = i;
+        }
+    }
+    return best;
+}
+
+static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the defending unit: o_who (NONE: the people of the town or village) */
+{
+    static uint8_t native, weak, mine, kind, k, s, n;
+    static uint16_t all;
+
+    native = unation[i] == NATIVE;
+    o_town = colony_at(x, y);
+    o_village = village_at(x, y);
+    if (o_town != NONE) {
+        load_colony(o_town);
+        o_forts = count_forts();
+    }
+    o_who = defender(x, y, unation[i]);
+    kind = NONE;
+    if (o_who != NONE) {
+        f_def = defence(o_who, native);
+        kind = utype[o_who];
+        weak = defence_of[kind] < 2;
+        mine = unation[o_who] == PLAYER;
+    } else {
+        if (o_village != NONE) {
+            n = v_tribe[o_village];
+            s = defence_of[BRAVE + (d_get16(t_muskets + n) > 0) + (d_get16(t_horses + n) >= 25 ? 2 : 0)];
+            mine = 0;
+        } else {
+            mine = cnation[o_town] == PLAYER;
+            s = 1 + (mine && has_father(REVERE) && stock(G_MUSKETS) >= 50);
+        }
+        weak = s < 2;
+        f_def = (cover(x, y, o_village != NONE, native, 0) + 4) * (int16_t)s * 2;
+    }
+    f_att = (o_ambush + 4) * strength(i, attack_of) >> 2;
+    f_att = f_att * 3 >> 1;
+    if (unation[i] == PLAYER)
+        f_att += EASE;
+    if (mine)
+        f_def += EASE;
+    if (umoves[i] < 3)
+        f_att = f_att * umoves[i] / 3;
+    if (weak && !is_ship(utype[i]) && attack_of[utype[i]] > 1)
+        f_def >>= 1;
+    if (o_town == NONE && o_village == NONE) {
+        if (utype[i] == ARTILLERY && !(o_who != NONE && uflag[o_who] & FORT))
+            f_att >>= 2;
+        if (kind == ARTILLERY && !(uflag[o_who] & FORT))
+            f_def >>= 2;
+    } else if (kind == ARTILLERY && native)
+        f_def += f_def;
+    if (o_town != NONE) {
+        all = n = 0;
+        for (k = 0; k < nc; k++)
+            if (cnation[k] == cnation[o_town]) {
+                n++;
+                all += cpop[k];
+            }
+        if (native && n == 1)
+            f_att = 0;                                  /* (the last town cannot fall) */
+        if (mine && cpop[o_town] >= all >> 1)
+            f_def += EASE * 4;
+    }
+}
+
+static uint8_t wins(void) { return range(1, f_att + f_def > 1 ? f_att + f_def : 1) <= f_att; }
+
+/* ---- casualties ---- */
+static void empty_holds(uint8_t i)
+{
+    uint8_t g;
+
+    while (take_hold(i, 0, &g))
+        ;
+}
+
+static void empty(uint8_t i)                            /* what he carries is lost, and who is aboard */
+{
+    static uint8_t j;
+
+    for (j = 0; j < nu; j++)
+        if (uboard[j] == i + 1) {
+            empty_holds(j);
+            remove_unit(j);
+        }
+    empty_holds(i);
+}
+
+static void lose_unit(uint8_t i)
+{
+    uint8_t *f;
+
+    empty(i);
+    if (unation[i] == NATIVE) {
+        f = v_flags + uspec[i];
+        d_put(f, d_get(f) | LACKS_BRAVE);
+    }
+    remove_unit(i);
+}
+
+static void send_home(uint8_t i, uint8_t by)            /* a damaged ship: to the nearest town with a drydock, else to Europe for repairs (`by`: the winner's defence) */
+{
+    static uint8_t k, where, dx, dy, n, least;
+
+    if (unation[i] != PLAYER) {
+        lose_unit(i);
+        return;
+    }
+    empty(i);
+    where = NONE;
+    for (k = 0; k < nc; k++)
+        if (cnation[k] == PLAYER) {
+            load_colony(k);
+            if (!has_building(DRYDOCK))
+                continue;
+            dx = gap(cx[k], ux[i]);
+            dy = gap(cy[k], uy[i]);
+            n = dx > dy ? dx + dy / 2 : dy + dx / 2;
+            if (n && (where == NONE || n <= least)) {
+                least = n;
+                where = k;
+            }
+        }
+    umoves[i] = 0;
+    if (where != NONE) {
+        ux[i] = cx[where];
+        uy[i] = cy[where];
+    } else {
+        n = utype[i] == FRIGATE ? 4 : 1;
+        k = defence_of[utype[i]];
+        if (k > by && k - by > n)
+            n = k - by;
+        ux[i] = TO_EUROPE;
+        uy[i] = n;
+    }
+}
+
+static uint8_t hurt(uint8_t i)                          /* soldiers lose their horses or muskets, a gun is damaged: 255 when that is not what happens */
+{
+    if (utype[i] == SOLDIER || utype[i] == DRAGOON) {
+        utype[i] = utype[i] == DRAGOON ? SOLDIER : uspec[i] == JESUIT ? MISSIONARY : 0;
+        if (umoves[i] > full_moves(i))
+            umoves[i] = full_moves(i);
+        return DEMOTED;
+    }
+    if (utype[i] == ARTILLERY && !(uflag[i] & HURT)) {
+        uflag[i] |= HURT;
+        return DAMAGED;
+    }
+    return NONE;
+}
+
+static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit i has lost to unit `by`: what becomes of it */
+{
+    static uint8_t t, w, h, n, sea;
+
+    t = utype[i];
+    w = utype[by];
+    sea = is_ship(w);
+    if (unation[i] == NATIVE) {
+        if (spent || range(0, 1)) {                     /* his gun and horse go back to the tribe */
+            n = v_tribe[uspec[i]];
+            if (t == 20 || t == 22)
+                d_add(t_muskets + n, 1);
+            if (t >= 21)
+                d_add(t_horses + n, 25);
+        }
+    } else if (is_ship(t)) {
+        if (sea) {
+            for (h = 0; h < nhold; h++)                 /* the cargo that there is room for */
+                if (hold_ship[h] == i) {
+                    n = hold_room(by, hold_good[h]);
+                    if (n > hold_tons[h])
+                        n = hold_tons[h];
+                    if (n)
+                        stow(by, hold_good[h], n);
+                }
+            if (range(1, guns_of[w] + hull_of[t]) > hull_of[t]) {
+                lose_unit(i);
+                return GONE;
+            }
+        }
+        send_home(i, sea ? defence_of[w] : defence_of[w] * 2);
+        return DAMAGED;
+    } else if (!sea) {
+        if ((t == 0 || t == TREASURE || t == WAGON) && unation[by] == PLAYER) {
+            ux[i] = ux[by];
+            uy[i] = uy[by];
+            unation[i] = PLAYER;
+            umoves[i] = uflag[i] = 0;
+            if (t == 0 && uspec[i] == VETERAN)
+                uspec[i] = FREE;
+            return CAPTURED;
+        }
+        n = hurt(i);
+        if (n != NONE)
+            return n;
+    }
+    lose_unit(i);
+    return GONE;
+}
+
+static uint8_t improve(uint8_t i, int16_t base, int16_t bonus)          /* the winner may be promoted */
+{
+    static uint8_t s, mine;
+
+    s = uspec[i];
+    mine = unation[i] == PLAYER;
+    if ((utype[i] != SOLDIER && utype[i] != DRAGOON) || (s != JOB_NONE && s != SERVANT && s != CRIMINAL && s != FREE))
+        return 0;
+    base += bonus;
+    base += mine ? DIFFICULTY : -DIFFICULTY;
+    if (s == CRIMINAL)
+        base -= 10;
+    if (s == SERVANT)
+        base -= 5;
+    if (!(mine && has_father(WASHINGTON)) && range(1, base > 1 ? base : 1) > bonus)
+        return 0;
+    uspec[i] = s == CRIMINAL ? SERVANT : s == SERVANT ? FREE : VETERAN;
+    return 1;
+}
+
+static uint8_t ship_speed(uint8_t i)
+{
+    int16_t n = full_moves(i) + 3;
+
+    if (utype[i] == PRIVATEER)
+        n += n;
+    if (utype[i] == GALLEON)
+        n += 3;
+    n -= 4 * used_holds(i);
+    return n < 1 ? 1 : n;
+}
+
+/* ---- the player attacks ---- */
+uint8_t can_attack(uint8_t i, uint8_t d)                /* does a step that way mean a fight?  (a scout goes into a village to talk) */
+{
+    uint8_t x = ux[i] + DX[d], y = uy[i] + DY[d], ship = is_ship(utype[i]);
+
+    if (!attack_of[utype[i]] || !umoves[i] || uboard[i] || x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || !blocked_for(unation[i], x, y))
+        return 0;
+    return water_at(x, y) == ship && !(utype[i] == SCOUT && village_at(x, y) != NONE);
+}
+
+void ask_fight(uint8_t i, uint8_t d)
+{
+    f_unit = i;
+    f_kind = utype[i];
+    f_x = ux[i] + DX[d];
+    f_y = uy[i] + DY[d];
+    f_pick = 0;
+    odds(i, f_x, f_y);
+    f_who = o_who != NONE ? utype[o_who] : o_village != NONE ? VILLAGERS : TOWNSMEN;
+    fight = ASK;
+}
+
+static void lose_village(uint8_t n)
+{
+    static uint8_t i, t, left;
+
+    for (i = 0; i < nu; i++)
+        if (unation[i] == NATIVE && uspec[i] == n)
+            remove_unit(i);
+    wx[n] = wy[n] = 255;
+    d_put(v_mission + n, NONE);
+    t = v_tribe[n];
+    left = d_get(t_count + t) - 1;
+    d_put(t_count + t, left);
+    if (left) {
+        left++;
+        d_add(t_herds + t, -(d_get16(t_herds + t) / left));
+        d_add(t_horses + t, -(d_get16(t_horses + t) / left));
+    }
+}
+
+static uint8_t loot(uint8_t level, uint8_t capital)     /* in hundreds of gold */
+{
+    static uint8_t n, cortes;
+
+    cortes = has_father(CORTES);
+    if (level < 2) {
+        n = 0;
+        if (range(0, level ? 2 : 6) == 0 || capital || cortes)
+            n = level ? range(3, 8) : range(2, 4);
+        if (capital)
+            n += n;
+        return cortes ? n + (n >> 1) : n;
+    }
+    if (level == 2) {
+        n = capital ? range(4, 10) : range(2, 6);
+        return (cortes ? n + 6 : n) * 10;
+    }
+    n = capital ? 25 : 16;
+    if (cortes)
+        n += 10;
+    return n * (uint8_t)(range(0, 4) + 2);
+}
+
+static void attack(uint8_t i, uint8_t x, uint8_t y)
+{
+    static uint8_t n, j, tribe, flags, mission, won, a, e;
+    static int16_t t;
+
+    f_end = LOST;
+    f_fate = GONE;
+    f_town = NO_TOWN;
+    f_extra = 0;
+    f_sum = 0;
+    odds(i, x, y);
+    n = o_village;
+    if (n != NONE || (o_who != NONE && unation[o_who] == NATIVE)) {
+        j = n != NONE ? n : uspec[o_who];
+        tribe = v_tribe[j];
+        flags = d_get(v_flags + j);
+        d_put(t_met + tribe, 1);
+        t = DIFFICULTY + 5;
+        if (n != NONE) {
+            d_add(v_anger + n, 256);
+            t *= flags & CAPITAL ? 6 : 2;
+        }
+        anger_tribe(tribe, t);
+    }
+    won = wins();
+    umoves[i] = 0;
+    if (o_who != NONE && is_ship(utype[i]) && attack_of[utype[i]] > attack_of[utype[o_who]]) {
+        a = ship_speed(i);
+        e = ship_speed(o_who);
+        if (range(1, a + e) <= e) {
+            f_end = EVADED;
+            return;
+        }
+    }
+    if (!won) {
+        if (o_who != NONE) {
+            improve(o_who, f_def, f_att);
+            f_fate = casualty(i, o_who, 0);
+        } else {                                        /* by the people of the place, who capture nobody */
+            f_fate = hurt(i);
+            if (f_fate == NONE) {
+                lose_unit(i);
+                f_fate = GONE;
+            }
+        }
+        return;
+    }
+    f_end = WON;
+    if (o_who != NONE) {
+        f_fate = casualty(o_who, i, 0);
+        if (improve(i, f_att, f_def))
+            f_extra = PROMOTED;
+        return;
+    }
+    if (o_town != NONE) {                               /* nobody left to fight: the town is ours */
+        f_town = TAKEN;
+        ux[i] = x;
+        uy[i] = y;
+        for (j = 0; j < nu; j++)
+            if (ux[j] == x && uy[j] == y && unation[j] != PLAYER)
+                casualty(j, i, 0);
+        load_colony(o_town);
+        cnation[o_town] = PLAYER;
+        put16(R_BELLS, (uint32_t)get16(R_BELLS) * 2 / 3);
+        save_colony();
+        return;
+    }
+    mission = d_get(v_mission + n);
+    j = d_get(v_size + n);
+    if (j > 1) {
+        f_town = SMALLER;
+        d_put(v_size + n, j - 1);
+    } else {
+        f_town = BURNT;
+        lose_village(n);
+    }
+    if (improve(i, f_att, f_def))
+        f_extra |= PROMOTED;
+    if (mission != NONE) {
+        t = 4;
+        if (mission & EXPERT)
+            t += 4;
+        if (has_father(SEPULVEDA))
+            t += 4;
+        if (has_father(LAS_CASAS))
+            t -= 4;
+        if (range(0, 12) < t && new_unit(0, ux[i], uy[i], CONVERT))
+            f_extra |= JOINED;
+    }
+    if (f_town != BURNT)
+        return;
+    if (mission != NONE)
+        new_unit(MISSIONARY, x, y, mission & EXPERT ? JESUIT : FREE);
+    f_sum = loot(tribe_level[tribe], flags & CAPITAL);
+    if (f_sum && !new_unit(TREASURE, x, y, f_sum))
+        f_sum = 0;
+    if (flags & CAPITAL) {
+        t = d_get16(t_anger + tribe);
+        if (t > 15)
+            anger_tribe(tribe, 15 - t);
+        for (j = 0; j < nv; j++)
+            if (v_tribe[j] == tribe)
+                d_put16(v_anger + j, 0);
+        f_extra |= BOWED;
+    }
+}
+
+void fight_key(uint16_t keys)
+{
+    if (keys & (DIR_N | DIR_S)) {
+        if (fight == ASK)
+            f_pick ^= 1;
+    } else if (keys & (KEY_BUILD | KEY_OPEN)) {
+        if (fight == ASK && f_pick) {
+            fight = RESULT;
+            attack(f_unit, f_x, f_y);
+        } else
+            fight = 0;
+    }
+}
+
+uint8_t treasure_home(uint8_t i)                        /* treasure in a port: the King's galleon takes it to Europe, for his share */
+{
+    static uint16_t n, pct;
+
+    if (utype[i] != TREASURE || colony_at(ux[i], uy[i]) == NONE || !coastal(ux[i], uy[i]))
+        return 0;
+    pct = tax;
+    if (!has_father(CORTES)) {
+        pct += pct;
+        if (pct < 60)
+            pct = 60;
+    }
+    if (pct > 90)
+        pct = 90;
+    n = uspec[i] * (100 - pct);                         /* (hundreds of gold, and hundredths) */
+    gold += n;
+    lose_unit(i);
+    fight = RESULT;
+    f_end = CASHED;
+    f_sum = n;
+    f_who = pct;
+    return 1;
+}
+
+/* ---- orders on the map ---- */
+void dig_in(void)                                       /* U: the chosen soldier digs in, and is passed over until he is woken: U again with the cursor on him */
+{
+    uint8_t i;
+
+    if (sel != NONE) {
+        if (!is_ship(utype[sel]) && !uboard[sel])
+            uflag[sel] |= FORT;
+        return;
+    }
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & FORT) {
+            uflag[i] &= ~FORT;
+            sel = i;
+            return;
+        }
+}
+
+static const uint8_t gear_order[6] = { 0, SOLDIER, DRAGOON, SCOUT, 2, MISSIONARY };
+static const uint8_t gear_good[3] = { G_MUSKETS, G_HORSES, G_TOOLS };
+static const uint8_t gear_kit[18] = { 0, 0, 0,  50, 0, 0,  0, 0, 100,  0, 0, 0,  50, 50, 0,  0, 50, 0 };        /* muskets, horses, tools of unit types 0-5 */
+
+void gear(void)                                         /* G: the chosen person in one of the player's towns takes up the next trade there is gear for */
+{
+    static uint8_t i, k, at, g, ok;
+    static const uint8_t *p;
+
+    i = sel;
+    if (i == NONE || utype[i] > 5 || uboard[i])
+        return;
+    k = colony_at(ux[i], uy[i]);
+    if (k == NONE || cnation[k] != PLAYER)
+        return;
+    load_colony(k);
+    p = gear_kit + 3 * utype[i];
+    for (g = 0; g < 3; g++)
+        add_stock(gear_good[g], p[g]);
+    for (at = 0; gear_order[at] != utype[i]; at++)
+        ;
+    do {
+        if (++at == 6)
+            at = 0;
+        k = gear_order[at];
+        p = gear_kit + 3 * k;
+        ok = k != MISSIONARY || has_building(B_CHURCH);
+        for (g = 0; g < 3; g++)
+            if (stock(gear_good[g]) < p[g])
+                ok = 0;
+    } while (!ok);                                      /* (a colonist needs nothing) */
+    for (g = 0; g < 3; g++)
+        add_stock(gear_good[g], -(int16_t)p[g]);
+    save_colony();
+    utype[i] = k;
+    if (umoves[i] > full_moves(i))
+        umoves[i] = full_moves(i);
+}
+
+/* ---- braves ---- */
+void raise_braves(void)                                 /* a village that has lost a brave brings up another */
+{
+    static uint8_t n, i, f, g, t, kind;
+
+    for (n = 0; n < nv; n++) {
+        f = d_get(v_flags + n);
+        if (wx[n] == 255 || !(f & LACKS_BRAVE))
+            continue;
+        g = d_get(v_growth + n) + d_get(v_size + n);
+        if (g < 20) {
+            d_put(v_growth + n, g);
+            continue;
+        }
+        d_put(v_growth + n, 0);
+        d_put(v_flags + n, f & ~LACKS_BRAVE);
+        for (i = 0; i < nu && !(unation[i] == DEAD && utype[i] >= BRAVE && uspec[i] == n); i++)
+            ;
+        if (i == nu)
+            continue;
+        t = v_tribe[n];
+        kind = BRAVE;
+        if (d_get16(t_muskets + t) > 0) {
+            if (range(0, DIFFICULTY) == 0)
+                d_add(t_muskets + t, -1);
+            kind++;
+        }
+        if (d_get16(t_horses + t) >= 50) {
+            d_add(t_horses + t, -50);
+            kind += 2;
+        }
+        ux[i] = wx[n];
+        uy[i] = wy[n];
+        utype[i] = kind;
+        unation[i] = NATIVE;
+        umoves[i] = full_moves(i);
+    }
+}
+
+static void burn(uint8_t b)
+{
+    uint8_t j, job = b == 3 ? 15 : b == 12 ? 18 : b == B_CHURCH ? 16 : NONE;
+
+    if (building_base[b] == B_WAREHOUSE) {
+        if (rec[R_WAREHOUSES])
+            rec[R_WAREHOUSES]--;
+        b = rec[R_WAREHOUSES] ? B_WAREHOUSE + 1 : B_WAREHOUSE;
+        rec[(B_WAREHOUSE + 1) >> 3] &= ~(1 << ((B_WAREHOUSE + 1) & 7));
+    }
+    rec[b >> 3] &= ~(1 << (b & 7));
+    for (j = 0; j < rec[R_POP]; j++)
+        if (job != NONE && rec[R_FOLK + 2 * j] == job)
+            rec[R_FOLK + 2 * j] = JOB_NONE;
+}
+
+static int8_t sack(uint8_t k, uint8_t t, uint8_t forced)                /* what a raid that was beaten off still does to the town: how much better the tribe feels */
+{
+    static uint8_t what, n, g, b, i;
+    static uint16_t s, most;
+    static uint32_t rich;
+
+    load_colony(k);
+    what = 0;
+    if (range(0, 12) - 1 >= 1 + 3 * count_forts() || forced) {
+        what = range(1, 4);
+        if (what == 2 && (range(0, 8) > DIFFICULTY + 2 || has_building(1)))
+            what = 1;
+        if (what == 4 && has_building(0))
+            what = 1;
+        if (what == 3 && has_building(2))
+            what = 0;
+        if (what == 1 && has_building(0) && range(0, 8) > DIFFICULTY)
+            what = 0;
+    }
+    if (what == 1) {
+        for (n = 0; n < 100; n++) {
+            g = range(0, 15);
+            if (n == 0 && d_get16(t_herds + t) == 0 && stock(g) > 52 && range(0, 1) == 0)
+                g = G_HORSES;
+            s = stock(g);
+            if (s >= 10) {
+                most = s >> 1;
+                s = range(most < 10 ? most : 10, most);
+                add_stock(g, -(int16_t)s);
+                save_colony();
+                if (g == G_HORSES) {
+                    d_add(t_herds + t, 1);
+                    d_add(t_horses + t, 25);
+                }
+                if (g == G_MUSKETS)
+                    d_add(t_muskets + t, s >= 50 ? 2 : 1);
+                news_of(EV_STOLEN, k, g);
+                return -4;
+            }
+        }
+    } else if (what == 2) {
+        for (n = 0; n < 100; n++) {
+            b = range(0, 41);
+            if (has_building(b) && raiders_burn[b] && !(rec[R_ITEM] < 42 && building_base[b] == building_base[rec[R_ITEM]])) {
+                while (b < 41 && building_base[b + 1] == building_base[b] && has_building(b + 1))
+                    b++;
+                burn(b);
+                save_colony();
+                news_of(EV_BURNT, k, b);
+                return -12;
+            }
+        }
+    } else if (what == 3) {
+        for (i = 0; i < nu; i++)
+            if (unation[i] == PLAYER && is_ship(utype[i]) && ux[i] == cx[k] && uy[i] == cy[k]) {
+                news_of(EV_SHIP_HIT, k, utype[i]);
+                send_home(i, 16);
+                return -16;
+            }
+    } else if (what == 4) {
+        s = 1;
+        for (i = 0; i < nc; i++)
+            if (cnation[i] == PLAYER)
+                s += cpop[i];
+        rich = gold > 32767 ? 32767 : gold;
+        rich = rich * rec[R_POP] / s + 10;
+        most = rich > 32767 ? 32767 : (uint16_t)rich;
+        if (most >= 50) {
+            s = range(50, most);
+            if (gold >= s) {
+                gold -= s;
+                news_of(EV_LOOTED, k, 0);
+                return -8;
+            }
+        }
+    }
+    news_of(EV_BEATEN, k, TOWNSMEN);
+    return 0;
+}
+
+static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the player's people at (x, y) */
+{
+    static uint8_t v, tribe, k, d, won, forced, kind, j, over;
+    static int8_t less;
+
+    v = uspec[i];
+    tribe = v_tribe[v];
+    odds(i, x, y);
+    k = o_town;
+    d = o_who;
+    won = wins();
+    kind = d != NONE ? utype[d] : TOWNSMEN;
+    forced = utype[i] == BRAVE && kind == ARTILLERY;
+    if (forced)
+        won = 0;
+    umoves[i] = 0;
+    d_put16(v_anger + v, 0);
+    less = 0;
+    over = k == NONE;                                   /* a brave who fights his way into a town does not come back */
+    if (won && d != NONE) {
+        casualty(d, i, 0);
+        news_of(EV_LOST, 255, kind);
+        less = DIFFICULTY / 2 - 5;
+        if (over) {
+            if ((kind == DRAGOON || kind == SCOUT) && utype[i] <= 20) {
+                utype[i] += 2;
+                d_add(t_herds + tribe, 1);
+            } else if (kind == SOLDIER && (utype[i] == 19 || utype[i] == 21))
+                utype[i]++;
+        }
+    } else if (won) {
+        if (rec[R_POP] > 1) {
+            kill_colonist(range(0, rec[R_POP] - 1));
+            save_colony();
+            news_of(EV_KILLED, k, 0);
+            less = DIFFICULTY - 10;
+        } else {
+            for (j = 0; j < nu; j++)
+                if (ux[j] == x && uy[j] == y)
+                    casualty(j, i, 0);
+            load_colony(k);
+            if (stock(G_HORSES))
+                d_add(t_herds + tribe, 1);
+            if (stock(G_MUSKETS))
+                d_add(t_muskets + tribe, 1);
+            cx[k] = cy[k] = 255;
+            cnation[k] = DEAD;
+            news_of(EV_DESTROYED, k, 0);
+            less = -50;
+            over = 1;
+        }
+    }
+    if (!won || !over) {
+        if (!won) {
+            if (d != NONE)
+                improve(d, f_def, f_att);
+            if (k == NONE)
+                news_of(EV_BEATEN, 255, kind);
+        }
+        casualty(i, d != NONE ? d : i, won);
+        if (!won && k != NONE)
+            less = sack(k, tribe, forced);
+    }
+    if (less)
+        anger_tribe(tribe, less);
+}
+
+uint8_t brave_turn(uint8_t i)                           /* a brave whose people are at war, or whose village is: 1 when that decided his turn */
+{
+    static uint8_t v, t, n, d, x, y, k, goal, least, gx, gy, start;
+
+    v = uspec[i];
+    t = v_tribe[v];
+    goal = 0;
+    if (d_get(t_met + t) && (d_get16(t_anger + t) >= 75 || d_get16(v_anger + v) >= 128)) {
+        if (umoves[i] >= 3) {
+            start = rnd();
+            for (n = 0; n < 8; n++) {
+                d = (start + n) & 7;
+                x = ux[i] + DX[d];
+                y = uy[i] + DY[d];
+                if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || water_at(x, y))
+                    continue;
+                for (k = 0; k < nu && !(ux[k] == x && uy[k] == y && unation[k] == PLAYER); k++)
+                    ;
+                if (k == nu) {
+                    k = colony_at(x, y);
+                    if (k == NONE || cnation[k] != PLAYER)
+                        continue;
+                }
+                raid(i, x, y);
+                return 1;
+            }
+        }
+        for (k = 0; k < nc; k++)
+            if (cnation[k] == PLAYER && gap(cx[k], uhx[i]) <= REACH && gap(cy[k], uhy[i]) <= REACH) {
+                n = gap(cx[k], ux[i]);
+                d = gap(cy[k], uy[i]);
+                if (d > n)
+                    n = d;
+                if (!goal || n < least) {
+                    goal = 1;
+                    least = n;
+                    gx = cx[k];
+                    gy = cy[k];
+                }
+            }
+    } else if (gap(ux[i], uhx[i]) > 2 || gap(uy[i], uhy[i]) > 2) {
+        goal = 1;
+        gx = uhx[i];
+        gy = uhy[i];
+    }
+    if (!goal)
+        return 0;
+    for (n = 0; n < 3; n++) {
+        x = ux[i];
+        y = uy[i];
+        if (!umoves[i] || (gap(gx, x) < 2 && gap(gy, y) < 2))
+            break;
+        d = toward[(gy > y ? 6 : gy == y ? 3 : 0) + (gx > x ? 2 : gx == x ? 1 : 0)];
+        k = rnd() & 3;
+        if (k == 1)
+            d++;
+        if (k == 2)
+            d--;
+        try_move(i, d & 7);
+    }
+    return 1;
+}

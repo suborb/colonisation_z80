@@ -476,7 +476,7 @@ static void add_colonist(uint8_t spec)
     place(i);
 }
 
-static void remove_colonist(uint8_t i)
+void remove_colonist(uint8_t i)
 {
     uint8_t j, d, at, last = rec[R_POP] - 1;
     uint16_t cap = get16(R_BELLS_CAP);

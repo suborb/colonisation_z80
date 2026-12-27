@@ -4,7 +4,7 @@ Build: `make zxn` (needs z88dk on the PATH with ZCCCFG set, and `make assets` on
 Run: `jnext build/zxn/colonisation.nex`, or copy the .nex to a Next.
 
 You play **England** in the Amiga game's own New World (the save Colony04): its real map, resources, colonies, native villages and units. The computer's units (France,
-Spain, the Netherlands, the natives) wander about at random. Very simple on purpose.
+Spain, the Netherlands, the natives) wander about at random, except for braves at war with you. Very simple on purpose.
 
 | Key | What it does |
 |---|---|
@@ -13,6 +13,8 @@ Spain, the Netherlands, the natives) wander about at random. Very simple on purp
 | B | the selected colonist founds a colony where he stands; in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses; a ship on the sea lane (the lighter, speckled water at the map's east and west) sails to Europe |
 | S | the Europe screen (below) |
 | L | the Continental Congress: the bells so far, who comes next, who has joined (Enter or L closes it) |
+| G | the selected colonist, soldier, dragoon, scout, pioneer or missionary, in one of your towns: takes up the next of these there is gear for (soldiers 50 muskets, dragoons 50 horses too, scouts 50 horses, pioneers 100 tools, missionaries a church) and hands in what he had |
+| U | the selected unit digs in: harder to beat, and passed over by Space. To wake him: Enter, the cursor on him, U |
 | T | end the turn |
 | (nothing selected) the direction keys | move the map cursor (a white frame; the map scrolls when it nears the edge); the status line says what is under it |
 | Enter | on a colony: open its colony screen (below). With a unit selected, Enter lets go of it and returns to the cursor |
@@ -52,7 +54,7 @@ until the ship arrives, sell with U, buy tools or people, and press T.
 
 Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Movement is the game's own: diagonal steps, terrain costs from the unit and terrain tables, roads and rivers cheap, ships sail only on the open ocean (not inland lakes) and into
-  coastal colonies, land units walk or step onto one of your ships to board it, a ship carries its passengers, other powers' and natives' squares are closed (no combat yet).
+  coastal colonies, land units walk or step onto one of your ships to board it, a ship carries its passengers, other powers' and natives' squares are closed, except to those who attack.
 - A colonist (only colonists) founds a colony on land that is not mountain, arctic, a village or a colony.
 - The colonies run on the original's economy (docs/RULES.md). Each colonist eats 2 food; 200 stored brings a new colonist, who appears as a unit; with none stored and too little made, one
   starves. Lumberjacks fell lumber, carpenters turn it into hammers, hammers (and tools) into buildings and units. Docks are needed to fish. A warehouse holds 100 of each good.
@@ -61,7 +63,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   preachers and time bring emigrants for nothing: each needs more crosses than the last as you grow, and people left on the docks keep others away. A person takes a hold, like 100 tons
   of a good. A voyage takes a turn, sometimes two with three ships or more; ships come back where the last one left.
 - Founding fathers: your towns' liberty bells add up in the Congress. When there is nobody to work towards, you are asked to choose: W and X go through up to five, B appoints. When
-  there are enough bells he joins, and you choose the next, who costs more. Those marked "nothing to do here yet" change things that are not in the game (natives, combat, exploration):
+  there are enough bells he joins, and you choose the next, who costs more. Those marked "nothing to do here yet" change things that are not in the game (land, exploration, diplomacy):
   they cost as much as the others. With William Brewster you also choose who emigrates, on the same screen.
 - A custom house (needs Peter Stuyvesant) sells the marked goods by itself when the town has 100 tons, and keeps 50; no ship is needed.
 - Natives: step into a village (also straight from a ship beside it) and its screen opens; W and X go through the lines, B takes one. The visit ends the unit's turn, and he stays outside.
@@ -70,16 +72,20 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   have met: send somebody on foot first, or wait for their braves to come to a town.
 - Braves who come to your towns bring gifts, food when you are short, and converts if their village has a mission of yours. Big towns and soldiers near a village make it angry; trade, gifts
   and missions calm it.
+- Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and are asked first: X, then B attacks.
+  An attack ends the unit's turn. Units must be ashore to attack. Beaten dragoons lose their horses, soldiers their muskets (G gives them new ones). A burnt village may leave treasure: walk it to one
+  of your ports, where the King takes his share (60% or more). A foreign town falls when nobody is left to defend it.
+- Attacks on natives, big towns and soldiers near them make a tribe angry. At war its braves walk to your nearest town and attack: keep a soldier dug in there, and build a stockade. A town of
+  one colonist that loses is destroyed; your last town cannot be.
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
-  within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. Its squares are closed to you and yours to it (no combat yet), so a
-  wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
+  within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: combat (so angry natives only stop talking to you), land bought from natives; the computer's colonies do not grow, trade or found
+Not in it yet: land bought from natives, other powers that fight back; the computer's colonies do not grow, trade or found
 new ones, and its units do not pursue anything.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.
