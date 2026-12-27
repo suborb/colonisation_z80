@@ -665,3 +665,141 @@ pf_wait:
         cp      192
         jr      nz,pf_wait
         ret
+
+; ---- Saved games: esxDOS calls (RST 8), which NextZXOS and esxDOS both answer.  The ROM is in slots 0 and 1 and its system variables are untouched, as they expect; the calls may use any register and
+; may turn interrupts on.
+        defc    F_OPEN = $9A
+        defc    F_CLOSE = $9B
+        defc    F_READ = $9D
+        defc    F_WRITE = $9E
+        defc    F_UNLINK = $AD
+        defc    F_RENAME = $B0
+
+file_name:      defm    "colony1.sav"
+                defb    0
+file_new:       defm    "colony.new"
+                defb    0
+file_handle:    defb    0
+file_writing:   defb    0
+        PUBLIC  _file_error
+_file_error:    defb    0
+
+; uint8_t plat_file_open(uint8_t slot, uint8_t write)
+        PUBLIC  _plat_file_open
+_plat_file_open:
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)                  ; write
+        ld      (file_writing),a
+        inc     hl
+        inc     hl
+        ld      c,(hl)                  ; slot
+        ld      hl,file_name + 6
+        ld      b,a
+        ld      a,'1'
+        add     a,c
+        ld      (hl),a
+        ld      a,b
+        or      a
+        ld      hl,file_name
+        ld      b,$01                   ; read what is there
+        jr      z,pfo_go
+        ld      hl,file_new
+        ld      b,$0E                   ; write a new file, in place of any old one
+pfo_go: push    ix
+        push    iy
+        push    hl
+        pop     ix
+        ld      iy,$5C3A
+        ld      a,'*'
+        rst     8
+        defb    F_OPEN
+        ld      (file_handle),a
+        jr      file_end
+
+; uint8_t plat_file_read(uint8_t *to, uint8_t len): all of it, or 0
+        PUBLIC  _plat_file_read
+_plat_file_read:
+        call    file_args
+        push    ix
+        push    iy
+        push    hl
+        pop     ix
+        ld      iy,$5C3A
+        ld      a,(file_handle)
+        push    bc
+        rst     8
+        defb    F_READ
+        jr      file_count
+
+; uint8_t plat_file_write(const uint8_t *from, uint8_t len)
+        PUBLIC  _plat_file_write
+_plat_file_write:
+        call    file_args
+        push    ix
+        push    iy
+        push    hl
+        pop     ix
+        ld      iy,$5C3A
+        ld      a,(file_handle)
+        push    bc
+        rst     8
+        defb    F_WRITE
+file_count:                             ; bc: how many bytes it did; on the stack: how many it should have
+        pop     hl
+        jr      c,file_end
+        or      a
+        sbc     hl,bc
+        jr      z,file_end
+        scf
+file_end:                               ; carry: it went wrong
+        ld      (_file_error),a         ; (then this says why: an esxDOS error number)
+        di
+        pop     iy
+        pop     ix
+        ld      hl,0
+        ret     c
+        inc     l
+        ret
+
+file_args:                              ; hl = the memory, bc = the length (one call deeper)
+        ld      hl,4
+        add     hl,sp
+        ld      c,(hl)
+        ld      b,0
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a
+        ret
+
+; uint8_t plat_file_close(uint8_t keep)
+        PUBLIC  _plat_file_close
+_plat_file_close:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)
+        push    ix
+        push    iy
+        ld      iy,$5C3A
+        push    bc
+        ld      a,(file_handle)
+        rst     8
+        defb    F_CLOSE
+        pop     bc
+        jr      c,file_end
+        ld      a,(file_writing)
+        and     c
+        jr      z,file_end              ; (carry is clear)
+        ld      a,'*'
+        ld      ix,file_name
+        rst     8
+        defb    F_UNLINK                ; (it may not exist)
+        ld      a,'*'
+        ld      ix,file_new
+        ld      de,file_name
+        rst     8
+        defb    F_RENAME
+        jr      file_end

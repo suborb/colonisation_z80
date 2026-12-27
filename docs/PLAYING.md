@@ -80,6 +80,9 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   one colonist that loses is destroyed; your last town cannot be.
 - The other powers' towns grow too: they farm, build stockades and docks, take in people from Europe, and from 3 people on keep soldiers dug in. Take the ones you want early. Enter with the cursor on
   one shows you inside, and whether you are at peace.
+- Saving: L (the Congress), then S. Three slots, each with the turn it was saved on; W, X choose, B does it. The files are colony1.sav to colony3.sav in the folder the game was started from. A new
+  save replaces the old one only when it is complete, and a damaged file is refused. Loading throws away the game being played without asking again. Saved games keep working in later versions of the
+  program unless its notes say otherwise.
 - Peace and war: when your people and another power's come near each other's towns, they offer you peace (W, X choose, B answers). From turn 80 the stronger ones demand gold: pay, or it is war, and
   if you cannot pay it is war at once. An agreement holds for 16 turns. Their soldiers then march on towns within 12 squares of their own and take any that nobody defends, though never your last one.
   Attacking somebody you have peace with breaks it. Benjamin Franklin keeps them all friendly. The rivals make peace and war with each other too.

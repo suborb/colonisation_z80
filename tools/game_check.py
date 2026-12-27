@@ -3,8 +3,8 @@
 selected unit, every unit's position, movement points and boarding, and every byte of every colony's record.  The emulator's memory is read from a .jns snapshot (a zip holding the machine's 2 MB RAM):
 the program's variables are in $8000-$BFFF, which is bank 2 = physical RAM at $8000, and the dump's RAM starts at 0x40000 (so address $A518 is at 0x4A518).  Addresses come from the linker map.
     JNEXT=/Applications/jnext.app/Contents/MacOS/jnext python3 tools/game_check.py [keys...]      (space, enter, letters; key:n repeats a key n times;
-    or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session; or pioneers: clearing, plowing and roads by pioneers_session; or natives: visits to villages by natives_session)"""
-import os, re, subprocess, sys, tempfile, zipfile
+    or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session; or pioneers: clearing, plowing and roads by pioneers_session; or powers: a war with the other powers; or disk: saving and loading, on a copy of the SD card, under NextZXOS; or natives: visits to villages by natives_session)"""
+import os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sav, game_ref, economy, europe, congress
@@ -31,13 +31,34 @@ def symbols():
     return out
 
 
-def run_emulator(keys, tmp):
+def make_card(tmp):
+    """a copy of the emulator's SD card (JNEXT_SD, or the newest in ~/.jnext/sdcard) that starts the game when NextZXOS has booted.  Only so do the game's file calls reach NextZXOS: for a program
+    given to --load the emulator answers them itself, and cannot rename a file"""
+    images = [Path(os.environ['JNEXT_SD'])] if 'JNEXT_SD' in os.environ else sorted((Path.home() / '.jnext/sdcard').glob('*.img'), key=lambda f: f.stat().st_mtime)
+    assert images, 'no SD card image: set JNEXT_SD'
+    card = os.path.join(tmp, 'card.img')
+    if subprocess.run(['cp', '-c', str(images[-1]), card], stderr=subprocess.DEVNULL).returncode:       # (-c: no room taken on a Mac's disk)
+        shutil.copyfile(images[-1], card)
+    line = b'.nexload /colony.nex\r'
+    line = struct.pack('>H', 10) + struct.pack('<H', len(line)) + line
+    head = bytearray(b'PLUS3DOS\x1a\x01\0' + struct.pack('<IBHHH', 128 + len(line), 0, len(line), 10, len(line))).ljust(128, b'\0')
+    head[127] = sum(head) & 255
+    bas = os.path.join(tmp, 'autoexec.bas')
+    Path(bas).write_bytes(head + line)
+    for f, to in ((NEX, '/colony.nex'), (bas, '/nextzxos/autoexec.bas')):
+        subprocess.run([JNEXT, '--sdcard', card, '--sdcard-file-add', str(f), '--sdcard-file-dest', to, '--sdcard-file-force'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return card
+
+
+def run_emulator(keys, tmp, card=None):
+    """the machine's memory after the keys; with a card, the game is started from it by NextZXOS"""
     snap = os.path.join(tmp, 'state.jns')
-    last = 100 + GAP * len(keys)
-    cmd = [JNEXT, '--headless', '--load', str(NEX), '--delayed-snapshot', snap, '--delayed-snapshot-frames', str(last + 40),
+    start = 1000 if card else 100
+    last = start + GAP * len(keys)
+    cmd = [JNEXT, '--headless', *(('--sdcard', card) if card else ('--load', str(NEX))), '--delayed-snapshot', snap, '--delayed-snapshot-frames', str(last + 40),
            '--delayed-automatic-exit-frames', str(last + 60)]
     for i, k in enumerate(keys):
-        cmd += ['--delayed-keypress-frames', str(100 + GAP * i), k.upper() if k in ('space', 'enter') else k]
+        cmd += ['--delayed-keypress-frames', str(start + GAP * i), k.upper() if k in ('space', 'enter') else k]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
     with zipfile.ZipFile(snap) as z:
         return z.read('mem/ram.bin'), z.read('mem/bank5-vram.bin')
@@ -214,6 +235,35 @@ def natives_session():
             press(*(('x', 'b') if g.visit == natives.SELL and not g.nat['round'] else ('b',)))      # ask for more once
     print(f'  the pioneer learned trade {g.spec[pioneer]}, tribes met: {sum(t["met"] for t in g.tribe)}, '
           f'villages the ship went to: {tried}, sold there: {[v["sold"] for v in g.village if v["sold"] != 255]}, gold {g.gold}')
+    return keys
+
+
+def switch_off(g):
+    """the reference after a power cut: a new game, with what is on the card"""
+    new = new_game()
+    new.slots = g.slots
+    return new
+
+
+def disk_session():
+    """The keys of a game that is saved, played on, saved over that and in the third slot; then the machine is switched off ('off'), and the first is loaded, played on, and changed for the other and back"""
+    g, keys = new_game(), []
+
+    def press(*ks):
+        nonlocal g
+        for k in ks:
+            keys.append(k)
+            if k == 'off':
+                g = switch_off(g)
+                continue
+            g.key(k)
+            while g.asked or g.choosing or g.talk:
+                g.key('b')
+                keys.append('b')
+    save, load = (lambda n: ('l', 's', *['x'] * n, 'b', 'b')), (lambda n: ('l', 's', *['x'] * (3 + n), 'b'))
+    press('space', 'a', 'a', *['t'] * 6, *save(1), *['t'] * 6, *save(1), *['t'] * 8, *save(3), 't', 'off')
+    press('t', *load(1), 't', 't', *load(3), 't', *load(1), 't', 't', 't')
+    print(f'  loaded turn {g.slots[0][0]}, played to {g.turn}; the slots hold turns {[s and s[0] for s in g.slots]}')
     return keys
 
 
@@ -466,12 +516,19 @@ def main(keys):
     ref, log = new_game(), []
     for k in keys:
         before = ref.turn
+        if k == 'off':
+            ref = switch_off(ref)
+            continue
         ref.key(k)
         if ref.turn != before:
             log += [(before, *e) for e in ref.events]
     sym = symbols()
     with tempfile.TemporaryDirectory(prefix='colon_game_') as tmp:
-        sna, bank5 = run_emulator(keys, tmp)
+        card = make_card(tmp) if any(ref.slots) else None
+        while 'off' in keys:
+            run_emulator(keys[:keys.index('off')], tmp, card)
+            keys = keys[keys.index('off') + 1:]
+        sna, bank5 = run_emulator(keys, tmp, card)
     # $8000-$BFFF is bank 2 (in ram.bin at 0x40000 + address); $4000-$7FFF is bank 5, which the snapshot keeps in its own member: the variables are in bank 5
     def mem(addr, n=1):
         if addr >> 16 == 10:                    # (bank 5's data: page 10)
@@ -522,7 +579,7 @@ def main(keys):
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
                          ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
-                         ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)),
+                         ('saved games', num('slot_turn', 1, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
         if got != want:
@@ -557,4 +614,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else keys or answered(DEFAULT_KEYS)))

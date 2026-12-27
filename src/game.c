@@ -612,10 +612,22 @@ void game_key(uint16_t keys)
         draw_map();
         return;
     }
-    if (in_congress) {
-        if (keys & (KEY_OPEN | KEY_LOAD)) {
-            in_congress = 0;
+    if (disk) {
+        IN_CODE_F(disk_key(keys));
+        if (disk)
+            IN_CODE_F(draw_disk());
+        else
             draw_all();
+        return;
+    }
+    if (in_congress) {
+        if (keys & (KEY_OPEN | KEY_LOAD | KEY_SHIPS)) {
+            in_congress = 0;
+            if (keys & KEY_SHIPS) {                     /* S: save and load */
+                IN_CODE_F(open_disk());
+                IN_CODE_F(draw_disk());
+            } else
+                draw_all();
         }
         return;
     }
@@ -643,6 +655,7 @@ void game_key(uint16_t keys)
     if (keys & KEY_LOAD) {                          /* L: liberty */
         in_congress = 1;
         IN_CODE_C(draw_congress());
+        IN_CODE_F(disk_hint());
         return;
     }
     if (keys & KEY_BUILD) {

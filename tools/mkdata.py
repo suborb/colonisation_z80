@@ -20,7 +20,7 @@
   overlay.bin  58x72 bytes (what the scenario looks like drawn: the checker's expectation): 0 = nothing, else (sprite + 1) | flag << 5, flag 0 = none or 1 + nation (a flag in that power's colour)
   palette.pal  the Layer 2 palette (256 x 2 bytes, Next format)
 Reads build/next (tools/mknext.py's output)."""
-import json, struct, sys
+import json, struct, sys, zlib
 from pathlib import Path
 import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals
 
@@ -286,6 +286,7 @@ def make_pioneer_h(out, d, info):
 
 
 def make_econ_h(out, page):
+    (out / 'saves.h').write_text((out / 'saves.h').read_text() + f'#define REC_PAGE {page}\n')
     """econ.h: the tables of src/economy.c, from tools/economy.py.  `page` is the 8 KB page of the colonies' records"""
     costs = [economy.item_cost(i) for i in range(economy.NITEMS)]
     row = lambda v: ', '.join(map(str, v))
@@ -389,6 +390,8 @@ def main(save, out):
     overlay = make_overlay(d, info)
     scenario = make_scenario(d, info)
     (out / 'scenario.bin').write_bytes(scenario)
+    (out / 'saves.h').write_text('/* made by tools/mkdata.py: what src/disk.c saves of the map, and which map this is */\n'
+        f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n')
     (out / 'names.bin').write_bytes(b''.join(c['name'].encode('latin1')[:23].ljust(24, b'\0') for c in sav.colonies(d, info['colonies'])))
     roads, plows, bought = (bytearray((sav.LAYER + 7) // 8) for _ in range(3))
     for i in range(sav.LAYER):

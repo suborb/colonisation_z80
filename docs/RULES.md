@@ -153,5 +153,10 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   within 12 squares of home; no power loses its last town to a computer's soldiers; a dead unit's slot is used again.
 - Not in: asking them to withdraw, gifts, paying them to fight others, tribute in goods, privateers, landings from ships.
 
+## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
+- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21730 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes.
+- A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
+- `tools/game_check.py disk` does it on the emulated Next under the real NextZXOS, with a power cut, on a copy of the SD card image.
+
 Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
 ... 2000 educated elite).

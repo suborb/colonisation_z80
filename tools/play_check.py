@@ -24,11 +24,16 @@ void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) {}
 void plat_code(uint8_t b) { code_bank = b; }
 extern uint8_t regions[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, (p == 64 ? regions : page) + off, len); }
+uint8_t file_error, files[3][40000], file_new[40000], card_full; int file_len[3], file_at, file_slot, file_writes, new_len;
+uint8_t plat_file_open(uint8_t s, uint8_t w) { file_slot = s; file_writes = w; file_at = 0; return w || file_len[s]; }
+uint8_t plat_file_read(uint8_t *to, uint8_t n) { if (file_writes || file_at + n > file_len[file_slot]) return 0; memcpy(to, files[file_slot] + file_at, n); file_at += n; return 1; }
+uint8_t plat_file_write(const uint8_t *p, uint8_t n) { if (card_full && file_at > 9000) return 0; memcpy(file_new + file_at, p, n); file_at += n; return 1; }
+uint8_t plat_file_close(uint8_t keep) { if (file_writes && keep) { memcpy(files[file_slot], file_new, file_at); file_len[file_slot] = file_at; } return 1; }
 void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memcpy((p == 64 ? regions : page) + off, src, len); }
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', battle='C')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', battle='C')         # the code bank each file is in
 
 
 def build(tmp):
@@ -36,7 +41,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'battle', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'battle', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -242,6 +247,46 @@ class Both:
             for name, value in zip(('ship', 'good', 'tons'), h):
                 self.arr('hold_' + name, 64)[k] = value
 
+    def go(self, keys, only_c=False):
+        for k in keys:
+            if only_c: self.c.game_key(ctypes.c_uint16(KEYS[k]))
+            else: self.key(k)
+
+    def disks(self, lib, seen):
+        """at the map: save, or load, and then sometimes load the same game in a new copy of the program, which knows nothing but the file; or a full card, a damaged file.  Returns what it did"""
+        g, r, s = self.g, self.rnd, self.rnd.randrange(3)
+        what = r.choice(('save', 'save', 'load', 'new', 'new', 'full', 'damage'))
+        keys = lambda n: ['l', 's'] + ['x'] * n + ['b']
+        if what == 'full':
+            g.card_full = True; self.val('card_full').value = 1
+        if what in ('save', 'full', 'new'):
+            self.go(keys(1 + s))
+            g.card_full = False; self.val('card_full').value = 0
+        elif what == 'load':
+            self.go(keys(4 + s))
+        elif g.slots[s] and g.slots[s][1]:
+            n = self.arr('file_len', 3, ctypes.c_int)[s]
+            at = s * 40000 + r.randrange(8, n)
+            self.arr('files', 120000)[at] ^= 1 << r.randrange(8)
+            g.slots[s] = g.slots[s][0], None
+            self.go(keys(4 + s))
+        seen['disk ' + what + f' {g.disk_said}'] += 1
+        if what == 'new':
+            for got in self.state():
+                if got[1] != got[2]: return
+            self.go('b')
+            other = Path(str(lib) + f'.{seen["disk new 1"]}.so')
+            other.write_bytes(Path(lib).read_bytes())
+            files, lens = bytes(self.arr('files', 120000)), list(self.arr('file_len', 3, ctypes.c_int))
+            self.c = c = ctypes.CDLL(str(other))
+            page = (DATA / 'colonies.bin').read_bytes()
+            self.arr('page', 8192)[:len(page)] = page
+            c.congress_start(); c.start_game(); c.natives_start()
+            self.arr('files', 120000)[:], self.arr('file_len', 3, ctypes.c_int)[:] = files, lens
+            self.val('ev_count').value = len(g.events)
+            self.go(keys(4 + s), True)
+            self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
+
     def rivalry(self):
         """peace, war or no treaty between the powers; and one of their soldiers beside an enemy"""
         g, r = self.g, self.rnd
@@ -346,6 +391,11 @@ class Both:
         if len(mine) > 1 and r.random() < .03:          # all but one of the towns are lost to the French
             for k in mine[1:]:
                 g.cols[k][2] = self.arr('cnation', 64)[k] = 1
+                for i, u in enumerate(g.units):         # with everybody in them
+                    if u[:2] == g.cols[k][:2] and u[3] == 0:
+                        u[3] = self.arr('unation', 160)[i] = 1
+            g.sel = self.val('sel').value = 255
+            people = [i for i, u in enumerate(g.units) if u[3] == 0]
             mine = mine[:1]
         if r.random() < .1:                             # a capital with one house left
             n = r.choice(alive)
@@ -514,6 +564,7 @@ class Both:
                 yield 'fight: end', (v('f_end'), v('f_sum', ctypes.c_uint16)), (w['end'], w['sum'])
                 if w['end'] != cb.CASHED:
                     yield 'fight: result', (v('f_fate'), v('f_town'), v('f_extra')), (w['fate'], w['town'], w['extra'])
+        yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 3)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 3)) if g.disk else ())
         yield 'pacts', (a('pact', 6), a('pact_until', 6, ctypes.c_uint16), v('talk')), (g.pact, g.until, g.talk)
         if g.fight == cb.ASK:
             yield 'fight: breaks the peace', v('f_breaks'), int(g.breaks)
@@ -531,21 +582,26 @@ def play(lib, seed, nkeys, seen):
     r, log = b.rnd, []
     for n in range(nkeys):
         g = b.g
-        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
-        if war and quiet and r.random() < .15:
+        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
+        if quiet and r.random() < .02:
+            b.disks(lib, seen)
+            log.append('(disks)')
+        elif war and quiet and r.random() < .15:
             b.war()
         elif quiet and r.random() < .08:
             b.dig()
         elif quiet and r.random() < .08:
             b.rivalry()
-        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk:
+        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.disk:
             b.gift()
         elif r.random() < .1 and quiet:
             b.native_gift()
         if g.asked:
             k = r.choice('bbt') if r.random() < .8 else 'enter'
+        elif g.disk:
+            k = r.choice(('w', 'x', 'x', 'b', 't')) if g.disk == 1 else r.choice(('b', 'x', 'enter', 't'))
         elif g.choosing or g.in_congress:
-            k = r.choice(('w', 'x', 'b', 'enter', 'l', 't'))
+            k = r.choice(('w', 'x', 'b', 'enter', 'l', 't', 's'))
         elif g.fight:
             k = r.choice(('x', 'x', 'b', 'w', 'enter')) if g.fight == cb.ASK and not g.bat['pick'] else r.choice(('b', 'b', 'enter', 'x', 't'))
         elif g.talk:

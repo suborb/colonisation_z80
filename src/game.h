@@ -227,6 +227,22 @@ void talk_key(uint16_t keys);
 void draw_talk(void);
 #define EV_TAKEN 22                      /* another power has taken the town */
 
+/* ---- disk.c (code bank F): saving and loading. ---- */
+#define SAVE_VERSION 1                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SLOTS 3
+#define DISK_HEAD 8
+#define MENU 1                           /* disk: the screens */
+#define MESSAGE 2
+enum { NOT_SAID, SAVED, FAILED, NO_GAME, DAMAGED_GAME, BROKEN };         /* disk_said */
+extern uint8_t disk, disk_pick, disk_said, slot_turn[SLOTS];     /* the turn each saved game is at, 0: none */
+void open_disk(void);
+void disk_key(uint16_t keys);
+void draw_disk(void);
+void disk_hint(void);
+extern uint8_t nc0, vx, vy, news, father_bits[4], price[16], recruits, artillery, unrest, port_x, port_y, entry;
+extern int16_t need, crosses, drift[16], base[16];
+extern int32_t sold[16];
+
 /* ---- pioneer.c (code bank F).  The rules, with their sources, are in tools/pioneers.py. ---- */
 #define PIONEER 2                        /* a unit type */
 #define PLOWING 4                        /* uflag: at work */

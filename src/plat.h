@@ -41,6 +41,12 @@ void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel
 void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len);  /* copy len bytes from 8 KB page `page`, offset off, to dest (which must be below $C000) */
 void plat_poke(uint8_t page, uint16_t off, const uint8_t *src, uint16_t len);   /* and back: len bytes from src (below $C000) to the page */
 void plat_code(uint8_t b);                               /* show code bank A (0), B (1), C (2), D (3), E (4) or F (5) at $C000: only from the main code */
+/* saved games: one file open at a time; all of these return 0 when it did not work; the memory must be below $C000 */
+uint8_t plat_file_open(uint8_t slot, uint8_t write);     /* saved game 0-2, to read; or to write, which leaves the old one alone ... */
+uint8_t plat_file_read(uint8_t *to, uint8_t len);
+uint8_t plat_file_write(const uint8_t *from, uint8_t len);
+extern uint8_t file_error;                               /* why one of these failed: the machine's own number */
+uint8_t plat_file_close(uint8_t keep);                   /* ... until now: `keep` puts what was written in its place */
 void plat_clear(uint8_t colour);                         /* fill the whole screen (all 256x192) with palette entry `colour` */
 uint16_t plat_keys(void);                                /* the keys held now: DIR_* and KEY_* bits */
 void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */

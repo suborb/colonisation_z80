@@ -12,15 +12,15 @@ uint8_t cur_ship = 255, cur_good;
 uint16_t boycott;
 uint8_t tax_rise, party_good, party_col;
 
-static uint8_t price[16];                               /* the market: what a good is worth, how near that is to changing, what we have sold (less what we bought) ... */
-static int16_t drift[16];
-static int32_t sold[16];
-static int16_t base[16];                                /* ... and what the rest of the world has */
+uint8_t price[16];                               /* the market: what a good is worth, how near that is to changing, what we have sold (less what we bought) ... */
+int16_t drift[16];
+int32_t sold[16];
+int16_t base[16];                                /* ... and what the rest of the world has */
 uint8_t recruit[3];                              /* who waits to emigrate (specialties) */
-static uint8_t recruits, artillery;                     /* how many were hired, and guns bought: both get dearer */
-static uint8_t unrest;                                  /* there have been emigrants: from now on those left on the docks keep others away */
-static uint8_t port_x, port_y;                          /* where a ship comes back to the New World */
-static uint8_t entry;                                   /* the chosen entry of the docks' list */
+uint8_t recruits, artillery;                     /* how many were hired, and guns bought: both get dearer */
+uint8_t unrest;                                  /* there have been emigrants: from now on those left on the docks keep others away */
+uint8_t port_x, port_y;                          /* where a ship comes back to the New World */
+uint8_t entry;                                   /* the chosen entry of the docks' list */
 
 /* ---- the holds (main code) ---- */
 #pragma constseg BANK_5

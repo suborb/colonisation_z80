@@ -22,6 +22,7 @@ import combat
 import pioneers
 import rivals
 import powers
+import disk
 
 PLAYER = 0
 MAXU = 160
@@ -35,7 +36,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -73,6 +74,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.pioneers_start()
         self.rivals_start()
         self.powers_start()
+        self.disk_start()
         self.europe_start(start)                                                                        # tools/europe.py's state
 
     # --- queries
@@ -335,8 +337,11 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 self.select_next()
         elif self.talk:
             self.talk_key(k)
+        elif self.disk:
+            self.disk_key(k)
         elif self.in_congress:
-            self.in_congress = k not in ('enter', 'l')
+            self.in_congress = k not in ('enter', 'l', 's')
+            if k == 's': self.open_disk()
         elif self.open is not None:
             self.colony_key(k)
         elif self.in_europe:

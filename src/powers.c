@@ -1,7 +1,6 @@
 /* Peace and war between the European powers, and the screen where they talk to the player.  The rules and where they come from are in tools/powers.py: tools/play_check.py compares this with it.
    In code bank F (bank 34), with its screen; what the other files ask about it (at_war ...) and its variables are in the main memory. */
 #include "game.h"
-#include "combat_tab.h"
 
 uint8_t pact[6], talk, t_them, t_say;
 uint16_t pact_until[6], t_gold;
@@ -30,6 +29,7 @@ void set_pact(uint8_t a, uint8_t b, uint8_t what)
 #pragma codeseg BANK_34
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
+#include "combat_tab.h"
 
 static const uint8_t pair_a[6] = { 0, 0, 0, 1, 1, 2 }, pair_b[6] = { 1, 2, 3, 2, 3, 3 };
 
