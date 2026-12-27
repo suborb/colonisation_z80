@@ -3,7 +3,8 @@
 #include "game.h"
 #include "combat.h"
 
-uint8_t uflag[MAXU];                    /* FORT, HURT */
+uint8_t uflag[MAXU];                    /* FORT, HURT, PLOWING, ROADWORK */
+uint8_t uwork[MAXU];
 uint8_t fight, f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra, f_kind;
 int16_t f_att, f_def;
 uint16_t f_sum;

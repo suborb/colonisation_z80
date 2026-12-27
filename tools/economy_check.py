@@ -13,7 +13,8 @@ HARNESS = r'''
 #define __smallc
 #define const          /* the map is filled in from Python */
 #include "economy.c"
-uint8_t terrain_map[4176], resource_map[2088], road_bits[522], ocean_bits[522];
+uint8_t terrain_map[4176], resource_map[2088], road_bits[522], plow_bits[522], ocean_bits[522];
+uint8_t bit(const uint8_t *map, uint16_t at) { return (map[at >> 3] >> (at & 7)) & 1; }
 uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV];
 int16_t crosses, liberty; uint16_t freedom = 30000; uint8_t rebels, tax, next_father = 255, joined;
 uint32_t fathers, soldsum;
@@ -79,13 +80,14 @@ def main(count, seed):
     read = lambda n: (DATA / n).read_bytes()
     terrain, resource, ocean = read('terrain.bin'), read('resource_map.bin'), read('ocean.bin')
     road = bytes(rnd.randrange(256) & rnd.randrange(256) for _ in range(522))       # (the save has no roads)
-    land = ec.Land(terrain, resource, road, ocean)
+    plow = bytes(rnd.randrange(256) & rnd.randrange(256) for _ in range(522))
+    land = ec.Land(terrain, resource, road, ocean, plow)
     spots = [(x, y) for y in range(2, 70) for x in range(2, 56) if not land.is_water(x, y)]
     with tempfile.TemporaryDirectory(prefix='colon_econ_') as tmp:
         c = build(tmp)
         arr = lambda name, n: (ctypes.c_uint8 * n).in_dll(c, name)
         val = lambda name: ctypes.c_uint8.in_dll(c, name)
-        for name, data in (('terrain_map', terrain), ('resource_map', resource), ('road_bits', road), ('ocean_bits', ocean)):
+        for name, data in (('terrain_map', terrain), ('resource_map', resource), ('road_bits', road), ('plow_bits', plow), ('ocean_bits', ocean)):
             arr(name, len(data))[:] = data
         cx, cy, cn, page, made = arr('cx', 64), arr('cy', 64), arr('cnation', 64), arr('page', 8192), arr('made', 64)
         c.colony_net.restype = ctypes.c_int16

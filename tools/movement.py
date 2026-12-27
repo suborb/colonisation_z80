@@ -100,6 +100,8 @@ class World:
             return THIRD                # one point a square, harbours included (not the colony square's land cost)
         if to in self.colonies:
             return RIVER_OR_ROAD_COST       # 1/3 of a point (a whole point would be THIRD)
+        if frm in self.colonies and self.m[to[1] * W + to[0]] & 8:
+            return RIVER_OR_ROAD_COST       # WINDOWS: a town counts as road
         both = lambda f: f(self.m[frm[1] * W + frm[0]], self.terrain(*frm)) and f(self.m[to[1] * W + to[0]], v_to)
         road = both(lambda m, v: m & 8) or both(lambda m, v: has_river(v))
         return RIVER_OR_ROAD_COST if road else terrain_cost(v_to) * THIRD

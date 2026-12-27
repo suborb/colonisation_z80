@@ -10,11 +10,12 @@ Spain, the Netherlands, the natives) wander about at random, except for braves a
 |---|---|
 | Space | select the next of your units that has movement left (the view follows it; a gold frame shows it) |
 | W E / A D / Z X C  and Q | move the selected unit (into a native village: visit it, see below) north, north-east / west, east / south-west, south, south-east, and north-west (the letters round S make a compass) |
-| B | the selected colonist founds a colony where he stands; in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses; a ship on the sea lane (the lighter, speckled water at the map's east and west) sails to Europe |
+| B | the selected colonist founds a colony where he stands; in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses; a ship on the sea lane (the lighter, speckled water at the map's east and west) sails to Europe; a pioneer outside a town builds a road |
 | S | the Europe screen (below) |
 | L | the Continental Congress: the bells so far, who comes next, who has joined (Enter or L closes it) |
-| G | the selected colonist, soldier, dragoon, scout, pioneer or missionary, in one of your towns: takes up the next of these there is gear for (soldiers 50 muskets, dragoons 50 horses too, scouts 50 horses, pioneers 100 tools, missionaries a church) and hands in what he had |
-| U | the selected unit digs in: harder to beat, and passed over by Space. To wake him: Enter, the cursor on him, U |
+| G outside a town | the selected pioneer clears the forest off his square, or plows it when it is open |
+| G in a town | the selected colonist, soldier, dragoon, scout, pioneer or missionary, in one of your towns: takes up the next of these there is gear for (soldiers 50 muskets, dragoons 50 horses too, scouts 50 horses, pioneers 100 tools, missionaries a church) and hands in what he had |
+| U | the selected unit digs in: harder to beat, and passed over by Space. To wake him: Enter, the cursor on him, U (this also stops a pioneer's work) |
 | T | end the turn |
 | (nothing selected) the direction keys | move the map cursor (a white frame; the map scrolls when it nears the edge); the status line says what is under it |
 | Enter | on a colony: open its colony screen (below). With a unit selected, Enter lets go of it and returns to the cursor |
@@ -77,6 +78,9 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   of your ports, where the King takes his share (60% or more). A foreign town falls when nobody is left to defend it.
 - Attacks on natives, big towns and soldiers near them make a tribe angry. At war its braves walk to your nearest town and attack: keep a soldier dug in there, and build a stockade. A town of
   one colonist that loses is destroyed; your last town cannot be.
+- Pioneers: each job takes 3 to 9 turns (half for a trained pioneer) and 20 of his 100 tools; out of tools he is a colonist again (G in a town with 100 tools makes him a pioneer). Forest must be cleared
+  before it can be plowed; clearing brings lumber to your nearest town within 3 squares, most with a lumber mill. Plowed land grows more food, sugar, tobacco and cotton; a road helps furs, lumber,
+  ore and silver, and is quick to walk along. Plow the square of a new town before founding it. Clearing and roads close to a village anger its tribe.
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
@@ -87,5 +91,5 @@ new ones, and its units do not pursue anything.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

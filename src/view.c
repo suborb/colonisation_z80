@@ -155,12 +155,54 @@ static void build_overlay(void)
     }
 }
 
+static uint8_t settled(uint8_t x, uint8_t y)            /* a town or village */
+{
+    uint8_t i;
+
+    if (colony_at(x, y) != 255)
+        return 1;
+    for (i = 0; i < nv; i++)
+        if (wx[i] == x && wy[i] == y)
+            return 1;
+    return 0;
+}
+
+/* a road runs to each neighbour with a road or a town; a town has one to each neighbour with a road */
+static void draw_roads(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at)
+{
+    uint8_t d, road = bit(road_bits, at), ways = 0;
+    uint16_t to;
+
+    if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2)
+        return;
+    for (d = 0; d < 8; d++) {
+        to = at + DY[d] * MAP_W + DX[d];
+        if (bit(road_bits, to))
+            ways |= 1 << d;
+    }
+    if (!road && !ways)
+        return;
+    if (road) {
+        for (d = 0; d < 8; d++)
+            if (!(ways & (1 << d)) && settled(x + DX[d], y + DY[d]))
+                ways |= 1 << d;
+    } else if (!settled(x, y))
+        return;
+    for (d = 0; d < 8; d++)
+        if (ways & (1 << d))
+            plat_sprite(tx, ty, PIC_ROAD + 1 + d);
+    if (!ways)
+        plat_sprite(tx, ty, PIC_ROAD);
+}
+
 /* draw view cell (tx, ty), which is map square (x, y) */
 static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t over)
 {
     uint8_t v = terrain_map[at], f = v >> 5, k = v & 31, m, res;
 
     plat_tile(tx, ty, base_tile[k]);
+    if (bit(plow_bits, at))
+        plat_sprite(tx, ty, PIC_PLOWED);
     if (f == F_MOUNTAIN)
         plat_sprite(tx, ty, PIC_MOUNTAIN + join_mask(x, y, at, JOIN_MOUNTAIN));
     else if (f == F_HILLS || f == F_HILLS_RIVER)
@@ -182,6 +224,7 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
     res &= 15;
     if (res)
         plat_sprite(tx, ty, PIC_RESOURCE + res - 1);
+    draw_roads(tx, ty, x, y, at);
     if (over) {
         plat_sprite(tx, ty, PIC_UNITS + (over & 31) - 1);
         if (over >> 5)
@@ -218,4 +261,95 @@ void draw_land(uint8_t k)
         draw_square(1 + DX[d], 2 + DY[d], x, y, (uint16_t)y * MAP_W + x, 0);
     }
     draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], (PIC_COLONY_ID + 1) | ((cnation[k] + 1) << 5));
+}
+
+/* ---- the status line's second row: the selected unit, or what is under the map cursor (the first row, and the King's question over both, is draw_status) ---- */
+static uint8_t terr_open(uint8_t v) { v >>= 5; return v == 0 || v == 2 || v == 6; }      /* no hills or mountains */
+
+static const char *terrain_name(uint8_t v)
+{
+    uint8_t k = v & 31, f = v >> 5;
+
+    if (k >= 24)
+        return other_name[k - 24];
+    if (f == 5)
+        return other_name[3];
+    if (f == 1 || f == 3)
+        return other_name[4];
+    return (k & 8) ? forest_name[k & 7] : open_name[k & 7];
+}
+
+void draw_where(void)
+{
+    char line[32];
+    uint8_t c, p, i;
+    uint16_t at;
+
+    if (tax_rise && turn <= MAX_TURNS)
+        return;
+    blank(line, 32);
+    if (sel != 255) {
+        p = put_str(line, 0, unit_name[utype[sel]]);
+        p = put_str(line, p + 1, "moves ");
+        p = put_num(line, p, (umoves[sel] + 2) / 3);
+        if (uboard[sel])
+            p = put_str(line, p + 1, "aboard");
+        if (can_found(sel))
+            put_str(line, p + 1, "B: colony");
+        else if (can_join(sel))
+            put_str(line, p + 1, "B: join");
+        else if (utype[sel] == PIONEER && !uboard[sel]) {
+            blank(line, 32);
+            p = put_str(line, 0, "Pioneer tools ");
+            p = put_num(line, p, 100 - 20 * (uwork[sel] >> 4));
+            i = terrain_map[at = (uint16_t)uy[sel] * MAP_W + ux[sel]];
+            if ((i & 31) >= 8 && (i & 31) < 16 && terr_open(i))
+                p = put_str(line, p, " G:clear");
+            else if (!bit(plow_bits, at))
+                p = put_str(line, p, " G:plow");
+            if (!bit(road_bits, at))
+                put_str(line, p, " B:road");
+        }
+        else if (is_ship(utype[sel])) {
+            p = put_num(line, p + 1, free_holds(sel));
+            p = put_str(line, p, " free");
+            if (can_sail(sel))
+                put_str(line, p + 1, "B: Europe");
+        }
+    } else if (turn <= MAX_TURNS) {                     /* nothing selected: say what is under the cursor */
+        c = colony_at(curx, cury);
+        if (c != 255) {
+            p = put_colony_name(line, 0, c);
+            p = put_str(line, p, " (");
+            p = put_str(line, p, nation_name[cnation[c]]);
+            p = put_str(line, p, ") pop ");
+            p = put_num(line, p, cpop[c]);
+            put_str(line, p + 1, "Enter");
+        } else {
+            for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
+                ;
+            if (i < nv)
+                put_str(line, 0, "Native village");
+            else {
+                for (i = 0; i < nu && !(ux[i] == curx && uy[i] == cury && unation[i] != DEAD); i++)
+                    ;
+                if (i < nu) {
+                    p = put_str(line, 0, unit_name[utype[i]]);
+                    p = put_str(line, p, " (");
+                    p = put_str(line, p, nation_name[unation[i]]);
+                    p = put_str(line, p, ")");
+                    if (uflag[i] & (PLOWING | ROADWORK))
+                        put_str(line, p, " U: stop");
+                } else {
+                    at = (uint16_t)cury * MAP_W + curx;
+                    p = put_str(line, 0, terrain_name(terrain_map[at]));
+                    if (bit(plow_bits, at))
+                        p = put_str(line, p, ", plowed");
+                    if (bit(road_bits, at))
+                        put_str(line, p, ", road");
+                }
+            }
+        }
+    }
+    show_on(0, 23, line, 32, INK, PAPER);
 }

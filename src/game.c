@@ -145,7 +145,7 @@ uint8_t try_move(uint8_t i, uint8_t d)
         cost = 3;
     else if (colony_at(x, y) != 255)
         cost = 1;
-    else if ((bit(road_bits, from) && bit(road_bits, at)) || (has_river(terrain_map[from]) && has_river(v)))
+    else if ((bit(road_bits, at) && (bit(road_bits, from) || colony_at(ux[i], uy[i]) != 255)) || (has_river(terrain_map[from]) && has_river(v)))
         cost = 1;
     else
         cost = terr_cost(v) * 3;
@@ -235,7 +235,7 @@ void remove_unit(uint8_t i)
     unation[i] = DEAD;
     umoves[i] = 0;
     uboard[i] = 0;
-    uflag[i] = 0;
+    uflag[i] = uwork[i] = 0;
 }
 
 static void found_colony(uint8_t i)
@@ -349,6 +349,7 @@ static void end_turn(void)
     IN_CODE_E(raise_braves());
     IN_CODE_D(natives_turn());
     IN_CODE_B(ai_turn());
+    IN_CODE_E(pioneers_turn());
     turn++;
     news = ev_kind != EV_NONE;
     sel = 255;
@@ -521,6 +522,7 @@ static void move_cursor(uint8_t d)
 static void draw_all(void)                       /* the map and the status line */
 {
     IN_CODE_C(draw_view());
+    IN_CODE_C(draw_where());
     IN_CODE_B(draw_status());
 }
 
@@ -613,11 +615,17 @@ void game_key(uint16_t keys)
             select_next();
         } else if (sel != 255 && can_join(sel)) {
             join_colony(colony_at(ux[sel], uy[sel]), utype[sel], uspec[sel]);
+            add_stock(G_TOOLS, -20 * (int16_t)(uwork[sel] >> 4));       /* (what a pioneer has used) */
+            save_colony();
             remove_unit(sel);
             select_next();
         } else if (sel != 255 && can_sail(sel)) {
             IN_CODE_B(sail_to_europe(sel));
             select_next();
+        } else {                                    /* a pioneer: a road */
+            IN_CODE_E(k = order_work(sel, ROADWORK));
+            if (k)
+                select_next();
         }
     } else if (keys & KEY_SELECT)
         select_next();
@@ -625,8 +633,13 @@ void game_key(uint16_t keys)
         IN_CODE_E(dig_in());
         if (sel != 255 && uflag[sel] & FORT)
             select_next();
-    } else if (keys & KEY_GOOD)                     /* G: gear */
-        IN_CODE_E(gear());
+    } else if (keys & KEY_GOOD) {                   /* G: a pioneer's ground, or gear */
+        IN_CODE_E(k = order_work(sel, PLOWING));
+        if (k)
+            select_next();
+        else
+            IN_CODE_E(gear());
+    }
     else if (keys & KEY_ENDTURN)
         end_turn();
     else if (keys & KEY_OPEN) {

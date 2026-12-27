@@ -11,7 +11,7 @@ import congress, economy as ec, europe as eu, natives as na, combat as cb, game_
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
-INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin')
+INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin')
 STUBS = '''#include <stdint.h>
 #include <string.h>
 uint8_t page[8192], code_bank;
@@ -22,21 +22,21 @@ char screen[24][33]; int off_screen;
 void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) {}
 void plat_code(uint8_t b) { code_bank = b; }
-extern const uint8_t regions[];
+extern uint8_t regions[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, (p == 64 ? regions : page) + off, len); }
-void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memcpy(page + off, src, len); }
+void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memcpy((p == 64 ? regions : page) + off, src, len); }
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', battle='C')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='E', battle='C')         # the code bank each file is in
 
 
 def build(tmp):
     tmp = Path(tmp)
-    arrays = ''.join(f'const uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
+    arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'battle', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'battle', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -205,8 +205,8 @@ class Both:
         d, x, y = r.choice(at)
         kind, who = (r.choice((13, 14)) if sea else r.choice((0, 0, 1, 2, 3, 5, 5, 12, 12, 12, 12, 11))), r.choice((28, 28, 28, 25, 26, 27, 22, 24, 4))
         g.units[i][:3], g.spec[i], g.moves[i], g.sel = [x, y, kind], who, 6, i
-        g.flag[i] = 0
-        for name, value in (('ux', x), ('uy', y), ('utype', kind), ('uspec', who), ('umoves', 6), ('uflag', 0)):
+        g.flag[i] = g.work[i] = 0
+        for name, value in (('ux', x), ('uy', y), ('utype', kind), ('uspec', who), ('umoves', 6), ('uflag', 0), ('uwork', 0)):
             self.arr(name, 160)[i] = value
         self.val('sel').value = i
         room = eu.HOLDS[kind]
@@ -231,8 +231,8 @@ class Both:
             if self.arr('uboard', 160)[j] == i + 1:
                 self.arr('ux', 160)[j] = self.arr('uy', 160)[j] = 255
                 self.arr('unation', 160)[j], self.arr('uboard', 160)[j], self.arr('umoves', 160)[j], self.arr('uflag', 160)[j] = 7, 0, 0, 0
-        g.units[i][:], g.spec[i], g.moves[i], g.board[i], g.flag[i] = [x, y, kind, nation], who, moves, 0, flag
-        for name, value in (('ux', x), ('uy', y), ('utype', kind), ('unation', nation), ('uspec', who), ('umoves', moves), ('uboard', 0), ('uflag', flag)):
+        g.units[i][:], g.spec[i], g.moves[i], g.board[i], g.flag[i], g.work[i] = [x, y, kind, nation], who, moves, 0, flag, 0
+        for name, value in (('ux', x), ('uy', y), ('utype', kind), ('unation', nation), ('uspec', who), ('umoves', moves), ('uboard', 0), ('uflag', flag), ('uwork', 0)):
             self.arr(name, 160)[i] = value
         self.put_holds()
 
@@ -241,6 +241,38 @@ class Both:
         for k, h in enumerate(self.g.holds):
             for name, value in zip(('ship', 'good', 'tons'), h):
                 self.arr('hold_' + name, 64)[k] = value
+
+    def dig(self):
+        """a pioneer with some of his tools gone, near a town or a village or anywhere, perhaps on land bought from the natives; and a lumber mill"""
+        g, r = self.g, self.rnd
+        near = r.choice([c[:2] for c in g.cols if c[2] == 0] + [[v['x'], v['y']] for v in g.village if v['x'] != 255])
+        x, y = near[0] + r.randint(-4, 4), near[1] + r.randint(-4, 4)
+        how = r.random()
+        if how < .3:                                    # forest that hides a prime resource, or loses one
+            hidden = lambda x, y: g.land.cleared[(y * 58 + x) >> 1] >> 4 * (x & 1) & 15         # (58 is even)
+            x, y = r.choice([(x, y) for y in range(1, 71) for x in range(1, 57) if 8 <= ec.terrain_row(g.land.at(x, y)) < 16 and hidden(x, y) != g.land.resource(x, y)] or [(x, y)])
+        elif how < .5:                                  # land across the water from the nearest village
+            here = lambda x, y: g.region[y * 58 + x]
+            x, y = r.choice([(x, y) for v in g.village if v['x'] != 255 for x in range(max(1, v['x'] - 3), min(57, v['x'] + 4)) for y in range(max(1, v['y'] - 3), min(71, v['y'] + 4))
+                             if not g.land.is_water(x, y) and here(x, y) != here(v['x'], v['y'])] or [(x, y)])
+        elif how < .65:                                 # in a town, to hand in what is left
+            x, y = r.choice([c[:2] for c in g.cols if c[2] == 0])
+        people = [i for i, u in enumerate(g.units) if u[3] == 0]
+        if not people or not (1 <= x <= 56 and 1 <= y <= 70) or g.land.is_water(x, y) or g.blocked_for(0, x, y):
+            return
+        i = r.choice(people)
+        self.put_unit(i, x, y, 2, r.choice((28, 28, 20, 20, 24)), 0, 3)
+        g.work[i] = self.arr('uwork', 160)[i] = 16 * r.randrange(5)
+        g.sel = self.val('sel').value = i
+        if r.random() < .3:
+            at = y * 58 + x
+            g.land.bought = bytearray(g.land.bought)
+            g.land.bought[at >> 3] |= 1 << (at & 7)
+            self.arr('regions', 6786)[6264 + (at >> 3)] = g.land.bought[at >> 3]
+        k = r.choice([k for k, c in enumerate(g.cols) if c[2] == 0])
+        g.recs[k][4] |= 0x10 if r.random() < .5 else 0
+        ec.put16(g.recs[k], ec.R_GOODS + 10, r.choice((0, 60, 190)))
+        self.put_town(k)
 
     def put_town(self, k):
         self.arr('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = bytes(self.g.recs[k])
@@ -437,6 +469,9 @@ class Both:
                 if n['said'] in (na.NO_NEED, na.EMPTY, na.CHIEF_BORED, na.CHIEF_GUIDES, na.CHIEF_TALES, na.CHIEF_GIFT):
                     yield 'visit: wants', a('n_wants', 3), g.wants
         yield 'flags', a('uflag', len(g.units)), g.flag
+        yield 'jobs', a('uwork', len(g.units)), g.work
+        for name, got, want in (('terrain', 'terrain_map', g.land.t), ('prime resources', 'resource_map', g.land.res), ('roads', 'road_bits', g.land.road), ('plowed land', 'plow_bits', g.land.plow)):
+            yield name, bytes(self.arr(got, len(want))), bytes(want)
         yield 'fight', v('fight'), g.fight
         if g.fight:
             w = g.bat
@@ -461,6 +496,8 @@ def play(lib, seed, nkeys, seen):
         quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
         if war and quiet and r.random() < .15:
             b.war()
+        elif quiet and r.random() < .08:
+            b.dig()
         elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit:
             b.gift()
         elif r.random() < .1 and quiet:
@@ -522,7 +559,7 @@ def play(lib, seed, nkeys, seen):
         elif g.visit:
             seen[f'visit {g.visit}'] += 1
         if g.turn != before[0]:
-            seen.update('father ' + congress.NAMES[e[2]].split()[-1] if e[1] == 'father' else e[1] for e in g.events)
+            seen.update('father ' + congress.NAMES[e[2]].split()[-1] if e[1] == 'father' else f'land {e[2]}' if e[1] == 'land' else e[1] for e in g.events)
         elif before[3]:
             seen['sold' if k == 'u' and g.gold > before[1] else 'bought' if k == 'l' and len(g.holds) > before[2] else 'hired or built' if len(g.units) > before[4] else 'other in Europe'] += 1
         elif sum(map(bool, g.board)) < before[5] and g.sel != 255 and g.units[g.sel][2] in eu.SHIPS:

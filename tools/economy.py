@@ -37,7 +37,8 @@ TORY_LIMIT = 10 - DIFFICULTY    # WINDOWS: every so many Tories cost each worker
 DIRS = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]      # N NE E SE S SW W NW
 
 # --- the terrain rows: 0-7 open, 8-15 forested, 16 arctic, 17 ocean, 18 sea lane, 19 mountains, 20 hills.  TABLE: the last 9 numbers of a row, by field job
-YIELD = [r[5:14] for r in RULES['UNFORESTED'] + RULES['FORESTED'] + RULES['OTHER']]
+TERRAIN = RULES['UNFORESTED'] + RULES['FORESTED'] + RULES['OTHER']
+YIELD = [r[5:14] for r in TERRAIN]
 ARCTIC, OCEAN, LANE, MOUNTAINS, HILLS = range(16, 21)
 
 
@@ -100,9 +101,10 @@ def half(n): return n >> 1
 
 
 class Land:
-    """what the economy needs of the map: the terrain bytes, the resource numbers, the roads and the navigable ocean"""
-    def __init__(self, terrain, resource, road, ocean, w=58, h=72):
+    """what the economy needs of the map: the terrain bytes, the resource numbers, the roads and plowed squares and the navigable ocean"""
+    def __init__(self, terrain, resource, road, ocean, plow=None, w=58, h=72):
         self.t, self.res, self.road, self.ocean, self.w, self.h = terrain, resource, road, ocean, w, h
+        self.plow = plow or bytes((w * h + 7) // 8)
 
     def at(self, x, y): return self.t[y * self.w + x]
     def resource(self, x, y): i = y * self.w + x; return self.res[i >> 1] >> (4 * (i & 1)) & 15
@@ -170,6 +172,8 @@ class Colony:
             extra = step if job == FARMER else 0
             if road and job > COTTON:
                 extra += step
+            if job <= COTTON and self.land.bit(self.land.plow, x, y):
+                extra += step
             if river:
                 extra += step
                 if major and extra == step:
@@ -227,7 +231,7 @@ class Colony:
         row, st = terrain_row(v), self.r[R_STATUS]
         town = (st & 1) + (st >> 1 & 1)
         food = 0 if row == ARCTIC else 1 if row in (1, 9) else 2 if row in (MOUNTAINS, HILLS) or 8 <= row < 16 else 3
-        p[FOOD] = food + (2 if res in (_t.RES_OASIS, _t.RES_WHEAT, _t.RES_GAME) else 0) + town
+        p[FOOD] = food + (2 if res in (_t.RES_OASIS, _t.RES_WHEAT, _t.RES_GAME) else 0) + town + self.land.bit(self.land.plow, self.x, self.y)
         best, kind = 0, 0
         for g in range(1, 8):
             if g == LUMBER:
@@ -390,11 +394,11 @@ class Colony:
 
     def count(self, job): return sum(self.job(i) == job for i in range(self.pop()))
 
-    def join(self, spec, free, unit=0):
-        """a unit of type `unit` settles in the colony."""
+    def join(self, spec, free, unit=0, tools_used=0):
+        """a unit of type `unit` settles in the colony, with what he carries."""
         i = self.pop()
         for g, n in zip((MUSKETS, HORSES, TOOLS), KIT[unit]):
-            put16(self.r, R_GOODS + 2 * g, self.stock(g) + n)
+            put16(self.r, R_GOODS + 2 * g, self.stock(g) + n - (tools_used if g == TOOLS else 0))
         self.r[R_POP] += 1
         self.r[R_FOLK + 2 * i], self.r[R_FOLK + 2 * i + 1] = IDLE, spec
         put16(self.r, R_BELLS_CAP, u16(self.r, R_BELLS_CAP) + 100)                    # WINDOWS (SAVE: 200 for a colony of one)

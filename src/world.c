@@ -85,26 +85,14 @@ void ai_turn(void)
     }
 }
 
+static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
 static const char *const war_word[8] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten by braves", "destroyed!" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
-static const char *terrain_name(uint8_t v)
-{
-    uint8_t k = v & 31, f = v >> 5;
-
-    if (k >= 24)
-        return other_name[k - 24];
-    if (f == 5)
-        return other_name[3];
-    if (f == 1 || f == 3)
-        return other_name[4];
-    return (k & 8) ? forest_name[k & 7] : open_name[k & 7];
-}
-
 void draw_status(void)
 {
     char line[32];
-    uint8_t c, p, i;
+    uint8_t c, p;
     uint16_t pop = 0;
 
     for (c = 0; c < nc; c++)
@@ -147,6 +135,8 @@ void draw_status(void)
             p = put_str(line, p, good_name[ev_arg]);
         } else if (ev_kind == EV_MET)
             p = put_str(line, p, "natives, in peace");
+        else if (ev_kind == EV_LAND)
+            p = put_str(line, p, land_word[ev_arg]);
         else if (ev_kind >= EV_BEATEN) {
             if (ev_kind == EV_LOST)
                 p = put_str(line, p, unit_name[ev_arg]);
@@ -190,48 +180,6 @@ void draw_status(void)
         p = put_str(line, p, " ");
         p = put_str(line, p, good_name[party_good]);
         put_str(line, p, " Party");
-    } else if (sel != 255) {
-        p = put_str(line, 0, unit_name[utype[sel]]);
-        p = put_str(line, p + 1, "moves ");
-        p = put_num(line, p, (umoves[sel] + 2) / 3);
-        if (uboard[sel])
-            p = put_str(line, p + 1, "aboard");
-        if (can_found(sel))
-            put_str(line, p + 1, "B: colony");
-        else if (can_join(sel))
-            put_str(line, p + 1, "B: join");
-        else if (is_ship(utype[sel])) {
-            p = put_num(line, p + 1, free_holds(sel));
-            p = put_str(line, p, " free");
-            if (can_sail(sel))
-                put_str(line, p + 1, "B: Europe");
-        }
-    } else if (turn <= MAX_TURNS) {                     /* nothing selected: say what is under the cursor */
-        c = colony_at(curx, cury);
-        if (c != 255) {
-            p = put_colony_name(line, 0, c);
-            p = put_str(line, p, " (");
-            p = put_str(line, p, nation_name[cnation[c]]);
-            p = put_str(line, p, ") pop ");
-            p = put_num(line, p, cpop[c]);
-            put_str(line, p + 1, "Enter");
-        } else {
-            for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
-                ;
-            if (i < nv)
-                put_str(line, 0, "Native village");
-            else {
-                for (i = 0; i < nu && !(ux[i] == curx && uy[i] == cury && unation[i] != DEAD); i++)
-                    ;
-                if (i < nu) {
-                    p = put_str(line, 0, unit_name[utype[i]]);
-                    p = put_str(line, p, " (");
-                    p = put_str(line, p, nation_name[unation[i]]);
-                    put_str(line, p, ")");
-                } else
-                    put_str(line, 0, terrain_name(terrain_map[(uint16_t)cury * MAP_W + curx]));
-            }
-        }
+        show_on(0, 23, line, 32, INK, PAPER);
     }
-    show_on(0, 23, line, 32, INK, PAPER);
 }

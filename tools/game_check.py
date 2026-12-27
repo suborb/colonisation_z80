@@ -3,7 +3,7 @@
 selected unit, every unit's position, movement points and boarding, and every byte of every colony's record.  The emulator's memory is read from a .jns snapshot (a zip holding the machine's 2 MB RAM):
 the program's variables are in $8000-$BFFF, which is bank 2 = physical RAM at $8000, and the dump's RAM starts at 0x40000 (so address $A518 is at 0x4A518).  Addresses come from the linker map.
     JNEXT=/Applications/jnext.app/Contents/MacOS/jnext python3 tools/game_check.py [keys...]      (space, enter, letters; key:n repeats a key n times;
-    or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session; or natives: visits to villages by natives_session)"""
+    or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session; or pioneers: clearing, plowing and roads by pioneers_session; or natives: visits to villages by natives_session)"""
 import os, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -47,7 +47,10 @@ def new_game():
     d, info = sav.load(SAVE)
     _, ls = sav.layers(d, info)
     read = lambda name: (DATA / name).read_bytes()
-    return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), economy.Land(ls[0], read('resource_map.bin'), read('road.bin'), read('ocean.bin')),
+    land = economy.Land(ls[0], bytearray(read('resource_map.bin')), bytearray(read('road.bin')), read('ocean.bin'), bytearray(read('plow.bin')))
+    page = read('regions.bin')
+    land.cleared, land.bought = page[4176:4176 + 2088], page[4176 + 2088:]
+    return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), land,
                          europe.start_state(d, info))
 
 
@@ -271,6 +274,74 @@ def war_session(turns=45, most=420):
     return keys
 
 
+def pioneers_session(most=330):
+    """The keys of a pioneer's life: the Caravel lands him in a port, and he clears, plows and builds roads on the squares round it until his tools are gone; then the town farms the best of them"""
+    import pioneers
+    g, keys, done = new_game(), [], []
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    ship, man = 0, 1
+    port = min((k for k, c in enumerate(g.cols) if c[2] == 0 and g.land.coastal(*c[:2])), key=lambda k: max(abs(g.cols[k][0] - g.units[ship][0]), abs(g.cols[k][1] - g.units[ship][1])))
+    town = tuple(g.cols[port][:2])
+
+    def press(*ks):
+        for k in ks:
+            assert len(keys) < 600, 'the session is stuck: ' + ' '.join(keys[-20:])
+            g.worked, was = [], g.turn
+            g.key(k)
+            keys.append(k)
+            done.extend(e[2] for e in g.worked)
+            while g.asked or g.choosing:
+                g.key('b')
+                keys.append('b')
+
+    def step(start, goal, ok):                          # the first step of the way there, or None
+        seen, todo = {start: None}, [start]
+        for at in todo:
+            if at == goal:
+                while seen[at] and seen[at][0] != start:
+                    at = seen[at][0]
+                return seen[at] and seen[at][1]
+            for d, (dx, dy) in enumerate(mv.DIRS):
+                to = at[0] + dx, at[1] + dy
+                if to not in seen and 1 <= to[0] <= 56 and 1 <= to[1] <= 70 and ok(*to) and not g.blocked_for(0, *to):
+                    seen[to] = at, d
+                    todo.append(to)
+
+    def choose(i):
+        while not g.moves[i]:
+            press('t')
+        while g.sel != i:
+            press('space')
+
+    def go(i, goal, ok):
+        while tuple(g.units[i][:2]) != goal:
+            choose(i)
+            press(name[step(tuple(g.units[i][:2]), goal, ok)])
+    land = lambda x, y: not g.land.is_water(x, y)
+    go(ship, town, lambda x, y: g.world.can_enter(13, x, y))
+    row = lambda x, y: economy.terrain_row(g.land.at(x, y))
+    round_it = [(town[0] + dx, town[1] + dy) for dx, dy in mv.DIRS if land(town[0] + dx, town[1] + dy) and not g.blocked_for(0, town[0] + dx, town[1] + dy)]
+    round_it.sort(key=lambda s: not 8 <= row(*s) < 16)  # (forest first: it is cleared, then plowed)
+    todo = [(s, k) for s in round_it[:2] for k in ('ggb' if 8 <= row(*s) < 16 else 'gb')]
+    for s, k in todo:
+        if g.units[man][2] != pioneers.PIONEER or len(keys) > most:
+            break
+        go(man, s, land)
+        choose(man)
+        press(k)
+        while g.flag[man]:
+            press('t')
+    if g.sel != 255:
+        press('enter')
+    while g.cur != list(town):
+        press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(town, g.cur)))])
+    press('enter')                                      # the town's first colonist farms what is plowed
+    d = max(range(8), key=lambda d: (g.colony(port).field_yield(d, 0, 28) if g.free(port)(d) else -1))
+    press(name[d], 'enter', 't', 't')
+    print(f'  jobs finished (0 cleared, 1 plowed, 2 road): {done}; the pioneer is now type {g.units[man][2]}, {pioneers.JOB_TOOLS * (g.work[man] >> 4)} tools used')
+    return keys
+
+
 def europe_session(voyages=3):
     """The keys of a trading game: the Caravel lands its people, two towns grow what sells, and the ship carries it to Europe and brings back tools and people"""
     g, keys = new_game(), []
@@ -384,6 +455,8 @@ def main(keys):
         sna, bank5 = run_emulator(keys, tmp)
     # $8000-$BFFF is bank 2 (in ram.bin at 0x40000 + address); $4000-$7FFF is bank 5, which the snapshot keeps in its own member: the variables are in bank 5
     def mem(addr, n=1):
+        if addr >> 16 == 10:                    # (bank 5's data: page 10)
+            return bank5[addr & 0x3FFF: (addr & 0x3FFF) + n]
         if addr > 0xFFFF:                       # in a code bank: the map gives its first 8 KB page and the address in $C000-$FFFF
             at = RAM_BASE + (addr >> 16) * 8192 + (addr & 0x3FFF)
             return sna[at: at + n]
@@ -429,10 +502,12 @@ def main(keys):
     if tribes != [[t[n] for t in ref.tribe] for n in ('anger', 'calm', 'horses', 'met')] + [[d for t in ref.tribe for d in t['drift']]]:
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
-                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
+                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
+                         ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)),
+                         ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
         if got != want:
-            bad.append(f"units' or tribes' {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
+            bad.append(f"units', tribes' or map's {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
     if num('visit', 1)[0] != ref.visit:
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
     if num('father_bits', 4)[0] != ref.fathers:
@@ -463,4 +538,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else keys or answered(DEFAULT_KEYS)))

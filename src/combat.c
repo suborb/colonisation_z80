@@ -614,8 +614,8 @@ void dig_in(void)                                       /* U: the chosen soldier
         return;
     }
     for (i = 0; i < nu; i++)
-        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & FORT) {
-            uflag[i] &= ~FORT;
+        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & (FORT | PLOWING | ROADWORK)) {
+            uflag[i] &= ~(FORT | PLOWING | ROADWORK);
             sel = i;
             return;
         }
@@ -640,6 +640,8 @@ void gear(void)                                         /* G: the chosen person 
     p = gear_kit + 3 * utype[i];
     for (g = 0; g < 3; g++)
         add_stock(gear_good[g], p[g]);
+    add_stock(G_TOOLS, -20 * (int16_t)(uwork[i] >> 4));  /* (what a pioneer has used) */
+    uwork[i] = 0;
     for (at = 0; gear_order[at] != utype[i]; at++)
         ;
     do {

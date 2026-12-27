@@ -177,7 +177,7 @@ static uint8_t field_yield(uint8_t d, uint8_t job, uint8_t spec)
     if (n && !poor) {
         step = job == G_LUMBER || (expert && !food) ? 2 : 1;
         i = job == 0 ? step : 0;
-        if (road && job > 3)
+        if (job > 3 ? road : bit(plow_bits, at))
             i += step;
         if (river) {
             i += step;
@@ -287,7 +287,7 @@ void compute_colony(void)
         n = row >= 8 ? 2 : 3;
     if (res == RES_OASIS || res == RES_WHEAT || res == RES_GAME)
         n += 2;
-    prod[G_FOOD] = n + town;
+    prod[G_FOOD] = n + town + bit(plow_bits, at);
     for (i = 1; i < 8; i++) {
         if (i == G_LUMBER)
             continue;

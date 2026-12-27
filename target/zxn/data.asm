@@ -21,18 +21,19 @@
         PUBLIC  _colony_names
         PUBLIC  _ocean_bits
         PUBLIC  _road_bits
+        PUBLIC  _plow_bits
         PUBLIC  _palette
 
 _terrain_map:   BINARY "build/zxn/data/terrain.bin"
 _resource_map:  BINARY "build/zxn/data/resource_map.bin"
-; $5B00-$5CFF holds the ROM's system variables (BORDCR at $5C48 is rewritten after loading), so no data may live there: skip to $5D00
-        IF $ < 0x1B00
-        DEFS 0x1D00 - $
-        ENDIF
+_road_bits:     BINARY "build/zxn/data/road.bin"
+; $5B00-$5CFF holds the ROM's system variables (BORDCR at $5C48 and others are rewritten after loading), so no data may live there: skip to $5D00.
+; ($ counts from the start of this file's part of the bank, so this file must come first: see the Makefile.  tools/mem_check.py checks it.)
+        DEFS    0x1D00 - $
 _colony_names:  BINARY "build/zxn/data/names.bin"
 _ocean_bits:    BINARY "build/zxn/data/ocean.bin"
-_road_bits:     BINARY "build/zxn/data/road.bin"
-; which continent or ocean each square belongs to (page 64: src/natives.c)
+_plow_bits:     BINARY "build/zxn/data/plow.bin"
+; which continent or ocean each square belongs to (page 64: src/natives.c), what is under its forest and whether it was bought (src/pioneer.c)
         SECTION BANK_32
         BINARY "build/zxn/data/regions.bin"
 

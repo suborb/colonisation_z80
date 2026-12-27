@@ -8,7 +8,7 @@
   sprites.bin  16x16 8bpp sprites, 256 bytes each, transparent = 0xE3: 0 colony, 1 native village, 2 + type the units
   scenario.bin the game's starting state: colonies, villages and units from the save (see make_scenario); the runtime builds its lists from it
   ocean.bin    522 bytes: a bit a square, set where a ship may sail (the water connected to the sea lane; tools/movement.py)
-  road.bin     522 bytes: a bit a square, set where the save has a road (the mask layer's 0x08 bit)
+  road.bin     522 bytes: a bit a square, set where the save has a road (the mask layer's 0x08 bit); plow.bin the same for plowed land (0x40)
   names.bin    the colonies' names, 24 bytes each, in the scenario's order (zero padded)
   art_N.bin, art.h, art.inc   the colony screen's art in 16 KB banks from ART_BANK0: the building sprites, the goods icons and the colonists' portraits (Amiga Building.ss and Icons.ss),
                each inside one 8 KB page, then the colonies' detail records; art.h has the sprite descriptors (page, offset, w, h) for the C code (see make_art)
@@ -22,7 +22,7 @@
 Reads build/next (tools/mknext.py's output)."""
 import json, struct, sys
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat
+import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -150,7 +150,7 @@ def make_atlas(out):
         (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
     (out / 'atlas.h').write_text(
         '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py) */\n'
-        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST'))
+        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST', 'PIC_ROAD', 'PIC_PLOWED'))
         + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
         + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')
     (out / 'atlas.inc').write_text(f'; made by tools/mkdata.py\n        defc    PIC_COAST = {terrain.PIC_COAST}\n')
@@ -273,6 +273,18 @@ def make_combat_h(out, d, info):
         + tab('building_base', combat.BASE) + tab('raiders_burn', [int(b not in combat.SAFE and combat.BASE[b] != 9) for b in range(42)]))
 
 
+def make_pioneer_h(out, d, info):
+    """pioneer_tab.h: the tables of src/pioneer.c, from tools/pioneers.py"""
+    tribes = [v['tribe'] for v in natives.read_natives(d, info)['village']]
+    tab = lambda n, v: f'static const uint8_t {n}[{len(v)}] = {{{", ".join(map(str, v))}}};\n'
+    (out / 'pioneer_tab.h').write_text(
+        '/* made by tools/mkdata.py from tools/pioneers.py: do not edit */\n'
+        f'#define DIFFICULTY {europe.DIFFICULTY}\n/* this page: a byte a square, its continent or ocean; then a nibble a square, its prime resource once it is cleared; then a bit, bought from the natives */\n'
+        f'#define REGION_PAGE 64\n#define CLEARED_AT {sav.LAYER}\n#define BOUGHT_AT {sav.LAYER * 3 // 2}\n'
+        + tab('work_turns', pioneers.WORK) + tab('wood', [20 * (r[5] + 1) for r in economy.YIELD[8:16]])
+        + tab('v_people', tribes) + tab('v_reach', [pioneers.REACH[natives.LEVEL[t]] for t in tribes]))
+
+
 def make_econ_h(out, page):
     """econ.h: the tables of src/economy.c, from tools/economy.py.  `page` is the 8 KB page of the colonies' records"""
     costs = [economy.item_cost(i) for i in range(economy.NITEMS)]
@@ -374,20 +386,31 @@ def main(save, out):
     scenario = make_scenario(d, info)
     (out / 'scenario.bin').write_bytes(scenario)
     (out / 'names.bin').write_bytes(b''.join(c['name'].encode('latin1')[:23].ljust(24, b'\0') for c in sav.colonies(d, info['colonies'])))
-    roads = bytearray((sav.LAYER + 7) // 8)
+    roads, plows, bought = (bytearray((sav.LAYER + 7) // 8) for _ in range(3))
     for i in range(sav.LAYER):
         if layers[1][i] & 8:
             roads[i >> 3] |= 1 << (i & 7)
+        if layers[1][i] & 0x40:
+            plows[i >> 3] |= 1 << (i & 7)
+        if layers[1][i] & 0x10:
+            bought[i >> 3] |= 1 << (i & 7)
     (out / 'road.bin').write_bytes(bytes(roads))
+    (out / 'plow.bin').write_bytes(bytes(plows))
     (out / 'ocean.bin').write_bytes(make_ocean(d, info, layers))
     art = make_art(out, d, info)
     make_rules_h(out)
     make_europe_h(out, d, info)
     make_natives_h(out, d, info)
     make_combat_h(out, d, info)
+    make_pioneer_h(out, d, info)
     trans = pattern.fit_translation(layers[0], layers[1])
     res = bytes(terrain.resource(layers[0], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) if trans else 0 for i in range(sav.LAYER))
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))
+    cleared = [r if not trans or not 8 <= layers[0][i] & 31 < 16 else       # what would be there without the forest
+               terrain.resource(layers[0][:i] + bytes([layers[0][i] - 8]) + layers[0][i + 1:], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) for i, r in enumerate(res)]
+    region = (out / 'regions.bin').read_bytes()
+    assert len(region) == sav.LAYER
+    (out / 'regions.bin').write_bytes(region + bytes(cleared[2 * j] | cleared[2 * j + 1] << 4 for j in range(sav.LAYER // 2)) + bytes(bought))
     (out / 'overlay.bin').write_bytes(overlay)
     (out / 'terrain.bin').write_bytes(bytes(layers[0]))
     (out / 'palette.pal').write_bytes((NEXT / 'palette.pal').read_bytes())

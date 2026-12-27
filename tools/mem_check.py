@@ -8,6 +8,10 @@ MAP = Path(__file__).resolve().parent.parent / 'build/zxn/colonisation.map'
 STACK = 0xBFFF
 STACK_ROOM = 1024               # what to keep for the stack (a guess, not a measurement)
 s = {m[1]: int(m[2], 16) for m in re.finditer(r'^(__\w+)\s+= \$([0-9A-Fa-f]+)', MAP.read_text(), re.M)}
+at = {m[1]: int(m[2], 16) for m in re.finditer(r'^(_\w+)\s+= \$([0-9A-Fa-f]+) ; addr, public, , \w+, BANK_5,', MAP.read_text(), re.M)}
+bank5 = sorted((v & 0x3FFF, k) for k, v in at.items())
+inside = [k for v, k in bank5 if 0x1B00 <= v < 0x1D00]
+assert at['_terrain_map'] & 0x3FFF == 0 and at['_colony_names'] & 0x3FFF == 0x1D00 and not inside, f'data in the ROM\'s system variables, $5B00-$5CFF: {inside or "data.asm is not first in bank 5"}'
 rows = [('code bank A (bank 25, $C000-$FFFF)', 16384 - s['__BANK_25_size']),
         ('code bank B (bank 24, the same addresses)', 16384 - s['__BANK_24_size']),
         ('code bank C (bank 23, the same addresses)', 16384 - s['__BANK_23_size']),

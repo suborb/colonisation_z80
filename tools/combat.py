@@ -27,6 +27,7 @@ GONE, CAPTURED, DEMOTED, DAMAGED = range(4)                     # what became of
 NO_TOWN, SMALLER, BURNT, TAKEN = range(4)                       # and of the town
 JOINED, PROMOTED, BOWED = 1, 2, 4                               # (bits) a convert, a promotion, the tribe submits
 VILLAGERS, TOWNSMEN = 254, 255                                  # who defended, when it was not a unit
+AWAY = 1 | 4 | 8                                                # flags: dug in, or a pioneer at work
 GEAR = [0, 1, 4, 5, 2, 3]                                       # the order 'g' goes through: colonist, soldier, dragoon, scout, pioneer, missionary
 BASE = [next(f[0] for f in ec.FAMILY if b in f) for b in range(42)]
 SAFE = (0, 1, 2, 21, 24, 27, 32, 35, 39)                        # raiders do not burn these
@@ -367,8 +368,8 @@ class Combat:
                 self.select_next()
         else:
             for i, u in enumerate(self.units):
-                if u[3] == 0 and u[:2] == self.cur and self.flag[i] & FORT:
-                    self.flag[i] &= ~FORT
+                if u[3] == 0 and u[:2] == self.cur and self.flag[i] & AWAY:
+                    self.flag[i] &= ~AWAY
                     self.sel = i
                     break
 
@@ -383,6 +384,8 @@ class Combat:
             return
         r, goods = self.recs[k], (ec.MUSKETS, ec.HORSES, ec.TOOLS)
         have = [ec.u16(r, ec.R_GOODS + 2 * g) + n for g, n in zip(goods, ec.KIT[u[2]])]
+        have[2] -= self.tools_used(i)
+        self.work[i] = 0
         at = GEAR.index(u[2])
         for _ in range(6):
             at = (at + 1) % 6

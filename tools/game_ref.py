@@ -8,7 +8,8 @@ the good or not).
 When the King has raised the tax only 'enter' (pay) and 'b' (the tea party) work.
 A ship on the sea lane: 'b' sails to Europe.  's' on the map opens the Europe screen (europe.py europe_key), 'l' the Congress; there may be a question on that (congress.py).
 A step towards a native village opens the visit (natives.py); a soldier's, a gun's or a warship's towards others asks whether to attack (combat.py).  'u' digs in, or wakes who is
-dug in under the cursor; 'g' gives somebody in a town the next gear."""
+dug in under the cursor; 'g' gives somebody in a town the next gear.
+Outside a town a pioneer clears or plows his square with 'g' and builds a road with 'b' (pioneers.py)."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -18,6 +19,7 @@ import europe
 import congress
 import natives
 import combat
+import pioneers
 
 PLAYER = 0
 MAXU = 160
@@ -31,7 +33,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -42,6 +44,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat):
         for u in self.units:
             u[3] &= 7
         self.cols = [list(c) for c in self.cols]
+        terrain, mask = bytearray(terrain), bytearray(mask)                                             # (pioneers change the land)
+        land.t = terrain
         self.land = land                                                                                # economy.Land
         self.recs = [bytearray(records[economy.SIZE * i:economy.SIZE * (i + 1)]) for i in range(nc)]        # tools/economy.py's records
         self.cur = [28, 13]                                                                             # the map cursor
@@ -64,6 +68,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat):
         self.congress_start(start)                                                                      # tools/congress.py's state
         self.natives_start(start['natives'])                                                            # tools/natives.py's state
         self.combat_start()
+        self.pioneers_start()
         self.europe_start(start)                                                                        # tools/europe.py's state
 
     # --- queries
@@ -176,6 +181,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat):
         self.raise_braves()
         self.natives_turn()
         self.ai_turn()
+        self.pioneers_turn()
         self.turn += 1
         self.sel = 255
         self.select_next()
@@ -214,7 +220,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat):
     def remove_unit(self, i):
         self.units[i][0] = self.units[i][1] = 255
         self.units[i][3] = DEAD
-        self.moves[i] = self.board[i] = self.flag[i] = 0
+        self.moves[i] = self.board[i] = self.flag[i] = self.work[i] = 0
 
     def found(self, i):
         x, y = self.units[i][:2]
@@ -246,6 +252,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat):
         self.moves.append(self.full_moves(len(self.units) - 1))
         self.board.append(0)
         self.flag.append(0)
+        self.work.append(0)
         self.home.append((x, y))
         return True
 
@@ -340,19 +347,24 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat):
                 self.select_next()
             elif self.sel != 255 and self.can_join(self.sel) is not None:
                 j = self.can_join(self.sel)
-                self.colony(j).join(self.spec[self.sel], self.free(j), self.units[self.sel][2])
+                self.colony(j).join(self.spec[self.sel], self.free(j), self.units[self.sel][2], self.tools_used(self.sel))
                 self.cols[j][3] = self.recs[j][economy.R_POP]
                 self.remove_unit(self.sel)
                 self.select_next()
             elif self.sel != 255 and self.can_sail(self.sel):
                 self.sail_to_europe(self.sel)
                 self.select_next()
+            elif self.order_work(self.sel, pioneers.ROAD):
+                self.select_next()
         elif k == 'space':
             self.select_next()
         elif k == 'u':
             self.dig_in()
         elif k == 'g':
-            self.gear()
+            if self.order_work(self.sel, pioneers.PLOW):
+                self.select_next()
+            else:
+                self.gear()
         elif k == 't':
             self.end_turn()
         elif k in KEY_DIR and self.sel != 255 and self.can_attack(self.sel, KEY_DIR[k]):

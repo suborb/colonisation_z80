@@ -50,9 +50,9 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
   built, Sons of Liberty and their bonus, the Tory penalty (Conquistador, the save's level).
 - Settled by the reference: unit col7 x32 = hammers (at least 39), col8 x10 = tools; building tools x10. Save record: 149 warehouse level, 194 and 198 (u32) the bells and
   what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
-- Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer is always taken to have 100 tools.
+- Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer from the save is taken to have 100 tools (all of them do).
 - Not in: no upkeep; no
-  teaching or learning on the job; mines do not run out; no plowing or road building; natives do not mind their land being worked; the computer's colonies stand still.
+  teaching or learning on the job; mines do not run out; natives do not mind their land being farmed; the computer's colonies stand still.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.
@@ -68,7 +68,7 @@ Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `t
 - Checks: all units in every save stand where the rules allow (ships on navigable ocean or in a coastal colony, land units on land or aboard a ship); e.g. caravel Jamestown to
   Boston = 7 steps, 2 turns; Boston to Buenos Aires 13 turns, 10 with Magellan; a scout covers 4 points a turn.
 - Not done: native villages and foreign colonies as destinations (contact or combat, not moves), foreign units blocking (SHIPSLOW "progress slowed by presence of"), cargo and
-  boarding, orders (sentry, fortify, go to, build road), pioneers (roads, plowing), terrain columns 2-4 of the terrain rows (ambush/defence?), ship damage and repair.
+  boarding, orders (sentry, fortify, go to), terrain column 4 of the terrain rows (its value to the computer?), ship damage and repair.
 
 ## Implemented: tools/europe.py = src/europe.c (the market, immigration, docks, voyages, taxes)
 The rules and their sources are in the Python, tagged as in economy.py. `tools/play_check.py` proves the C agrees with it, not that the rules are the Amiga's.
@@ -127,6 +127,16 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Differences on purpose (PORT): the question before every attack; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
   drydock, and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
 - Not in: other powers fighting back or making peace, forts firing on ships, tribute, attacks from a ship, the score for burnt villages.
+
+## Implemented: tools/pioneers.py = src/pioneer.c (clearing, plowing, roads)
+- TABLE: the third number of a terrain row is the turns a road takes; WINDOWS: clearing or plowing takes 2 more, a trained pioneer half.
+- SAVE: pioneers carry 100, 60 or 20 tools; plowed land is open land or hills and never forest (26 saves, 423 squares); order 9 is building a road. **How long the work takes, and what it yields, no save pair shows**: that is WINDOWS.
+- Clearing leaves the open land under the forest, with that land's own prime resource (the pattern is 4 squares over). Lumber goes to the nearest town within 3: 20 tons, or with a lumber mill
+  20 for each ton in the terrain table and 20 more; an expert twice that.
+- Yields: plowed land 1 more food, sugar, tobacco or cotton (an expert planter 2), a road the same for furs, lumber (2), ore and silver; a town on plowed land 1 more food. A town counts as road.
+- On a village's land (within 1 square; 2 or 3 for the advanced tribes), unless bought: clearing angers the tribe by 5 and the difficulty, a road by 3 and the difficulty; twice at 2 squares, three times beside it.
+- Differences on purpose (PORT): the keys; no work inside a town; work that is interrupted starts again.
+- Not in: buying the land first (Minuit), roads and plowing by the computer's pioneers.
 
 Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
 ... 2000 educated elite).

@@ -15,9 +15,10 @@
 #define DEAD 7                           /* the nation of a unit that no longer exists: it keeps its slot, off the map */
 
 /* the map (tools/mkdata.py) */
-extern const uint8_t terrain_map[];      /* a byte a square: low 5 bits the terrain, the high 3 bits a feature */
-extern const uint8_t resource_map[];     /* a nibble a square (the even square in the low nibble): the prime resource, 0 none */
-extern const uint8_t road_bits[];        /* a bit a square: a road */
+extern uint8_t terrain_map[];           /* a byte a square: low 5 bits the terrain, the high 3 bits a feature */
+extern uint8_t resource_map[];          /* a nibble a square (the even square in the low nibble): the prime resource, 0 none */
+extern uint8_t road_bits[];              /* a bit a square: a road, */
+extern uint8_t plow_bits[];              /* plowed (pioneer.c changes all four) */
 
 extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
 extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
@@ -27,7 +28,7 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has five code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(). None may call another. */
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c, pioneer.c) in IN_CODE_E(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -167,6 +168,7 @@ void native_key(uint16_t keys);
 void draw_village(void);
 void draw_view(void);                                /* the map: view.c, bank C */
 void draw_land(uint8_t k);
+void draw_where(void);                               /* the status line's second row */
 extern uint8_t vx, vy;                               /* the map square at the view's top left */
 void brave_in_town(uint8_t i, uint8_t k);
 void brave_meets(uint8_t i, uint8_t k);  /* the same, from code bank B */
@@ -200,6 +202,18 @@ void anger_tribe(uint8_t tribe, int16_t delta);
 void offend(uint8_t tribe, int16_t delta);                       /* natives.c */
 void kill_colonist(uint8_t i);           /* of the loaded colony */
 void remove_colonist(uint8_t i);
+
+/* ---- pioneer.c (code bank E).  The rules, with their sources, are in tools/pioneers.py. ---- */
+#define PIONEER 2                        /* a unit type */
+#define PLOWING 4                        /* uflag: at work */
+#define ROADWORK 8
+#define EV_LAND 21                       /* pioneers finished ev_arg: */
+#define LAND_CLEARED 0
+#define LAND_PLOWED 1
+#define LAND_ROAD 2
+extern uint8_t uwork[MAXU];              /* a pioneer: turns at the job in the low 4 bits, jobs done with his tools in the high ones */
+uint8_t order_work(uint8_t i, uint8_t job);
+void pioneers_turn(void);
 
 /* ---- economy.c (code bank A).  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
 
