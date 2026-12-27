@@ -15,12 +15,14 @@
   econ.h       the colony economy's tables, from tools/economy.py
   colonies.bin the colonies' starting records (tools/economy.py), the same bytes that are in the last art page
   rules.h      the rule tables the C game uses, generated from build/rules.json (unit moves, terrain move costs)
+  names.h      the names of terrains, units, buildings, jobs and goods (src/names.c)
+  europe.h, holds.h   the tables of src/europe.c, and Europe's starting state, from tools/europe.py
   overlay.bin  58x72 bytes (what the scenario looks like drawn: the checker's expectation): 0 = nothing, else (sprite + 1) | flag << 5, flag 0 = none or 1 + nation (a flag in that power's colour)
   palette.pal  the Layer 2 palette (256 x 2 bytes, Next format)
 Reads build/next (tools/mknext.py's output)."""
 import json, struct, sys
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy
+import sav, mknext, terrain, pattern, movement, economy, europe
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -157,7 +159,7 @@ def make_atlas(out):
 
 def make_scenario(d, info):
     """The starting state the game plays from.  Layout (all bytes): nc, nv, nu, then nc colonies (x, y, nation, population), nv villages (x, y, sprite, flag) and
-    nu units (x, y, type, nation: 0-3 a power, 4 for the natives).  Units off the map (in Europe, aboard a ship) are not included.  Colonies and units keep
+    nu units (x, y, type, nation + 8 * what he was trained as: 0-3 a power, 4 for the natives).  Units off the map (in Europe, aboard a ship) are not included.  Colonies and units keep
     the order of the save; villages likewise, with the picture and flag they are drawn with (tribe level, tribe flag)."""
     cols = sav.colonies(d, info['colonies'])
     colonies = [(c['x'], c['y'], d[sav.HDR_COLONY0 + i * sav.COLONY_SIZE + 26], d[sav.HDR_COLONY0 + i * sav.COLONY_SIZE + 31]) for i, c in enumerate(cols)]
@@ -166,7 +168,8 @@ def make_scenario(d, info):
         level = sav.TRIBE_LEVEL[v['tribe']]
         mates = [t for t in range(8) if sav.TRIBE_LEVEL[t] == level]
         villages.append((v['x'], v['y'], SPRITE_VILLAGE + level, 5 + mates.index(v['tribe']) if len(mates) > 1 else 0))
-    units = [(u['x'], u['y'], u['type'], u['nation'] if u['nation'] < 4 else 4) for u in sav.units(d, info) if u['on_map']]
+    units = [(u['x'], u['y'], u['type'], u['nation'] | spec << 3 if u['nation'] < 4 else 4 | 28 << 3)
+             for i, u in enumerate(sav.units(d, info)) for spec in [min(28, d[sav.HDR_COLONY0 + info['colonies'] * sav.COLONY_SIZE + i * sav.UNIT_SIZE + 23])] if u['on_map']]
     out = bytes([len(colonies), len(villages), len(units)])
     for rec in colonies + villages + units:
         out += bytes(rec)
@@ -186,10 +189,37 @@ def make_rules_h(out):
         'static const uint8_t open_cost[8] = {' + ', '.join(map(str, open_cost)) + '};      /* terrain move cost: tundra .. swamp */\n'
         'static const uint8_t forest_cost[8] = {' + ', '.join(map(str, forest_cost)) + '};    /* boreal .. rain forest */\n'
         f'#define COST_ARCTIC {other["Arctic"]}\n#define COST_HILLS {other["Hills"]}\n#define COST_MOUNTAINS {other["Mountains"]}\n'
-        'static const char *const open_name[8] = {' + ', '.join('"%s"' % n for n in movement.BASE) + '};\n'
-        'static const char *const forest_name[8] = {' + ', '.join('"%s"' % n for n in movement.FOREST) + '};\n'
-        'static const char *const other_name[5] = {"Arctic", "Ocean", "Sea Lane", "Mountains", "Hills"};\n'
-        'static const char *const unit_name[NUNIT_TYPES] = {' + ', '.join('"%s"' % u['name'] for u in json.loads((Path(__file__).resolve().parent.parent / 'build/rules.json').read_text())['UNIT']) + '};\n')
+        )
+    rules = json.loads((Path(__file__).resolve().parent.parent / 'build/rules.json').read_text())
+    names = lambda array, n, items: f'const char *const {array}[{n}] = {{' + ', '.join('"%s"' % i for i in items) + '};\n'
+    (out / 'names.h').write_text(
+        '/* made by tools/mkdata.py: the names both code banks use (src/names.c) */\n'
+        + names('open_name', 8, movement.BASE)
+        + names('forest_name', 8, movement.FOREST)
+        + names('other_name', 5, ('Arctic', 'Ocean', 'Sea Lane', 'Mountains', 'Hills'))
+        + names('unit_name', len(moves), [u['name'] for u in rules['UNIT']])
+        + '/* the 42 buildings (NamesENG @BUILDING) */\n' + names('build_name', 42, [b['name'] for b in rules['BUILDING']])
+        + '/* jobs, and what people are trained as; 19 is a colonist without work */\n' + names('job_name', 29, ['Idle' if i == 19 else j['name'] for i, j in enumerate(rules['JOB'][:29])])
+        + names('good_name', 19, [c['name'] for c in rules['CARGO']][:18] + ['Bells']))
+
+
+def make_europe_h(out, d, info):
+    """europe.h: the tables of src/europe.c and what Europe starts from, from tools/europe.py"""
+    row = lambda v: ', '.join(map(str, v))
+    s = europe.start_state(d, info)
+    (out / 'europe.h').write_text(
+        '/* made by tools/mkdata.py from tools/europe.py: do not edit */\n'
+        + ''.join(f'static const uint8_t {n}[16] = {{{row(v)}}};\n' for n, v in (('price_min', europe.PRICE_MIN), ('price_max', europe.PRICE_MAX), ('spread', europe.SPREAD),
+                  ('up', europe.UP), ('down', europe.DOWN), ('sale_shift', europe.SHIFT), ('price0', s['price'])))
+        + f'static const int8_t drift_turn[16] = {{{row(europe.DRIFT)}}};\nstatic const int16_t drift0[16] = {{{row(s["drift"])}}};\nstatic const int16_t base0[16] = {{{row(s["base"])}}};\n'
+        + f'static const int16_t sold0[16] = {{{row(s["sold"])}}};\nstatic const uint8_t recruit0[3] = {{{row(s["recruit"])}}};\n'
+        + ''.join(f'#define {n.upper()}0 {s[n]}\n' for n in ('gold', 'tax', 'recruits', 'artillery', 'crosses', 'need', 'unrest')) + f'#define PORT_X0 {s["port"][0]}\n#define PORT_Y0 {s["port"][1]}\n'
+        + f'#define NBUY {len(europe.PURCHASE)}\n#define NTRAIN {len(europe.TRAIN)}\n'
+        + f'static const uint8_t buy_type[NBUY] = {{{row(t for t, _ in europe.PURCHASE)}}};\nstatic const uint16_t buy_price[NBUY] = {{{row(p for _, p in europe.PURCHASE)}}};\n'
+        + f'static const uint8_t train_job[NTRAIN] = {{{row(t for t, _ in europe.TRAIN)}}};\nstatic const uint16_t train_price[NTRAIN] = {{{row(p for _, p in europe.TRAIN)}}};\n'
+        + f'static const uint8_t remap[25] = {{{row(europe.REMAP.get(i, i) for i in range(25))}}};      /* who emigrates in whose place */\n'
+        + f'#define DIFFICULTY {europe.DIFFICULTY}\n')
+    (out / 'holds.h').write_text(f'/* made by tools/mkdata.py: holds, by unit type */\nstatic const uint8_t unit_holds[{len(europe.HOLDS)}] = {{{row(europe.HOLDS)}}};\n')
 
 
 def make_econ_h(out, page):
@@ -200,11 +230,11 @@ def make_econ_h(out, page):
     (out / 'econ.h').write_text(
         '/* made by tools/mkdata.py from tools/economy.py: do not edit */\n'
         f'#define REC_PAGE {page}\n#define MAX_IN_BUILDING {economy.MAX_IN_BUILDING}\n#define TORY_LIMIT {economy.TORY_LIMIT}\n'
-        f'#define RES_OASIS {terrain.RES_OASIS}\n#define RES_WHEAT {terrain.RES_WHEAT}\n'
+        f'#define RES_OASIS {terrain.RES_OASIS}\n#define RES_WHEAT {terrain.RES_WHEAT}\n#define RES_GAME {terrain.RES_GAME}\n'
         '/* by terrain row (8 open, 8 forested, arctic, ocean, sea lane, mountains, hills), then field job */\n'
         'static const uint8_t yield_tab[21 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.YIELD) + '};\n'
         '/* by prime resource, then field job: what it adds, -1 = doubles */\n'
-        'static const int8_t res_bonus[13 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.BONUS) + '};\n'
+        'static const int8_t res_bonus[14 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.BONUS) + '};\n'
         f'static const uint16_t item_hammers[{economy.NITEMS}] = {{{row(c[0] for c in costs)}}};\n'
         f'static const uint8_t item_tools[{economy.NITEMS}] = {{{row(c[1] // 10 for c in costs)}}};      /* tens */\n'
         f'static const uint8_t build_pop[42] = {{{row(economy.MIN_POP)}}};      /* colonists needed, 255 = cannot be built */\n'
@@ -248,7 +278,6 @@ def pik_backdrop():
 
 
 def make_art(out, d, info):
-    rules = json.loads((NEXT.parent / 'rules.json').read_text())
     """The colony screen's sprites and the colonies' detail records, in 8 KB pages (a sprite never crosses a page: it is mapped into slot 6 to be drawn)."""
     sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', 81 + n) for n in range(28)] + [pik_backdrop()]
     pages = [bytearray()]
@@ -278,11 +307,7 @@ def make_art(out, d, info):
     (out / 'art.h').write_text(
         '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n, ART_PORTRAIT + specialty) as page, offset low, offset high, w, h */\n'
         f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n'
-        'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n'
-        '/* the 42 buildings (NamesENG @BUILDING) */\n'
-        'static const char *const build_name[42] = {' + ', '.join('"%s"' % b['name'] for b in rules['BUILDING']) + '};\n'
-        'static const char *const job_name[20] = {' + ', '.join('"%s"' % n for n in [j['name'] for j in rules['JOB']][:19] + ['Idle']) + '};\n'
-        'static const char *const good_name[19] = {' + ', '.join('"%s"' % n for n in [c['name'] for c in rules['CARGO']][:18] + ['Bells']) + '};\n')
+        'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n')
     (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "build/zxn/data/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 
@@ -305,6 +330,7 @@ def main(save, out):
     (out / 'ocean.bin').write_bytes(make_ocean(d, info, layers))
     art = make_art(out, d, info)
     make_rules_h(out)
+    make_europe_h(out, d, info)
     trans = pattern.fit_translation(layers[0], layers[1])
     res = bytes(terrain.resource(layers[0], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) if trans else 0 for i in range(sav.LAYER))
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))

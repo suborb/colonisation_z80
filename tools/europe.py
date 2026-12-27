@@ -1,79 +1,318 @@
 #!/usr/bin/env python3
-"""The European side: market prices, recruiting, taxes, founding fathers.  A Python reference to be ported to C.  Every rule is tagged KNOWN (game tables, Pedia and
-message text, or verified against the saves) or ASSUMED / PLACEHOLDER (to be corrected).  Data from build/rules.json (tools/rules.py).
+"""Europe: the market, immigration, the docks, ships' voyages and the King's taxes.  The Python reference that src/europe.c is tested against (tools/europe_check.py,
+tools/game_check.py).  Tags as in tools/economy.py: TABLE, SAVE, WINDOWS, PORT.  The market, the crosses and the immigration threshold are confirmed on the Amiga game by
+tools/save_pair_check.py (one turn, nothing traded).
 
-What is not here because the game files do not say: the market price-change formula, the immigration (crosses needed) schedule, the Crown's tax-change schedule, the
-founding fathers' costs, how long a voyage takes.  See docs/RULES.md."""
+`Europe` is a part of game_ref.Game: it works on the game's units, spec, moves, board, home, cols and rnd()."""
 import json
 import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = json.loads((ROOT / 'build/rules.json').read_text())
+DIFFICULTY = 2                  # SAVE: Conquistador
 
-GOODS = ['food', 'sugar', 'tobacco', 'cotton', 'furs', 'lumber', 'ore', 'silver', 'horses', 'rum', 'cigars', 'cloth', 'coats', 'trade goods', 'tools', 'muskets']
+# TABLE (@CARGO; the meaning of the columns is WINDOWS): start price from-to, lowest, highest, what a buyer pays on top, how readily it rises and falls (hundreds of drift),
+# the drift of each turn, and the shift that makes a sale of 1 ton move the drift more
+CARGO = [[v for k, v in row.items() if k != 'name'] for row in RULES['CARGO'][:16]]
+PRICE_MIN, PRICE_MAX, SPREAD, UP, DOWN, DRIFT, SHIFT = ([c[n] for c in CARGO] for n in range(2, 9))
+HOLDS = [u['cargo'] for u in RULES['UNIT']]                     # TABLE
+WAGON, SHIPS = 12, range(13, 19)
 
-# --- the cargo table, @CARGO: name, n0 .. n8 (rules.json keeps them as col1..col9 per row) ---
-CARGO = []
-for row in RULES['CARGO'][:16]:
-    vals = [v for k, v in row.items() if k != 'name']
-    CARGO.append(dict(name=row['name'], n=vals))
-# KNOWN (observed across all saves and powers: the price byte never exceeds it, and reaches it for sugar, tobacco, cotton, furs, ore, silver, tools, rum, cigars, cloth):
-MAX_PRICE = [c['n'][3] for c in CARGO]
-# KNOWN (the two saves at the start of a game have exactly these 'market balance' values for 12 of the 16 goods; the other four are the colonial goods the player has since
-# sold, which pushed their balance further negative):
-INITIAL_BALANCE = [c['n'][7] for c in CARGO]
-# KNOWN: the goods with n8 == 1 are the eight colonial export goods (sugar, tobacco, cotton, furs, rum, cigars, cloth, coats), silver has 2.  What the flag means is not known.
-EXPORT_FLAG = [c['n'][8] for c in CARGO]
+# where a unit is when it is not on the map (its x; its y is the turns left)
+TO_EUROPE, IN_PORT, TO_AMERICA = 240, 241, 242
+MAX_HOLDS = 64                  # PORT: holds with goods in them, in all the player's ships and wagons
 
-# --- recruiting: KNOWN, the price of a specialist at the docks, -1 = not for sale (NamesENG @JOB last column; Pedia agrees: prices 600-2000) ---
-EXPERT_PRICE = {row['name']: row['price'] for row in RULES['JOB']}
-# KNOWN: price of a colonist by class (NamesENG @CLASS)
-CLASS_PRICE = {row['name']: row['price'] for row in RULES['CLASS']}
-
-# --- buildings: KNOWN (message UPKEEP: "we cannot afford the upkeep on all our buildings... colonists in the buildings will produce at half efficiency") that the last column of
-# the building table is the gold upkeep per turn (0, 5, 10, 15, 20) ---
-UPKEEP = {row['name'] + f'#{i}': row['upkeep'] for i, row in enumerate(RULES['BUILDING'])}
-UNPAID_UPKEEP_EFFICIENCY = 0.5   # KNOWN: half efficiency
-
-# --- founding fathers: KNOWN effects stated in the Pedia (effect, amount) ---
-FATHERS = [f[0] for f in RULES['FATHERS']]
-FATHER_EFFECTS = {
-    'Adam Smith': ('factory output 1.5 per unit of raw material; lets factory-level buildings (textile mill, cigar factory, rum factory, fur factory, iron works) be built', 1.5),
-    'Ferdinand Magellan': ('naval movement +1; voyage from the west map edge to Europe shortened', 1),
-    'Henry Hudson': ('fur trapper output +100%', 2.0),
-    'Sieur De La Salle': ('every colony gets a stockade when its population reaches 3', 3),
-    'Francis Drake': ('privateer combat strength +50%', 1.5),
-    'Thomas Jefferson': ('statesmen make 50% more liberty bells', 1.5),
-    'Pocahontas': ('native tension reduced to content; alarm generated half as fast', 0.5),
-    'Simon Bolivar': ('Sons of Liberty membership +20% in all colonies', 20),
-    'William Penn': ('cross production +50% in all colonies', 1.5),
-}
-# KNOWN (messages REBELMAJORITY, REBELUNANIMOUS, REBELUP): colonies with at least 50% Sons of Liberty give +1 to every colonist's base production, 100% give +2
-REBEL_BONUS = [(100, 2), (50, 1)]
+# what the docks sell: the three waiting to emigrate, then these
+PURCHASE = [(11, 500), (13, 1000), (14, 2000), (15, 3000), (16, 2000), (17, 5000)]                        # WINDOWS: unit type, gold; artillery 100 more each time
+TRAIN = [(i, j['price']) for i, j in enumerate(RULES['JOB']) if j['price'] > 0]                             # TABLE
+NSHOP = 3 + len(PURCHASE) + len(TRAIN)
+SPECIALISTS = [i not in (19, 25, 26, 27, 28) for i in range(29)]
+REMAP = {18: 13, 19: 22, 1: 8, 2: 5, 3: 0, 4: 6, 23: 13}        # WINDOWS: nobody emigrates as a teacher, a planter ...
+FARES = {20: 2, 24: 3, 22: 5}                                   # the unit a pioneer, missionary, scout comes as (soldiers: see arrive)
 
 
-def rebel_bonus(sons_of_liberty_percent):
-    for threshold, bonus in REBEL_BONUS:
-        if sons_of_liberty_percent >= threshold:
-            return bonus
-    return 0
-
-
-# --- the market state in a save (Format.md: each power's 316-byte block ends with a 240-byte market block at 0x4C) ---
 def read_power(block):
-    """a power's block (316 bytes) as a dict.  KNOWN: gold is the u32 at 0x2A (plausible values 6,501 ... 25,511 in the mid-game saves), prices are the 16 bytes at 0x4C and
-    the market balance the 16 signed words after them (initial values equal the table; they drift with trading).  PROBABLE, not verified: byte 0x19 is the Sons of Liberty
-    percentage (16, 22, 27, 75, 100 ... through the saves) and byte 0x32 the tax rate (34-56; the Amiga screenshot shows 'Tax: 35')."""
-    return dict(
-        gold=struct.unpack_from('<I', block, 0x2A)[0],
-        price=list(block[0x4C:0x4C + 16]),
-        balance=list(struct.unpack_from('<16h', block, 0x4C + 16)),
-        sons_of_liberty=block[0x19],
-        tax=block[0x32])
+    """a power's 316 bytes in a save.  SAVE: gold, prices, drift, crosses, threshold, tax (0x01) and recruits (checked by europe_check.py and save_pair_check.py); the layout is the
+    Windows version's nation record"""
+    return dict(tax=block[1], recruit=list(block[2:5]), recruits=block[6], sons_of_liberty=block[0x19], artillery=struct.unpack_from('<H', block, 0x1e)[0],
+                gold=struct.unpack_from('<I', block, 0x2A)[0], crosses=struct.unpack_from('<h', block, 0x2e)[0], need=struct.unpack_from('<h', block, 0x30)[0],
+                port=(block[0x32], block[0x33]), unrest=block[0] >> 6 & 1,
+                price=list(block[0x4C:0x5C]), drift=list(struct.unpack_from('<16h', block, 0x5C)), sold=list(struct.unpack_from('<16i', block, 0xFC)))
 
 
-def sale_proceeds(price, quantity, tax_percent):
-    """gold received for selling `quantity` of a good at `price` with the Crown's tax.  ASSUMED (PC game): the tax is taken off the sale."""
-    gross = price * quantity
-    return gross - gross * tax_percent // 100
+def start_state(d, info):
+    """what Europe starts from: England's block and the world's sales in a save (d, info from sav.load)"""
+    import sav
+    o = sav.HDR_COLONY0 + info['colonies'] * sav.COLONY_SIZE + info['units'] * sav.UNIT_SIZE
+    return dict(read_power(d[o:o + 316]), base=list(struct.unpack_from('<16h', d, 0x7a)))
+
+
+def sign(n): return (n > 0) - (n < 0)
+
+
+class Europe:
+    def europe_start(self, s):
+        for k in ('gold', 'tax', 'recruit', 'recruits', 'artillery', 'crosses', 'need', 'price', 'drift', 'sold', 'base', 'unrest'):
+            setattr(self, k, list(s[k]) if isinstance(s[k], list) else s[k])
+        self.port = list(s['port'])                             # where a ship comes back to the New World: where the last one left it
+        self.rebels = 0                                         # Sons of Liberty in all the colonies, percent
+        self.holds = []                                         # [ship, good, tons], in the order they were filled
+        self.ship = 255                                         # the ship chosen on the Europe or colony screen,
+        self.good = 0                                           # the good chosen there,
+        self.entry = 0                                          # and the entry of the docks' list
+        self.in_europe = False                                  # the Europe screen is open
+
+    def bid(self, g): return max(0, self.price[g] - 1)          # WINDOWS: what Europe pays ...
+    def ask(self, g): return self.price[g] + SPREAD[g]          # ... and asks
+    def year(self): return 1492 + self.turn if self.turn < 108 else 1600 + (self.turn - 108) // 2      # SAVE (our turn 1 is the save's 0: right as a turn ends)
+    def rand(self, n): return self.rnd() % n                    # 0 .. n - 1
+
+    def adjust_prices(self, only=-1):
+        """WINDOWS.  Each good's price moves by 1 when its drift passes 100 times how readily it moves.  Rum, cigars, cloth and coats are pulled towards the share each has of
+        their joint sales, and so, weakly, are sugar, tobacco, cotton and furs"""
+        sold = [b + max(0, s) for b, s in zip(self.base, self.sold)]
+        self.base = [b - (s >> 7) for b, s in zip(self.base, sold)]
+        def pull(goods, total, vol, more, strength):
+            total = max(1, total)
+            for g in goods:
+                if only in (-1, g):
+                    target = total * 3 // max(1, vol(g)) + more(g)
+                    self.drift[g] += sign(self.price[g] - target) * ((UP[g] + DOWN[g]) // 2) * strength
+        pull(range(9, 13), sum(sold[9:13]), lambda g: sold[g], lambda g: 0, 100)
+        furs = lambda g: sold[g] >> (g == 4)
+        pull(range(1, 5), sum(map(furs, range(1, 5))), furs, lambda g: (1 + (self.year() < 1600)) if g == 4 else 0, 1)        # (furs: +1 until 1700, which this game does not reach)
+        for g in range(16):
+            if only not in (-1, g):
+                continue
+            self.drift[g] += DRIFT[g]
+            if self.drift[g] <= -100 * UP[g]:
+                self.drift[g] += 100 * UP[g]
+                self.price[g] += self.price[g] < PRICE_MAX[g]
+            if self.drift[g] >= 100 * DOWN[g]:
+                self.drift[g] -= 100 * DOWN[g]
+                self.price[g] -= self.price[g] > PRICE_MIN[g]
+            if only >= 0:
+                self.drift[g] -= DRIFT[g]
+
+    # --- people
+    def fill_docks(self, pool):
+        """WINDOWS: who takes a place among the three waiting to emigrate"""
+        if not pool:
+            if self.rand(15) < 2: return 26
+            if self.rand(10) < 2: return 25
+            if self.rand(8) < 2: return 28
+        if all(SPECIALISTS[r] for r in self.recruit):
+            return 28
+        for _ in range(100):
+            r = self.rnd() & 31                                  # (PORT: our generator, not the original's checksum)
+            if r < 25:
+                r = REMAP.get(r, r)
+                if r not in self.recruit:
+                    break
+        else:
+            r = 28
+        return r
+
+    def arrive(self, who):
+        """somebody of specialty `who` is on the docks.  WINDOWS: a soldier is a dragoon one time in seven"""
+        kind = FARES.get(who, 0)
+        if who == 21:
+            kind = 1 if self.rand(7) else 4
+        return self.new_unit(kind, IN_PORT, 0, who)
+
+    def recruit_price(self):                                     # WINDOWS
+        price = (DIFFICULTY + self.recruits) * 20 + 140
+        return max(10, price - (price - max(100, price // 5)) * self.crosses // (self.need + 1))
+
+    def shop(self, n):
+        """(kind, what, price) of entry n of the docks' list"""
+        if n < 3:
+            return 'recruit', self.recruit[n], self.recruit_price()
+        if n < 3 + len(PURCHASE):
+            t, p = PURCHASE[n - 3]
+            return 'buy', t, p + (100 * self.artillery if t == 11 else 0)
+        return ('train', *TRAIN[n - 3 - len(PURCHASE)])
+
+    def shop_buy(self, n):
+        kind, what, price = self.shop(n)
+        if price > self.gold or len(self.units) >= 160:
+            return
+        self.gold -= price
+        if kind == 'buy':
+            self.artillery += what == 11
+            self.new_unit(what, IN_PORT, 0, 28)
+            return
+        self.arrive(what)
+        if kind == 'recruit':
+            self.crosses = 0
+            self.recruit[n] = self.fill_docks(False)
+            self.recruits = min(180, self.recruits + 1)
+
+    # --- the holds.  A colonist takes a hold, like up to 100 tons of one good
+    def free_holds(self, ship):
+        return max(0, HOLDS[self.units[ship][2]] - sum(h[0] == ship for h in self.holds) - sum(b == ship + 1 for b in self.board))
+
+    def room(self, ship, good):
+        return sum(100 - n for s, g, n in self.holds if (s, g) == (ship, good)) + (100 if self.free_holds(ship) and len(self.holds) < MAX_HOLDS else 0)
+
+    def stow(self, ship, good, tons):
+        """(no more than room())"""
+        for h in self.holds:
+            if h[:2] == [ship, good]:
+                n = min(tons, 100 - h[2])
+                h[2] += n
+                tons -= n
+        if tons:
+            self.holds.append([ship, good, tons])
+
+    def take_hold(self, ship):
+        """empty the ship's first hold: (good, tons), tons 0 when it has none"""
+        for k, h in enumerate(self.holds):
+            if h[0] == ship:
+                del self.holds[k]
+                return h[1], h[2]
+        return 0, 0
+
+    def sell_hold(self, ship):                                   # WINDOWS
+        g, n = self.take_hold(ship)
+        if n:
+            gross = self.bid(g) * n
+            self.drift[g] += n << SHIFT[g]
+            self.sold[g] += n
+            self.gold += gross - gross * self.tax // 100
+            self.adjust_prices(g)
+
+    def buy_goods(self, ship, g):                                # WINDOWS; PORT: as many tons as there is room and gold for, at most 100
+        n = min(100, self.room(ship, g), self.gold // self.ask(g))
+        if n:
+            self.gold -= n * self.ask(g)
+            self.drift[g] -= n << SHIFT[g]
+            self.sold[g] -= n
+            self.stow(ship, g, n)
+            self.adjust_prices(g)
+
+    # --- voyages
+    def ships_at(self, x, y):
+        return [i for i, u in enumerate(self.units) if u[3] == 0 and WAGON <= u[2] <= 18 and u[0] == x and (x >= 240 or u[1] == y)]
+
+    def next_ship(self, x, y):
+        """the next of the player's ships and wagons there after the chosen one, 255 if there is none"""
+        s = self.ships_at(x, y)
+        self.ship = next((i for i in s if i > self.ship), s[0] if s else 255)
+
+    def voyage(self, ship, where):
+        """WINDOWS: one turn, but one time in ten two, for a nation with three ships or more"""
+        slow = self.rand(100) >= 89
+        turns = 2 if slow and sum(u[3] == 0 and u[2] in SHIPS for u in self.units) >= 3 else 1
+        for i, u in enumerate(self.units):
+            if i == ship or self.board[i] == ship + 1:
+                u[0], u[1] = where, turns
+                self.moves[i] = 0
+
+    def sail_to_europe(self, ship):
+        self.port = self.units[ship][:2]
+        self.voyage(ship, TO_EUROPE)
+
+    def sail_to_america(self, ship):
+        """whoever is on the docks boards, as long as there is a hold free"""
+        for i, u in enumerate(self.units):
+            if u[0] == IN_PORT and u[2] not in SHIPS and not self.board[i] and self.free_holds(ship) > 0:
+                self.board[i] = ship + 1
+        self.voyage(ship, TO_AMERICA)
+
+    def landfall(self, ship):
+        """where a ship comes out of the ocean: the square the last one left by, or one beside it; None when others are in the way"""
+        for dx, dy in [(0, 0), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]:
+            x, y = self.port[0] + dx, self.port[1] + dy
+            if 0 <= x < 58 and 0 <= y < 72 and self.land.bit(self.land.ocean, x, y) and not self.blocked_for(0, x, y):
+                return x, y
+
+    def ships_turn(self):
+        for i in range(len(self.units)):
+            u = self.units[i]
+            if u[3] != 0 or u[2] not in SHIPS or u[0] not in (TO_EUROPE, TO_AMERICA):
+                continue
+            if u[1] > 1:
+                turns, at = u[1] - 1, u[0]
+            elif u[0] == TO_EUROPE:
+                turns, at = 0, IN_PORT
+                self.events.append((None, 'port', u[2]))
+            else:
+                at, turns = self.landfall(i) or (TO_AMERICA, 1)
+            for j, v in enumerate(self.units):
+                if j == i or self.board[j] == i + 1:
+                    v[0], v[1] = at, turns
+                    if at == IN_PORT:
+                        self.board[j] = 0
+                    elif at < 240:
+                        self.moves[j] = self.full_moves(j)
+
+    # --- a turn: before the colonies' (SAVE: the crosses of Colony09 say so)
+    def europe_turn(self):
+        self.adjust_prices()
+        mine = [i for i, u in enumerate(self.units) if u[3] == 0]
+        waiting = sum(self.units[i][0] == IN_PORT and self.units[i][2] not in SHIPS for i in mine)
+        people = sum(c[3] for c in self.cols if c[2] == 0)
+        self.need = ((people + len(mine)) * 2 + 8) * 2 // 3     # WINDOWS; the 2/3 is England's advantage
+        self.crosses = max(0, self.crosses + (-2 * waiting if self.unrest and waiting else 2))
+        if self.crosses > self.need and len(self.units) < 160:
+            self.crosses = 0
+            n = self.rand(3)
+            who = self.recruit[n]
+            self.recruit[n] = self.fill_docks(self.turn & 3 == 0)
+            self.arrive(who)
+            self.unrest = 1
+            self.events.append((None, 'emigrant', who))
+        self.taxes(people)
+        self.ships_turn()
+
+    def taxes(self, people):
+        """WINDOWS: every 18 turns (15 after 1600) from turn 30 the King may change the tax.  PORT: the player cannot refuse it yet (the tea party)"""
+        if self.turn < 30 or self.turn % (15 if self.year() > 1600 else 18) or not people:
+            return
+        score = (self.rnd() << 8 | self.rnd()) % 1000 + 1 - 5 * self.tax + people + min(self.gold // 100, 1000) + self.turn // 30 + 10 * self.rebels
+        if score < 100:
+            by = -min(self.tax, 2 + self.rand(4))
+        elif score < 650:
+            by = 1
+        elif score < 950:
+            by = 2
+        elif score < 1100:
+            by = 3 + self.rand(2)
+        else:
+            by = 5 + self.rand(4)
+        was, self.tax = self.tax, min(75, self.tax + by)
+        if self.tax != was:
+            self.events.append((None, 'tax', self.tax))
+
+    # --- the Europe screen (PORT)
+    def open_europe(self):
+        self.in_europe, self.ship = True, 255
+        self.next_ship(IN_PORT, 0)
+
+    def europe_key(self, k):
+        if k in ('enter', 's'):
+            self.in_europe = False
+        elif k == 'space':
+            self.next_ship(IN_PORT, 0)
+        elif k in ('a', 'd'):
+            self.good = (self.good + (1 if k == 'd' else 15)) % 16
+        elif k == 'g':
+            self.good = (self.good + 1) % 16
+        elif k in ('w', 'x'):
+            self.entry = (self.entry + (1 if k == 'x' else NSHOP - 1)) % NSHOP
+        elif k == 'b':
+            self.shop_buy(self.entry)
+            if self.ship == 255:
+                self.next_ship(IN_PORT, 0)
+        elif self.ship == 255:
+            return
+        elif k == 'l':
+            self.buy_goods(self.ship, self.good)
+        elif k == 'u':
+            self.sell_hold(self.ship)
+        elif k == 't':
+            self.sail_to_america(self.ship)
+            self.ship = 255
+            self.next_ship(IN_PORT, 0)

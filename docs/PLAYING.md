@@ -10,7 +10,8 @@ Spain, the Netherlands, the natives) wander about at random. Very simple on purp
 |---|---|
 | Space | select the next of your units that has movement left (the view follows it; a gold frame shows it) |
 | W E / A D / Z X C  and Q | move the selected unit north, north-east / west, east / south-west, south, south-east, and north-west (the letters round S make a compass) |
-| B | the selected colonist founds a colony where he stands; in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses |
+| B | the selected colonist founds a colony where he stands; in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses; a ship on the sea lane (the lighter, speckled water at the map's east and west) sails to Europe |
+| S | the Europe screen (below) |
 | T | end the turn |
 | (nothing selected) the direction keys | move the map cursor (a white frame; the map scrolls when it nears the edge); the status line says what is under it |
 | Enter | on a colony: open its colony screen (below). With a unit selected, Enter lets go of it and returns to the cursor |
@@ -23,10 +24,28 @@ On the colony screen (your own colonies; others can only be looked at):
 | a direction | send him to work that square; again: on to the next thing that grows there |
 | T | send him indoors, to the next workshop that has a place (three to a building) |
 | B | the next thing to build |
+| S | with ships or wagons in port: the next one (bottom right, with its cargo) |
+| G | the next good in the warehouse (gold) |
+| L / U | load up to 100 tons of that good / unload the ship's first hold |
 | Enter | close |
 
 The left panel has the food left over each turn, turns to the next colonist, hammers, bells, rebels and what is being built (hammers so far / needed, and tools, red if short). In the
 warehouse, white amounts are growing and red ones shrinking. After a turn the status line gives the most important news (+n: that many more things happened).
+
+On the Europe screen (the docks' list, who waits on the docks, the chosen ship and its holds, and what Europe pays for each good):
+
+| Key | What it does |
+|---|---|
+| W / X | up and down the list: recruit one of the three who want to emigrate, buy a gun or a ship, train a specialist (red: too dear) |
+| B | pay for the chosen entry |
+| Space | the next ship in port |
+| A / D (or G) | the good (its line says what Europe pays / asks) |
+| U / L | sell the ship's first hold / buy up to 100 tons of the good |
+| T | the ship sails for the New World; whoever waits on the docks boards while there are holds free |
+| S or Enter | back to the map |
+
+A first voyage: sail the Caravel into a town (its people go ashore), put somebody on sugar, tobacco, cotton or furs, load what he makes, sail to the sea lane, press B, end the turn
+until the ship arrives, sell with U, buy tools or people, and press T.
 
 Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Movement is the game's own: diagonal steps, terrain costs from the unit and terrain tables, roads and rivers cheap, ships sail only on the open ocean (not inland lakes) and into
@@ -34,15 +53,19 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - A colonist (only colonists) founds a colony on land that is not mountain, arctic, a village or a colony.
 - The colonies run on the original's economy (docs/RULES.md). Each colonist eats 2 food; 200 stored brings a new colonist, who appears as a unit; with none stored and too little made, one
   starves. Lumberjacks fell lumber, carpenters turn it into hammers, hammers (and tools) into buildings and units. Docks are needed to fish. A warehouse holds 100 of each good.
-- **It starts slowly**, as the original does without immigration: a lone farmer takes about 50 to 70 turns to raise a colonist. Settle your soldiers and pioneers first.
+- Europe: you start with no gold. Selling a good lowers its price in time, buying raises it; the King takes his tax from every sale, and from turn 30 on he changes it now and then. Churches,
+  preachers and time bring emigrants for nothing: each needs more crosses than the last as you grow, and people left on the docks keep others away. A person takes a hold, like 100 tons
+  of a good. A voyage takes a turn, sometimes two with three ships or more; ships come back where the last one left.
+- A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. Its squares are closed to you and yours to it (no combat yet), so a
   wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: combat, native contact and trade, Europe (ships do not sail home), selling goods, immigration, taxes and founding fathers; the computer's colonies do not grow or found
+Not in it yet: combat, native contact and trade, founding fathers, refusing a tax (the tea party) and boycotts; the computer's colonies do not grow, trade or found
 new ones, and its units do not pursue anything.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

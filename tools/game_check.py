@@ -3,11 +3,11 @@
 selected unit, every unit's position, movement points and boarding, and every byte of every colony's record.  The emulator's memory is read from a .jns snapshot (a zip holding the machine's 2 MB RAM):
 the program's variables are in $8000-$BFFF, which is bank 2 = physical RAM at $8000, and the dump's RAM starts at 0x40000 (so address $A518 is at 0x4A518).  Addresses come from the linker map.
     JNEXT=/Applications/jnext.app/Contents/MacOS/jnext python3 tools/game_check.py [keys...]      (space, enter, letters; key:n repeats a key n times;
-    or the word economy: a game of settling, farming, felling and building played by economy_session)"""
+    or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session)"""
 import os, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sav, game_ref, economy
+import sav, game_ref, economy, europe
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
@@ -47,7 +47,8 @@ def new_game():
     d, info = sav.load(SAVE)
     _, ls = sav.layers(d, info)
     read = lambda name: (DATA / name).read_bytes()
-    return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), economy.Land(ls[0], read('resource_map.bin'), read('road.bin'), read('ocean.bin')))
+    return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), economy.Land(ls[0], read('resource_map.bin'), read('road.bin'), read('ocean.bin')),
+                         europe.start_state(d, info))
 
 
 def economy_session(turns=70, colonies=3):
@@ -99,6 +100,101 @@ def economy_session(turns=70, colonies=3):
     return keys
 
 
+def europe_session(voyages=3):
+    """The keys of a trading game: the Caravel lands its people, two towns grow what sells, and the ship carries it to Europe and brings back tools and people"""
+    g, keys = new_game(), []
+    mv = game_ref.mv
+    name = {v: n for n, v in game_ref.KEY_DIR.items()}
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+
+    def visit(k):
+        if g.sel != 255:
+            press('enter')
+        while g.cur != g.cols[k][:2]:
+            press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.cols[k], g.cur)))])
+        press('enter')
+
+    def path(start, goal):                              # over the ocean, round whatever is in the way now
+        seen, todo = {start: None}, [start]
+        for at in todo:
+            if goal(*at):
+                while seen[at] and seen[at][0] != start:
+                    at = seen[at][0]
+                return seen[at][1] if seen[at] else None
+            for d, (dx, dy) in enumerate(mv.DIRS):
+                to = at[0] + dx, at[1] + dy
+                if to not in seen and g.world.can_enter(13, *to) and not g.blocked_for(0, *to):
+                    seen[to] = at, d
+                    todo.append(to)
+        raise SystemExit('no way for the ship')
+
+    def sail(ship, goal):
+        for _ in range(400):
+            if goal(*g.units[ship][:2]):
+                return
+            if not g.moves[ship]:
+                press('t')
+                continue
+            while g.sel != ship:
+                press('space')
+            press(name[path(tuple(g.units[ship][:2]), goal)])
+
+    def wait(done):
+        while not done():
+            press('t')
+    ship = 0
+    port = min((k for k, c in enumerate(g.cols) if c[2] == 0 and g.land.coastal(*c[:2])), key=lambda k: max(abs(g.cols[k][0] - 56), abs(g.cols[k][1] - 42)))
+    in_port = lambda x, y: [x, y] == g.cols[port][:2]
+    lane = lambda x, y: g.terrain[y * 58 + x] & 31 == 26
+    sail(ship, in_port)
+    for i in range(len(g.units)):                       # everybody in the town settles there
+        if g.can_join(i) == port:
+            for _ in range(200):
+                if g.sel == i:
+                    press('b')
+                    break
+                press('space')
+    for v in range(voyages):
+        visit(port)
+        while g.colony(port).stock(economy.TOOLS) and v:    # (what it brought last time stays; nothing more to do)
+            break
+        c, free = g.colony(port), g.free(port)
+        best = max((c.field_yield(d, j, c.spec(i)) * g.bid(j), i, d, j) for i in range(1, c.pop()) for j in (1, 2, 3, 4) for d in range(8)
+                   if c.r[economy.R_FIELD + d] in (economy.NOBODY, i) and free(d))
+        while g.csel != best[1]:
+            press('space')
+        for _ in range(9):
+            if c.r[economy.R_FIELD + best[2]] == g.csel and c.job(g.csel) == best[3]:
+                break
+            press(name[best[2]])
+        press('enter')
+        press(*['t'] * 14)
+        visit(port)
+        while g.good != best[3]:
+            press('g')
+        press('l', 'g', 'l', 'enter')
+        sail(ship, lane)
+        while g.sel != ship:
+            press('space') if g.moves[ship] else press('t')
+        press('b')
+        wait(lambda: g.units[ship][0] == europe.IN_PORT)
+        press('s', 'u', 'u', 'b', *['g'] * ((14 - g.good) % 16), 'l', 't', 'enter')
+        wait(lambda: g.units[ship][0] < 240)
+        sail(ship, in_port)
+        visit(port)
+        press('u', 'enter')
+        for i in range(len(g.units)):
+            if g.can_join(i) == port and g.moves[i]:
+                while g.sel != i:
+                    press('space')
+                press('b')
+    return keys
+
+
 def main(keys):
     ref, log = new_game(), []
     for k in keys:
@@ -139,6 +235,13 @@ def main(keys):
         g = recs[i * economy.SIZE:(i + 1) * economy.SIZE]
         if g != bytes(r):
             bad.append(f'colony {i} record: (byte, game, reference) {[(k, g[k], r[k]) for k in range(economy.SIZE) if g[k] != r[k]]}')
+    num = lambda n, size, count=1: [int.from_bytes(mem(sym['_' + n] + size * i, size), 'little', signed=n in ('drift', 'sold', 'base', 'crosses', 'need')) for i in range(count)]
+    holds = list(zip(*(num('hold_' + n, 1, num('nhold', 1)[0]) for n in ('ship', 'good', 'tons'))))
+    for what, g, r in [(n, num(n, size, 16), getattr(ref, n)) for n, size in (('price', 1), ('drift', 2), ('sold', 4), ('base', 2))] + [('holds', holds, [tuple(h) for h in ref.holds])] + [
+            (n, num(n, size), [getattr(ref, n)]) for n, size in (('gold', 4), ('crosses', 2), ('need', 2), ('tax', 1), ('rebels', 1), ('recruits', 1), ('artillery', 1))] + [
+            ('recruit', num('recruit', 1, 3), ref.recruit), ('specialties', num('uspec', 1, min(nu, len(ref.units))), ref.spec[:nu])]:
+        if g != r:
+            bad.append(f'{what}: game {g}, reference {r}')
     if mem(sym['_ev_count'])[0] != len(getattr(ref, 'events', [])):
         bad.append(f"events: game {mem(sym['_ev_count'])[0]}, reference {ref.events}")
     for i, u in enumerate(ref.units[:nu_game]):
@@ -153,7 +256,8 @@ def main(keys):
         for b in bad[:12]:
             print('  ' + b)
         return 1
-    print(f'game state matches the reference: turn, selection, all {nu} units and all {nc} colonies, every byte of their records')
+    print(f'game state matches the reference: turn, selection, all {nu} units and all {nc} colonies, every byte of their records, the market, the docks and the holds')
+    print(f'  (gold {ref.gold}, tax {ref.tax}%, sold {[n for n in ref.sold if n]} tons, holds {ref.holds}, hired {ref.recruits})')
     mine = [k for k, c in enumerate(ref.cols) if c[2] == game_ref.PLAYER]
     print(f'  (England: {len(mine)} colonies, population {sum(ref.cols[k][3] for k in mine)}; in the whole game: {[(t, k, *e) for t, k, *e in log][:12]}{' ...' if len(log) > 12 else ''})')
     return 0
@@ -161,4 +265,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else keys or DEFAULT_KEYS))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else keys or DEFAULT_KEYS))

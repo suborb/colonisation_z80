@@ -3,12 +3,14 @@
 tools/movement.py's (checked against the saves); this adds what the game does on top: selecting units, boarding ships, blocked squares, the turn.  The colonies are tools/economy.py's.
 Keys: 'space' select the next unit with moves, 't' end turn, 'b' found a colony (or join one) with the selected colonist, 'w e d c x z a q' move the selected unit (or the
 map cursor) N NE E SE S SW W NW, 'enter' let go of the unit, or open the colony under the cursor; there 'space' selects the next colonist, a direction sends him to that
-square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves."""
+square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves; 's' the next ship in port, 'g' the next good, 'l' load it, 'u' unload a hold.
+A ship on the sea lane: 'b' sails to Europe.  's' on the map opens the Europe screen (europe.py europe_key)."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import movement as mv
 import economy
+import europe
 
 PLAYER = 0
 MAXU = 160
@@ -22,13 +24,16 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game:
-    def __init__(self, scenario, terrain, mask, records, land):
+class Game(europe.Europe):
+    def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
         self.cols = [tuple(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nc)]; p += 4 * nc            # x, y, nation, population
         self.vils = [tuple(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nv)]; p += 4 * nv            # x, y, picture, flag
-        self.units = [list(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nu)]                        # x, y, type, nation
+        self.units = [list(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nu)]                        # x, y, type, nation (+ 8 * specialty in the scenario)
+        self.spec = [u[3] >> 3 for u in self.units]
+        for u in self.units:
+            u[3] &= 7
         self.cols = [list(c) for c in self.cols]
         self.land = land                                                                                # economy.Land
         self.recs = [bytearray(records[economy.SIZE * i:economy.SIZE * (i + 1)]) for i in range(nc)]        # tools/economy.py's records
@@ -48,6 +53,8 @@ class Game:
         self.rng = SEED
         self.turn = 1
         self.sel = 255
+        self.events = []
+        self.europe_start(start)                                                                        # tools/europe.py's state
 
     # --- queries
     def blocked_for(self, nation, x, y):
@@ -57,8 +64,9 @@ class Game:
                 or any((u[0], u[1]) == (x, y) and u[3] != nation and u[3] != DEAD for u in self.units))
 
     def own_ship_at(self, x, y):
+        """one of the player's ships with a hold free (only the player's land units board)"""
         for i, u in enumerate(self.units):
-            if (u[0], u[1]) == (x, y) and u[3] == PLAYER and u[2] in mv.SHIPS:
+            if (u[0], u[1]) == (x, y) and u[3] == PLAYER and u[2] in mv.SHIPS and self.free_holds(i):
                 return i
         return 255
 
@@ -99,6 +107,8 @@ class Game:
             for j, other in enumerate(self.units):
                 if self.board[j] == i + 1:
                     other[0], other[1] = x, y
+                    if any((c[0], c[1]) == (x, y) for c in self.cols):
+                        self.board[j] = 0                       # in port everybody goes ashore
         else:
             self.board[i] = 0 if aboard == 255 else aboard + 1
         return True
@@ -132,13 +142,24 @@ class Game:
                         continue
                 self.try_move(i, d)
 
+    def full_moves(self, i):
+        u = self.units[i]
+        return 0 if u[3] == DEAD or u[0] >= 240 else mv.UNIT_MOVES[u[2]] * mv.THIRD              # (none for a unit in Europe or on the ocean)
+
     def end_turn(self):
-        self.moves = [mv.UNIT_MOVES[u[2]] * mv.THIRD if u[3] != DEAD else 0 for u in self.units]
+        self.events = []
+        self.moves = [self.full_moves(i) for i in range(len(self.units))]
+        self.europe_turn()
         self.colony_turn()
         self.ai_turn()
         self.turn += 1
         self.sel = 255
         self.select_next()
+
+    def can_sail(self, i):
+        """a ship on a sea lane square can leave for Europe (WINDOWS: it asks when a ship moves along the lane)"""
+        u = self.units[i]
+        return u[2] in mv.SHIPS and self.world.terrain(u[0], u[1]) & 31 == 26
 
     # --- colonies
     def can_found(self, i):
@@ -177,13 +198,14 @@ class Game:
         self.cols.append([x, y, PLAYER, 1])
         self.recs.append(economy.new_record(self.land.coastal(x, y)))
         self.world.colonies.add((x, y))
+        who_founds = self.spec[i]
         self.remove_unit(i)
         for j in range(k):                                  # whoever worked this square for another colony finds something else to do
             for d, (dx, dy) in enumerate(mv.DIRS):
                 who = self.recs[j][economy.R_FIELD + d]
                 if who != economy.NOBODY and (self.cols[j][0] + dx, self.cols[j][1] + dy) == (x, y):
                     self.colony(j).place(who, self.free(j))
-        self.colony(k).join(economy.NO_SPECIALTY, self.free(k))
+        self.colony(k).join(who_founds, self.free(k))
 
     def can_join(self, i):
         """the player's colony that a colonist, soldier, pioneer, missionary, dragoon or scout stands in and can join, or None"""
@@ -192,21 +214,27 @@ class Game:
             return None
         return next((k for k, c in enumerate(self.cols) if (c[0], c[1]) == (u[0], u[1]) and c[2] == PLAYER and c[3] < economy.MAX_COLONISTS), None)
 
-    def new_unit(self, kind, x, y):
+    def new_unit(self, kind, x, y, who=economy.NO_SPECIALTY):
         if len(self.units) >= MAXU:
             return False
         self.units.append([x, y, kind, PLAYER])
-        self.moves.append(mv.UNIT_MOVES[kind] * mv.THIRD)
+        self.spec.append(who)
+        self.moves.append(self.full_moves(len(self.units) - 1))
         self.board.append(0)
         self.home.append((x, y))
         return True
 
     def colony_turn(self):
-        self.events = []
+        people = rebels = 0
         for k, c in enumerate(self.cols):
             if c[2] == PLAYER:
-                self.events += [(k, *e) for e in self.colony(k).turn(lambda kind: self.new_unit(kind, c[0], c[1]), self.rnd)]
+                col = self.colony(k)
+                self.events += [(k, *e) for e in col.turn(lambda kind: self.new_unit(kind, c[0], c[1]), self.rnd)]
+                self.crosses += col.net(economy.CROSSES)
                 c[3] = self.recs[k][economy.R_POP]
+                people += c[3]
+                rebels += c[3] * col.sons()
+        self.rebels = rebels // max(1, people)                  # WINDOWS: what the King looks at when he sets the tax
 
     def move_cursor(self, d):
         x, y = self.cur[0] + mv.DIRS[d][0], self.cur[1] + mv.DIRS[d][1]
@@ -227,12 +255,29 @@ class Game:
             c.order_build()
         elif k in KEY_DIR:
             c.order_field(self.csel, KEY_DIR[k], self.free(self.open))
+        elif k == 's':
+            self.next_ship(*self.cols[self.open][:2])
+        elif k == 'g':
+            self.good = (self.good + 1) % 16
+        elif self.ship != 255:                                  # PORT: 100 tons at a time; what the warehouse cannot hold is lost as the turn ends
+            g, n = self.good, 0
+            if k == 'l':
+                n = min(100, c.stock(g), self.room(self.ship, g))
+                self.stow(self.ship, g, n)
+                n = -n
+            elif k == 'u':
+                g, n = self.take_hold(self.ship)
+            economy.put16(c.r, economy.R_GOODS + 2 * g, c.stock(g) + n)
 
     def key(self, k):
         if self.turn > MAX_TURNS:
             return
         if self.open is not None:
             self.colony_key(k)
+        elif self.in_europe:
+            self.europe_key(k)
+        elif k == 's':
+            self.open_europe()
         elif k == 'enter':
             if self.sel != 255:
                 self.cur = self.units[self.sel][:2]
@@ -240,15 +285,21 @@ class Game:
             else:
                 self.open = next((i for i, c in enumerate(self.cols) if [c[0], c[1]] == self.cur), None)
                 self.csel = 0
+                self.ship = 255
+                if self.open is not None:
+                    self.next_ship(*self.cur)
         elif k == 'b':
             if self.sel != 255 and self.can_found(self.sel):
                 self.found(self.sel)
                 self.select_next()
             elif self.sel != 255 and self.can_join(self.sel) is not None:
                 j = self.can_join(self.sel)
-                self.colony(j).join(economy.NO_SPECIALTY, self.free(j), self.units[self.sel][2])
+                self.colony(j).join(self.spec[self.sel], self.free(j), self.units[self.sel][2])
                 self.cols[j][3] = self.recs[j][economy.R_POP]
                 self.remove_unit(self.sel)
+                self.select_next()
+            elif self.sel != 255 and self.can_sail(self.sel):
+                self.sail_to_europe(self.sel)
                 self.select_next()
         elif k == 'space':
             self.select_next()

@@ -1,4 +1,5 @@
-/* The game's state and the functions its parts share: game.c (the map, units, turns, the screens) and economy.c (the colonies). */
+/* The game's state and the functions its parts share: game.c (the map, units, turns, the colony screen), economy.c (the colonies), world.c (set-up, the computer's units, the
+   status line), europe.c (trade, immigration, voyages, the Europe screen) and names.c. */
 #ifndef GAME_H
 #define GAME_H
 
@@ -18,16 +19,96 @@ extern const uint8_t terrain_map[];      /* a byte a square: low 5 bits the terr
 extern const uint8_t resource_map[];     /* a nibble a square (the even square in the low nibble): the prime resource, 0 none */
 extern const uint8_t road_bits[];        /* a bit a square: a road */
 
-extern uint8_t nu, nc, nv;               /* units, colonies, native villages */
+extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
+extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
+
+/* names.c */
+extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[5];
+extern const char new_colony_name[], nothing_name[];
+
+/* The program has two code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B(). Neither may call the other. */
+#define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
+
+/* palette entries */
+#define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
+#define INK 8                            /* the status line: white on black */
+#define PAPER 1
+#define BG_HEAD 30                       /* the Amiga colony screen's light blue and field green */
+#define BG_FIELD 7
+#define BLACK 1
+#define WHITE 2
+#define GOLD 4
+#define RED FLAG_COLOUR_0
+
+#define MAX_TURNS 200                    /* the game ends after this many turns: the score is England's total population */
+#define NO_SPECIALTY 28
+#define OFF_MAP 240                      /* a unit with this x or more is not on the map: */
+#define TO_EUROPE 240                    /* on the ocean (its y the turns left), */
+#define IN_PORT 241                      /* in Europe, */
+#define TO_AMERICA 242                   /* or on the way back */
+
+extern uint8_t turn, sel, curx, cury, news;
+extern uint8_t nu, nc, nv, nc0;          /* units, colonies, native villages; nc0 the colonies the scenario started with (the later ones are named by number) */
+extern uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uspec[MAXU];      /* (uspec: what a person was trained as) */
+extern uint8_t umoves[MAXU], uboard[MAXU], uhx[MAXU], uhy[MAXU];
+extern uint8_t wpic[MAXV], wflag[MAXV];
+extern const int8_t DX[8], DY[8];
 extern uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC];    /* (cpop is a copy of the record's population, for the map) */
 extern uint8_t wx[MAXV], wy[MAXV];
 
 uint8_t coastal(uint8_t x, uint8_t y);
 uint8_t colony_at(uint8_t x, uint8_t y);
 uint8_t rnd(void);
-uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y);            /* a new unit of the player's: 0 if there is no room for one */
+uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec);              /* a new unit of the player's: 0 if there is no room for one */
 
-/* ---- economy.c.  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
+uint8_t is_ship(uint8_t t);
+uint8_t bit(const uint8_t *map, uint16_t at);
+uint8_t is_water_sq(uint8_t v);
+uint8_t blocked_for(uint8_t nation, uint8_t x, uint8_t y);
+uint8_t try_move(uint8_t i, uint8_t d);
+uint8_t full_moves(uint8_t i);
+uint8_t can_found(uint8_t i);
+uint8_t can_join(uint8_t i);
+uint8_t can_sail(uint8_t i);
+
+/* text and pictures (game.c) */
+uint8_t put_str(char *line, uint8_t pos, const char *s);
+uint8_t put_num(char *line, uint8_t pos, uint16_t n);
+uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k);
+void blank(char *line, uint8_t len);
+void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper);
+void art_good(uint8_t x, uint8_t y, uint8_t good);
+void art_person(uint8_t x, uint8_t y, uint8_t spec);
+void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step);
+const char *item_name(uint8_t item);
+
+/* ---- world.c (code bank B) ---- */
+void start_game(void);
+void ai_turn(void);
+void draw_status(void);
+
+/* ---- europe.c.  The rules, with their sources, are in tools/europe.py: the C is tested against it. ---- */
+#define MAX_HOLDS 64
+extern uint32_t gold;
+extern int16_t crosses, need;            /* towards the next emigrant */
+extern uint8_t tax, rebels, in_europe;
+extern uint8_t nhold, hold_ship[MAX_HOLDS], hold_good[MAX_HOLDS], hold_tons[MAX_HOLDS];           /* the holds with goods in them, in the order they were filled */
+extern uint8_t cur_ship, cur_good;       /* chosen on the colony or Europe screen: a ship or wagon there (255 none), and a good */
+
+uint8_t free_holds(uint8_t ship);        /* in the main code */
+uint8_t hold_room(uint8_t ship, uint8_t good);                   /* tons, up to 200 */
+void stow(uint8_t ship, uint8_t good, uint8_t tons);
+uint8_t take_hold(uint8_t ship, uint8_t *good);                  /* empty its first hold: how many tons, 0 when it has none */
+void next_ship(uint8_t x, uint8_t y);
+void europe_start(void);                 /* in code bank B */
+void europe_turn(void);
+void open_europe(void);
+void europe_key(uint16_t keys);
+void sail_to_europe(uint8_t ship);
+uint8_t put_gold(char *line, uint8_t pos);
+
+/* ---- economy.c (code bank A).  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
 
 /* a colony's record, kept in the bank of the colonies' details (one 8 KB page); the first ones are made from the save (tools/economy.py record_from_save) */
 #define REC_SIZE 128
@@ -67,8 +148,8 @@ extern uint8_t rec_col;                  /* and which it is */
 
 void load_colony(uint8_t k);
 void save_colony(void);
-void new_colony(uint8_t k);              /* colony k (its cx, cy, cnation are set and nc counts it) has just been founded by one colonist */
-void join_colony(uint8_t k, uint8_t type);   /* a unit of type 0-5 settles in it, handing in what he carries */
+void new_colony(uint8_t k, uint8_t spec);              /* colony k (its cx, cy, cnation are set and nc counts it) has just been founded by one colonist */
+void join_colony(uint8_t k, uint8_t type, uint8_t spec);   /* a unit of type 0-5 settles in it, handing in what he carries */
 void compute_colony(void);               /* work out what rec makes in a turn, for the functions below */
 int16_t colony_net(uint8_t good);        /* the change in a good (or the hammers, crosses, bells made) */
 uint8_t worker_yield(uint8_t i, uint8_t *good);                  /* what colonist i makes, and of what */
@@ -76,6 +157,7 @@ uint8_t short_of(uint8_t good);          /* the raw material missing for this go
 uint8_t sons(void);                      /* Sons of Liberty, percent */
 uint8_t has_building(uint8_t b);
 uint16_t stock(uint8_t good);
+void add_stock(uint8_t good, int16_t n);
 uint16_t get16(uint8_t at);
 uint16_t item_cost(uint8_t item, uint16_t *tools);               /* hammers */
 void order_field(uint8_t i, uint8_t d);  /* the player's orders on the colony screen */
@@ -83,12 +165,15 @@ void order_indoors(uint8_t i);
 void order_build(void);
 void colony_turn(void);                  /* a turn for all the player's colonies */
 
-/* the most important thing that happened in the last colony_turn() */
+/* the most important thing that happened in the last turn */
 #define EV_NONE 0
 #define EV_TOOLS 1                       /* the building or unit ev_arg waits for tools */
 #define EV_COLONIST 2                    /* a new colonist */
 #define EV_BUILT 3                       /* ev_arg is finished */
-#define EV_STARVED 4
-extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_count: how many things happened in all) */
+#define EV_PORT 4                        /* a ship of type ev_arg is in Europe */
+#define EV_EMIGRANT 5                    /* ev_arg (a specialty) waits on the docks */
+#define EV_TAX 6                         /* it is ev_arg percent now */
+#define EV_STARVED 7
+extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255: not in a colony; ev_count: how many things happened in all) */
 
 #endif

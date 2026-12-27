@@ -10,7 +10,6 @@
 #define ST_MAJORITY 1
 #define ST_UNANIMOUS 2
 #define CONVERT 27
-#define NO_SPECIALTY 28
 #define ROW_ARCTIC 16
 #define ROW_MOUNTAINS 19
 
@@ -49,6 +48,8 @@ static void put16(uint8_t at, uint16_t v)
 }
 
 uint16_t stock(uint8_t good) { return get16(R_GOODS + 2 * good); }
+
+void add_stock(uint8_t good, int16_t n) { put16(R_GOODS + 2 * good, stock(good) + n); }
 
 uint8_t has_building(uint8_t b) { return (rec[b >> 3] >> (b & 7)) & 1; }
 
@@ -276,7 +277,7 @@ void compute_colony(void)
         n = 1;
     else
         n = row >= 8 ? 2 : 3;
-    if (res == RES_OASIS || res == RES_WHEAT)
+    if (res == RES_OASIS || res == RES_WHEAT || res == RES_GAME)
         n += 2;
     prod[G_FOOD] = n + town;
     for (i = 1; i < 8; i++) {
@@ -449,12 +450,12 @@ static void place(uint8_t i)
     rec[R_FOLK + 2 * i] = todo;
 }
 
-static void add_colonist(void)
+static void add_colonist(uint8_t spec)
 {
     uint8_t i = rec[R_POP]++;
 
     rec[R_FOLK + 2 * i] = JOB_IDLE;
-    rec[R_FOLK + 1 + 2 * i] = NO_SPECIALTY;
+    rec[R_FOLK + 1 + 2 * i] = spec;
     put16(R_BELLS_CAP, get16(R_BELLS_CAP) + 100);
     place(i);
 }
@@ -501,7 +502,7 @@ static void clear_square(uint8_t x, uint8_t y)
     }
 }
 
-void new_colony(uint8_t k)
+void new_colony(uint8_t k, uint8_t spec)
 {
     uint8_t i;
 
@@ -517,11 +518,11 @@ void new_colony(uint8_t k)
     save_colony();                                      /* (before clear_square: square_free looks at every colony's record) */
     clear_square(cx[k], cy[k]);
     load_colony(k);
-    add_colonist();
+    add_colonist(spec);
     save_colony();
 }
 
-void join_colony(uint8_t k, uint8_t type)
+void join_colony(uint8_t k, uint8_t type, uint8_t spec)
 {
     const uint8_t *p = kit + 3 * type;
 
@@ -529,7 +530,7 @@ void join_colony(uint8_t k, uint8_t type)
     put16(R_GOODS + 2 * G_MUSKETS, stock(G_MUSKETS) + p[0]);
     put16(R_GOODS + 2 * G_HORSES, stock(G_HORSES) + p[1]);
     put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) + p[2]);
-    add_colonist();
+    add_colonist(spec);
     save_colony();
 }
 
@@ -662,7 +663,7 @@ static void construct(void)
         event(EV_TOOLS, item);
         return;
     }
-    if (item >= UNIT_ITEM && !new_unit(item - UNIT_ITEM + 11, cx[rec_col], cy[rec_col]))
+    if (item >= UNIT_ITEM && !new_unit(item - UNIT_ITEM + 11, cx[rec_col], cy[rec_col], NO_SPECIALTY))
         return;
     put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) - tools);
     put16(R_HAMMERS, 0);
@@ -688,7 +689,7 @@ static void one_turn(void)
         put16(R_GOODS + 2 * g, n < 0 ? 0 : n);
     }
     liberty();
-    if (stock(G_FOOD) >= GROWTH_FOOD && new_unit(0, cx[rec_col], cy[rec_col])) {
+    if (stock(G_FOOD) >= GROWTH_FOOD && new_unit(0, cx[rec_col], cy[rec_col], NO_SPECIALTY)) {
         put16(R_GOODS, stock(G_FOOD) - GROWTH_FOOD);
         event(EV_COLONIST, 0);
     }
@@ -706,13 +707,17 @@ static void one_turn(void)
 void colony_turn(void)
 {
     uint8_t k;
+    uint16_t people = 0;
+    uint32_t sum = 0;
 
-    ev_kind = EV_NONE;
-    ev_count = 0;
     for (k = 0; k < nc; k++)
         if (cnation[k] == PLAYER) {
             load_colony(k);
             one_turn();
             save_colony();
+            crosses += colony_net(G_CROSSES);
+            people += rec[R_POP];
+            sum += (uint16_t)rec[R_POP] * sons();
         }
+    rebels = people ? sum / people : 0;                 /* what the King looks at when he sets the tax */
 }

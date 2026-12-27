@@ -15,6 +15,7 @@ HARNESS = r'''
 #include "economy.c"
 uint8_t terrain_map[4176], resource_map[2088], road_bits[522], ocean_bits[522];
 uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV];
+int16_t crosses; uint8_t rebels;
 uint8_t page[8192], made[64], nmade, room;
 static uint16_t rng;
 void seed(uint16_t s) { rng = s; }
@@ -23,7 +24,7 @@ void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(de
 void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memcpy(page + off, src, len); }
 uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i] == x && cy[i] == y) return i; return 255; }
 uint8_t coastal(uint8_t x, uint8_t y) { for (int d = 0; d < 8; d++) { int at = (y + diry[d]) * MAP_W + x + dirx[d]; if (ocean_bits[at >> 3] >> (at & 7) & 1) return 1; } return 0; }
-uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
+uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
 '''
 
 
@@ -113,11 +114,16 @@ def main(count, seed):
                 good = ctypes.c_uint8()
                 work = [(c.worker_yield(j, ctypes.byref(good)), good.value) for j in range(r[ec.R_POP])], [col.worker_yield(j)[::-1] for j in range(r[ec.R_POP])]
                 if op == 'turn':
+                    
+                    val('ev_kind').value = val('ev_count').value = 0
+                    ctypes.c_int16.in_dll(c, 'crosses').value = 0
                     c.colony_turn(); ev = col.turn(make_unit, prng)
+                    if (ctypes.c_int16.in_dll(c, 'crosses').value, val('rebels').value) != (col.net(ec.CROSSES), col.sons()):
+                        print(f'colony {n}: crosses or rebels differ'); return 1
                 elif op == 'field': c.order_field(i, d); c.save_colony(); col.order_field(i, d, free)
                 elif op == 'indoors': c.order_indoors(i); c.save_colony(); col.order_indoors(i)
                 elif op == 'build': c.order_build(); c.save_colony(); col.order_build()
-                elif r[ec.R_POP] < 32: t = rnd.randrange(6); c.join_colony(0, t); col.join(ec.NO_SPECIALTY, free, t)
+                elif r[ec.R_POP] < 32: t, who = rnd.randrange(6), rnd.randrange(29); c.join_colony(0, t, who); col.join(who, free, t)
                 steps += 1
                 for k, _ in ev or [(op, 0)]:
                     seen[k] = seen.get(k, 0) + 1
@@ -142,9 +148,10 @@ def main(count, seed):
             if r[ec.R_FIELD + d] != 255:
                 col.place(r[ec.R_FIELD + d], free2(0))
                 seen['evicted'] = seen.get('evicted', 0) + 1
-            ec.Colony(land, *at[1], two[1], True).join(ec.NO_SPECIALTY, free2(1))
+            who = rnd.randrange(29)
+            ec.Colony(land, *at[1], two[1], True).join(who, free2(1))
             cx[1], cy[1], cn[1], val('nc').value = *at[1], 0, 2
-            c.new_colony(1)
+            c.new_colony(1, who)
             seen['founded'] = seen.get('founded', 0) + 1
             if bytes(page[0:256]) != bytes(two[0] + two[1]):
                 print(f'colony {n} at {x},{y}: a colony founded in direction {d} differs in', [(k, page[k], (two[0] + two[1])[k]) for k in range(256) if page[k] != (two[0] + two[1])[k]])

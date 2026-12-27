@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Play the whole C game (src/*.c, compiled for this computer without its pictures) and the Python reference (tools/game_ref.py) side by side: the same random keys, and the whole state
+compared after every one.  Now and then both are given gold, goods, a new price or a ship moved to the sea lane, so that trade, voyages and the docks come up often.
+It also checks that neither code bank calls the other.  What it cannot see: 16 bit overflows and the paging (tools/game_check.py plays on the emulated Next for that).
+Usage: play_check.py [games] [keys] [first seed]"""
+import ctypes, random, subprocess, sys, tempfile
+from collections import Counter
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import economy as ec, europe as eu, game_check, game_ref
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / 'build/zxn/data'
+INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin')
+STUBS = '''#include <stdint.h>
+#include <string.h>
+uint8_t page[8192], code_bank;
+void plat_init(void) {} void plat_frame(void) {} uint16_t plat_keys(void) { return 0; } void plat_clear(uint8_t c) {}
+void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
+void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} void plat_cursor(uint8_t x, uint8_t y, uint8_t c) {} void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) {}
+char screen[24][33]; int off_screen;
+void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
+void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) {}
+void plat_code(uint8_t b) { code_bank = b; }
+void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, page + off, len); }
+void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memcpy(page + off, src, len); }
+'''
+KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
+
+
+def build(tmp):
+    tmp = Path(tmp)
+    arrays = ''.join(f'const uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
+    (tmp / 'stubs.c').write_text(STUBS + arrays)
+    objs, syms = [], {}
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'names')]:
+        o = tmp / f'{name}.o'
+        # `static` is taken away so that the state can be read; __smallc is z88dk's
+        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe') else []
+        subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
+        objs.append(str(o))
+        nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
+        syms[name] = {l[-1] for l in nm if l[-2] == 'T'}, {l[-1] for l in nm if l[-2] == 'U'}
+    for a, b in (('economy', 'world'), ('economy', 'europe'), ('world', 'economy'), ('europe', 'economy')):
+        crossed = syms[a][1] & syms[b][0]
+        assert not crossed, f'{a}.c calls {b}.c, which is in the other code bank: {crossed}'
+    subprocess.run(['cc', '-shared', '-o', str(tmp / 'game.so'), *objs], check=True)
+    return tmp / 'game.so'
+
+
+class Both:
+    def __init__(self, lib, seed):
+        self.c = c = ctypes.CDLL(str(lib))
+        self.g = game_check.new_game()
+        self.rnd = random.Random(seed)
+        page = (DATA / 'colonies.bin').read_bytes()
+        self.arr('page', 8192)[:len(page)] = page
+        c.start_game()
+        self.g.rng = self.rnd.randrange(1, 65536)
+        self.val('rng', ctypes.c_uint16).value = self.g.rng
+        self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150)))
+        self.bound = None                               # the port a ship has been put beside
+
+    def val(self, n, t=ctypes.c_uint8): return t.in_dll(self.c, n)
+    def arr(self, n, k, t=ctypes.c_uint8): return (t * k).in_dll(self.c, n)
+
+    def key(self, k):
+        self.g.key(k)
+        self.c.game_key(ctypes.c_uint16(KEYS[k]))
+
+    def gift(self):
+        """change something in both"""
+        g, r = self.g, self.rnd
+        what = r.randrange(7)
+        if what == 0:
+            g.gold = self.val('gold', ctypes.c_uint32).value = r.choice((0, 90, 700, 3000, 20000, 150000))
+        elif what == 1:
+            i = r.randrange(16)
+            g.price[i] = r.randint(eu.PRICE_MIN[i], eu.PRICE_MAX[i])
+            self.arr('price', 16)[i] = g.price[i]
+        elif what == 2:
+            g.tax = self.val('tax').value = r.randrange(76)
+        elif what == 6:                                 # what the rest of the world has of a good
+            i = r.choice((r.randrange(1, 13), 4))
+            g.base[i] = self.arr('base', 16, ctypes.c_int16)[i] = r.choice((-3000, 40, 300, 800, 2500, 12000, 25000))
+        elif what == 3 and g.open is None:
+            k = r.choice([k for k, c in enumerate(g.cols) if c[2] == 0])
+            at = ec.R_GOODS + 2 * r.randrange(16)
+            ec.put16(g.recs[k], at, r.choice((30, 100, 199)))
+            self.arr('page', 8192)[k * ec.SIZE + at:k * ec.SIZE + at + 2] = bytes(g.recs[k][at:at + 2])
+        elif g.open is None and not g.in_europe:        # a ship of the player's to the sea lane, or beside one of his ports
+            ships = [i for i, u in enumerate(g.units) if u[3] == 0 and u[2] in eu.SHIPS and u[0] < 240]
+            if not ships:
+                return
+            i = r.choice(ships)
+            if what == 4:
+                at = [(x, y) for y in range(1, 71) for x in range(1, 57) if g.terrain[y * 58 + x] & 31 == 26 and not g.blocked_for(0, x, y)]
+            else:
+                port = {(c[0] + dx, c[1] + dy): c[:2] for c in g.cols if c[2] == 0 for dx, dy in game_ref.mv.DIRS
+                        if g.land.bit(g.land.ocean, c[0] + dx, c[1] + dy) and not g.blocked_for(0, c[0] + dx, c[1] + dy)}
+                at = list(port)
+            if not at:
+                return
+            at = r.choice(at)
+            for j, u in enumerate(g.units):
+                if j == i or g.board[j] == i + 1:
+                    u[:2] = at
+                    self.arr('ux', 160)[j], self.arr('uy', 160)[j] = at
+            g.sel = self.val('sel').value = i
+            if what == 5:                               # (with points to sail in on)
+                g.moves[i] = self.arr('umoves', 160)[i] = 6
+                self.bound = tuple(port[at])
+
+    def state(self):
+        g, n, k = self.g, len(self.g.units), len(self.g.cols)
+        i16, i32 = ctypes.c_int16, ctypes.c_int32
+        v = lambda name, t=ctypes.c_uint8: self.val(name, t).value
+        a = lambda name, m, t=ctypes.c_uint8: list(self.arr(name, m, t))
+        u = lambda f: [x[f] for x in g.units]
+        yield 'turn', v('turn'), g.turn
+        yield 'units', v('nu'), n
+        yield 'colonies', v('nc'), k
+        yield 'selected', v('sel'), g.sel
+        yield 'random', v('rng', ctypes.c_uint16), g.rng
+        for name, f in (('ux', 0), ('uy', 1), ('utype', 2), ('unation', 3)):
+            yield name, a(name, n), u(f)
+        yield 'spec', a('uspec', n), g.spec
+        yield 'moves', a('umoves', n), g.moves
+        yield 'aboard', a('uboard', n), g.board
+        yield 'colony pop', a('cpop', k), [c[3] for c in g.cols]
+        yield 'records', bytes(self.arr('page', 8192)[:k * ec.SIZE]), b''.join(map(bytes, g.recs))
+        yield 'open', v('open_col'), 255 if g.open is None else g.open
+        yield 'in Europe', v('in_europe'), int(g.in_europe)
+        yield 'cursor', [v('curx'), v('cury')], g.cur
+        if g.open is not None or g.in_europe:
+            yield 'ship', v('cur_ship'), g.ship
+        yield 'good, entry', (v('cur_good'), v('entry')), (g.good, g.entry)
+        yield 'holds', list(zip(*(a(f'hold_{x}', v('nhold')) for x in ('ship', 'good', 'tons')))), [tuple(h) for h in g.holds]
+        yield 'gold', v('gold', ctypes.c_uint32), g.gold
+        yield 'price', a('price', 16), g.price
+        yield 'drift', a('drift', 16, i16), g.drift
+        yield 'sold', a('sold', 16, i32), g.sold
+        yield 'base', a('base', 16, i16), g.base
+        yield 'crosses, need', (v('crosses', i16), v('need', i16)), (g.crosses, g.need)
+        yield 'docks', a('recruit', 3) + [v('recruits'), v('artillery'), v('unrest')], g.recruit + [g.recruits, g.artillery, g.unrest]
+        yield 'tax, rebels', (v('tax'), v('rebels')), (g.tax, g.rebels)
+        yield 'port', [v('port_x'), v('port_y')], list(g.port)
+        yield 'events', v('ev_count'), len(g.events)
+        yield 'text off the screen', v('off_screen', ctypes.c_int), 0
+        yield 'code bank', v('code_bank'), 0
+
+
+def play(lib, seed, nkeys, seen):
+    b = Both(lib, seed)
+    r, log = b.rnd, []
+    for n in range(nkeys):
+        g = b.g
+        if r.random() < .05:
+            b.gift()
+        if g.in_europe:
+            k = r.choice('lluubbttgwxxxdaaxs') if r.random() < .93 else r.choice(('space', 'enter'))
+        elif g.open is not None:
+            k = r.choice(('space', 'enter', 's', 'g', 'g', 'l', 'l', 'l', 'u', 't', 'b', r.choice('wedcxzaq')))
+        elif b.bound and g.sel != 255:
+            d = tuple(p - q for p, q in zip(b.bound, g.units[g.sel]))
+            b.bound = None
+            k = {game_ref.mv.DIRS[v]: n for n, v in game_ref.KEY_DIR.items()}.get(d, 'space')
+        elif g.sel != 255 and g.can_sail(g.sel) and r.random() < .6:
+            k = 'b'
+        elif g.sel == 255 and r.random() < .4:              # the cursor to one of the player's towns
+            c = min((c for c in g.cols if c[2] == 0), key=lambda c: max(abs(c[0] - g.cur[0]), abs(c[1] - g.cur[1])))
+            dx, dy = ((p > q) - (p < q) for p, q in zip(c, g.cur))
+            k = 'enter' if (dx, dy) == (0, 0) else next(n for n, v in game_ref.KEY_DIR.items() if game_ref.mv.DIRS[v] == (dx, dy))
+        else:
+            k = r.choice(('t', 't', 's', 'b', 'space', 'enter', r.choice('wedcxzaq'), r.choice('wedcxzaq')))
+        before = g.turn, g.gold, len(g.holds), g.in_europe, len(g.units), sum(map(bool, g.board))
+        b.key(k)
+        log.append(k)
+        for name, got, want in b.state():
+            if got != want:
+                if isinstance(want, (list, bytes)) and len(want) == len(got) and len(want) > 4:
+                    got, want = zip(*((( i, x), (i, y)) for i, (x, y) in enumerate(zip(got, want)) if x != y))
+                print(f'game {seed}, key {n} ({k}), turn {g.turn}: {name}: C {got}, reference {want}\n  last keys {" ".join(log[-12:])}')
+                return False
+        if g.turn != before[0]:
+            seen.update(e[1] for e in g.events)
+        elif before[3]:
+            seen['sold' if k == 'u' and g.gold > before[1] else 'bought' if k == 'l' and len(g.holds) > before[2] else 'hired or built' if len(g.units) > before[4] else 'other in Europe'] += 1
+        elif sum(map(bool, g.board)) < before[5] and g.sel != 255 and g.units[g.sel][2] in eu.SHIPS:
+            seen['landed passengers'] += 1
+        elif len(g.holds) > before[2]:
+            seen['loaded'] += 1
+        elif len(g.holds) < before[2]:
+            seen['unloaded'] += 1
+        elif k == 'b' and any(u[0] == eu.TO_EUROPE for u in g.units):
+            seen['sailed'] += 1
+    seen['turns'] += g.turn
+    return True
+
+
+def main(games=12, nkeys=2500, first=1):
+    seen = Counter()
+    with tempfile.TemporaryDirectory(prefix='colon_play_') as tmp:
+        lib = build(tmp)
+        for s in range(first, first + games):
+            copy = Path(tmp) / f'game{s}.so'                # (a fresh copy each: the state is the library's variables)
+            copy.write_bytes(lib.read_bytes())
+            if not play(copy, s, nkeys, seen):
+                return 1
+    print(f'{games} games of {nkeys} random keys: the C game and tools/game_ref.py have the same state after every key\n  ' + ', '.join(f'{k} {v}' for k, v in sorted(seen.items())))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(*map(int, sys.argv[1:])))

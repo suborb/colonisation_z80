@@ -1,0 +1,621 @@
+/* Europe: the holds of ships, the market, immigration, the docks, voyages, the King's taxes and the Europe screen.  The rules and where they come from are in
+   tools/europe.py: tools/play_check.py compares this with it.  The first part is in the main code, the rest in code bank B. */
+#include "game.h"
+#pragma constseg BANK_24
+#include "europe.h"
+
+uint32_t gold;
+int16_t crosses, need;
+uint8_t tax, rebels, in_europe;
+uint8_t nhold, hold_ship[MAX_HOLDS], hold_good[MAX_HOLDS], hold_tons[MAX_HOLDS];
+uint8_t cur_ship = 255, cur_good;
+
+static uint8_t price[16];                               /* the market: what a good is worth, how near that is to changing, what we have sold (less what we bought) ... */
+static int16_t drift[16];
+static int32_t sold[16];
+static int16_t base[16];                                /* ... and what the rest of the world has */
+static uint8_t recruit[3];                              /* who waits to emigrate (specialties) */
+static uint8_t recruits, artillery;                     /* how many were hired, and guns bought: both get dearer */
+static uint8_t unrest;                                  /* there have been emigrants: from now on those left on the docks keep others away */
+static uint8_t port_x, port_y;                          /* where a ship comes back to the New World */
+static uint8_t entry;                                   /* the chosen entry of the docks' list */
+
+/* ---- the holds (main code) ---- */
+#pragma constseg BANK_5
+#include "holds.h"
+#pragma constseg BANK_24
+
+uint8_t free_holds(uint8_t ship)
+{
+    uint8_t i, n = unit_holds[utype[ship]];
+
+    for (i = 0; i < nhold; i++)
+        if (hold_ship[i] == ship && n)
+            n--;
+    for (i = 0; i < nu; i++)
+        if (uboard[i] == ship + 1 && n)
+            n--;
+    return n;
+}
+
+uint8_t hold_room(uint8_t ship, uint8_t good)
+{
+    uint8_t i;
+    uint16_t n = nhold < MAX_HOLDS && free_holds(ship) ? 100 : 0;
+
+    for (i = 0; i < nhold; i++)
+        if (hold_ship[i] == ship && hold_good[i] == good)
+            n += 100 - hold_tons[i];
+    return n > 200 ? 200 : n;
+}
+
+void stow(uint8_t ship, uint8_t good, uint8_t tons)
+{
+    uint8_t i, n;
+
+    for (i = 0; i < nhold; i++)
+        if (hold_ship[i] == ship && hold_good[i] == good) {
+            n = 100 - hold_tons[i];
+            if (n > tons)
+                n = tons;
+            hold_tons[i] += n;
+            tons -= n;
+        }
+    if (tons) {
+        hold_ship[nhold] = ship;
+        hold_good[nhold] = good;
+        hold_tons[nhold] = tons;
+        nhold++;
+    }
+}
+
+uint8_t take_hold(uint8_t ship, uint8_t *good)
+{
+    uint8_t i, tons;
+
+    *good = 0;
+    for (i = 0; i < nhold; i++)
+        if (hold_ship[i] == ship) {
+            *good = hold_good[i];
+            tons = hold_tons[i];
+            nhold--;
+            for (; i < nhold; i++) {
+                hold_ship[i] = hold_ship[i + 1];
+                hold_good[i] = hold_good[i + 1];
+                hold_tons[i] = hold_tons[i + 1];
+            }
+            return tons;
+        }
+    return 0;
+}
+
+/* choose the next of the player's ships and wagons at (x, y) after cur_ship; the first after the last; 255 if there is none */
+void next_ship(uint8_t x, uint8_t y)
+{
+    uint8_t i, first = 255;
+
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && utype[i] >= 12 && utype[i] <= 18 && ux[i] == x && (x >= OFF_MAP || uy[i] == y)) {
+            if (first == 255)
+                first = i;
+            if (i > cur_ship) {
+                cur_ship = i;
+                return;
+            }
+        }
+    cur_ship = first;
+}
+
+#pragma codeseg BANK_24
+
+void europe_start(void)
+{
+    uint8_t g;
+
+    for (g = 0; g < 16; g++) {
+        price[g] = price0[g];
+        drift[g] = drift0[g];
+        base[g] = base0[g];
+        sold[g] = sold0[g];
+    }
+    for (g = 0; g < 3; g++)
+        recruit[g] = recruit0[g];
+    gold = GOLD0;
+    tax = TAX0;
+    recruits = RECRUITS0;
+    artillery = ARTILLERY0;
+    crosses = CROSSES0;
+    need = NEED0;
+    unrest = UNREST0;
+    port_x = PORT_X0;
+    port_y = PORT_Y0;
+}
+
+static void note(uint8_t kind, uint8_t arg)
+{
+    ev_count++;
+    if (kind > ev_kind) {
+        ev_kind = kind;
+        ev_col = 255;
+        ev_arg = arg;
+    }
+}
+
+static uint8_t roll(uint8_t n) { return rnd() % n; }            /* 0 .. n - 1 */
+
+/* ---- the market ---- */
+static uint8_t bid(uint8_t g) { return price[g] ? price[g] - 1 : 0; }
+static uint8_t ask(uint8_t g) { return price[g] + spread[g]; }
+
+/* a good's price is drawn towards the share it has of its group's sales */
+static void pull(uint8_t g, int32_t total, int32_t vol, uint8_t more, uint8_t strength)
+{
+    int16_t step = (uint8_t)(up[g] + down[g]) / 2 * strength;
+
+    if (total < 1)
+        total = 1;
+    if (vol < 1)
+        vol = 1;
+    total = total * 3 / vol + more;
+    if (total < price[g])
+        drift[g] += step;
+    else if (total > price[g])
+        drift[g] -= step;
+}
+
+/* the turn's drift of every good (255), or that of one just traded */
+static void adjust_prices(uint8_t only)
+{
+    int32_t s[16], fine = 0, raw;
+    uint8_t g;
+    int16_t lim;
+
+    for (g = 0; g < 16; g++) {
+        s[g] = base[g];
+        if (sold[g] > 0)
+            s[g] += sold[g];
+        base[g] -= (int16_t)(s[g] >> 7);
+        if (g >= 9 && g <= 12)
+            fine += s[g];
+    }
+    s[4] >>= 1;                                         /* furs count half */
+    raw = s[1] + s[2] + s[3] + s[4];
+    for (g = 0; g < 16; g++) {
+        if (only != 255 && g != only)
+            continue;
+        if (g >= 9 && g <= 12)
+            pull(g, fine, s[g], 0, 100);
+        else if (g >= 1 && g <= 4)
+            pull(g, raw, s[g], g == 4 ? (turn < 108 ? 2 : 1) : 0, 1);      /* (furs are dearer before 1600, turn 108, and 1700) */
+        drift[g] += drift_turn[g];
+        lim = up[g] * 100;
+        if (drift[g] <= -lim) {
+            drift[g] += lim;
+            if (price[g] < price_max[g])
+                price[g]++;
+        }
+        lim = down[g] * 100;
+        if (drift[g] >= lim) {
+            drift[g] -= lim;
+            if (price[g] > price_min[g])
+                price[g]--;
+        }
+        if (only != 255)
+            drift[g] -= drift_turn[g];
+    }
+}
+
+static void sell_hold(uint8_t ship)
+{
+    uint8_t g, n = take_hold(ship, &g);
+    uint16_t gross;
+
+    if (!n)
+        return;
+    gross = (uint16_t)bid(g) * n;
+    drift[g] += (int16_t)n << sale_shift[g];
+    sold[g] += n;
+    gold += gross - (uint16_t)((uint32_t)gross * tax / 100);
+    adjust_prices(g);
+}
+
+static void buy_goods(uint8_t ship, uint8_t g)          /* as many tons as there is room and gold for, at most 100 */
+{
+    uint8_t n = hold_room(ship, g), a = ask(g);
+
+    if (n > 100)
+        n = 100;
+    if (gold < (uint16_t)a * n)
+        n = (uint16_t)gold / a;
+    if (!n)
+        return;
+    gold -= (uint16_t)a * n;
+    drift[g] -= (int16_t)n << sale_shift[g];
+    sold[g] -= n;
+    stow(ship, g, n);
+    adjust_prices(g);
+}
+
+/* ---- people ---- */
+static uint8_t is_specialist(uint8_t who) { return who < 25 && who != 19; }
+
+/* who takes a place among the three waiting to emigrate */
+static uint8_t fill_docks(uint8_t pool)
+{
+    uint8_t n, r;
+
+    if (!pool) {
+        if (roll(15) < 2)
+            return 26;
+        if (roll(10) < 2)
+            return 25;
+        if (roll(8) < 2)
+            return NO_SPECIALTY;
+    }
+    if (is_specialist(recruit[0]) && is_specialist(recruit[1]) && is_specialist(recruit[2]))
+        return NO_SPECIALTY;
+    for (n = 0; n < 100; n++) {
+        r = rnd() & 31;
+        if (r >= 25)
+            continue;
+        r = remap[r];
+        if (r != recruit[0] && r != recruit[1] && r != recruit[2])
+            return r;
+    }
+    return NO_SPECIALTY;
+}
+
+/* somebody is on the docks: as a pioneer, missionary, scout, soldier or dragoon if that is his trade */
+static void arrive(uint8_t who)
+{
+    uint8_t type = 0;
+
+    if (who == 20)
+        type = 2;
+    else if (who == 24)
+        type = 3;
+    else if (who == 22)
+        type = 5;
+    else if (who == 21)
+        type = roll(7) ? 1 : 4;
+    new_unit(type, IN_PORT, 0, who);
+}
+
+/* the docks' list: the three who wait, then what is for sale, then who can be trained */
+#define NSHOP (3 + NBUY + NTRAIN)
+
+static uint16_t shop(uint8_t n, uint8_t *what)          /* entry n: its price, and the specialty or unit type */
+{
+    uint16_t p, low;
+
+    if (n < 3) {
+        *what = recruit[n];
+        p = (DIFFICULTY + recruits) * 20 + 140;
+        low = p / 5;
+        if (low < 100)
+            low = 100;
+        p -= (int32_t)(p - low) * crosses / (need + 1);
+        return (int16_t)p < 10 ? 10 : p;
+    }
+    n -= 3;
+    if (n < NBUY) {
+        *what = buy_type[n];
+        return n ? buy_price[n] : buy_price[0] + 100 * artillery;
+    }
+    n -= NBUY;
+    *what = train_job[n];
+    return train_price[n];
+}
+
+static void shop_buy(uint8_t n)
+{
+    uint8_t what;
+    uint16_t p = shop(n, &what);
+
+    if (p > gold || nu >= MAXU)
+        return;
+    gold -= p;
+    if (n >= 3 && n < 3 + NBUY) {
+        if (n == 3)
+            artillery++;
+        new_unit(what, IN_PORT, 0, NO_SPECIALTY);
+        return;
+    }
+    arrive(what);
+    if (n < 3) {
+        crosses = 0;
+        recruit[n] = fill_docks(0);
+        if (recruits < 180)
+            recruits++;
+    }
+}
+
+/* ---- voyages ---- */
+static void voyage(uint8_t ship, uint8_t where)         /* one turn; one time in ten two, with three ships or more */
+{
+    uint8_t i, n = 0, slow = roll(100) >= 89;
+
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && is_ship(utype[i]))
+            n++;
+    for (i = 0; i < nu; i++)
+        if (i == ship || uboard[i] == ship + 1) {
+            ux[i] = where;
+            uy[i] = slow && n >= 3 ? 2 : 1;
+            umoves[i] = 0;
+        }
+}
+
+void sail_to_europe(uint8_t ship)
+{
+    port_x = ux[ship];
+    port_y = uy[ship];
+    voyage(ship, TO_EUROPE);
+}
+
+static void sail_to_america(uint8_t ship)               /* whoever is on the docks boards, as long as there is a hold free */
+{
+    uint8_t i;
+
+    for (i = 0; i < nu; i++)
+        if (ux[i] == IN_PORT && !is_ship(utype[i]) && !uboard[i] && free_holds(ship))
+            uboard[i] = ship + 1;
+    voyage(ship, TO_AMERICA);
+}
+
+/* where a ship comes out of the ocean: the square the last one left by, or one beside it.  0 when others are in the way */
+static uint8_t landfall(uint8_t *px, uint8_t *py)
+{
+    uint8_t d, x = port_x, y = port_y;
+
+    for (d = 0; d < 9; d++) {
+        if (d) {
+            x = port_x + DX[d - 1];
+            y = port_y + DY[d - 1];
+        }
+        if (x < MAP_W && y < MAP_H && bit(ocean_bits, (uint16_t)y * MAP_W + x) && !blocked_for(PLAYER, x, y)) {
+            *px = x;
+            *py = y;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void ships_turn(void)
+{
+    uint8_t i, j, at, y;
+
+    for (i = 0; i < nu; i++) {
+        if (unation[i] != PLAYER || !is_ship(utype[i]) || (ux[i] != TO_EUROPE && ux[i] != TO_AMERICA))
+            continue;
+        at = ux[i];
+        y = uy[i];
+        if (y > 1)
+            y--;
+        else if (at == TO_EUROPE) {
+            at = IN_PORT;
+            y = 0;
+            note(EV_PORT, utype[i]);
+        } else
+            landfall(&at, &y);                          /* (or it waits a turn more) */
+        for (j = 0; j < nu; j++)
+            if (j == i || uboard[j] == i + 1) {
+                ux[j] = at;
+                uy[j] = y;
+                if (at == IN_PORT)
+                    uboard[j] = 0;
+                else if (at < OFF_MAP)
+                    umoves[j] = full_moves(j);
+            }
+    }
+}
+
+/* ---- a turn, before the colonies' ---- */
+static void taxes(uint16_t people)                      /* every 18 turns (15 after 1600) from turn 30 the King may change the tax */
+{
+    uint16_t r;
+    int16_t score;
+    uint8_t was = tax, by;
+
+    if (turn < 30 || turn % (turn >= 110 ? 15 : 18) || !people)
+        return;
+    r = (uint16_t)rnd() << 8;
+    r |= rnd();
+    score = r % 1000 + 1 + people + (gold >= 100000 ? 1000 : (uint16_t)(gold / 100)) + turn / 30 + 10 * rebels;
+    score -= 5 * tax;
+    if (score < 100) {
+        by = 2 + roll(4);
+        tax = by > tax ? 0 : tax - by;
+    } else {
+        if (score < 650)
+            by = 1;
+        else if (score < 950)
+            by = 2;
+        else if (score < 1100)
+            by = 3 + roll(2);
+        else
+            by = 5 + roll(4);
+        tax += by;
+        if (tax > 75)
+            tax = 75;
+    }
+    if (tax != was)
+        note(EV_TAX, tax);
+}
+
+void europe_turn(void)
+{
+    uint8_t i, who, waiting = 0;
+    uint16_t people = 0, mine = 0;
+
+    adjust_prices(255);
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER) {
+            mine++;
+            if (ux[i] == IN_PORT && !is_ship(utype[i]))
+                waiting++;
+        }
+    for (i = 0; i < nc; i++)
+        if (cnation[i] == PLAYER)
+            people += cpop[i];
+    need = ((people + mine) * 2 + 8) * 2 / 3;
+    if (unrest && waiting)
+        crosses -= 2 * waiting;
+    else
+        crosses += 2;
+    if (crosses < 0)
+        crosses = 0;
+    if (crosses > need && nu < MAXU) {
+        crosses = 0;
+        i = roll(3);
+        who = recruit[i];
+        recruit[i] = fill_docks((turn & 3) == 0);
+        arrive(who);
+        unrest = 1;
+        note(EV_EMIGRANT, who);
+    }
+    taxes(people);
+    ships_turn();
+}
+
+/* ---- the Europe screen: the header, the docks' list, the people on the docks, the ships in port with the chosen one's holds, and the market ---- */
+uint8_t put_gold(char *line, uint8_t pos)
+{
+    if (gold >= 10000) {
+        pos = put_num(line, pos, gold / 10000);
+        line[pos] = '0' + (uint16_t)(gold % 10000) / 1000;
+        line[pos + 1] = '0' + (uint16_t)(gold % 1000) / 100;
+        line[pos + 2] = '0' + (uint8_t)(gold % 100) / 10;
+        line[pos + 3] = '0' + (uint8_t)(gold % 10);
+        return pos + 4;
+    }
+    return put_num(line, pos, gold);
+}
+
+#define LIST_ROWS 9
+
+static void draw_europe(void)
+{
+    char line[32];
+    uint8_t i, n, p, x, what, row, sea = 0;
+    uint16_t cost;
+
+    plat_fill(0, 0, 0, 192, BG_HEAD);
+    plat_fill(0, 89, 0, 1, BLACK);
+    plat_fill(0, 143, 0, 1, BLACK);
+
+    blank(line, 32);
+    p = put_str(line, 1, "London   Gold ");
+    p = put_gold(line, p);
+    p = put_str(line, p, "   Tax ");
+    p = put_num(line, p, tax);
+    put_str(line, p, "%");
+    show_on(0, 0, line, 32, BLACK, BG_HEAD);
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && is_ship(utype[i]) && (ux[i] == TO_EUROPE || ux[i] == TO_AMERICA))
+            sea++;
+    blank(line, 32);
+    p = put_str(line, 1, "Ships at sea ");
+    p = put_num(line, p, sea);
+    p = put_str(line, p, "  Crosses ");
+    p = put_num(line, p, crosses);
+    p = put_str(line, p, "/");
+    put_num(line, p, need);
+    show_on(0, 1, line, 32, BLACK, BG_HEAD);
+
+    n = entry < LIST_ROWS / 2 ? 0 : entry - LIST_ROWS / 2;
+    if (n > NSHOP - LIST_ROWS)
+        n = NSHOP - LIST_ROWS;
+    for (row = 2; row < 2 + LIST_ROWS; row++, n++) {
+        cost = shop(n, &what);
+        blank(line, 32);
+        p = put_str(line, 1, n < 3 ? "Recruit " : n < 3 + NBUY ? "Buy " : "Train ");
+        put_str(line, p, n >= 3 && n < 3 + NBUY ? unit_name[what] : what == NO_SPECIALTY ? "Colonist" : job_name[what]);
+        x = cost > 9999 ? 26 : cost > 999 ? 27 : cost > 99 ? 28 : 29;
+        put_num(line, x, cost);
+        show_on(0, row, line, 32, cost > gold ? RED : BLACK, n == entry ? GOLD : BG_HEAD);
+    }
+
+    x = 4;                                              /* the docks */
+    for (i = 0; i < nu && x < 240; i++)
+        if (ux[i] == IN_PORT && !is_ship(utype[i])) {
+            if (utype[i] <= 5)
+                art_person(x, 94, uspec[i]);
+            else
+                plat_char(x >> 3, 12, unit_name[utype[i]][0], BLACK, BG_HEAD);
+            x += 12;
+        }
+    if (x == 4)
+        show_on(1, 12, "Nobody waits on the docks", 25, BLACK, BG_HEAD);
+
+    blank(line, 32);                                    /* the harbour */
+    if (cur_ship == 255)
+        put_str(line, 1, "No ship in port");
+    else {
+        p = put_str(line, 1, unit_name[utype[cur_ship]]);
+        p = put_num(line, p + 1, free_holds(cur_ship));
+        put_str(line, p, " free");
+    }
+    show_on(0, 15, line, 20, BLACK, BG_HEAD);
+    draw_ship(cur_ship, 140, 126, 16);
+    blank(line, 32);
+    p = put_str(line, 1, good_name[cur_good]);
+    p = put_num(line, p + 1, bid(cur_good));
+    p = put_str(line, p, "/");
+    put_num(line, p, ask(cur_good));
+    show_on(0, 16, line, 17, BLACK, BG_HEAD);
+
+    for (i = 0; i < 16; i++) {                          /* the market: what Europe pays */
+        x = (i & 7) * 4;
+        art_good(x * 8 + 4, 145 + (i >> 3) * 23, i);
+        blank(line, 3);
+        n = bid(i);
+        put_num(line, n > 9 ? 1 : 2, n);
+        show_on(x, 20 + (i >> 3) * 3, line, 3, BLACK, i == cur_good ? GOLD : BG_HEAD);
+    }
+}
+
+void open_europe(void)
+{
+    in_europe = 1;
+    cur_ship = 255;
+    next_ship(IN_PORT, 0);
+    draw_europe();
+}
+
+/* Space the next ship, west and east (or G) the good, north and south the docks' list, B buys the entry, L loads 100 tons of the good, U sells a hold, T sails, S or Enter leaves */
+void europe_key(uint16_t keys)
+{
+    if (keys & (KEY_OPEN | KEY_SHIPS)) {
+        in_europe = 0;
+        return;
+    }
+    if (keys & KEY_SELECT)
+        next_ship(IN_PORT, 0);
+    else if (keys & (DIR_E | KEY_GOOD))
+        cur_good = (cur_good + 1) & 15;
+    else if (keys & DIR_W)
+        cur_good = (cur_good - 1) & 15;
+    else if (keys & DIR_S)
+        entry = entry == NSHOP - 1 ? 0 : entry + 1;
+    else if (keys & DIR_N)
+        entry = entry ? entry - 1 : NSHOP - 1;
+    else if (keys & KEY_BUILD) {
+        shop_buy(entry);
+        if (cur_ship == 255)
+            next_ship(IN_PORT, 0);
+    } else if (cur_ship == 255)
+        return;
+    else if (keys & KEY_LOAD)
+        buy_goods(cur_ship, cur_good);
+    else if (keys & KEY_UNLOAD)
+        sell_hold(cur_ship);
+    else if (keys & KEY_ENDTURN) {
+        sail_to_america(cur_ship);
+        cur_ship = 255;
+        next_ship(IN_PORT, 0);
+    } else
+        return;
+    draw_europe();
+}

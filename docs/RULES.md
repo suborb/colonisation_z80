@@ -24,7 +24,6 @@ Working notes (2026-12-04). Sources, all in `poc/amiga/Colonization/Exe`:
 ## Table columns still unknown
 - UNIT columns 6, 9, 10 (7 and 8 are the building cost: see tools/economy.py).
 - BUILDING column "c3" (3 stockade/fort/fortress, 1 armory..., 4 docks..., 2 town hall/church/capitol, 0 shops) and the last column (0/5/10/15/20 by tier).
-- CARGO: nine numbers per good (Europe price parameters?).
 - FATHERS (4 numbers each), TRIBES numbers, RESOURCE second number.
 
 ## Table vs Pedia disagreements (building "colonists" column vs Pedia population requirement)
@@ -33,22 +32,26 @@ Fur factory 6 vs 8; Cathedral 16 vs 8; Capitol 16 (no Pedia number).
 The other 16 buildings with a Pedia number agree. Which governs is undecided: the Pedia may describe the PC game and the table this Amiga build.
 
 ## Not yet known (needs a reference or an experiment)
-The Europe market model and prices, taxes, immigration
-(crosses needed), founding father effects (numbers), combat odds, native trade and attitude rules, AI behaviour. (OpenCol may answer these too: it did for the colony economy.)
-The saves can test static relations (jobs vs stock) but not dynamics: no pair of saves is a known one-turn step.
+Founding father effects (numbers), combat odds, native trade and attitude rules, AI behaviour. (OpenCol may answer these too: it did for the colony economy and Europe.)
+
+## The Amiga game itself, for one turn: tools/save_pair_check.py
+**Colony04.sav and Colony09.sav are the same game at turn 0 and turn 1.** A turn of our reference on the first gives the second exactly for every colony whose orders are the same in both
+(11 of 38; 18 had their orders changed, 9 French ones had not had their turn) and for England's 16 prices, their drift, the world's sales, crosses and crosses needed. It is one early
+turn with nothing traded: selling, tax, recruiting and later turns still rest on the Windows version.
+The pair also corrected the prime resources: wetland and rain forests hold minerals (two colonies mined silver there), scrub an oasis, boreal and broadleaf game, mixed beaver, conifer
+and tropical timber.
 
 ## Implemented: tools/economy.py = src/economy.c (the colony economy)
 The Python is the reference, every rule tagged with its source: TABLE (the Amiga tables), SAVE (verified on the saves), WINDOWS (read from the OpenCol decompilation of the
 Windows version, https://github.com/OpenCol/win-port: rules only, no code; it has no licence) or PORT (our choice). **The Amiga program itself has not been read**, so a
-WINDOWS rule may differ on the Amiga. `tools/economy_check.py` compares the C with the Python on random colonies: that proves they agree, not that the rules are the Amiga's.
+WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/economy_check.py` compares the C with the Python on random colonies: that proves they agree, not that the rules are the Amiga's.
 - In: field yields (terrain, prime resources, rivers, roads, experts, converts, fishing by distance from the shore, docks), the town's own square, the shops at three levels, lumber
   mill, church, cathedral, press, newspaper, raw materials running short, horses, warehouse limits, growth at 200 food, famine, construction with hammers and tools, units
   built, Sons of Liberty and their bonus, the Tory penalty (Conquistador, the save's level).
 - Settled by the reference: unit col7 x32 = hammers (at least 39), col8 x10 = tools; building tools x10. Save record: 149 warehouse level, 194 and 198 (u32) the bells and
   what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
-- Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); what a unit was
-  trained as is lost when it settles, and a pioneer is always taken to have 100 tools.
-- Not in: crosses are made but do nothing (immigration needs Europe); no upkeep, custom house or founding fathers, so the factories, arsenal and iron works cannot be built; no
+- Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer is always taken to have 100 tools.
+- Not in: no upkeep, custom house or founding fathers, so the factories, arsenal and iron works cannot be built; no
   teaching or learning on the job; mines do not run out; no plowing or road building; natives do not mind their land being worked; the computer's colonies stand still.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
@@ -67,23 +70,17 @@ Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `t
 - Not done: native villages and foreign colonies as destinations (contact or combat, not moves), foreign units blocking (SHIPSLOW "progress slowed by presence of"), cargo and
   boarding, orders (sentry, fortify, go to, build road), pioneers (roads, plowing), terrain columns 2-4 of the terrain rows (ambush/defence?), ship damage and repair.
 
-## Implemented: tools/europe.py (market data, recruiting, upkeep, fathers) - checked by tools/europe_check.py against all 43 distinct power blocks
-KNOWN (verified or stated):
-- **Powers block** (4 x 316 bytes, order England, France, Spain, Netherlands): gold = u32 at 0x2A (England 3,023 ... 25,511 in the mid-game saves; 0 at a game start);
-  16 price bytes at 0x4C; 16 signed words after them = the global market balance, which starts at the cargo table's 8th number (12 of 16 goods match exactly in the two
-  game-start saves; the four that differ are sugar, tobacco, cotton, furs - the goods the player sells).
-- **Cargo table**: 4th number = maximum price (no price byte in any save exceeds it; sugar, tobacco, cotton, furs, ore, silver, tools, rum, cigars, cloth all reach it);
-  9th = flag (1 for the eight colonial export goods, 2 for silver).
-- **Building table last column = upkeep in gold per turn** (message UPKEEP: unpaid upkeep halves the buildings' efficiency): fort 10, fortress 15, capitol 20 ...
-- Job table last column = the specialist's price at the docks (-1 not for sale); class table = colonist price by class (300 petty criminals ... 2000 educated elite).
-- Founding fathers: Smith (factory 1.5, enables factories), Magellan (+1 naval move, shorter voyage), Hudson (furs +100%), La Salle (stockade at pop 3), Drake (privateers +50%),
-  Jefferson (bells +50%), Pocahontas (tension and alarm), Bolivar (Sons of Liberty +20%), Penn (crosses +50%) (Pedia). Table = [category, a, b, c]; a, b, c unexplained.
-- Rebels: colonies with Sons of Liberty >= 50% give each colonist +1 production, 100% give +2 (messages REBELMAJORITY etc.).
-- Crown behaviour from messages: tax rises by a percentage on events (new war, royal wedding, Navigation Act, Stamp Act, using Crown resources) and falls on others (victory, the loss of a
-  royal unit); a "tea party" (hold the party) throws goods into the sea and causes a boycott of that good; the King sometimes grants gold, offers a frigate or a galleon to carry treasure;
-  Europe closes during the War of Independence except through custom houses.
-PROBABLE (plausible, not verified): byte 0x19 of the block = Sons of Liberty %, byte 0x32 = tax rate (%).
-ASSUMED: the Crown's tax is deducted from sale proceeds.
-NOT KNOWN (the game files do not say; needs a reference): how prices change with trade (the formula behind the price byte, balance word and the cargo table's other columns),
-the immigration (crosses needed) schedule and the 3 colonists offered at the docks, the amount each tax event changes, founding fathers' costs and when each appears
-(table columns a, b, c), voyage length, ship purchase costs, the Royal University.
+## Implemented: tools/europe.py = src/europe.c (the market, immigration, docks, voyages, taxes)
+The rules and their sources are in the Python, tagged as in economy.py. `tools/play_check.py` proves the C agrees with it, not that the rules are the Amiga's.
+- CARGO columns: start price from-to, lowest, highest, what a buyer pays on top, how readily the price rises and falls (hundreds of drift), drift per turn, and the shift that makes a
+  sale count for more. Europe pays price - 1.
+- A power's 316 bytes: tax at 1, the three recruits 2-4, how many were hired 6, Sons of Liberty 0x19, gold u32 0x2A, crosses and crosses needed 0x2E and 0x30, the square ships come back to
+  0x32-0x33 (it is not the tax, as was thought), prices 0x4C, drift 0x5C, tons sold 0xFC (i32 each). The world's sales: 16 words at 0x7A of the file.
+- In: prices, sales and purchases, tax on sales and the King's changes to it, crosses and emigrants, recruiting, buying ships and guns, training, voyages, holds, what people are trained as.
+- Differences on purpose: the player cannot refuse a tax yet (no tea party, no boycott); our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
+  ashore when their ship enters a town; the other powers do not trade.
+- Not in: the custom house, father effects (Brewster, Magellan, Fugger), the King's wars, gifts and frigates, treasure, the Royal University, selling units, repairs.
+
+Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
+... 2000 educated elite). Founding fathers (Pedia): Smith (factories), Magellan (+1 naval move, shorter voyage), Hudson (furs +100%), La Salle (stockade at population 3), Drake (privateers +50%),
+Jefferson (bells +50%), Pocahontas (tension and alarm), Bolivar (Sons of Liberty +20%), Penn (crosses +50%); their table is [category, a, b, c], a to c unexplained.

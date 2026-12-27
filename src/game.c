@@ -7,49 +7,29 @@
 #include "rules.h"
 #include "art.h"
 
-/* the palette entry of the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
-#define FLAG_COLOUR_0 32
-
-/* the starting state (tools/mkdata.py make_scenario): nc, nv, nu, then nc colonies (x, y, nation, population), nv villages (x, y, picture, flag), nu units (x, y, type, nation) */
-extern const uint8_t scenario[];
-extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
 extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
 
 uint8_t nu, nc, nv;
-static uint8_t nc0;                      /* how many colonies the scenario started with (the later ones are named by number) */
-static uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU];
+uint8_t nc0;                      /* how many colonies the scenario started with (the later ones are named by number) */
+uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uspec[MAXU];
 uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC];            /* the colonies; the rest of what they are is in their records (game.h) */
 uint8_t wx[MAXV], wy[MAXV];              /* the native villages */
-static uint8_t wpic[MAXV], wflag[MAXV];
-
-static void load_scenario(void)
-{
-    const uint8_t *p = scenario;
-    uint8_t i;
-
-    nc = p[0]; nv = p[1]; nu = p[2];
-    nc0 = nc;
-    p += 3;
-    for (i = 0; i < nc; i++) { cx[i] = p[0]; cy[i] = p[1]; cnation[i] = p[2]; cpop[i] = p[3]; p += 4; }
-    for (i = 0; i < nv; i++) { wx[i] = p[0]; wy[i] = p[1]; wpic[i] = p[2]; wflag[i] = p[3]; p += 4; }
-    for (i = 0; i < nu; i++) { ux[i] = p[0]; uy[i] = p[1]; utype[i] = p[2]; unation[i] = p[3]; p += 4; }
-}
+uint8_t wpic[MAXV], wflag[MAXV];
 
 /* ---- the game: state ---- */
-#define MAX_TURNS 200                    /* the game ends after this many turns: the score is England's total population */
 #define MAX_COLONISTS 32
-static uint8_t turn = 1;
-static uint8_t sel = 255;                /* the selected unit, or 255 */
-static uint8_t curx = 28, cury = 13;     /* the map cursor, used when no unit is selected (starts at the middle of the first view) */
+uint8_t turn = 1;
+uint8_t sel = 255;                /* the selected unit, or 255 */
+uint8_t curx = 28, cury = 13;     /* the map cursor, used when no unit is selected (starts at the middle of the first view) */
 static uint8_t open_col = 255;           /* the colony whose screen is open, or 255 */
 static uint8_t csel;                     /* the colonist selected there */
-static uint8_t news;                     /* show what the last turn brought (ev_kind ...) until the next key */
-static uint8_t umoves[MAXU];             /* movement points left, in thirds of a point */
-static uint8_t uboard[MAXU];             /* 0, or 1 + the ship a land unit is aboard */
-static uint8_t uhx[MAXU], uhy[MAXU];      /* where a unit started: the computer's land units wander near it */
+uint8_t news;                     /* show what the last turn brought (ev_kind ...) until the next key */
+uint8_t umoves[MAXU];             /* movement points left, in thirds of a point */
+uint8_t uboard[MAXU];             /* 0, or 1 + the ship a land unit is aboard */
+uint8_t uhx[MAXU], uhy[MAXU];      /* where a unit started: the computer's land units wander near it */
 static uint16_t rng = 0xACE1;            /* 16 bit xorshift (7, 9, 8): the same generator in tools/game_ref.py, so a game can be replayed */
 
-static uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
+uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
 
 uint8_t rnd(void)
 {
@@ -58,7 +38,7 @@ uint8_t rnd(void)
     rng ^= rng << 8;
     return rng >> 8;
 }
-static uint8_t bit(const uint8_t *map, uint16_t at) { return (map[at >> 3] >> (at & 7)) & 1; }
+uint8_t bit(const uint8_t *map, uint16_t at) { return (map[at >> 3] >> (at & 7)) & 1; }
 
 /* terrain (low 5 bits) -> base tile: 0-7 the land types, 8-15 the forested ones (the land type under the trees), 24 arctic, 25 ocean, 26 sea lane */
 static const uint8_t base_tile[32] = {
@@ -245,10 +225,10 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
     }
 }
 
-static const int8_t DX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };      /* N NE E SE S SW W NW */
-static const int8_t DY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+const int8_t DX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };      /* N NE E SE S SW W NW */
+const int8_t DY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
 
-static uint8_t is_water_sq(uint8_t v) { v &= 31; return v == 25 || v == 26; }
+uint8_t is_water_sq(uint8_t v) { v &= 31; return v == 25 || v == 26; }
 
 /* whole points to enter a square with terrain byte v: the game's table (rules.h) */
 static uint8_t terr_cost(uint8_t v)
@@ -277,7 +257,7 @@ uint8_t colony_at(uint8_t x, uint8_t y)
 }
 
 /* is the square closed to a unit of this nation: a colony of another power, a native village (to anyone but the natives), a unit of another nation? */
-static uint8_t blocked_for(uint8_t nation, uint8_t x, uint8_t y)
+uint8_t blocked_for(uint8_t nation, uint8_t x, uint8_t y)
 {
     uint8_t i;
 
@@ -294,12 +274,12 @@ static uint8_t blocked_for(uint8_t nation, uint8_t x, uint8_t y)
     return 0;
 }
 
-static uint8_t own_ship_at(uint8_t x, uint8_t y)               /* one of the player's ships (only the player's land units board) */
+static uint8_t own_ship_at(uint8_t x, uint8_t y)               /* one of the player's ships with a hold free (only the player's land units board) */
 {
     uint8_t i;
 
     for (i = 0; i < nu; i++)
-        if (ux[i] == x && uy[i] == y && unation[i] == PLAYER && is_ship(utype[i]))
+        if (ux[i] == x && uy[i] == y && unation[i] == PLAYER && is_ship(utype[i]) && free_holds(i))
             return i;
     return 255;
 }
@@ -321,7 +301,7 @@ uint8_t coastal(uint8_t x, uint8_t y)
    colony); land units walk on land, or step onto a square of water where one of the player's ships is (boarding it); another power's or the natives' squares are
    closed; a step costs a ship one point, a land unit the terrain's cost (a third of a point along a road or river, or into a colony); a unit with any points left may
    make the step, and uses up what it has.  Returns 1 if the unit moved. */
-static uint8_t try_move(uint8_t i, uint8_t d)
+uint8_t try_move(uint8_t i, uint8_t d)
 {
     uint8_t x = ux[i] + DX[d], y = uy[i] + DY[d];
     uint8_t t = utype[i], ship = is_ship(t), v, cost, j, aboard = 255;
@@ -358,33 +338,17 @@ static uint8_t try_move(uint8_t i, uint8_t d)
     ux[i] = x;
     uy[i] = y;
     if (ship) {
+        aboard = colony_at(x, y);
         for (j = 0; j < nu; j++)                    /* whoever is aboard sails with the ship */
             if (uboard[j] == i + 1) {
                 ux[j] = x;
                 uy[j] = y;
+                if (aboard != 255)
+                    uboard[j] = 0;              /* in port everybody goes ashore */
             }
     } else
         uboard[i] = aboard == 255 ? 0 : aboard + 1;
     return 1;
-}
-
-static void init_game(void)
-{
-    uint8_t i, j;
-
-    for (i = 0; i < nu; i++) {
-        umoves[i] = unit_moves[utype[i]] * 3;
-        uboard[i] = 0;
-        uhx[i] = ux[i];
-        uhy[i] = uy[i];
-    }
-    for (i = 0; i < nu; i++)                        /* a land unit on the sea in the scenario is aboard the ship there */
-        if (!is_ship(utype[i]) && is_water_sq(terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]]))
-            for (j = 0; j < nu; j++)
-                if (is_ship(utype[j]) && ux[j] == ux[i] && uy[j] == uy[i]) {
-                    uboard[i] = j + 1;
-                    break;
-                }
 }
 
 static void center_on(uint8_t x, uint8_t y)
@@ -416,7 +380,7 @@ static void select_next(void)                      /* the next of the player's u
 }
 
 /* the colonist in unit i founds a colony where he stands: not aboard a ship, not at sea, on mountains or arctic, nor on a colony or village */
-static uint8_t can_found(uint8_t i)
+uint8_t can_found(uint8_t i)
 {
     uint8_t v;
 
@@ -432,7 +396,7 @@ static uint8_t can_found(uint8_t i)
 }
 
 /* a colonist, soldier, pioneer, missionary, dragoon or scout (unit types 0-5) in one of the player's colonies can join it */
-static uint8_t can_join(uint8_t i)
+uint8_t can_join(uint8_t i)
 {
     uint8_t k;
 
@@ -440,6 +404,12 @@ static uint8_t can_join(uint8_t i)
         return 0;
     k = colony_at(ux[i], uy[i]);
     return k != 255 && cnation[k] == PLAYER && cpop[k] < MAX_COLONISTS;
+}
+
+/* a ship on a sea lane square can leave for Europe */
+uint8_t can_sail(uint8_t i)
+{
+    return is_ship(utype[i]) && (terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]] & 31) == 26;
 }
 
 static void remove_unit(uint8_t i)
@@ -455,10 +425,16 @@ static void found_colony(uint8_t i)
     cx[nc] = ux[i]; cy[nc] = uy[i]; cnation[nc] = PLAYER;
     nc++;
     remove_unit(i);                                 /* the colonist is now the colony */
-    new_colony(nc - 1);
+    new_colony(nc - 1, uspec[i]);
 }
 
-uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y)
+/* the movement points a turn gives unit i: none in Europe or on the ocean */
+uint8_t full_moves(uint8_t i)
+{
+    return unation[i] == DEAD || ux[i] >= OFF_MAP ? 0 : unit_moves[utype[i]] * 3;
+}
+
+uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec)
 {
     if (nu >= MAXU)
         return 0;
@@ -466,39 +442,11 @@ uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y)
     uy[nu] = uhy[nu] = y;
     utype[nu] = type;
     unation[nu] = PLAYER;
-    umoves[nu] = unit_moves[type] * 3;
+    uspec[nu] = spec;
+    umoves[nu] = full_moves(nu);
     uboard[nu] = 0;
     nu++;
     return 1;
-}
-
-/* The computer's units: a random walk.  Each unit with movement makes up to 3 tries (a ship 4) at a random direction; land units do not wander further than LEASH_*
-   squares (the natives 2, the European powers 4) from where they started; ships sail anywhere on the ocean; units aboard a ship stay there (the ship carries them). */
-#define LEASH_NATIVE 2
-#define LEASH_EURO 4
-
-static void ai_turn(void)
-{
-    uint8_t i, n, d, ship, leash, nx, ny, dx, dy;
-
-    for (i = 0; i < nu; i++) {
-        if (unation[i] == PLAYER || unation[i] == DEAD || uboard[i])
-            continue;
-        ship = is_ship(utype[i]);
-        leash = unation[i] == NATIVE ? LEASH_NATIVE : LEASH_EURO;
-        for (n = 0; n < (ship ? 4 : 3) && umoves[i]; n++) {
-            d = rnd() & 7;
-            if (!ship) {
-                nx = ux[i] + DX[d];
-                ny = uy[i] + DY[d];
-                dx = nx > uhx[i] ? nx - uhx[i] : uhx[i] - nx;
-                dy = ny > uhy[i] ? ny - uhy[i] : uhy[i] - ny;
-                if (dx > leash || dy > leash)
-                    continue;
-            }
-            try_move(i, d);
-        }
-    }
 }
 
 static void end_turn(void)
@@ -506,9 +454,12 @@ static void end_turn(void)
     uint8_t i;
 
     for (i = 0; i < nu; i++)
-        umoves[i] = unation[i] == DEAD ? 0 : unit_moves[utype[i]] * 3;
+        umoves[i] = full_moves(i);
+    ev_kind = EV_NONE;
+    ev_count = 0;
+    IN_CODE_B(europe_turn());
     colony_turn();
-    ai_turn();
+    IN_CODE_B(ai_turn());
     turn++;
     news = ev_kind != EV_NONE;
     sel = 255;
@@ -516,17 +467,15 @@ static void end_turn(void)
 }
 
 /* ---- the status line: the bottom two rows of characters ---- */
-#define INK 8                                       /* palette entries: white, black */
-#define PAPER 1
 
-static uint8_t put_str(char *line, uint8_t pos, const char *s)
+uint8_t put_str(char *line, uint8_t pos, const char *s)
 {
     while (*s && pos < 32)
         line[pos++] = *s++;
     return pos;
 }
 
-static uint8_t put_num(char *line, uint8_t pos, uint16_t n)
+uint8_t put_num(char *line, uint8_t pos, uint16_t n)
 {
     char tmp[5];
     uint8_t k = 0;
@@ -540,15 +489,7 @@ static uint8_t put_num(char *line, uint8_t pos, uint16_t n)
     return pos;
 }
 
-static void show_text(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink)
-{
-    uint8_t c;
-
-    for (c = 0; c < len; c++)
-        plat_char(col + c, row, text[c], ink, PAPER);
-}
-
-static void blank(char *line, uint8_t len)
+void blank(char *line, uint8_t len)
 {
     uint8_t c;
 
@@ -556,10 +497,52 @@ static void blank(char *line, uint8_t len)
         line[c] = ' ';
 }
 
-static const char *const nation_name[5] = { "England", "France", "Spain", "Netherlands", "Natives" };
+void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper)
+{
+    uint8_t c;
+
+    for (c = 0; c < len; c++)
+        plat_char(col + c, row, text[c], ink, paper);
+}
+
+void art(uint8_t x, uint8_t y, uint8_t id)
+{
+    plat_blit(x, y, art_tab + 5 * id);
+}
+
+#define NSPEC 28                         /* specialties 0-27; 28 is none, drawn as the ordinary colonist (portrait 19) */
+static uint8_t portrait(uint8_t spec)
+{
+    return ART_PORTRAIT + (spec < NSPEC ? spec : 19);
+}
+
+void art_good(uint8_t x, uint8_t y, uint8_t good) { art(x, y, ART_GOODS + good); }
+
+void art_person(uint8_t x, uint8_t y, uint8_t spec) { art(x, y, portrait(spec)); }
+
+/* what a construction item is called: 42-48 are unit types 11-17, artillery to frigate */
+const char *item_name(uint8_t item)
+{
+    return item < UNIT_ITEM ? build_name[item] : item < NITEMS ? unit_name[item - UNIT_ITEM + 11] : nothing_name;
+}
+
+/* a ship in the view cell at the right edge of its row (y is about pixel line 128), and what is in its holds from pixel (x, y) on, `step` apart */
+void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step)
+{
+    uint8_t i;
+
+    if (ship == 255)
+        return;
+    plat_sprite(15, 8, PIC_UNIT(utype[ship]));
+    for (i = 0; i < nhold; i++)
+        if (hold_ship[i] == ship) {
+            art_good(x, y, hold_good[i]);
+            x += step;
+        }
+}
 
 /* a colony's name: the scenario's, or "New colony n" for one the player founded */
-static uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k)
+uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k)
 {
     const char *p;
 
@@ -569,108 +552,8 @@ static uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k)
             line[pos++] = *p++;
         return pos;
     }
-    pos = put_str(line, pos, "New colony ");
+    pos = put_str(line, pos, new_colony_name);
     return put_num(line, pos, k - nc0 + 1);
-}
-
-static const char *terrain_name(uint8_t v)
-{
-    uint8_t k = v & 31, f = v >> 5;
-
-    if (k >= 24)
-        return other_name[k - 24];
-    if (f == 5)
-        return other_name[3];
-    if (f == 1 || f == 3)
-        return other_name[4];
-    return (k & 8) ? forest_name[k & 7] : open_name[k & 7];
-}
-
-static const char *item_name(uint8_t item);           /* with the colony screen, in the code bank */
-
-static void draw_status(void)
-{
-    char line[32];
-    uint8_t c, p, n = 0, i;
-    uint16_t pop = 0;
-
-    for (c = 0; c < nc; c++)
-        if (cnation[c] == PLAYER) {
-            n++;
-            pop += cpop[c];
-        }
-    blank(line, 32);
-    if (turn > MAX_TURNS) {
-        p = put_str(line, 0, "Game over  population ");
-        put_num(line, p, pop);
-    } else if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
-        p = put_colony_name(line, 0, ev_col);
-        p = put_str(line, p, ": ");
-        if (ev_kind == EV_STARVED)
-            p = put_str(line, p, "famine!");
-        else if (ev_kind == EV_COLONIST)
-            p = put_str(line, p, "colonist");
-        else {
-            if (ev_kind == EV_TOOLS)
-                p = put_str(line, p, "no tools for ");
-            p = put_str(line, p, item_name(ev_arg));
-            if (ev_kind == EV_BUILT)
-                p = put_str(line, p, " built");
-        }
-        if (ev_count > 1) {
-            if (p > 28)
-                p = 28;
-            p = put_str(line, p, " +");
-            put_num(line, p, ev_count - 1);
-        }
-    } else {
-        p = put_str(line, 0, "Turn ");
-        p = put_num(line, p, turn);
-        p = put_str(line, p, "  Colonies ");
-        p = put_num(line, p, n);
-        p = put_str(line, p, "  Pop ");
-        put_num(line, p, pop);
-    }
-    show_text(0, 22, line, 32, INK);
-    blank(line, 32);
-    if (sel != 255) {
-        p = put_str(line, 0, unit_name[utype[sel]]);
-        p = put_str(line, p + 1, "moves ");
-        p = put_num(line, p, (umoves[sel] + 2) / 3);
-        if (uboard[sel])
-            p = put_str(line, p + 1, "aboard");
-        if (can_found(sel))
-            put_str(line, p + 1, "B: colony");
-        else if (can_join(sel))
-            put_str(line, p + 1, "B: join");
-    } else if (turn <= MAX_TURNS) {                     /* nothing selected: say what is under the cursor */
-        c = colony_at(curx, cury);
-        if (c != 255) {
-            p = put_colony_name(line, 0, c);
-            p = put_str(line, p, " (");
-            p = put_str(line, p, nation_name[cnation[c]]);
-            p = put_str(line, p, ") pop ");
-            p = put_num(line, p, cpop[c]);
-            put_str(line, p + 1, "Enter");
-        } else {
-            for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
-                ;
-            if (i < nv)
-                put_str(line, 0, "Native village");
-            else {
-                for (i = 0; i < nu && !(ux[i] == curx && uy[i] == cury && unation[i] != DEAD); i++)
-                    ;
-                if (i < nu) {
-                    p = put_str(line, 0, unit_name[utype[i]]);
-                    p = put_str(line, p, " (");
-                    p = put_str(line, p, nation_name[unation[i]]);
-                    put_str(line, p, ")");
-                } else
-                    put_str(line, 0, terrain_name(terrain_map[(uint16_t)cury * MAP_W + curx]));
-            }
-        }
-    }
-    show_text(0, 23, line, 32, INK);
 }
 
 static void draw_view(void)
@@ -689,15 +572,17 @@ static void draw_view(void)
             plat_cursor(ux[sel] - vx, uy[sel] - vy, 4);        /* the selected unit: a gold frame */
     } else if (curx >= vx && curx - vx < VIEW_W && cury >= vy && cury - vy < VIEW_H)
         plat_cursor(curx - vx, cury - vy, INK);                /* the map cursor: a white frame */
-    draw_status();
+    IN_CODE_B(draw_status());
 }
 
 static void draw_colony(uint8_t k);                  /* the colony screen, in the code bank at the end of this file */
 
-/* an order on the colony screen: Space the next colonist, a direction sends him to that square (again: the next crop), T the next indoor job, B the next thing to build */
+/* an order on the colony screen: Space the next colonist, a direction sends him to that square (again: the next crop), T the next indoor job, B the next thing to build; S the next ship in port, G the next good,
+   L loads it, U unloads a hold */
 static uint8_t colony_key(uint16_t keys)
 {
     uint8_t d;
+    uint16_t n;
 
     if (keys & KEY_SELECT) {
         if (++csel >= rec[R_POP])
@@ -706,7 +591,26 @@ static uint8_t colony_key(uint16_t keys)
         order_indoors(csel);
     else if (keys & KEY_BUILD)
         order_build();
-    else {
+    else if (keys & KEY_SHIPS)
+        next_ship(cx[open_col], cy[open_col]);
+    else if (keys & KEY_GOOD)
+        cur_good = (cur_good + 1) & 15;
+    else if (keys & KEY_LOAD) {                         /* up to 100 tons aboard the chosen ship */
+        if (cur_ship == 255)
+            return 0;
+        n = hold_room(cur_ship, cur_good);
+        if (n > 100)
+            n = 100;
+        if (n > stock(cur_good))
+            n = stock(cur_good);
+        stow(cur_ship, cur_good, n);
+        add_stock(cur_good, -(int16_t)n);
+    } else if (keys & KEY_UNLOAD) {
+        if (cur_ship == 255)
+            return 0;
+        n = take_hold(cur_ship, &d);
+        add_stock(d, n);
+    } else {
         for (d = 0; d < 8; d++)
             if (keys & (1 << d)) {
                 order_field(csel, d);
@@ -736,81 +640,99 @@ static void move_cursor(uint8_t d)
         vy++;
 }
 
+/* act on the keys that have just gone down */
+void game_key(uint16_t keys)
+{
+    uint8_t d, k;
+
+    if (turn > MAX_TURNS)
+        return;                                     /* the game is over */
+    if (open_col != 255) {                          /* a colony screen is open: Enter closes it, the rest are orders */
+        if (keys & KEY_OPEN) {
+            open_col = 255;
+            draw_view();
+        } else if (cnation[open_col] == PLAYER && colony_key(keys)) {
+            save_colony();
+            draw_colony(open_col);
+        }
+        return;
+    }
+    if (in_europe) {
+        IN_CODE_B(europe_key(keys));
+        if (!in_europe)
+            draw_view();
+        return;
+    }
+    news = 0;
+    if (keys & KEY_SHIPS) {
+        IN_CODE_B(open_europe());
+        return;
+    }
+    if (keys & KEY_BUILD) {
+        if (sel != 255 && can_found(sel)) {
+            found_colony(sel);
+            select_next();
+        } else if (sel != 255 && can_join(sel)) {
+            join_colony(colony_at(ux[sel], uy[sel]), utype[sel], uspec[sel]);
+            remove_unit(sel);
+            select_next();
+        } else if (sel != 255 && can_sail(sel)) {
+            IN_CODE_B(sail_to_europe(sel));
+            select_next();
+        }
+    } else if (keys & KEY_SELECT)
+        select_next();
+    else if (keys & KEY_ENDTURN)
+        end_turn();
+    else if (keys & KEY_OPEN) {
+        if (sel != 255) {                           /* with a unit selected, Enter lets go of it and returns to the map cursor */
+            curx = ux[sel];
+            cury = uy[sel];
+            sel = 255;
+        } else {
+            k = colony_at(curx, cury);
+            if (k != 255) {
+                open_col = k;
+                csel = 0;
+                cur_ship = 255;
+                next_ship(curx, cury);
+                load_colony(k);
+                draw_colony(k);
+                return;
+            }
+        }
+    } else {
+        for (d = 0; d < 8; d++)
+            if (keys & (1 << d))
+                break;
+        if (d == 8)
+            return;
+        if (sel != 255) {
+            if (try_move(sel, d)) {
+                if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
+                    center_on(ux[sel], uy[sel]);
+                if (umoves[sel] == 0)
+                    select_next();
+            }
+        } else
+            move_cursor(d);
+    }
+    draw_view();
+}
+
 void main(void)
 {
     uint16_t keys, last = 0;
-    uint8_t d, k;
 
     plat_init();
-    load_scenario();
-    init_game();
+    IN_CODE_B(start_game());
     draw_view();
     for (;;) {
         plat_frame();
         keys = plat_keys();
-        if (keys == last || !keys) {
-            last = keys;
-            continue;
-        }
-        last = keys;                                /* act once when a key goes down */
-        if (turn > MAX_TURNS)
-            continue;                               /* the game is over */
-        if (open_col != 255) {                      /* a colony screen is open: Enter closes it, the rest are orders */
-            if (keys & KEY_OPEN) {
-                open_col = 255;
-                draw_view();
-            } else if (cnation[open_col] == PLAYER && colony_key(keys)) {
-                save_colony();
-                draw_colony(open_col);
-            }
-            continue;
-        }
-        news = 0;
-        if (keys & KEY_BUILD) {
-            if (sel != 255 && can_found(sel)) {
-                found_colony(sel);
-                select_next();
-            } else if (sel != 255 && can_join(sel)) {
-                join_colony(colony_at(ux[sel], uy[sel]), utype[sel]);
-                remove_unit(sel);
-                select_next();
-            }
-        } else if (keys & KEY_SELECT)
-            select_next();
-        else if (keys & KEY_ENDTURN)
-            end_turn();
-        else if (keys & KEY_OPEN) {
-            if (sel != 255) {                       /* with a unit selected, Enter lets go of it and returns to the map cursor */
-                curx = ux[sel];
-                cury = uy[sel];
-                sel = 255;
-            } else {
-                k = colony_at(curx, cury);
-                if (k != 255) {
-                    open_col = k;
-                    csel = 0;
-                    load_colony(k);
-                    draw_colony(k);
-                    continue;
-                }
-            }
-        } else {
-            for (d = 0; d < 8; d++)
-                if (keys & (1 << d))
-                    break;
-            if (d == 8)
-                continue;
-            if (sel != 255) {
-                if (try_move(sel, d)) {
-                    if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
-                        center_on(ux[sel], uy[sel]);
-                    if (umoves[sel] == 0)
-                        select_next();
-                }
-            } else
-                move_cursor(d);
-        }
-        draw_view();
+        if (keys != last && keys)                   /* act once when a key goes down */
+            game_key(keys);
+        last = keys;
     }
 }
 
@@ -819,13 +741,6 @@ void main(void)
 #pragma codeseg BANK_25
 #pragma constseg BANK_25
 
-#define BG_HEAD 30                                  /* the Amiga colony screen's light blue and field green */
-#define BG_FIELD 7
-#define BLACK 1
-#define WHITE 2
-#define GOLD 4
-#define RED FLAG_COLOUR_0
-#define NSPEC 28                                    /* specialties 0-27; 28 is none, drawn as the ordinary colonist (portrait 19) */
 
 /* The buildings come in chains, each upgrade replacing the one before: first building, tiers, x, the row's baseline (both in the building area, which starts at pixel 64, 16;
    a building stands on its baseline) and the job whose workers stand in front of it (255 none).  Four rows: the big buildings, the forts, the shops, the houses.  The places
@@ -849,14 +764,6 @@ static const uint8_t chain[] = {
     39, 3,  96, 127,  14        /* Blacksmith's House, Shop, Iron Works (Blacksmith) */
 };
 #define NCHAIN 16
-static void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper)
-{
-    uint8_t c;
-
-    for (c = 0; c < len; c++)
-        plat_char(col + c, row, text[c], ink, paper);
-}
-
 /* a line of the left panel: a label at the left and a number (signed if `sign`) ending at the right edge of its eight columns */
 static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
 {
@@ -871,22 +778,6 @@ static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
     for (k = 0; k < m; k++)
         line[8 - m + k] = digits[k];
     show_on(0, row, line, 8, BLACK, BG_HEAD);
-}
-
-static void art(uint8_t x, uint8_t y, uint8_t id)
-{
-    plat_blit(x, y, art_tab + 5 * id);
-}
-
-static uint8_t portrait(uint8_t spec)
-{
-    return ART_PORTRAIT + (spec < NSPEC ? spec : 19);
-}
-
-/* what a construction item is called: 42-48 are unit types 11-17, artillery to frigate */
-static const char *item_name(uint8_t item)
-{
-    return item < UNIT_ITEM ? build_name[item] : item < NITEMS ? unit_name[item - UNIT_ITEM + 11] : "nothing";
 }
 
 /* The screen is the Amiga's: a light blue frame (the header, the left panel, the warehouse along the bottom) round a green field with the buildings on it, thin black rules
@@ -1051,6 +942,8 @@ static void draw_colony(uint8_t k)
         p = n > 99 ? 0 : n > 9 ? 1 : 2;
         put_num(line, p, n);
         net = colony_net(i);
-        show_on(tx, 20 + (i >> 3) * 3, line, 3, net > 0 ? WHITE : net < 0 ? RED : BLACK, BG_HEAD);
+        show_on(tx, 20 + (i >> 3) * 3, line, 3, net > 0 ? WHITE : net < 0 ? RED : BLACK, mine && cur_ship != 255 && i == cur_good ? GOLD : BG_HEAD);
     }
+    if (mine)
+        draw_ship(cur_ship, 200, 126, 6);                       /* the chosen ship in port and what is in its holds */
 }

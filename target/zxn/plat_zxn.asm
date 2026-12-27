@@ -9,8 +9,8 @@
 
         defc    ZXN_SCREEN_PAGE = 18
         defc    ZXN_ATLAS_PAGE = 40     ; the atlas's first 8 KB page: banks 20 to 22 (tools/mkdata.py, target/zxn/data.asm)
-        defc    SLOT6_PAGE = 50         ; slots 6 and 7 hold the code bank (bank 25, pages 50 and 51, assembled at $C000: the colony screen and the economy); the atlas,
-        defc    SLOT7_PAGE = 51         ; art and screen pages are mapped over it only inside the routines here, which are below $C000
+        defc    CODE_PAGE = 50          ; slots 6 and 7 hold a code bank, assembled at $C000: A is bank 25 (pages 50 and 51: the colony screen and the economy), B bank 24
+                                        ; (pages 48 and 49: Europe, the status line, the computer's units).  code_page is the one there now.  The atlas, art and screen pages are mapped over it only inside the routines here, which are below $C000
         defc    TRANSPARENT = $E3       ; the pixel value of a sprite's transparent pixels (tools/mknext.py)
 
         INCLUDE "build/zxn/data/atlas.inc"     ; PIC_COAST (tools/mkdata.py)
@@ -20,6 +20,9 @@
         PUBLIC  _plat_init
 _plat_init:
         nextreg $07,3                   ; CPU speed 28 MHz
+        ld      a,CODE_PAGE - 2         ; (the palette is in code bank B)
+        nextreg $56,a
+        nextreg $57,CODE_PAGE - 1
         nextreg $43,%00010000           ; Layer 2's first palette is the one written
         nextreg $40,0                   ; from entry 0
         ld      hl,_palette
@@ -88,13 +91,26 @@ pic_src:
         ld      l,0
         ret
 
+; void plat_code(uint8_t b): code bank A (0) or B (1) in slots 6 and 7 from now on
+        PUBLIC  _plat_code
+_plat_code:
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)
+        add     a,a
+        neg
+        add     a,CODE_PAGE
+        ld      (code_page),a
+
 ; Puts the code bank back in slots 6 and 7.
 pages_back:
-        ld      a,SLOT6_PAGE
+        ld      a,(code_page)
         nextreg $56,a
-        ld      a,SLOT7_PAGE
+        inc     a
         nextreg $57,a
         ret
+
+code_page:      defb    CODE_PAGE
 
 ; void plat_tile(uint8_t tx, uint8_t ty, uint8_t pic) __smallc: atlas picture `pic`, opaque
         PUBLIC  _plat_tile
@@ -547,7 +563,7 @@ pcl_page:
         jp      pages_back
 
 ; uint16_t plat_keys(void): the keys held now.  Low byte the eight directions as DIR_*: W north, E north-east, D east, C south-east, X south, Z south-west, A west, Q north-west
-; (the letters round S make a compass).  High byte: Space select, T end turn, B build a colony, Enter open / look.
+; (the letters round S make a compass).  High byte: Space select, T end turn, B build a colony, Enter open / look, S ships, G good, L load, U unload.
         PUBLIC  _plat_keys
 _plat_keys:
         ld      d,0                     ; directions
@@ -568,6 +584,13 @@ pk3:    bit     4,a
         set     1,e                     ; T: end turn
 pk4:    ld      b,$FD                   ; A S D F G
         in      a,(c)
+        bit     1,a
+        jr      nz,pk4s
+        set     4,e                     ; S: ships
+pk4s:   bit     4,a
+        jr      nz,pk4g
+        set     5,e                     ; G: the next good
+pk4g:
         bit     2,a
         jr      nz,pk5
         set     2,d                     ; D: east
@@ -598,7 +621,15 @@ pk11:   ld      b,$BF                   ; H J K L Enter
         bit     0,a
         jr      nz,pk12
         set     3,e                     ; Enter
-pk12:   ld      h,e
+pk12:   bit     1,a
+        jr      nz,pk13
+        set     6,e                     ; L: load
+pk13:   ld      b,$DF                   ; Y U I O P
+        in      a,(c)
+        bit     3,a
+        jr      nz,pk14
+        set     7,e                     ; U: unload
+pk14:   ld      h,e
         ld      l,d
         ret
 

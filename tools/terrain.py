@@ -13,9 +13,9 @@ the same layout and gets the numbers from the atlas.h that tools/mkdata.py write
 PIC_MOUNTAIN, PIC_HILLS, PIC_FOREST = 12, 28, 44        # 16, 16 and 15 pictures (forest has no all-four-neighbours picture)
 PIC_RIVER_MAJOR, PIC_RIVER_MINOR = 59, 75               # 16 each (mask 0 is unused)
 PIC_UNITS = 91                                          # the colony, the four village levels and a picture for each unit type (tools/mkdata.py)
-PIC_RESOURCE = 119                                      # one picture for each of the 12 resources below (resource n is picture PIC_RESOURCE + n - 1)
-PIC_FOREST_INTERIOR = 131                               # 8 lighter pictures for a forest square whose four neighbours are all forest (FOREST_INTERIOR_FROM)
-PIC_COAST = 139                                         # 7 pictures, each holding four 8x8 coast pieces (64 bytes each, row by row): see coast_pieces
+PIC_RESOURCE = 119                                      # one picture for each of the 13 resources below (resource n is picture PIC_RESOURCE + n - 1)
+PIC_FOREST_INTERIOR = 132                               # 8 lighter pictures for a forest square whose four neighbours are all forest (FOREST_INTERIOR_FROM)
+PIC_COAST = 140                                         # 7 pictures, each holding four 8x8 coast pieces (64 bytes each, row by row): see coast_pieces
 NPICS = 192
 # Phys0.ss pictures the atlas overlays come from: (first atlas picture, first Phys0 picture, count)
 ATLAS_FROM_PHYS0 = [(PIC_MOUNTAIN, 32, 16), (PIC_HILLS, 48, 16), (PIC_FOREST, 64, 15), (PIC_RIVER_MAJOR, 0, 16), (PIC_RIVER_MINOR, 16, 16)]
@@ -79,40 +79,46 @@ def pictures(terrain, w, h, x, y):
 
 
 # --- prime resources (see tools/pattern.py for where they are) ---
-RES_FISH, RES_OASIS, RES_WHEAT, RES_COTTON, RES_TOBACCO, RES_SUGAR, RES_MINERALS, RES_BEAVER, RES_TIMBER, RES_SILVER, RES_ORE, RES_DEPLETED = range(1, 13)
+RES_FISH, RES_OASIS, RES_WHEAT, RES_COTTON, RES_TOBACCO, RES_SUGAR, RES_MINERALS, RES_BEAVER, RES_TIMBER, RES_SILVER, RES_ORE, RES_DEPLETED, RES_GAME = range(1, 14)
 # Phys0.ss picture of each: pictures 89 + n follow the game's @RESOURCE list (NamesENG.txt: Depleted Mine, Oasis, Wheat, Prime Cotton, Prime Tobacco,
-# Prime Sugar, Minerals, Fishery, Beaver, Game, Prime Timber, Prime Timber, Silver Deposit, Ore Deposit); Game is not used
+# Prime Sugar, Minerals, Fishery, Beaver, Game, Prime Timber, Prime Timber, Silver Deposit, Ore Deposit)
 PHYS0_FOR_RESOURCE = {RES_DEPLETED: 89, RES_OASIS: 90, RES_WHEAT: 91, RES_COTTON: 92, RES_TOBACCO: 93, RES_SUGAR: 94, RES_MINERALS: 95,
-                      RES_FISH: 96, RES_BEAVER: 97, RES_TIMBER: 99, RES_SILVER: 101, RES_ORE: 102}
-# What a prime resource site is, by terrain.  INFERRED, NOT VERIFIED: from the game's terrain production tables (NamesENG.txt: the good a terrain
-# makes most of) and where the resources are (furs mostly in North America).  Index = the terrain's base type 0-7: tundra, desert, plains, prairie,
-# grassland, savannah, marsh, swamp (forested: boreal, scrub, mixed, broadleaf, conifer, tropical, wetland, rain).
+                      RES_FISH: 96, RES_BEAVER: 97, RES_GAME: 98, RES_TIMBER: 99, RES_SILVER: 101, RES_ORE: 102}
+# What a prime resource site is, by terrain type 0-7: tundra, desert, plains, prairie, grassland, savannah, marsh, swamp (forested: boreal, scrub, mixed, broadleaf, conifer,
+# tropical, wetland, rain).  From the Windows version (OpenCol, g_terrain_bonus); the silver two colonies mine between Colony04.sav and Colony09.sav confirms minerals in wetland
+# and rain forest on the Amiga (tools/save_pair_check.py).
 # Pictures whose palette slots 2 (white) and 3 (blue) are not the colours the game shows (the tobacco leaf is drawn in them, the user says it
 # should not be blue and white): palette entry -> palette entry.  The user chose a brown leaf with a tan rib (20 ccbb99, 22 aa7744).
 PALETTE_FIX = {RES_TOBACCO: {3: 22, 2: 20}}
 RESOURCE_UNFORESTED = [RES_MINERALS, RES_OASIS, RES_WHEAT, RES_COTTON, RES_TOBACCO, RES_SUGAR, RES_MINERALS, RES_MINERALS]
-RESOURCE_FOREST = [RES_BEAVER, RES_BEAVER, RES_BEAVER, RES_BEAVER, RES_TIMBER, RES_TIMBER, RES_TIMBER, RES_TIMBER]
+RESOURCE_FOREST = [RES_GAME, RES_OASIS, RES_BEAVER, RES_GAME, RES_TIMBER, RES_TIMBER, RES_MINERALS, RES_MINERALS]
 
 
 def resource(terrain, mask, w, h, x, y, trans, is_site):
     """the prime resource (RES_*, 0 for none) of buffered map square (x, y).  `is_site(x, y, trans)` is the pattern (tools/pattern.py).
-    Ocean sites are fish unless the mask suppresses them (far offshore, from the start); sea lanes, arctic and the buffer have none.  A forested
-    square's pattern is 4 squares to the right of an unforested one's.  Mountains hold silver (depleted when suppressed), hills ore."""
+    The mask's suppress bit takes a resource away (fish far offshore, from the start; a worked-out silver mine is left as a depleted one); sea lanes, arctic and the buffer have
+    none.  A forested square's pattern is 4 squares to the right of an unforested one's; hills and mountains count as unforested, trees or not.  Mountains hold silver, hills ore."""
     if not (1 <= x < w - 1 and 1 <= y < h - 1):
         return 0
-    v = terrain[y * w + x]
+    v, mask_byte = terrain[y * w + x], mask[y * w + x]
     k = v & 31
-    if k == OCEAN:
-        return RES_FISH if is_site(x, y, trans) and not mask[y * w + x] & 4 else 0
     if k in (ARCTIC, SEALANE):
         return 0
     if is_mountain(v):
-        return (RES_DEPLETED if mask[y * w + x] & 4 else RES_SILVER) if is_site(x, y, trans) else 0
-    if k & 8:
-        return RESOURCE_FOREST[k & 7] if is_site(x - 4, y, trans) else 0
-    if is_hills(v):
-        return RES_ORE if is_site(x, y, trans) else 0
-    return RESOURCE_UNFORESTED[k & 7] if is_site(x, y, trans) else 0
+        res = RES_SILVER
+    elif is_hills(v):
+        res = RES_ORE
+    elif k == OCEAN:
+        res = RES_FISH
+    elif k & 8:
+        x, res = x - 4, RESOURCE_FOREST[k & 7]
+    else:
+        res = RESOURCE_UNFORESTED[k & 7]
+    if not is_site(x, y, trans):
+        return 0
+    if mask_byte & 4:
+        return RES_DEPLETED if res == RES_SILVER else 0
+    return res
 
 
 # --- the coast ---

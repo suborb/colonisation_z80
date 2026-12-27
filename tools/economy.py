@@ -54,8 +54,8 @@ def terrain_row(v):
 
 # --- prime resources, numbered as in tools/terrain.py (0 none).  WINDOWS: what each adds to a field job (doubled for an expert), -1 = the yield is doubled
 import terrain as _t
-BONUS = [[0] * 9 for _ in range(13)]
-for _res, _job, _n in ((_t.RES_OASIS, 0, 2), (_t.RES_WHEAT, 0, 2), (_t.RES_BEAVER, 4, 3), (_t.RES_COTTON, 3, -1), (_t.RES_TOBACCO, 2, -1), (_t.RES_SUGAR, 1, -1),
+BONUS = [[0] * 9 for _ in range(14)]
+for _res, _job, _n in ((_t.RES_OASIS, 0, 2), (_t.RES_WHEAT, 0, 2), (_t.RES_GAME, 0, 2), (_t.RES_GAME, 4, 2), (_t.RES_BEAVER, 4, 3), (_t.RES_COTTON, 3, -1), (_t.RES_TOBACCO, 2, -1), (_t.RES_SUGAR, 1, -1),
                        (_t.RES_TIMBER, 5, 2), (_t.RES_MINERALS, 6, 3), (_t.RES_ORE, 6, 2), (_t.RES_MINERALS, 7, 1), (_t.RES_SILVER, 7, 2), (_t.RES_FISH, 8, 3)):
     BONUS[_res][_job] = _n
 
@@ -217,7 +217,7 @@ class Colony:
         row, st = terrain_row(v), self.r[R_STATUS]
         town = (st & 1) + (st >> 1 & 1)
         food = 0 if row == ARCTIC else 1 if row in (1, 9) else 2 if row in (MOUNTAINS, HILLS) or 8 <= row < 16 else 3
-        p[FOOD] = food + (2 if res in (_t.RES_OASIS, _t.RES_WHEAT) else 0) + town
+        p[FOOD] = food + (2 if res in (_t.RES_OASIS, _t.RES_WHEAT, _t.RES_GAME) else 0) + town
         best, kind = 0, 0
         for g in range(1, 8):
             if g == LUMBER:
@@ -371,7 +371,7 @@ class Colony:
     def count(self, job): return sum(self.job(i) == job for i in range(self.pop()))
 
     def join(self, spec, free, unit=0):
-        """a unit of type `unit` settles in the colony.  (PORT: what he was trained as is not kept: the game does not know it for units on the map)"""
+        """a unit of type `unit` settles in the colony."""
         i = self.pop()
         for g, n in zip((MUSKETS, HORSES, TOOLS), KIT[unit]):
             put16(self.r, R_GOODS + 2 * g, self.stock(g) + n)
