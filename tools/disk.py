@@ -20,7 +20,9 @@ class Disk:
         if self.disk == MESSAGE:
             if k in ('b', 'enter'): self.disk = 0
         elif k in ('w', 'x'):
-            self.disk_pick = (self.disk_pick + (1 if k == 'x' else -1)) % (2 * SLOTS + 1)
+            while True:
+                self.disk_pick = (self.disk_pick + (1 if k == 'x' else -1)) % (2 * SLOTS + 1)
+                if not (self.title and 0 < self.disk_pick <= SLOTS): break                      # (at the title there is nothing to save)
         elif k in ('b', 'enter'):
             n = self.disk_pick - 1
             said = 0

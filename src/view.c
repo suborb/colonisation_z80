@@ -287,7 +287,7 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
     if (over) {
         plat_sprite(tx, ty, PIC_UNITS + (over & 31) - 1);
         if (over >> 5)
-            plat_flag(tx, ty, (over >> 5) + FLAG_COLOUR_0 - 1);
+            plat_flag(tx, ty, power_of((over >> 5) - 1) + FLAG_COLOUR_0);
     }
 }
 
@@ -358,7 +358,7 @@ void draw_where(void)
         p = put_num(line, p, (umoves[sel] + 2) / 3);
         if (uboard[sel])
             p = put_str(line, p + 1, "aboard");
-        if (can_found(sel))
+        if (utype[sel] != PIONEER && can_found(sel))
             put_str(line, p + 1, "B: colony");
         else if (can_join(sel))
             put_str(line, p + 1, "B: join");

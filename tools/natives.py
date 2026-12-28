@@ -247,13 +247,13 @@ class Natives:
             if d > 6:
                 continue
             r, pop = self.recs[k], self.recs[k][ec.R_POP]
-            bonus = (sum(bin(b).count('1') for b in r[:6]) - 8 >> 2) + (europe.DIFFICULTY if c[2] == 0 else 0)
+            bonus = (sum(bin(b).count('1') for b in r[:6]) - 8 >> 2) + (self.hard if c[2] == 0 else 0)
             p6 = min(pop, 6)
             score = div((min(pop >> 1, level) + (pop - p6) * 2 + p6 + bonus) * 2 - (d + 1), d + 4)
             if self.region[c[1] * mv.W + c[0]] != self.region[y * mv.W + x]:
                 score >>= 1
             score += near[c[2]]
-            if c[2] == 1:                                       # France
+            if self.power_of(c[2]) == 1:                        # France
                 score >>= 1
             if c[2] == 0 and self.has_father(FATHERS['pocahontas']):
                 score >>= 1
@@ -272,7 +272,7 @@ class Natives:
         was, t['anger'] = t['anger'], min(100, max(0, t['anger'] + delta))
         mine = [v for v in self.village if v['tribe'] == tribe]
         if t['anger'] == 100 and t['met']:
-            if self.range(0, 10) <= europe.DIFFICULTY + 1:
+            if self.range(0, 10) <= self.hard + 1:
                 for v in mine:
                     if ours(v): v['mission'] = NONE
         elif delta < 0 and was // 5 != min(99, t['anger']) // 5:
@@ -461,7 +461,7 @@ class Natives:
         if g == ec.TOOLS: bonus += 1
         disc = 0 if g in (ec.MUSKETS, ec.HORSES) else factor(t['anger']) * 2
         if buy[g] >= 20: disc >>= 1
-        price = max(0, buy[g] * (4 - europe.DIFFICULTY + bonus + roll - disc) * 2) + roll * 5
+        price = max(0, buy[g] * (4 - self.hard + bonus + roll - disc) * 2) + roll * 5
         price = max(1, price * tons // 100 // 2)
         a.update(kind=min(3, max(0, buy[g] + 4 - disc) // 10), mood=(buy[g] + 4 - disc >> 2) + self.range(0, 1) - 4, price=price, limit=(buy[g] + 1) * 4 + price, round=0, discount=disc,
                  arg=buy[g])
@@ -477,7 +477,7 @@ class Natives:
         if pick == 3:
             self.visit = 0
         elif pick == 1:
-            if a['mood'] > 0 and self.range(1, a['mood'] * 8) > europe.DIFFICULTY:
+            if a['mood'] > 0 and self.range(1, a['mood'] * 8) > self.hard:
                 a['mood'] -= 1
                 a['price'] += max(1, self.range((a['arg'] >> 1) + 1, a['arg'] * 2 + 1) * tons // 100)
                 if a['price'] >= a['limit']:
@@ -524,10 +524,10 @@ class Natives:
         have = self.trade_lists(v)[0][g]
         price = 200
         if g >= 8: price += (4 - LEVEL[v['tribe']]) * 50
-        if g >= 7: price += self.bid(g) * (europe.DIFFICULTY * 2 + 15)
+        if g >= 7: price += self.bid(g) * (self.hard * 2 + 15)
         price += self.range(0, price)
         price += t['anger'] * 4 - have * 4
-        price = max(50, div(price * a['tons'], 100) + (europe.DIFFICULTY + self.range(0, 2)) * 10)
+        price = max(50, div(price * a['tons'], 100) + (self.hard + self.range(0, 2)) * 10)
         a.update(good=g, price=price, limit=max(10, price >> 1), arg=min(255, have))
         self.show(BUY, 3)
 
@@ -544,10 +544,10 @@ class Natives:
             self.stow(a['unit'], a['good'], a['tons'])
             self.offend(tribe, -self.range(0, a['price'] // 25 + 1))
             self.say(DONE)
-        elif self.range(0, a['arg'] // 25 + 8) > europe.DIFFICULTY + 1 and a['price'] > 10:
+        elif self.range(0, a['arg'] // 25 + 8) > self.hard + 1 and a['price'] > 10:
             a['price'] = max(10, a['price'] - max(1, a['price'] >> 2))
             a['limit'] = max(10, a['price'] >> 1)
-            if self.range(1, 8 - europe.DIFFICULTY) == 1:
+            if self.range(1, 8 - self.hard) == 1:
                 self.offend(tribe, 1)
             self.show(BUY, 3)
         else:
@@ -565,7 +565,7 @@ class Natives:
         if who == ec.CONVERT: return self.say(LEARN_CONVERT)
         if who not in (ec.NO_SPECIALTY, ec.SERVANT): return self.say(LEARN_MASTER, who)
         if v['flags'] & TAUGHT and not v['flags'] & CAPITAL: return self.say(LEARN_ALREADY)
-        if t['anger'] >= 25 and self.range(1, 1000) < europe.DIFFICULTY * 200 + 100: return self.say(LEARN_SLOW)
+        if t['anger'] >= 25 and self.range(1, 1000) < self.hard * 200 + 100: return self.say(LEARN_SLOW)
         self.spec[a['unit']] = s
         v['flags'] |= TAUGHT
         self.say(LEARNED, s)
@@ -575,7 +575,7 @@ class Natives:
         a, t = self.nat, self.tribe[v['tribe']]
         scout = int(self.spec[a['unit']] == SKILL_SCOUT)
         roll = self.range(0, 100 + 40 * scout)
-        kill = t['anger'] >= 75 or t['anger'] >= 25 and t['anger'] >> 2 >= roll or v['tribe'] == 2 and self.range(0, 8 - europe.DIFFICULTY << scout) == 0
+        kill = t['anger'] >= 75 or t['anger'] >= 25 and t['anger'] >> 2 >= roll or v['tribe'] == 2 and self.range(0, 8 - self.hard << scout) == 0
         self.wanted(v, self.trade_lists(v)[1])
         if kill:
             if self.has_father(FATHERS['coronado']):
@@ -593,7 +593,7 @@ class Natives:
             self.say(CHIEF_TALES, self.skill(v))
             self.see(v['x'], v['y'], sight.TALES, sight.ALL)
         else:
-            n = 10 - europe.DIFFICULTY
+            n = 10 - self.hard
             gift = self.range(1, n) + self.range(1, n) + self.range(1, n)
             gift = gift * 4 * self.range(1, 6) * (LEVEL[v['tribe']] + 1)
             self.gold += gift
@@ -613,7 +613,7 @@ class Natives:
         what they have most of, at most 50 tons, to the nearest town"""
         a, t = self.nat, self.tribe[v['tribe']]
         capital = v['flags'] & CAPITAL != 0
-        self.offend(v['tribe'], (1 + europe.DIFFICULTY) * (3 if capital else 1))
+        self.offend(v['tribe'], (1 + self.hard) * (3 if capital else 1))
         v['anger'] += 64
         if v['flags'] & PAID: return self.say(TRIBUTE_NO)
         might = min(200, sum(ARMED.get(u[2], 0) for u in self.units if u[3] == 0 and abs(u[0] - v['x']) <= 2 and abs(u[1] - v['y']) <= 2))

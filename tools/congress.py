@@ -50,7 +50,7 @@ class Congress:
 
     def freedom_level(self):
         """WINDOWS: the bells the next father costs"""
-        v = (europe.DIFFICULTY * 2 + 6) * 8
+        v = (self.hard * 2 + 6) * 8
         if self.turn >= 108:                                    # from 1600
             v += v >> 1
         if self.rebellion:                                      # (tools/revolution.py: the bells that bring help)

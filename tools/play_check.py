@@ -36,7 +36,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J')         # the code bank each file is in
+BANK = dict(economy='A', hands='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I')         # the code bank each file is in
 
 
 def build(tmp):
@@ -44,13 +44,13 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'envoy', 'tribes', 'orders', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
             src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M).replace('static uint8_t anger_by(', 'uint8_t anger_by(').replace('static void colony_worths(', 'void colony_worths('))
         # `static` is taken away so that the state can be read; __smallc is z88dk's
-        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe', 'congress', 'voyages', 'view') else []
+        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'hands', 'europe', 'congress', 'voyages', 'view') else []
         subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
         objs.append(str(o))
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
@@ -74,7 +74,7 @@ def build(tmp):
 
 
 class Both:
-    def __init__(self, lib, seed):
+    def __init__(self, lib, seed, fresh=False):
         self.c = c = ctypes.CDLL(str(lib))
         self.g = game_check.new_game()
         self.rnd, self.seed = random.Random(seed), seed
@@ -84,6 +84,19 @@ class Both:
         self.g.rng = self.rnd.randrange(1, 65536)
         self.val('rng', ctypes.c_uint16).value = self.g.rng
         self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150)))
+        g = self.g
+        if fresh:                                       # a new game, by way of the title
+            g.turn = self.val('turn').value = 1
+            g.title = self.val('title').value = 1
+            r = self.rnd
+            for n in range(20):                         # (there may be roads and fields in what is there before)
+                at = r.randrange(522)
+                g.land.road[at] = self.arr('road_bits', 522)[at] = r.randrange(256)
+                g.land.plow[at] = self.arr('plow_bits', 522)[at] = r.randrange(256)
+            self.go(r.choice((['b'], ['x', 'x', 'x', 'b'], ['b', 'b', 'enter', 'b'])) + [r.choice('wx')] * r.randrange(7) + ['b'] + [r.choice('wx')] * r.randrange(6) + ['b'])
+        else:                                           # (the scenario is a game of England's at Conquistador: here it may be anybody's)
+            g.hard, g.realm = self.arr('setup', 66)[0], self.arr('setup', 66)[1] = self.rnd.randrange(5), self.rnd.randrange(4)
+            c.name_nations()
         self.plan = []
         self.toward = None                              # the way to the village a unit has been put beside
         self.bound = None                               # the port a ship has been put beside
@@ -98,6 +111,44 @@ class Both:
     def c_key(self, k):
         if k in 'op': self.c.more_key(1 if k == 'p' else 2)
         else: self.c.game_key(ctypes.c_uint16(KEYS[k]))
+
+    def differs(self, where):
+        for name, got, want in sorted(self.state(), key=lambda x: x[0] in ('seen squares', 'random')):
+            if got != want:
+                if isinstance(want, (list, bytes)) and len(want) == len(got) and len(want) > 4: got, want = zip(*(((i, x), (i, y)) for i, (x, y) in enumerate(zip(got, want)) if x != y))
+                print(f'{where}: {name}: C {got}, reference {want}'[:700])
+                return True
+
+    def settle(self, seen):
+        """the first turns of a new game, while the others arrive; then the player's own first towns: False when the two games differ"""
+        g, r = self.g, self.rnd
+        seen[f'new game: level {g.hard}'] += 1
+        seen[f'new game: nation {g.realm}'] += 1
+        if self.differs(f'game {self.seed}, new'): return False
+        for _ in range(r.choice((0, 3, 20, 70))):
+            for n in range(60):
+                if not (g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit): break
+                self.key('enter' if g.asked else r.choice('xbb'))
+            self.key('t')
+            if self.differs(f'game {self.seed}, the first turns, {g.turn}'): return False
+        for n in range(60):
+            if not (g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit): break
+            self.key('enter' if g.asked else r.choice('xbb'))
+        sites = [(x, y) for x in range(2, 56) for y in range(2, 70) if g.is_site(0, x, y)]
+        for n in range(r.randint(4, 8)):
+            i = g.new_unit(0, 1, 1)
+            self.c.new_unit(0, 1, 1, 28)
+            x, y = r.choice(sites)
+            if not i or not g.is_site(0, x, y): continue
+            g.units[i - 1][:2] = self.arr('ux', 160)[i - 1], self.arr('uy', 160)[i - 1] = [x, y]
+            g.sel = self.val('sel').value = i - 1
+            self.go(['b'])
+        for i, u in enumerate(g.units):
+            if u[:2] == [1, 1]: g.remove_unit(i); self.c.remove_unit(i)
+        g.sel = self.val('sel').value = 255
+        if self.differs(f'game {self.seed}, settled'): return False
+        seen['towns of the others'] += sum(c[2] in (1, 2, 3) for c in g.cols)
+        return True
 
     def gift(self):
         """change something in both"""
@@ -285,9 +336,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 7:
-                old = r.choice((3, 4, 5, 6)) if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3, 4, 5, 6))         # (there was no war before version 3)
-                data = data[:{1: -963, 2: -955, 3: -948, 4: -947, 5: -425, 6: -416}[old]]
+            if data[4] == 8:
+                old = r.choice((3, 4, 5, 6, 7)) if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3, 4, 5, 6, 7))         # (there was no war before version 3)
+                data = data[:{1: -1029, 2: -1021, 3: -1014, 4: -1013, 5: -491, 6: -482, 7: -70}[old]]
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -299,7 +350,9 @@ class Both:
                 if old < 4: was['burned'] = 0
                 if old < 5: was['seen'] = bytearray([255] * 522)
                 if old < 6: was.update(foe=[0] * 8, mad=0)
-                was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
+                n = was['named']
+                was.update(hard=2, realm=0, town_name=list(range(n)) + [255] * (len(was['cols']) - n))
+                if old < 7: was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
                 if old < 3: was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
@@ -322,7 +375,10 @@ class Both:
             c.congress_start(); c.start_game(); c.natives_start()
             self.arr('files', 120000)[:], self.arr('file_len', 3, ctypes.c_int)[:] = files, lens
             self.val('ev_count').value = len(g.events)
-            self.go(keys(4 + s), True)
+            if r.random() < .5:                         # (by way of the title)
+                self.val('title').value = 1
+                self.go(r.choice((['x', 'x'], ['w'])) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
+            else: self.go(keys(4 + s), True)
             self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
 
     def school(self):
@@ -869,6 +925,9 @@ class Both:
             if g.envoy == 7: yield 'envoy: reply', v('e_say'), g.env['say']
             if g.envoy in (5, 6): yield 'envoy: price', v('e_sum', ctypes.c_uint16), g.env['sum']
         if g.envoy == 8 and g.has_father(4): yield 'report', [list(x) for x in zip(*[iter(a('e_table', 24, i16))] * 4)], [list(x) for x in zip(*g.report())]
+        yield 'title', (v('title'), v('title') and v('title_pick')), (g.title, g.title and g.title_pick)
+        yield 'level, nation, names', a('setup', 66)[:2 + len(g.cols)], [g.hard, g.realm] + g.town_name
+        yield 'ship from Europe', (v('port_x'), v('port_y')), tuple(g.port)
         yield 'orders', (v('orders'), v('aim'), v('at_order')), (g.orders, g.aim, g.at_order)
         if g.orders:
             m = g.menu
@@ -967,8 +1026,9 @@ class Both:
 
 def play(lib, seed, nkeys, seen):
     war = seed % 2                                      # (every other game is a war)
-    b = Both(lib, seed)
+    b = Both(lib, seed, seed >> 1 & 1)                  # (and of four games two are from the beginning)
     r, log = b.rnd, []
+    if seed >> 1 & 1 and not b.settle(seen): return False
     over = 0
     for n in range(nkeys):
         g = b.g
@@ -1306,6 +1366,7 @@ def check_mayors(lib, seed, count=1200):
         for m, v in enumerate(g.village):
             v['x'], v['y'] = at0[m] if r.random() < .7 else (255, 255)
             b.arr('wx', 64)[m], b.arr('wy', 64)[m] = v['x'], v['y']
+            g.vils[m] = (v['x'], v['y'], *g.vils[m][2:])
         if beside: g.cols[k][:2] = b.arr('cx', 64)[k], b.arr('cy', 64)[k] = g.cols[4][0] + 1, g.cols[4][1]
         mine, theirs = r.choice(((1, 1), (2, 1), (1, 2), (3, 1), (3, 2), (0, 0), (5, 2), (4, 2), (2, 4), (2, 5), (0, 30)))
         near = r.random() < .7
@@ -1753,6 +1814,7 @@ def check_demands(lib, seed, count=2500):
         for m, v in enumerate(g.village):
             v['x'], v['y'] = at0[m] if r.random() < .8 else (255, 255)
             b.arr('wx', 64)[m], b.arr('wy', 64)[m] = v['x'], v['y']
+            g.vils[m] = (v['x'], v['y'], *g.vils[m][2:])
             v['anger'] = b.arr('v_anger', 64, ctypes.c_int16)[m] = 0
         for m in range(8):
             g.foe[m] = b.arr('tribe_foe', 9)[m] = r.choice((0, 0, 0, them, them + 4, them % 3 + 5))

@@ -73,7 +73,7 @@ class Powers:
         war, more = self.pact[p] == WAR, max(0, power[b] - power[0])
         leads = self.turn >= 80 and towns[0] > 3 and people[0] > max(people[1:])
         self.them, self.reply = b, 0
-        if not (more or leads) or power[0] > 3 * power[b] or self.has_father(FRANKLIN) or not war and self.turn < 100 - 10 * europe.DIFFICULTY:
+        if not (more or leads) or power[0] > 3 * power[b] or self.has_father(FRANKLIN) or not war and self.turn < 100 - 10 * self.hard:
             if self.pact[p] == PEACE: return self.friendly(b)
             self.talk = OFFER
             n = min(1000, self.purse[b] >> 2) // 50 * 50
@@ -81,8 +81,8 @@ class Powers:
             return
         if self.pact[p] == PEACE and self.grievance(b): return
         if self.wants_stuff(): return
-        n = min(400, (more * 2 if war else more) * (europe.DIFFICULTY + 1) >> 3) * 50
-        if leads: n = max(n, europe.DIFFICULTY * 200 + 100)
+        n = min(400, (more * 2 if war else more) * (self.hard + 1) >> 3) * 50
+        if leads: n = max(n, self.hard * 200 + 100)
         if n > self.gold:
             n = self.gold // 50 * 50 if self.gold >= 300 and n < 2 * self.gold else 0
         self.demand = n
@@ -121,7 +121,7 @@ class Powers:
                 return
         if self.gold >= 5000 and self.rnd() & 1:
             self.talk, self.matter['third'] = MERCS, self.rnd() & 3
-            self.demand = (3 + (self.matter['third'] & 1) + (self.matter['third'] >> 1)) * 200 * (europe.DIFFICULTY + 1)
+            self.demand = (3 + (self.matter['third'] & 1) + (self.matter['third'] >> 1)) * 200 * (self.hard + 1)
 
     def wants_stuff(self):
         most = 39

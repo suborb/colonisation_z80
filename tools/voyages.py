@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """The rivals' ships from Europe: settlers who found new towns, and in a war soldiers who land beside an enemy's port.  The reference for src/voyages.c (tools/play_check.py, tools/game_check.py).
 All of it is PORT: the original's ships carry real passengers between Europe, towns and beaches, planned by a long routine; here a ship has an errand (its specialty) and a goal (its home), and is gone when that is done.
-  * Every 16 turns a power with room in the unit table and no ship on an errand sends one: at war to an enemy's coastal town, else to the best of 12 squares taken at random, as long as there are fewer than 48 towns.
+  * Every 16 turns a power with room in the unit table and no ship on an errand sends one: at war to an enemy's coastal town, else to the best of 40 squares taken at random, as long as there are fewer than 48 towns.
   * A site is where the player could found (tools/game_ref.py can_found), on the coast, 3 squares from any town and 2 from any village; it is rated by the land round it, prime resources counting double.
   * A ship with settlers costs its power 600 gold, one with soldiers 800 (tools/rivals.py): no gold, no ship.
+  * Settlers sail at the crown's expense while their power has fewer towns than one for every 16 turns gone by, up to 8: so it grows in a new game as the powers of the saved games have.
+    One without a town, as at the start, tries every 4 turns until turn 50, and then stays away.
   * The ship starts on the sea lane nearest its goal and steers straight for it, to either side when something is in the way; after 30 turns it gives up.  Sunk, it takes everybody with it.
   * Settlers found a town of one, with a soldier dug in.  Two veterans land on free squares beside the ship within 2 of the port, and attack from the next turn on (tools/combat.py rival_turn).
 """
@@ -11,8 +13,10 @@ import combat, movement as mv
 
 SETTLERS, TROOPS = 100, 101             # the specialty of a ship on an errand
 MERCHANTMAN, GALLEON = 14, 15
-TOWNS, TRIES, PATIENCE, EVERY, UNITS_LEFT = 48, 12, 30, 16, 20
+TOWNS, TRIES, PATIENCE, EVERY, UNITS_LEFT = 48, 40, 30, 16, 20
 VETERAN = 21
+FIRST = 50                              # a power without a town sends no ship after that
+CHARTER = 8
 FARE = {SETTLERS: 600, TROOPS: 800}
 
 
@@ -42,7 +46,9 @@ class Voyages:
                         return x, y
 
     def send_ship(self, n):
-        if self.purse[n] < FARE[SETTLERS] or self.slot() >= 160 - UNITS_LEFT or not any(c[2] == n for c in self.cols) or any(u[3] == n and self.spec[i] in (SETTLERS, TROOPS) and self.is_ship(i) for i, u in enumerate(self.units)):
+        towns = sum(c[2] == n for c in self.cols)
+        first, free = not towns, towns < min(self.turn // EVERY + 1, CHARTER)
+        if first and self.turn >= FIRST or not free and self.purse[n] < FARE[SETTLERS] or self.slot() >= 160 - UNITS_LEFT or any(u[3] == n and self.spec[i] in (SETTLERS, TROOPS) and self.is_ship(i) for i, u in enumerate(self.units)):
             return
         goal, errand = None, TROOPS
         if self.embattled(n):
@@ -62,9 +68,9 @@ class Voyages:
         if goal is None:
             return
         start = self.find_lane(*goal)
-        if start is None or self.blocked_for(n, *start) or self.purse[n] < FARE[errand]:
+        if start is None or self.blocked_for(n, *start) or not (free and errand == SETTLERS) and self.purse[n] < FARE[errand]:
             return
-        self.purse[n] -= FARE[errand]
+        if not (free and errand == SETTLERS): self.purse[n] -= FARE[errand]
         i = self.new_unit(GALLEON if errand == TROOPS else MERCHANTMAN, *start, errand) - 1
         self.units[i][3], self.home[i] = n, goal
 
@@ -118,5 +124,5 @@ class Voyages:
             if 0 < self.units[i][3] < 4 and self.is_ship(i) and self.spec[i] in (SETTLERS, TROOPS):
                 self.sail(i)
         n = self.turn % EVERY
-        if 0 < n < 4:
-            self.send_ship(n)
+        if 0 < n < 4 or 0 < n % 4 and self.turn < FIRST and not any(c[2] == n % 4 for c in self.cols):
+            self.send_ship(n % 4)

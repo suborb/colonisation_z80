@@ -43,7 +43,11 @@ static void init_game(void)
 void start_game(void)
 {
     cause_start();
+    DIFFICULTY = CONQUISTADOR;
     load_scenario();
+    for (nc0 = 0; nc0 < nc; nc0++)                  /* (their names come first) */
+        town_name[nc0] = nc0;
+    name_nations();
     init_game();
     europe_start();
 }
@@ -119,7 +123,8 @@ void draw_status(void)
             p = put_str(line, p, " joins us");
         } else if (ev_kind == EV_PORT) {
             p = put_str(line, p, unit_name[ev_arg]);
-            p = put_str(line, p, " reaches London");
+            p = put_str(line, p, " reaches ");
+            p = put_str(line, p, home_port);
         } else if (ev_kind == EV_EMIGRANT) {
             p = put_str(line, p, "Emigrant: ");
             p = put_str(line, p, ev_arg == NO_SPECIALTY ? "Colonist" : job_name[ev_arg]);

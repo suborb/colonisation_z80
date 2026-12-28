@@ -78,7 +78,7 @@ class Pioneers:
             self.units[i][2] = MISSIONARY if self.spec[i] == JESUIT else 0
             self.work[i] = 0
         if base:
-            self.trespass(x, y, base + europe.DIFFICULTY)
+            self.trespass(x, y, base + self.hard)
         self.worked.append((town, 'land', done))
 
     def lumber(self, x, y, row, expert):

@@ -122,8 +122,9 @@ class Combat:
             dfn, weak, kind = (bonus + 4) * s * 8 >> 2, s < 2, None
         att = (ambush + 4) * self.strength(i, ATT) >> 2
         att = att * 3 >> 1
-        if u[3] == 0: att += 4 - europe.DIFFICULTY
-        if mine: dfn += 4 - europe.DIFFICULTY
+        if u[3] == 0 and n is not None and self.realm == 2: att = att * 3 >> 1          # (the Spanish: tools/start.py)
+        if u[3] == 0: att += 4 - self.hard
+        if mine: dfn += 4 - self.hard
         if self.moves[i] < 3: att = att * self.moves[i] // 3
         if not self.is_ship(i) and weak and ATT[u[2]] > 1: dfn >>= 1
         if k is None and n is None:
@@ -134,7 +135,7 @@ class Combat:
         if k is not None:
             towns = [c for c in self.cols if c[2] == self.cols[k][2]]
             if u[3] not in (0, KING) and len(towns) == 1: att = 0              # (the last town cannot fall)
-            if mine and self.cols[k][3] >= sum(c[3] for c in towns) >> 1: dfn += (4 - europe.DIFFICULTY) * 4
+            if mine and self.cols[k][3] >= sum(c[3] for c in towns) >> 1: dfn += (4 - self.hard) * 4
         return att, dfn, d
 
     # --- casualties
@@ -231,7 +232,7 @@ class Combat:
         hardens = s == VETERAN and u[3] == 0 and self.rebellion     # (into the Continental Army: tools/revolution.py)
         if u[2] not in (SOLDIER, DRAGOON) or s not in (19, 25, 26, FREE) and not hardens:
             return False
-        chance = base + bonus + (europe.DIFFICULTY if u[3] == 0 else -europe.DIFFICULTY) - {26: 10, 25: 5}.get(s, 0)
+        chance = base + bonus + (self.hard if u[3] == 0 else -self.hard) - {26: 10, 25: 5}.get(s, 0)
         if not (u[3] == 0 and self.has_father(WASHINGTON)) and self.range(1, max(1, chance)) > bonus:
             return False
         if hardens: return self.harden(i)
@@ -295,7 +296,7 @@ class Combat:
             t = self.tribe[tribe]
             t['met'] = 1
             if n is not None: v['anger'] += 256
-            self.offend(tribe, (5 + europe.DIFFICULTY) * (1 if n is None else 6 if v['flags'] & na.CAPITAL else 2))
+            self.offend(tribe, (5 + self.hard) * (1 if n is None else 6 if v['flags'] & na.CAPITAL else 2))
         won = self.range(1, max(1, att + dfn)) <= att
         foe = self.units[d][3] if d is not None else self.cols[k][2] if k is not None else 4
         if foe < 4 and (u[2] != PRIVATEER or self.rnd() & 7 == 0): self.settle_pact(0, foe, powers.WAR)       # MANUAL: privateers fly no flag, but rumors travel (PORT: 1 time in 8)
@@ -459,7 +460,7 @@ class Combat:
             if i is None:
                 continue
             if t['muskets'] > 0:
-                if self.range(0, europe.DIFFICULTY) == 0: t['muskets'] -= 1
+                if self.range(0, self.hard) == 0: t['muskets'] -= 1
                 kind += 1
             if t['horses'] >= 50:
                 t['horses'] -= 50
@@ -590,7 +591,7 @@ class Combat:
         if won and d is not None:
             self.casualty(d, i)
             tell((None, 'lost', kind))
-            anger = europe.DIFFICULTY // 2 - 5
+            anger = self.hard // 2 - 5
             if k is None:
                 if kind in (DRAGOON, SCOUT) and u[2] in (19, 20):
                     u[2] += 2
@@ -604,7 +605,7 @@ class Combat:
                 self.cols[k][3] = r[ec.R_POP]
                 tell((k, 'killed', 0))
                 if not ours: self.spies(k, i, tribes.HAVOC)
-                anger = europe.DIFFICULTY - 10
+                anger = self.hard - 10
             else:
                 for j in range(len(self.units)):
                     if (self.units[j][0], self.units[j][1]) == (x, y): self.casualty(j, i)
@@ -635,10 +636,10 @@ class Combat:
         what = 0
         if self.range(0, 12) - 1 >= 1 + 3 * self.forts(k) or forced:
             what = self.range(1, 4)
-            if what == 2 and (self.range(0, 8) > europe.DIFFICULTY + 2 or c.has(1)): what = 1
+            if what == 2 and (self.range(0, 8) > self.hard + 2 or c.has(1)): what = 1
             if what == 4 and c.has(0): what = 1
             if what == 3 and c.has(2): what = 0
-            if what == 1 and c.has(0) and self.range(0, 8) > europe.DIFFICULTY: what = 0
+            if what == 1 and c.has(0) and self.range(0, 8) > self.hard: what = 0
         if what == 1:
             for n in range(100):
                 g = self.range(0, 15)

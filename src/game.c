@@ -11,7 +11,6 @@
 
 const uint8_t *art_size(uint8_t id) { return art_tab + 5 * id + 3; }             /* a picture's width and height */
 
-extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
 
 uint8_t nu, nc, nv;
 uint8_t nc0;                      /* how many colonies the scenario started with (the later ones are named by number) */
@@ -25,7 +24,7 @@ uint8_t wpic[MAXV], wflag[MAXV];
 uint8_t turn = 1;
 uint8_t sel = 255;                /* the selected unit, or 255 */
 uint8_t curx = 28, cury = 13;     /* the map cursor, used when no unit is selected (starts at the middle of the first view) */
-static uint8_t open_col = 255;           /* the colony whose screen is open, or 255 */
+uint8_t open_col = 255;           /* the colony whose screen is open, or 255 */
 uint8_t csel;                            /* the colonist selected there */
 uint8_t news;                     /* show what the last turn brought (ev_kind ...) until the next key */
 uint8_t umoves[MAXU];             /* movement points left, in thirds of a point */
@@ -178,40 +177,12 @@ uint8_t try_move(uint8_t i, uint8_t d)
 
 uint8_t vx = 20, vy = 8;                 /* the map square at the view's top left */
 
-static void center_on(uint8_t x, uint8_t y)
-{
-    vx = x < VIEW_W / 2 ? 0 : x - VIEW_W / 2;
-    if (vx > MAP_W - VIEW_W)
-        vx = MAP_W - VIEW_W;
-    vy = y < VIEW_H / 2 ? 0 : y - VIEW_H / 2;
-    if (vy > MAP_H - VIEW_H)
-        vy = MAP_H - VIEW_H;
-}
-
-static void select_next(void)                      /* the next of the player's units that still has movement, after the selected one */
-{
-    uint8_t n, i = sel == 255 ? nu - 1 : sel;
-
-    for (n = 0; n < nu; n++) {
-        if (++i >= nu)
-            i = 0;
-        if (unation[i] == PLAYER && umoves[i] > 0 && !(uflag[i] & PASSED)) {
-            sel = i;
-            center_on(ux[i], uy[i]);
-            curx = ux[i];
-            cury = uy[i];
-            return;
-        }
-    }
-    sel = 255;
-}
-
-/* the colonist in unit i founds a colony where he stands: not aboard a ship, not at sea, on mountains or arctic, nor on a colony or village */
+/* a colonist, soldier, pioneer, missionary, dragoon or scout, but no convert, founds a colony where he stands: not aboard a ship, not at sea, on mountains or arctic, nor on a colony or village */
 uint8_t can_found(uint8_t i)
 {
     uint8_t v;
 
-    if (utype[i] != 0 || unation[i] != PLAYER || uboard[i] || nc >= MAXC || rebellion)
+    if (utype[i] > 5 || uspec[i] == 27 || unation[i] != PLAYER || uboard[i] || nc >= MAXC || rebellion)
         return 0;
     v = terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]];
     if (is_water_sq(v) || (v >> 5) == 5 || (v & 31) == 24 || colony_at(ux[i], uy[i]) != 255)
@@ -256,22 +227,6 @@ uint8_t raze_city(uint16_t at)
         return 0;
     *p &= at & 1 ? 0x0F : 0xF0;
     return 1;
-}
-
-static void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)
-{
-    raze_city((uint16_t)y * MAP_W + x);
-    cx[nc] = x; cy[nc] = y; cnation[nc] = nation;
-    nc++;
-    new_colony(nc - 1, spec);
-}
-
-static void found_colony(uint8_t i)
-{
-    uint8_t x = ux[i], y = uy[i];
-
-    remove_unit(i);                                 /* the colonist is now the colony */
-    add_town(x, y, PLAYER, uspec[i]);
 }
 
 void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)             /* for code bank G */
@@ -571,19 +526,20 @@ void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step)
         }
 }
 
-/* a colony's name: the scenario's, or "New colony n" for one the player founded */
+/* a colony's name, or "New colony n" when its founder has run out of them */
 uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k)
 {
-    const char *p;
+    const char *p = colony_names;
+    uint8_t n = town_name[k];
 
-    if (k < nc0) {
-        p = colony_names + k * 24;
-        while (*p && pos < 32)
-            line[pos++] = *p++;
-        return pos;
+    if (n == NO_NAME) {
+        pos = put_str(line, pos, new_colony_name);
+        return put_num(line, pos, k - nc0 + 1);
     }
-    pos = put_str(line, pos, new_colony_name);
-    return put_num(line, pos, k - nc0 + 1);
+    while (n)
+        if (!*p++)
+            n--;
+    return put_str(line, pos, p);
 }
 
 void show_land(uint8_t k)                 /* for the colony screen, which is in another bank */
@@ -601,70 +557,6 @@ static void show_colony(void)                    /* the open colony, whose recor
     plat_code(0);
 }
 
-/* an order on the colony screen: Space the next colonist, a direction sends him to that square (again: the next crop), T the next indoor job, B the next thing to build; S the next ship in port, G the next good,
-   L loads it, U unloads a hold */
-static uint8_t colony_key(uint16_t keys)
-{
-    uint8_t d;
-    uint16_t n;
-
-    if (keys & KEY_SELECT) {
-        if (++csel >= rec[R_POP])
-            csel = 0;
-    } else if (keys & KEY_ENDTURN)
-        order_indoors(csel);
-    else if (keys & KEY_BUILD)
-        order_build();
-    else if (keys & KEY_SHIPS)
-        next_ship(cx[open_col], cy[open_col]);
-    else if (keys & KEY_GOOD)
-        cur_good = (cur_good + 1) & 15;
-    else if (keys & KEY_LOAD) {                         /* up to 100 tons aboard the chosen ship */
-        if (cur_ship == 255)
-            return 0;
-        n = hold_room(cur_ship, cur_good);
-        if (n > 100)
-            n = 100;
-        if (n > stock(cur_good))
-            n = stock(cur_good);
-        stow(cur_ship, cur_good, n);
-        add_stock(cur_good, -(int16_t)n);
-    } else if (keys & KEY_UNLOAD) {
-        n = cur_ship == 255 ? 0 : take_hold(cur_ship, 0, &d);
-        if (n)
-            add_stock(d, n);
-        else if (has_building(B_CUSTOM_HOUSE))          /* nothing to unload: does the custom house sell the good? */
-            put16(R_CUSTOM, get16(R_CUSTOM) ^ (uint16_t)1 << cur_good);
-    } else {
-        for (d = 0; d < 8; d++)
-            if (keys & (1 << d)) {
-                order_field(csel, d, 0);
-                return 1;
-            }
-        return 0;
-    }
-    return 1;
-}
-
-/* move the map cursor one square in direction d, keeping it on the map and in view (the view scrolls when it gets within a square of the edge) */
-static void move_cursor(uint8_t d)
-{
-    uint8_t x = curx + DX[d], y = cury + DY[d];
-
-    if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2)
-        return;
-    curx = x;
-    cury = y;
-    if (curx < vx + 1 && vx > 0)
-        vx--;
-    if (curx + 2 > vx + VIEW_W && vx < MAP_W - VIEW_W)
-        vx++;
-    if (cury < vy + 1 && vy > 0)
-        vy--;
-    if (cury + 2 > vy + VIEW_H && vy < MAP_H - VIEW_H)
-        vy++;
-}
-
 static void draw_all(void)                       /* the map and the status line */
 {
     IN_CODE_C(draw_view());
@@ -675,7 +567,9 @@ static void draw_all(void)                       /* the map and the status line 
 /* the map, or the question that has come up (the King's is on the status line) */
 static void draw_map(void)
 {
-    if (scoring || (turn > last_turn && !rebellion))
+    if (title)
+        IN_CODE_I(draw_title());
+    else if (scoring || (turn > last_turn && !rebellion))
         IN_CODE_G(draw_score());
     else if (turn > last_turn)
         IN_CODE_G(draw_end());
@@ -715,11 +609,35 @@ static void show_town(uint8_t k)
     show_colony();
 }
 
+uint16_t waited;                         /* frames at the title: no two games are the same */
+
+static void new_game(void)
+{
+    rng ^= waited;
+    if (!rng)
+        rng = 1;
+    IN_CODE_I(discover());
+    IN_CODE_B(new_docks());
+    select_next();
+}
+
 /* act on the keys that have just gone down */
 static void act(uint16_t keys)
 {
     uint8_t d, k;
 
+    if (title && !disk) {
+        IN_CODE_I(d = title_key(keys));
+        if (d == DO_NEW)
+            new_game();
+        else if (d == DO_LOAD) {
+            IN_CODE_F(open_disk());
+            IN_CODE_F(draw_disk());
+            return;
+        }
+        draw_map();
+        return;
+    }
     if (turn > last_turn || scoring) {              /* the game is over, or the player looks at the score */
         if (keys & (KEY_BUILD | KEY_OPEN) && (rebellion || scoring)) {
             scoring = !scoring;
@@ -850,7 +768,7 @@ static void act(uint16_t keys)
         if (disk)
             IN_CODE_F(draw_disk());
         else
-            draw_all();
+            draw_map();
         return;
     }
     if (in_congress) {
@@ -900,7 +818,11 @@ static void act(uint16_t keys)
         return;
     }
     if (orders) {
-        IN_CODE_J(orders_key(keys));
+        IN_CODE_J(d = orders_key(keys));
+        if (d) {
+            found_colony(sel);
+            select_next();
+        }
         if (!orders && sel != 255 && uflag[sel] & PASSED)
             select_next();
         draw_map();
@@ -948,7 +870,7 @@ static void act(uint16_t keys)
         return;
     }
     if (keys & KEY_BUILD) {
-        if (sel != 255 && can_found(sel)) {
+        if (sel != 255 && utype[sel] != PIONEER && can_found(sel)) {        /* (a pioneer builds roads with B: he founds by way of O) */
             found_colony(sel);
             select_next();
         } else if (sel != 255 && can_join(sel)) {
@@ -1045,7 +967,7 @@ static void act(uint16_t keys)
 
 static uint8_t busy(void)                               /* is there a question or a screen? */
 {
-    return turn > last_turn || (scoring | tax_rise | choosing | declaring | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
+    return title || turn > last_turn || (scoring | tax_rise | choosing | declaring | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
 }
 
 void game_key(uint16_t keys)
@@ -1061,7 +983,8 @@ void game_key(uint16_t keys)
             draw_map();
         }
     }
-    IN_CODE_C(look());
+    if (!title)
+        IN_CODE_C(look());
 }
 
 uint8_t more_keys;
@@ -1075,18 +998,7 @@ void more_key(uint8_t keys)                             /* on the colony screen:
     }
     if (open_col == 255 || claim || cnation[open_col] != PLAYER || turn > last_turn)
         return;
-    if (keys & KEY_OUT) {
-        sure = 0;
-        if (rec[R_POP] > (has_building(0) ? 3 : 1) && new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel])) {
-            remove_colonist(csel);
-            if (csel >= rec[R_POP])
-                csel = 0;
-        }
-    } else if (sure) {
-        clear_trade(csel);
-        sure = 0;
-    } else
-        sure = rec[R_FOLK + 1 + 2 * csel] < 25 && rec[R_FOLK + 1 + 2 * csel] != 19;
+    town_key(keys);
     save_colony();
     show_colony();
     IN_CODE_C(look());
@@ -1101,9 +1013,12 @@ void main(void)
     IN_CODE_C(congress_start());
     IN_CODE_B(start_game());
     IN_CODE_D(natives_start());
-    draw_all();
+    title = TITLE_MENU;
+    draw_map();
     for (;;) {
         plat_frame();
+        if (title)
+            waited++;
         keys = plat_keys();
         if (keys != last && keys)                   /* act once when a key goes down */
             game_key(keys);

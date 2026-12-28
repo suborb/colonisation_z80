@@ -110,7 +110,7 @@ class Tribes:
             else:
                 g = stock.index(max(stock))
                 if stock[g] >= 20: self.plea, a['good'], a['sum'] = GOODS, g, min(50, stock[g] // 2)
-                elif self.gold >= 100: self.plea, a['sum'] = MONEY, min(25 * (natives.LEVEL[self.village[a['v']]['tribe']] + 1) * (europe.DIFFICULTY + 1), self.gold // 4)
+                elif self.gold >= 100: self.plea, a['sum'] = MONEY, min(25 * (natives.LEVEL[self.village[a['v']]['tribe']] + 1) * (self.hard + 1), self.gold // 4)
                 else: self.plea = COMMENT
         angry = sum(1 << n for n, t in enumerate(self.tribe) if t['met'] and t['anger'] >= 75 and self.count[n])
         self.mad &= angry
@@ -151,7 +151,7 @@ class Tribes:
             if self.foe[v['tribe']] and self.foe[v['tribe']] & 3 == a['foe']: self.reply_to(ALREADY)
             elif not any(w['tribe'] == v['tribe'] and w['x'] != 255 and self.town_near(a['foe'], j) for j, w in enumerate(self.village)): self.reply_to(TOO_FAR)
             else:
-                a['sum'] = 100 * (natives.LEVEL[v['tribe']] + 1) * (europe.DIFFICULTY + 1) + 10 * t['anger'] >> int(self.expert_preacher())
+                a['sum'] = 100 * (natives.LEVEL[v['tribe']] + 1) * (self.hard + 1) + 10 * t['anger'] >> int(self.expert_preacher())
                 self.plea = PRICE
         elif was == PRICE and pick == 0:
             if self.gold < a['sum']: self.reply_to(TOO_POOR)
@@ -163,5 +163,5 @@ class Tribes:
             g = a['good'] if was == GOODS else 0
             if pick: ec.put16(r, ec.R_GOODS + 2 * g, ec.u16(r, ec.R_GOODS + 2 * g) - a['sum'])
         elif was == MONEY and pick: self.gold -= a['sum']
-        if was in (GOODS, MONEY): self.temper(n, -4 if pick else 2 * (europe.DIFFICULTY + 1))
-        elif was == BEG: self.temper(n, -6 if pick else europe.DIFFICULTY + 1)
+        if was in (GOODS, MONEY): self.temper(n, -4 if pick else 2 * (self.hard + 1))
+        elif was == BEG: self.temper(n, -6 if pick else self.hard + 1)

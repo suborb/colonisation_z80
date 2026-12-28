@@ -120,11 +120,17 @@ void note(uint8_t kind, uint8_t arg)
 
 uint8_t bid(uint8_t g) { return price[g] ? price[g] - 1 : 0; }
 
+int16_t market(uint16_t n, uint8_t g)                   /* how far n tons move its price; half as far for the Dutch */
+{
+    n <<= sale_shift[g];
+    return REALM == NETHERLANDS ? n >> 1 : n;
+}
+
 void earn(uint8_t g, uint16_t n)
 {
     uint16_t gross = (uint16_t)bid(g) * n;
 
-    drift[g] += (int16_t)n << sale_shift[g];
+    drift[g] += market(n, g);
     sold[g] += n;
     gold += gross - (uint16_t)((uint32_t)gross * tax / 100);
 }
@@ -181,7 +187,7 @@ static void adjust_prices(uint8_t only)
 {
     int32_t s[16], fine = 0, raw;
     uint8_t g;
-    int16_t lim;
+    int16_t lim, step;
 
     for (g = 0; g < 16; g++) {
         s[g] = base[g];
@@ -200,7 +206,10 @@ static void adjust_prices(uint8_t only)
             pull(g, fine, s[g], 0, 100);
         else if (g >= 1 && g <= 4)
             pull(g, raw, s[g], g == 4 ? (turn < 108 ? 2 : 1) : 0, 1);      /* (furs are dearer before 1600, turn 108, and 1700) */
-        drift[g] += drift_turn[g];
+        step = drift_turn[g];
+        if (REALM == NETHERLANDS && step < 0)
+            step += step;                               /* (their prices recover faster) */
+        drift[g] += step;
         lim = up[g] * 100;
         if (drift[g] <= -lim) {
             drift[g] += lim;
@@ -214,7 +223,7 @@ static void adjust_prices(uint8_t only)
                 price[g]--;
         }
         if (only != 255)
-            drift[g] -= drift_turn[g];
+            drift[g] -= step;
     }
 }
 
@@ -239,7 +248,7 @@ static void buy_goods(uint8_t ship, uint8_t g)          /* as many tons as there
     if (!n)
         return;
     gold -= (uint16_t)a * n;
-    drift[g] -= (int16_t)n << sale_shift[g];
+    drift[g] -= market(n, g);
     sold[g] -= n;
     stow(ship, g, n);
     adjust_prices(g);
@@ -272,6 +281,14 @@ static uint8_t fill_docks(uint8_t pool)
             return r;
     }
     return NO_SPECIALTY;
+}
+
+void new_docks(void)                                    /* a new game: who waits */
+{
+    recruit[0] = recruit[1] = recruit[2] = NO_SPECIALTY;
+    recruit[0] = fill_docks(0);
+    recruit[1] = fill_docks(0);
+    recruit[2] = fill_docks(0);
 }
 
 /* somebody is on the docks: as a pioneer, missionary, scout, soldier or dragoon if that is his trade */
@@ -573,7 +590,9 @@ void europe_turn(void)
     for (i = 0; i < nc; i++)
         if (cnation[i] == PLAYER)
             people += cpop[i];
-    need = ((people + mine) * 2 + 8) * 2 / 3;
+    need = (people + mine) * 2 + 8;
+    if (REALM == ENGLAND)
+        need = need * 2 / 3;
     if (unrest && waiting)
         crosses -= 2 * waiting;
     else
@@ -624,7 +643,7 @@ static void draw_europe(void)
     plat_fill(0, 143, 0, 1, BLACK);
 
     blank(line, 32);
-    p = put_str(line, 1, "London   Gold ");
+    p = put_str(line, put_str(line, 1, home_port), "   Gold ");
     p = put_gold(line, p);
     p = put_str(line, p, "   Tax ");
     p = put_num(line, p, tax);

@@ -32,6 +32,7 @@ import sight
 import envoys
 import tribes
 import orders
+import start as beginning
 import land as native_land
 
 PLAYER = 0
@@ -46,8 +47,8 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, orders.Orders):
-    def __init__(self, scenario, terrain, mask, records, land, start, seen):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, orders.Orders, beginning.Start):
+    def __init__(self, scenario, terrain, mask, records, land, start, seen, town_names):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
         self.cols = [tuple(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nc)]; p += 4 * nc            # x, y, nation, population
@@ -96,6 +97,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.envoys_start()
         self.tribes_start()
         self.orders_start()
+        self.start_start(town_names)
 
     # --- queries
     def blocked_for(self, nation, x, y):
@@ -236,7 +238,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
     # --- colonies
     def can_found(self, i):
         u = self.units[i]
-        if u[2] != 0 or u[3] != PLAYER or self.board[i] or len(self.cols) >= MAXC or self.rebellion:
+        if u[2] > 5 or self.spec[i] == economy.CONVERT or u[3] != PLAYER or self.board[i] or len(self.cols) >= MAXC or self.rebellion:
             return False
         v = self.world.terrain(u[0], u[1])
         if mv.is_water(v) or (v >> 5) == 5 or (v & 31) == 24:           # not at sea, on mountains or arctic (KNOWN: Pedia/messages for sea and mountains)
@@ -246,6 +248,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
     def colony(self, k):
         c = self.cols[k]
         col = economy.Colony(self.land, c[0], c[1], self.recs[k], c[2] == PLAYER, self.fathers, self.tax)
+        col.hard = self.hard
         if c[2] == PLAYER:
             col.expert = self.expert
             col.claimed = lambda d: self.claimed(c[0] + mv.DIRS[d][0], c[1] + mv.DIRS[d][1]) is not None
@@ -290,14 +293,16 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def found(self, i):
         x, y = self.units[i][:2]
-        who_founds = self.spec[i]
+        who_founds, kind, used = self.spec[i], self.units[i][2], self.tools_used(i)
         self.remove_unit(i)
         self.found_town(x, y, PLAYER, who_founds)
+        self.colony(len(self.cols) - 1).hand_in(kind, used)
 
     def found_town(self, x, y, nation, who_founds=economy.NO_SPECIALTY):
         k = len(self.cols)
         self.raze_city(x, y)
         self.cols.append([x, y, nation, 1])
+        self.name_town(k)
         self.recs.append(economy.new_record(self.land.coastal(x, y)))
         self.world.colonies.add((x, y))
         for j in range(k):                                  # whoever worked this square for another colony finds something else to do
@@ -392,6 +397,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.look()
 
     def act(self, k):
+        if self.title and not self.disk: return self.title_key(k) if k not in ('o', 'p') else None
         if k == 'o' and self.aim == 255 and not self.busy(): return self.open_orders()
         if k in ('o', 'p'): return self.more_key(k)
         if self.turn > self.last_turn or self.scoring:
@@ -469,7 +475,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 if self.open is not None:
                     self.next_ship(*self.cur)
         elif k == 'b':
-            if self.sel != 255 and self.can_found(self.sel):
+            if self.sel != 255 and self.units[self.sel][2] != orders.PIONEER and self.can_found(self.sel):
                 self.found(self.sel)
                 self.select_next()
             elif self.sel != 255 and self.can_join(self.sel) is not None:

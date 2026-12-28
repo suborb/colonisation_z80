@@ -50,10 +50,11 @@ def make_card(tmp):
     return card
 
 
-def run_emulator(keys, tmp, card=None):
-    """the machine's memory after the keys; with a card, the game is started from it by NextZXOS"""
+def run_emulator(keys, tmp, card=None, new=False):
+    """the machine's memory after the keys, which begin at the title if `new` and else in the settled America; with a card, the game is started from it by NextZXOS"""
     snap = os.path.join(tmp, 'state.jns')
     start = 1000 if card else 100
+    if not new: keys = TITLE + keys
     last = start + GAP * len(keys)
     cmd = [JNEXT, '--headless', *(('--sdcard', card) if card else ('--load', str(NEX))), '--delayed-snapshot', snap, '--delayed-snapshot-frames', str(last + 40),
            '--delayed-automatic-exit-frames', str(last + 60)]
@@ -64,6 +65,10 @@ def run_emulator(keys, tmp, card=None):
         return z.read('mem/ram.bin'), z.read('mem/bank5-vram.bin')
 
 
+TITLE = ['x', 'b']                      # "An America already settled": what the other sessions play
+NEW = ['b', 'x', 'b', 'x', 'b']         # a new game: a Governor, the French
+
+
 def new_game():
     d, info = sav.load(SAVE)
     _, ls = sav.layers(d, info)
@@ -72,7 +77,7 @@ def new_game():
     page = read('regions.bin')
     land.cleared, land.bought = page[4176:4176 + 2088], page[4176 + 2088:]
     return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), land,
-                         europe.start_state(d, info), read('seen.bin'))
+                         europe.start_state(d, info), read('seen.bin'), [c['name'] for c in sav.colonies(d, info['colonies'])])
 
 
 def answered(keys):
@@ -242,6 +247,7 @@ def switch_off(g):
     """the reference after a power cut: a new game, with what is on the card"""
     new = new_game()
     new.slots = g.slots
+    new.title = 1
     return new
 
 
@@ -262,7 +268,7 @@ def disk_session():
                 keys.append('b')
     save, load = (lambda n: ('l', 's', *['x'] * n, 'b', 'b')), (lambda n: ('l', 's', *['x'] * (3 + n), 'b'))
     press('space', 'a', 'a', *['t'] * 6, *save(1), *['t'] * 6, *save(1), *['t'] * 8, *save(3), 't', 'off')
-    press('t', *load(1), 't', 't', *load(3), 't', *load(1), 't', 't', 't')
+    press('x', 'x', 'b', 'x', 'b', 't', 't', *load(3), 't', *load(1), 't', 't', 't')
     print(f'  loaded turn {g.slots[0][0]}, played to {g.turn}; the slots hold turns {[s and s[0] for s in g.slots]}')
     return keys
 
@@ -350,7 +356,7 @@ def war_session(turns=45, most=420):
 
 def peaceful(g):
     """they ask us to fight a power or a tribe: say no first"""
-    return g.talk in (6, 7) and not g.reply
+    return g.talk in (6, 7) and not g.reply and not (g.plea or g.visit or g.fight)
 
 
 def pioneers_session(most=330, minuit=True):
@@ -399,6 +405,7 @@ def pioneers_session(most=330, minuit=True):
     def choose(i):
         while not g.moves[i]:
             press('t')
+            if g.units[i][3] != 0: raise LookupError                 # (he has been killed)
         while g.sel != i:
             press('space')
 
@@ -420,8 +427,10 @@ def pioneers_session(most=330, minuit=True):
     for s, k in todo:
         if g.units[man][2] != pioneers.PIONEER or len(keys) > most:
             break
-        go(man, s, land)
-        choose(man)
+        try:
+            go(man, s, land)
+            choose(man)
+        except LookupError: break
         press(k)
         while g.flag[man]:
             press('t')
@@ -1009,6 +1018,72 @@ def missions_session():
     return keys
 
 
+def start_session():
+    """The keys of a game from the title on: a new game as the French.  The random numbers depend on how long the title was up, so the machine is asked first.  The ship sails west, the soldier and the
+    pioneer land and found a town each, somebody works, the ship goes home; and the other powers arrive"""
+    g, keys, name = fresh_game(), [], {v: n for n, v in game_ref.KEY_DIR.items()}
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+
+    def settle():
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit:
+            if not g.asked and not g.choosing and peaceful(g): press('x')
+            press('enter' if g.asked else 'b')
+
+    press(*NEW)
+    ship = next(i for i, u in enumerate(g.units) if u[3] == 0 and u[2] in game_ref.mv.SHIPS)
+    crew = [i for i, b in enumerate(g.board) if b == ship + 1]
+    start = tuple(g.units[ship][:2])
+    for _ in range(80):
+        settle()
+        if sum(c[2] == 0 for c in g.cols) == 2: break
+        if g.sel == 255: press('t'); continue
+        i = g.sel
+        u = g.units[i]
+        if i == ship:
+            if not any(g.board[j] == ship + 1 for j in crew):
+                press('space')
+                if g.sel == ship: press('t')
+                continue
+            ways = ['a', 'q', 'z', 'w', 'x']
+            to = next((k for k in ways if g.world.can_enter(u[2], u[0] + game_ref.mv.DIRS[game_ref.KEY_DIR[k]][0], u[1] + game_ref.mv.DIRS[game_ref.KEY_DIR[k]][1])), 'space')
+            shore = any(not g.land.is_water(u[0] + dx, u[1] + dy) for dx, dy in game_ref.mv.DIRS)
+            press('space' if shore else to)
+            if shore and g.sel == ship: press('t')
+        elif g.can_found(i) and not any(max(abs(c[0] - u[0]), abs(c[1] - u[1])) < 2 for c in g.cols):
+            press(*(('o', 'b') if u[2] == 2 else ('b',)))
+        else:
+            ashore = [k for k, d in game_ref.KEY_DIR.items() if (at := (u[0] + game_ref.mv.DIRS[d][0], u[1] + game_ref.mv.DIRS[d][1])) and not g.land.is_water(*at) and not g.blocked_for(0, *at) and g.village_beside(i, d) is None
+                      and not any((c[0], c[1]) == at for c in g.cols)]
+            press(ashore[len(g.cols) % len(ashore)] if ashore and g.moves[i] else 'space' if g.moves[ship] else 't')
+            if g.sel == i and not g.moves[i]: press('space')
+    for _ in range(22):
+        settle()
+        press('t')
+    settle()
+    keys.insert(0, 'new')
+    print(f'  waited {g.waited} frames; the ship from {start} to {tuple(g.units[ship][:2])}; turn {g.turn}; towns {g.cols}, names {g.town_name}')
+    return keys
+
+
+def frames_at_title(sna, bank5):
+    at = symbols()['_waited']
+    return int.from_bytes(bank5[at - 0x4000:][:2] if at < 0x8000 else sna[RAM_BASE + at:][:2], 'little')
+
+
+def fresh_game():
+    """at the title, with the random numbers the machine will have once NEW has been pressed"""
+    with tempfile.TemporaryDirectory(prefix='colon_start_') as tmp:
+        sna, bank5 = run_emulator(NEW, tmp, None, True)
+    g = new_game()
+    g.waited = frames_at_title(sna, bank5)
+    g.title, g.rng = 1, g.rng ^ g.waited or 1
+    return g
+
+
 def orders_session():
     """The keys of a game with standing orders: soldiers go to a town and to a place, one is on sentry and sails, the ship follows a trade route of two ports and Europe, and sails to Europe by itself"""
     import orders as od
@@ -1251,7 +1326,9 @@ def sight_session(mayors=False):
 
 
 def main(keys):
-    ref, log = new_game(), []
+    new = keys[:1] == ['new']
+    ref, log = fresh_game() if new else new_game(), []
+    keys = keys[new:]
     for k in keys:
         before = ref.turn
         if k == 'off':
@@ -1265,8 +1342,9 @@ def main(keys):
         card = make_card(tmp) if any(ref.slots) else None
         while 'off' in keys:
             run_emulator(keys[:keys.index('off')], tmp, card)
-            keys = keys[keys.index('off') + 1:]
-        sna, bank5 = run_emulator(keys, tmp, card)
+            keys, new = keys[keys.index('off') + 1:], True
+        sna, bank5 = run_emulator(keys, tmp, card, new)
+    assert not hasattr(ref, 'waited') or ref.waited == frames_at_title(sna, bank5), 'the title was up for another time than before'
     # $8000-$BFFF is bank 2 (in ram.bin at 0x40000 + address); $4000-$7FFF is bank 5, which the snapshot keeps in its own member: the variables are in bank 5
     def mem(addr, n=1):
         if addr >> 16 == 10:                    # (bank 5's data: page 10)
@@ -1278,7 +1356,7 @@ def main(keys):
             return bank5[addr - 0x4000: addr - 0x4000 + n]
         return sna[RAM_BASE + addr: RAM_BASE + addr + n]
     nu = mem(sym['_nu'])[0]
-    assert nu > 0 and mem(sym['_nc'])[0] >= 38, f'snapshot does not look like the game (nu = {nu}): wrong address mapping?'
+    assert nu > 0 and (new or mem(sym['_nc'])[0] >= 38), f'snapshot does not look like the game (nu = {nu}): wrong address mapping?'
     if nu != len(ref.units):
         print(f'number of units: game {nu}, reference {len(ref.units)}')
     got = dict(turn=mem(sym['_turn'])[0], sel=mem(sym['_sel'])[0])
@@ -1369,4 +1447,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

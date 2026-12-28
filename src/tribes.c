@@ -385,7 +385,7 @@ static void draw_answer(const char *tribe)
         row++;
         if (p_say == CONVERTED) {
             text("Its converts burn it, and", "", "");
-            text("erect an English one!", "", "");
+            text("erect one of yours!", "", "");
         } else {
             text("Its loyal converts burn your", "", "");
             text("missionary at the stake!", "", "");

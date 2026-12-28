@@ -16,6 +16,7 @@ HARNESS = r'''
 uint8_t terrain_map[4176], resource_map[2088], road_bits[522], plow_bits[522], ocean_bits[522];
 uint8_t bit(const uint8_t *map, uint16_t at) { return (map[at >> 3] >> (at & 7)) & 1; }
 uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV], turn, ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uflag[MAXU], uspec[MAXU];
+uint8_t setup[SETUP] = { CONQUISTADOR }; uint8_t power_of(uint8_t n) { return n; }
 int16_t crosses, liberty; uint16_t freedom = 30000; uint8_t rebels, tax, next_father = 255, joined;
 uint32_t fathers, soldsum;
 uint8_t has_father(uint8_t f) { return fathers >> f & 1; }

@@ -237,6 +237,15 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (@SMITEINDIANS): they can be paid to attack a tribe. PORT: one with a village within 8 squares of a town of theirs, for 100 gold times its level and one, times the difficulty level and one; for 20 turns.
 - Not in: the rivals' own scouts.
 
+## Implemented: tools/start.py = src/start.c (the start of a game, difficulty, nations)
+- TABLE (@DIFFICULTY, @COUNTRY, @HOMEPORT): five levels, four nations with their ports. Every rule with the difficulty in it follows the level chosen; the scenario is a game at Conquistador.
+- TABLE (GameSmallENG @NATION0B ... @NATION3B): England 2/3 of the crosses; France half the alarm (with Pocahontas a quarter: PORT); Spain 50% against villages; the Dutch, prices that fall slower and recover faster (how
+  much is PORT: half, and twice). The computer's English and French have theirs too; its Spanish and Dutch do not. MANUAL: the Dutch start with a merchantman.
+- MANUAL: a ship with a soldier and a pioneer to begin with; any colonist but a convert founds a town. PORT: where the ship starts, 1000 gold for a Discoverer and 300 for an Explorer, the size of the King's army by
+  level, the names of the towns (from the Amiga saves, by nation) and their order.
+- PORT: the others' first ship is free, and so are settlers while a power has fewer towns than one for every 16 turns gone by, up to 8 (13 to 15 towns between them at turn 195 in our trials).
+- Not in: new worlds (random and customised), the player's name, the hall of fame, starting again without switching off.
+
 ## Implemented: tools/orders.py = src/orders.c (go to, sentry, trade routes)
 - MANUAL, TABLE (@ORDERS, @TRADE, @UNITOPTIONS): go to a town or a place, or to Europe; sentries are passed over, board ships that leave their town, wake when a foreign unit comes next to them; trade routes for ships and
   wagons with four stops and six goods each way. SAVE: twelve routes.

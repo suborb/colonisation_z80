@@ -1,0 +1,156 @@
+/* What the player's hand does on the map and on a colony's screen: the next unit, the cursor, founding a town and its name, the orders in a town.  Code that needs only the main code and economy.c;
+   in code bank A (bank 25), as they are.  The rules are in tools/game_ref.py: tools/play_check.py compares this with it. */
+#pragma codeseg BANK_25
+#pragma constseg BANK_25
+#include "game.h"
+
+#include "towns_tab.h"
+
+#define MAX_COLONISTS 32
+
+void center_on(uint8_t x, uint8_t y)
+{
+    vx = x < VIEW_W / 2 ? 0 : x - VIEW_W / 2;
+    if (vx > MAP_W - VIEW_W)
+        vx = MAP_W - VIEW_W;
+    vy = y < VIEW_H / 2 ? 0 : y - VIEW_H / 2;
+    if (vy > MAP_H - VIEW_H)
+        vy = MAP_H - VIEW_H;
+}
+
+void select_next(void)                      /* the next of the player's units that still has movement, after the selected one */
+{
+    uint8_t n, i = sel == 255 ? nu - 1 : sel;
+
+    for (n = 0; n < nu; n++) {
+        if (++i >= nu)
+            i = 0;
+        if (unation[i] == PLAYER && umoves[i] > 0 && !(uflag[i] & PASSED)) {
+            sel = i;
+            center_on(ux[i], uy[i]);
+            curx = ux[i];
+            cury = uy[i];
+            return;
+        }
+    }
+    sel = 255;
+}
+
+static void name_town(uint8_t k)                        /* the next name on its nation's list that no town has had */
+{
+    static uint8_t i, n;
+    static const uint8_t *p;
+
+    town_name[k] = NO_NAME;
+    if (cnation[k] > 3)
+        return;
+    for (p = name_list + name_first[power_of(cnation[k])]; (n = *p) != NO_NAME; p++) {
+        for (i = 0; i < k && town_name[i] != n; i++)
+            ;
+        if (i == k) {
+            town_name[k] = n;
+            return;
+        }
+    }
+}
+
+void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)
+{
+    raze_city((uint16_t)y * MAP_W + x);
+    cx[nc] = x; cy[nc] = y; cnation[nc] = nation;
+    nc++;
+    name_town(nc - 1);
+    new_colony(nc - 1, spec);
+}
+
+void found_colony(uint8_t i)
+{
+    uint8_t x = ux[i], y = uy[i], used = uwork[i] >> 4;
+
+    remove_unit(i);                                 /* the colonist is now the colony */
+    add_town(x, y, PLAYER, uspec[i]);
+    load_colony(nc - 1);                            /* and what he carried is in its store, but the tools a pioneer has used */
+    hand_in(utype[i]);
+    add_stock(G_TOOLS, -20 * (int16_t)used);
+    save_colony();
+}
+
+/* an order on the colony screen: Space the next colonist, a direction sends him to that square (again: the next crop), T the next indoor job, B the next thing to build; S the next ship in port, G the next good,
+   L loads it, U unloads a hold */
+uint8_t colony_key(uint16_t keys)
+{
+    uint8_t d;
+    uint16_t n;
+
+    if (keys & KEY_SELECT) {
+        if (++csel >= rec[R_POP])
+            csel = 0;
+    } else if (keys & KEY_ENDTURN)
+        order_indoors(csel);
+    else if (keys & KEY_BUILD)
+        order_build();
+    else if (keys & KEY_SHIPS)
+        next_ship(cx[open_col], cy[open_col]);
+    else if (keys & KEY_GOOD)
+        cur_good = (cur_good + 1) & 15;
+    else if (keys & KEY_LOAD) {                         /* up to 100 tons aboard the chosen ship */
+        if (cur_ship == 255)
+            return 0;
+        n = hold_room(cur_ship, cur_good);
+        if (n > 100)
+            n = 100;
+        if (n > stock(cur_good))
+            n = stock(cur_good);
+        stow(cur_ship, cur_good, n);
+        add_stock(cur_good, -(int16_t)n);
+    } else if (keys & KEY_UNLOAD) {
+        n = cur_ship == 255 ? 0 : take_hold(cur_ship, 0, &d);
+        if (n)
+            add_stock(d, n);
+        else if (has_building(B_CUSTOM_HOUSE))          /* nothing to unload: does the custom house sell the good? */
+            put16(R_CUSTOM, get16(R_CUSTOM) ^ (uint16_t)1 << cur_good);
+    } else {
+        for (d = 0; d < 8; d++)
+            if (keys & (1 << d)) {
+                order_field(csel, d, 0);
+                return 1;
+            }
+        return 0;
+    }
+    return 1;
+}
+
+/* move the map cursor one square in direction d, keeping it on the map and in view (the view scrolls when it gets within a square of the edge) */
+void move_cursor(uint8_t d)
+{
+    uint8_t x = curx + DX[d], y = cury + DY[d];
+
+    if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2)
+        return;
+    curx = x;
+    cury = y;
+    if (curx < vx + 1 && vx > 0)
+        vx--;
+    if (curx + 2 > vx + VIEW_W && vx < MAP_W - VIEW_W)
+        vx++;
+    if (cury < vy + 1 && vy > 0)
+        vy--;
+    if (cury + 2 > vy + VIEW_H && vy < MAP_H - VIEW_H)
+        vy++;
+}
+
+void town_key(uint8_t keys)                     /* O and P on the colony screen */
+{
+    if (keys & KEY_OUT) {
+        sure = 0;
+        if (rec[R_POP] > (has_building(0) ? 3 : 1) && new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel])) {
+            remove_colonist(csel);
+            if (csel >= rec[R_POP])
+                csel = 0;
+        }
+    } else if (sure) {
+        clear_trade(csel);
+        sure = 0;
+    } else
+        sure = rec[R_FOLK + 1 + 2 * csel] < 25 && rec[R_FOLK + 1 + 2 * csel] != 19;
+}

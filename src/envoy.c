@@ -403,7 +403,7 @@ void draw_envoy(void)
         say(4, "Their horses stay in the town.", 0, "", BG_HEAD);
     } else if (envoy == MAYOR) {
         say(3, "\"We welcome our friends from", 0, "", BG_HEAD);
-        say(4, "England.\"", 0, "", BG_HEAD);
+        say(4, nation_name[PLAYER], 0, ".\"", BG_HEAD);
         choice(0, " Go in peace", 0, "");
         choice(1, " Withdraw your forces!", 0, "");
         choice(2, " What are your lives worth?", 0, "");

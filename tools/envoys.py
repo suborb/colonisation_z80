@@ -83,7 +83,7 @@ class Envoys:
                     a['enemy'] = 4 + t
                     if self.foe[t] and self.foe[t] & 3 == them: self.reply_with(ALREADY)
                     else:
-                        a['sum'] = 100 * (natives.LEVEL[t] + 1) * (europe.DIFFICULTY + 1)
+                        a['sum'] = 100 * (natives.LEVEL[t] + 1) * (self.hard + 1)
                         self.envoy = PRICE
         if not self.envoy and not self.fight and self.open is None and (self.sel == 255 or not self.moves[self.sel]): self.select_next()
 
@@ -134,7 +134,7 @@ class Envoys:
                 self.go_home(them)
                 self.reply_with(WITHDRAWN)
             elif 2 * mine > theirs:
-                a['sum'] = min(n, 100) * 50 * (europe.DIFFICULTY + 1)
+                a['sum'] = min(n, 100) * 50 * (self.hard + 1)
                 self.envoy = COST
             else: self.reply_with(NOT_WITHDRAWN)
         elif pick == 2:
@@ -169,7 +169,7 @@ class Envoys:
         a['enemy'] = enemy
         pact = self.pact[powers.pair(them, enemy)]
         if pact != powers.PEACE: return self.reply_with(ALREADY if pact == powers.WAR else NO_CONTACT)
-        a['sum'] = min(400, max(0, self.muster(enemy) - self.muster(them))) * 50 + 250 * (europe.DIFFICULTY + 1)
+        a['sum'] = min(400, max(0, self.muster(enemy) - self.muster(them))) * 50 + 250 * (self.hard + 1)
         self.envoy = PRICE
 
     def report(self):

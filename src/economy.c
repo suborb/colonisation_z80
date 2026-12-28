@@ -100,7 +100,7 @@ static void find_morale(void)
 
     morale = (st & 1) + ((st >> 1) & 1);
     if (cnation[rec_col] == PLAYER)
-        morale -= ((uint16_t)rec[R_POP] * (100 - sons()) + 50) / 100 / TORY_LIMIT;
+        morale -= ((uint16_t)rec[R_POP] * (100 - sons()) + 50) / 100 / (uint8_t)(10 - DIFFICULTY);
 }
 
 /* ---- what is made ---- */
@@ -588,14 +588,19 @@ void new_colony(uint8_t k, uint8_t spec)
     save_colony();
 }
 
-void join_colony(uint8_t k, uint8_t type, uint8_t spec)
+void hand_in(uint8_t type)                              /* what a unit of this type carries goes to the loaded colony's store */
 {
     const uint8_t *p = kit + 3 * type;
 
-    load_colony(k);
     put16(R_GOODS + 2 * G_MUSKETS, stock(G_MUSKETS) + p[0]);
     put16(R_GOODS + 2 * G_HORSES, stock(G_HORSES) + p[1]);
     put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) + p[2]);
+}
+
+void join_colony(uint8_t k, uint8_t type, uint8_t spec)
+{
+    load_colony(k);
+    hand_in(type);
     add_colonist(spec);
     if (rec[R_POP] >= 3 && father(LA_SALLE))
         rec[R_BLD] |= 1;                                /* the stockade */
@@ -1140,7 +1145,10 @@ void rivals_turn(void)
                 people++;
         hired = (turn & 7) == n && purse[n] >= RICH;
         if (!hired) {
-            if (pilgrims[n] <= 2 * people + 8)
+            people = 2 * people + 8;
+            if (power_of(n) == ENGLAND)
+                people = people * 2 / 3;
+            if (pilgrims[n] <= people)
                 continue;
             pilgrims[n] = 0;
         }

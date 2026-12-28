@@ -133,7 +133,9 @@ class Rivals:
 
     def town(self, k):
         c = self.cols[k]
-        return Town(self.land, c[0], c[1], self.recs[k], False)
+        town = Town(self.land, c[0], c[1], self.recs[k], False)
+        town.hard = self.hard
+        return town
 
     def settle(self, k, who):
         self.town(k).join(who, self.free(k))
@@ -175,7 +177,9 @@ class Rivals:
                 continue
             self.pilgrims[n] += gain[n]
             hired = self.turn & 7 == n and self.purse[n] >= RICH
-            if not hired and self.pilgrims[n] <= 2 * (people + sum(u[3] == n for u in self.units)) + 8:
+            enough = 2 * (people + sum(u[3] == n for u in self.units)) + 8
+            if self.power_of(n) == 0: enough = enough * 2 // 3                      # (England)
+            if not hired and self.pilgrims[n] <= enough:
                 continue
             if not hired:
                 self.pilgrims[n] = 0

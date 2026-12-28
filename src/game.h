@@ -23,10 +23,11 @@ extern uint8_t plow_bits[];              /* plowed (pioneer.c changes all four) 
 extern uint8_t seen_bits[];              /* the player has seen it (view.c; the rules are in tools/sight.py) */
 
 extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
-extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
+extern const char colony_names[];        /* the towns' names, one after the other (tools/mkdata.py names.bin) */
 
 /* names.c */
-extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[6];
+extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const power_name[4], *const port_name[4];
+extern const char *nation_name[6];        /* by power: the player's nation has changed places with England (name_nations) */
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has ten code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
@@ -127,6 +128,9 @@ void open_europe(void);
 void europe_key(uint16_t keys);
 void sail_to_europe(uint8_t ship);
 uint8_t put_gold(char *line, uint8_t pos);
+
+void new_docks(void);
+int16_t market(uint16_t n, uint8_t g);
 
 /* ---- congress.c.  The rules, with their sources, are in tools/congress.py. ---- */
 #define SMITH 0                          /* the founding fathers who do something here */
@@ -280,7 +284,7 @@ void parley(uint8_t b);                                 /* powers.c */
 extern uint8_t orders, aim, at_order, end_order;                 /* the screen; who waits for a place from the cursor; whose orders are to be carried out: NONE nobody's */
 extern uint16_t r_out, r_load;           /* for port_call(): the goods to sell and to buy */
 void open_orders(void);
-void orders_key(uint16_t keys);
+uint8_t orders_key(uint16_t keys);                       /* 1: the chosen unit founds a town */
 void draw_orders(void);
 void aim_here(void);
 uint8_t carry_on(void);
@@ -361,7 +365,7 @@ uint8_t fort_fire(uint8_t i);            /* combat.c */
 uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code or any bank but E, whose number is given */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 7                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 8                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
@@ -465,6 +469,7 @@ extern uint8_t rec_col;                  /* and which it is */
 void load_colony(uint8_t k);
 void save_colony(void);
 void new_colony(uint8_t k, uint8_t spec);              /* colony k (its cx, cy, cnation are set and nc counts it) has just been founded by one colonist */
+void hand_in(uint8_t type);
 void join_colony(uint8_t k, uint8_t type, uint8_t spec);   /* a unit of type 0-5 settles in it, handing in what he carries */
 void compute_colony(void);               /* work out what rec makes in a turn, for the functions below */
 int16_t colony_net(uint8_t good);        /* the change in a good (or the hammers, crosses, bells made) */
@@ -515,5 +520,41 @@ void pay_in(uint8_t n, uint16_t money);  /* powers.c, in the main code */
 #define EV_DESTROYED 22                  /* the town destroyed */
 #define EV_PARTY 14                      /* good ev_arg went into the sea */
 extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255: not in a colony; ev_count: how many things happened in all) */
+
+/* ---- hands.c (code bank A): the player's hand on the map and in a town ---- */
+extern uint8_t open_col;                 /* the colony whose screen is open, or 255 */
+void center_on(uint8_t x, uint8_t y);
+void select_next(void);
+void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);
+void found_colony(uint8_t i);
+uint8_t colony_key(uint16_t keys);
+void move_cursor(uint8_t d);
+void town_key(uint8_t keys);             /* O and P on the colony screen */
+
+/* ---- start.c (code bank I): how a game starts.  The rules are in tools/start.py. ---- */
+#define SETUP (2 + MAXC)
+extern uint8_t setup[SETUP];             /* saved as it is: */
+#define DIFFICULTY setup[0]              /* 0 (Discoverer) to 4 (Viceroy) */
+#define REALM setup[1]                   /* the player's nation: one of these */
+#define ENGLAND 0
+#define FRANCE 1
+#define SPAIN 2
+#define NETHERLANDS 3
+#define town_name (setup + 2)            /* by town: which name in colony_names, or */
+#define NO_NAME 255
+#define CONQUISTADOR 2
+extern const char *home_port;
+extern uint8_t title, title_pick;        /* the screens before the game: 0 none, */
+#define TITLE_MENU 1
+#define TITLE_LEVEL 2
+#define TITLE_NATION 3
+#define DO_NEW 1                         /* title_key(): what the main code must do */
+#define DO_LOAD 2
+uint8_t power_of(uint8_t n);             /* which nation power n is, and which power nation n */
+void name_nations(void);
+void no_setup(void);                     /* what a saved game from before there was a choice does not say */
+uint8_t title_key(uint16_t keys);
+void draw_title(void);
+void discover(void);
 
 #endif

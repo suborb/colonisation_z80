@@ -10,12 +10,14 @@
 #define MERCHANTMAN 14
 #define GALLEON 15
 #define TOWNS 48
-#define TRIES 12
+#define TRIES 40
 #define PATIENCE 30
 #define ROOM (MAXU - 20)
 #define VETERAN 21
 #define NONE 255
 #define FARE 600                        /* what a ship with settlers costs; */
+#define FIRST 50                        /* a power without a town sends no ship after that */
+#define CHARTER 8
 #define TROOP_FARE 800                  /* with soldiers */
 
 static uint8_t g_x, g_y, g_nation;      /* the goal, and whose ship it is */
@@ -93,17 +95,21 @@ static uint8_t find_lane(void)                          /* the sea lane nearest 
 
 static void send_ship(void)                             /* for g_nation */
 {
-    static uint8_t i, k, best, bx, by, errand;
+    static uint8_t i, k, best, bx, by, errand, towns, free;
 
-    if (purse[g_nation] < FARE || free_slot() >= ROOM)
+    towns = 0;
+    for (k = 0; k < nc; k++)
+        if (cnation[k] == g_nation)
+            towns++;
+    free = (turn >> 4) + 1;                             /* at the crown's expense */
+    if (free > CHARTER)
+        free = CHARTER;
+    free = towns < free;
+    if ((!free && purse[g_nation] < FARE) || (!towns && turn >= FIRST) || free_slot() >= ROOM)
         return;
     for (i = 0; i < nu; i++)
         if (unation[i] == g_nation && on_errand(i))
             return;
-    for (k = 0; k < nc && cnation[k] != g_nation; k++)
-        ;
-    if (k == nc)
-        return;
     errand = 0;
     if (embattled(g_nation)) {
         k = rnd() % nc;
@@ -140,9 +146,11 @@ static void send_ship(void)                             /* for g_nation */
     g_y = by;
     if (!find_lane() || blocked_for(g_nation, l_x, l_y))
         return;
-    if (purse[g_nation] < (errand == TROOPS ? TROOP_FARE : FARE))
-        return;
-    purse[g_nation] -= errand == TROOPS ? TROOP_FARE : FARE;
+    if (!free || errand == TROOPS) {
+        if (purse[g_nation] < (errand == TROOPS ? TROOP_FARE : FARE))
+            return;
+        purse[g_nation] -= errand == TROOPS ? TROOP_FARE : FARE;
+    }
     i = new_unit(errand == TROOPS ? GALLEON : MERCHANTMAN, l_x, l_y, errand) - 1;
     unation[i] = g_nation;
     uhx[i] = g_x;
@@ -235,9 +243,15 @@ void voyages_turn(void)
     for (i = 0; i < nu; i++)
         if (on_errand(i))
             sail(i);
-    i = turn & 15;
-    if (i && i < 4) {
-        g_nation = i;
-        send_ship();
+    g_nation = turn & 3;
+    if (!g_nation)
+        return;
+    if (turn & 12) {
+        for (i = 0; i < nc; i++)
+            if (cnation[i] == g_nation)
+                return;
+        if (turn >= FIRST)
+            return;
     }
+    send_ship();
 }

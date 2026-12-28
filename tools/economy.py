@@ -35,7 +35,6 @@ GROWTH_FOOD = 200               # WINDOWS: a new colonist (a unit, outside the c
 MAX_COLONISTS = 32              # SAVE (32 slots)
 MAX_IN_BUILDING = 3             # SAVE (never more in 387 colonies)
 DIFFICULTY = 2                  # SAVE: Colony04.sav is played at Conquistador
-TORY_LIMIT = 10 - DIFFICULTY    # WINDOWS: every so many Tories cost each worker 1
 DIRS = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]      # N NE E SE S SW W NW
 
 # --- the terrain rows: 0-7 open, 8-15 forested, 16 arctic, 17 ocean, 18 sea lane, 19 mountains, 20 hills.  TABLE: the last 9 numbers of a row, by field job
@@ -120,6 +119,8 @@ class Land:
 
 class Colony:
     """the rules, applied to one record"""
+    hard = DIFFICULTY
+
     def __init__(self, land, x, y, rec, human=True, fathers=0, tax=0):
         self.land, self.x, self.y, self.r, self.human = land, x, y, rec, human
         self.fathers, self.tax = fathers if human else 0, tax
@@ -139,10 +140,10 @@ class Colony:
         return min(100, (u16(self.r, R_BELLS) * 100 // cap if cap else 0) + 20 * self.father(BOLIVAR))
 
     def morale(self):
-        """WINDOWS: +1 for a rebel majority and +1 more for unanimity, less 1 for every TORY_LIMIT Tories (only a human player's colony minds its Tories)"""
+        """WINDOWS: +1 for a rebel majority and +1 more for unanimity, less 1 for every 10 Tories, less the difficulty (only a human player's colony minds its Tories)"""
         tories = (self.pop() * (100 - self.sons()) + 50) // 100 if self.human else 0
         st = self.r[R_STATUS]
-        return (st & 1) + (st >> 1 & 1) - tories // TORY_LIMIT
+        return (st & 1) + (st >> 1 & 1) - tories // (10 - self.hard)
 
     # --- what is made
     def field_yield(self, d, job, spec):
@@ -309,7 +310,7 @@ class Colony:
         self.compute()
         had_food = self.stock(FOOD)
         for g in range(16):
-            put16(r, R_GOODS + 2 * g, max(0, self.stock(g) + self.net(g) + (0 if self.human or g else DIFFICULTY // 2)))        # WINDOWS, SAVE: the computer's towns get some food
+            put16(r, R_GOODS + 2 * g, max(0, self.stock(g) + self.net(g) + (0 if self.human or g else self.hard // 2)))        # WINDOWS, SAVE: the computer's towns get some food
             if self.human and self.has(CUSTOM_HOUSE) and u16(r, R_CUSTOM) >> g & 1 and self.stock(g) >= 100:          # WINDOWS: down to 50
                 sell(g, self.stock(g) - 50)
                 put16(r, R_GOODS + 2 * g, 50)
@@ -461,11 +462,14 @@ class Colony:
 
     def count(self, job): return sum(self.job(i) == job for i in range(self.pop()))
 
+    def hand_in(self, unit, tools_used=0):
+        for g, n in zip((MUSKETS, HORSES, TOOLS), KIT[unit]):
+            put16(self.r, R_GOODS + 2 * g, self.stock(g) + n - (tools_used if g == TOOLS else 0))
+
     def join(self, spec, free, unit=0, tools_used=0):
         """a unit of type `unit` settles in the colony, with what he carries."""
         i = self.pop()
-        for g, n in zip((MUSKETS, HORSES, TOOLS), KIT[unit]):
-            put16(self.r, R_GOODS + 2 * g, self.stock(g) + n - (tools_used if g == TOOLS else 0))
+        self.hand_in(unit, tools_used)
         self.r[R_POP] += 1
         self.r[R_FOLK + 2 * i], self.r[R_FOLK + 2 * i + 1] = IDLE, spec
         put16(self.r, R_BELLS_CAP, u16(self.r, R_BELLS_CAP) + 100)                    # WINDOWS (SAVE: 200 for a colony of one)

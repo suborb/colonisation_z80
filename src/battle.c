@@ -33,7 +33,7 @@ void draw_fight(void)
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (f_end == CASHED && fight == RESULT) {
-        line_of(0, "Treasure for London", 1, BG_HEAD);
+        three(0, "Treasure for ", home_port, 0, "");
         line_of(3, "The King's galleon takes it.", 1, BG_HEAD);
         three(4, "His share: ", "", f_who, "%");
         three(5, "You receive ", "", f_sum, " gold");

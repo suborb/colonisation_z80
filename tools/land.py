@@ -45,7 +45,7 @@ class Land:
         w = self.village[v]
         t = w['tribe']
         people = sum(c[3] for c in self.cols if c[2] == 0) + sum(u[3] == 0 and u[2] in PEOPLE for u in self.units)
-        n = na.LEVEL[t] + 2 * europe.DIFFICULTY + 6 - dist + self.sold_land[t] - max(0, (10 - people) >> 1)
+        n = na.LEVEL[t] + 2 * self.hard + 6 - dist + self.sold_land[t] - max(0, (10 - people) >> 1)
         n = max(1, n * 2 if self.land.resource(x, y) else n) * 65
         n *= 1 + min(3, self.tribe[t]['anger'] // 25)
         if w['flags'] & na.CAPITAL: n += n >> 1
@@ -78,7 +78,7 @@ class Land:
                 self.gold -= self.claim_price
                 self.sold_land[t] = min(127, self.sold_land[t] + 1)
             elif self.claim_say == TAKE and kind == FIELD:
-                self.offend(t, (5 + europe.DIFFICULTY) * (3 if dist <= 1 else 2 if dist == 2 else 1) << bool(self.land.resource(x, y)))
+                self.offend(t, (5 + self.hard) * (3 if dist <= 1 else 2 if dist == 2 else 1) << bool(self.land.resource(x, y)))
             if self.claim_say == PAY or self.claim_say == TAKE and kind == FIELD:
                 self.settle_land(x, y)
             if kind == FIELD:

@@ -3,14 +3,18 @@
 Build: `make zxn` (needs z88dk on the PATH with ZCCCFG set, and `make assets` once for the art) -> `build/zxn/colonisation.nex`.
 Run: `jnext build/zxn/colonisation.nex`, or copy the .nex to a Next.
 
-You play **England** in the Amiga game's own New World (the save Colony04): its real map, resources, colonies, native villages and units. The computer's units (France,
-Spain, the Netherlands, the natives) wander about at random, except for braves at war with you. Very simple on purpose.
+At the title (W, X choose, B does it, Enter goes back):
+- **A new game in America**: how hard (Discoverer to Viceroy), then your nation. The English need two thirds of the crosses for an immigrant, the French alarm the natives at half the rate, the Spanish are half as strong
+  again against native villages, the Dutch have steadier prices and start with a merchantman. You begin on the sea lane with a ship, a soldier and a pioneer, and have seen nothing. The other three nations arrive in the
+  first turns and go on founding towns. The land and its native villages are those of the Amiga game's America.
+- **An America already settled**: England at Conquistador in a game of the Amiga's (the save Colony04), with 38 towns there from the start.
+- **Load a game**: one of the three saved ones.
 
 | Key | What it does |
 |---|---|
 | Space | select the next of your units that has movement left (the view follows it; a gold frame shows it) |
 | W E / A D / Z X C  and Q | move the selected unit (into a native village: visit it, see below) north, north-east / west, east / south-west, south, south-east, and north-west (the letters round S make a compass) |
-| B | the selected colonist founds a colony where he stands; in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses; a ship on the sea lane (the lighter, speckled water at the map's east and west) sails to Europe; a pioneer outside a town builds a road |
+| B | the selected colonist, soldier, missionary, dragoon or scout founds a colony where he stands, and what he carries goes into its store (a pioneer does it by O, "Found a town here", as his B is a road); in one of your colonies, a colonist, soldier, pioneer, missionary, dragoon or scout settles there and hands in his muskets, tools or horses; a ship on the sea lane (the lighter, speckled water at the map's east and west) sails to Europe; a pioneer outside a town builds a road |
 | S | the Europe screen (below) |
 | L | the Continental Congress: the bells so far, who comes next, who has joined (Enter or L closes it) |
 | G outside a town | the selected pioneer clears the forest off his square, or plows it when it is open |
@@ -59,7 +63,7 @@ until the ship arrives, sell with U, buy tools or people, and press T.
 Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Movement is the game's own: diagonal steps, terrain costs from the unit and terrain tables, roads and rivers cheap, ships sail only on the open ocean (not inland lakes) and into
   coastal colonies, land units walk or step onto one of your ships to board it, a ship carries its passengers, other powers' and natives' squares are closed, except to those who attack.
-- A colonist (only colonists) founds a colony on land that is not mountain, arctic, a village or a colony.
+- Anybody but a convert founds a colony on land that is not mountain, arctic, a village or a colony.
 - The colonies run on the original's economy (docs/RULES.md). Each colonist eats 2 food; 200 stored brings a new colonist, who appears as a unit; with none stored and too little made, one
   starves. Lumberjacks fell lumber, carpenters turn it into hammers, hammers (and tools) into buildings and units. Docks are needed to fish. A warehouse holds 100 of each good.
 - The map is hidden until somebody of yours has been near: what you have not seen looks like ocean, and the status line says "Unexplored". Everybody and every town sees one square round it; ships see the sea, and scouts the
@@ -144,5 +148,5 @@ Not in it yet: the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `start` a new game from the title on, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

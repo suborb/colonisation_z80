@@ -49,9 +49,8 @@ void natives_start(void)
     for (i = 0; i < nv; i++) {
         v_flags[i] = v_flags0[i];
         v_size[i] = v_size0[i];
-        v_mission[i] = v_mission0[i];
         v_growth[i] = v_growth0[i];
-        v_refused[i] = v_sold[i] = v_bought[i] = NONE;
+        v_mission[i] = v_refused[i] = v_sold[i] = v_bought[i] = NONE;
         v_anger[i] = v_anger0[i];
         t_count[v_tribe[i]]++;
     }
@@ -298,13 +297,14 @@ static uint8_t ours(uint8_t v) { return !(v_mission[v] & 15); }         /* has t
 
 static uint8_t anger_by(uint8_t v)                      /* which power most troubles the village (255 none), and how much: n_strength */
 {
-    static uint8_t i, k, dx, dy, d, x, y, level, here, by, any = 1;
+    static uint8_t i, k, dx, dy, d, x, y, level, here, by, french, any = 1;
     static int16_t n;
 
     x = wx[v];
     y = wy[v];
     level = tribe_level[v_tribe[v]];
-    here = v_region[v];
+    plat_peek(REGION_PAGE, (uint16_t)y * MAP_W + x, &here, 1);
+    french = power_of(FRANCE);
     by = NONE;
 
     if (any) {
@@ -359,7 +359,9 @@ static uint8_t anger_by(uint8_t v)                      /* which power most trou
         if (c_region[k] != here)
             n >>= 1;
         n += c_near[cnation[k]];
-        if (cnation[k] == 1 || (cnation[k] == PLAYER && has_father(POCAHONTAS)))
+        if (cnation[k] == french)
+            n >>= 1;
+        if (cnation[k] == PLAYER && has_father(POCAHONTAS))
             n >>= 1;
         if (n > n_strength) {
             n_strength = n;

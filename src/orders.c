@@ -67,7 +67,8 @@ void no_orders(void)                                    /* from code bank F */
 #define FIRST_SHIP 13
 
 enum { MENU_S = 1, TOWNS_S, ROUTES_S, FIRST_S, EDIT_S, DEST_S, CARGO_S };       /* the screens */
-enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT };
+enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND };
+static uint8_t o_found;
 #define GO 0                            /* an order: to (uhx, uhy), */
 #define GO_EUROPE 1
 #define ON_ROUTE 16                     /* and 4 * route + stop */
@@ -393,6 +394,8 @@ static void list_of(uint8_t screen)
     o_pick = o_n = 0;
     orders = screen;
     if (screen == MENU_S) {
+        if (utype[i] == PIONEER && can_found(i))        /* (the rest do it with B) */
+            add(DO_FOUND);
         if (!uboard[i]) {
             add(DO_TOWN);
             add(DO_PLACE);
@@ -582,6 +585,9 @@ static void choose(void)
         cury = uy[i];
         sel = NONE;
         orders = 0;
+    } else if (what == DO_FOUND) {
+        orders = 0;
+        o_found = 1;
     } else if (what == DO_EUROPE)
         give(i, GO_EUROPE);
     else if (what == DO_SENTRY) {
@@ -593,7 +599,7 @@ static void choose(void)
     }
 }
 
-void orders_key(uint16_t keys)
+static void one_key(uint16_t keys)
 {
     static uint8_t n;
 
@@ -607,6 +613,13 @@ void orders_key(uint16_t keys)
         back();
     else if (keys & KEY_BUILD)
         choose();
+}
+
+uint8_t orders_key(uint16_t keys)
+{
+    o_found = 0;
+    one_key(keys);
+    return o_found;
 }
 
 static char line[32];
@@ -647,8 +660,8 @@ static void put_route(uint8_t r)                        /* its number and its st
         }
 }
 
-static const char *const do_word[6] = { "Go to a town", "Go to a place on the map", "Sail to Europe", "Sentry", "Trade route", "Change the trade routes" };
-static const char *const title[8] = { "", "Orders for the ", "Go to which town?", "Trade routes", "Which stop first?", "", "Where does it stop?", "" };
+static const char *const do_word[7] = { "Go to a town", "Go to a place on the map", "Sail to Europe", "Sentry", "Trade route", "Change the trade routes", "Found a town here" };
+static const char *const heading[8] = { "", "Orders for the ", "Go to which town?", "Trade routes", "Which stop first?", "", "Where does it stop?", "" };
 
 static void draw_edit(void)
 {
@@ -706,7 +719,7 @@ static void draw_list(void)
 {
     static uint8_t i, top, what;
 
-    put(title[orders]);
+    put(heading[orders]);
     if (orders == MENU_S)
         put(unit_name[utype[sel]]);
     show(0, 0);

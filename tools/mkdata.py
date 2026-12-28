@@ -9,7 +9,7 @@
   scenario.bin the game's starting state: colonies, villages and units from the save (see make_scenario); the runtime builds its lists from it
   ocean.bin    522 bytes: a bit a square, set where a ship may sail (the water connected to the sea lane; tools/movement.py)
   road.bin     522 bytes: a bit a square, set where the save has a road (the mask layer's 0x08 bit); plow.bin the same for plowed land (0x40)
-  names.bin    the colonies' names, 24 bytes each, in the scenario's order (zero padded)
+  names.bin    the towns' names, one after the other, the scenario's first (tools/start.py)
   art_N.bin, art.h, art.inc   the colony screen's art in 16 KB banks from ART_BANK0: the building sprites, the goods icons and the colonists' portraits (Amiga Building.ss and Icons.ss),
                each inside one 8 KB page, then the colonies' detail records; art.h has the sprite descriptors (page, offset, w, h) for the C code (see make_art)
   econ.h       the colony economy's tables, from tools/economy.py
@@ -25,7 +25,7 @@ import revolution
 import score
 import json, struct, sys, zlib
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals
+import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals, start
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -221,13 +221,13 @@ def make_europe_h(out, d, info):
         + f'static const uint8_t buy_type[NBUY] = {{{row(t for t, _ in europe.PURCHASE)}}};\nstatic const uint16_t buy_price[NBUY] = {{{row(p for _, p in europe.PURCHASE)}}};\n'
         + f'static const uint8_t train_job[NTRAIN] = {{{row(t for t, _ in europe.TRAIN)}}};\nstatic const uint16_t train_price[NTRAIN] = {{{row(p for _, p in europe.TRAIN)}}};\n'
         + f'static const uint8_t remap[25] = {{{row(europe.REMAP.get(i, i) for i in range(25))}}};      /* who emigrates in whose place */\n'
-        + f'#define DIFFICULTY {europe.DIFFICULTY}\n')
+        )
     (out / 'holds.h').write_text(f'/* made by tools/mkdata.py: holds, by unit type */\nstatic const uint8_t unit_holds[{len(europe.HOLDS)}] = {{{row(europe.HOLDS)}}};\nstatic const uint8_t sale_shift[16] = {{{row(europe.SHIFT)}}};\n')
     words = lambda v: ', '.join(f'"{n}"' for n in v)
     assert max(map(len, congress.EFFECT)) <= 32 and max(map(len, congress.NAMES)) <= 21
     (out / 'congress.h').write_text(
         '/* made by tools/mkdata.py from tools/congress.py: do not edit */\n'
-        f'#define NFATHERS 25\n#define NCAT {congress.NCAT}\n#define DIFFICULTY {europe.DIFFICULTY}\n#define LIBERTY0 {s["liberty"]}\n#define NEXT_FATHER0 {s["next_father"]}\n'
+        f'#define NFATHERS 25\n#define NCAT {congress.NCAT}\n#define LIBERTY0 {s["liberty"]}\n#define NEXT_FATHER0 {s["next_father"]}\n'
         f'static const uint8_t fathers0[4] = {{{row(s["fathers"].to_bytes(4, "little"))}}};\n'
         f'static const uint8_t father_cat[25] = {{{row(congress.CATEGORY)}}};\n'
         f'static const uint8_t father_weight[50] = {{{row(w for f in congress.WEIGHT for w in f[:2])}}};      /* before 1600, after */\n'
@@ -243,18 +243,17 @@ def make_natives_h(out, d, info):
     words = lambda v: ', '.join(f'"{n}"' for n in v)
     vil, tribe, r = s['village'], s['tribe'], s['region']
     assert [v['tribe'] for v in vil] == sorted(v['tribe'] for v in vil)
-    assert all(v[k] == 255 for v in vil for k in ('refused', 'sold', 'bought')) and not any(t[k] for t in tribe for k in ('muskets', 'herds', 'horses', 'calm')) and not any(any(t['drift']) for t in tribe)
+    assert all(v[k] == 255 for v in vil for k in ('mission', 'refused', 'sold', 'bought')) and not any(t[k] for t in tribe for k in ('muskets', 'herds', 'horses', 'calm')) and not any(any(t['drift']) for t in tribe)
     assert max(map(len, natives.SAY + natives.MOOD + natives.ACT)) <= 31
     # what an open square (tundra ... swamp) adds to: sugar, tobacco, cotton, ore, food, cold, warm (tools/natives.py supply)
     (out / 'natives.h').write_text(
         '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
-        f'#define DIFFICULTY {europe.DIFFICULTY}\n'
-        + ''.join(f'static const uint8_t v_{k}0[] = {{{row(v[k] for v in vil)}}};\n' for k in ('flags', 'size', 'mission', 'growth', 'anger'))
+        + ''.join(f'static const uint8_t v_{k}0[] = {{{row(v[k] for v in vil)}}};\n' for k in ('flags', 'size', 'growth', 'anger'))
         + f'static const uint8_t v_tribe[] = {{{row(v["tribe"] for v in vil)}}};\nstatic const uint8_t brave_home[] = {{{row(s["home"])}}};\n'
         + ''.join(f'static const uint8_t t_{k}0[8] = {{{row(t[k] for t in tribe)}}};\n' for k in ('anger', 'met')) + f'static const int16_t t_silver[8] = {{{row(t["silver"] for t in tribe)}}};\n'
         + f'static const uint8_t tribe_level[8] = {{{row(natives.LEVEL)}}};\nstatic const uint8_t open_land[56] = {{{row(n for r in natives.OPEN_LAND for n in r)}}};\n'
         + f'static const uint8_t attack_of[23] = {{{row(natives.ATTACK.get(t, 0) for t in range(23))}}};\n'
-        + f'#define REGION_PAGE 64\nstatic const uint8_t v_region[] = {{{row(r[v["y"] * sav.W + v["x"]] for v in vil)}}};\n')
+        + f'#define REGION_PAGE 64\n')
     (out / 'regions.bin').write_bytes(r)          # (a page of its own: target/zxn/data.asm)
     (out / 'visit_text.h').write_text(
         '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
@@ -274,7 +273,7 @@ def make_combat_h(out, d, info):
     cover = [combat.TERRAIN[economy.terrain_row(v)] for v in range(24)]
     (out / 'combat_tab.h').write_text(
         '/* made by tools/mkdata.py from tools/combat.py: do not edit */\n'
-        f'#define DIFFICULTY {europe.DIFFICULTY}\n#define COVER_MOUNTAINS {combat.TERRAIN[economy.MOUNTAINS]}\n#define COVER_HILLS {combat.TERRAIN[economy.HILLS]}\n'
+        f'#define COVER_MOUNTAINS {combat.TERRAIN[economy.MOUNTAINS]}\n#define COVER_HILLS {combat.TERRAIN[economy.HILLS]}\n'
         + tab('v_tribe', [v['tribe'] for v in vil]) + tab('tribe_level', natives.LEVEL) + tab('cover_tab', cover)
         + tab('attack_of', combat.ATT) + tab('defence_of', combat.DEF) + tab('guns_of', combat.GUNS) + tab('hull_of', combat.HULL) + tab('hold_count', europe.HOLDS)
         + tab('building_base', combat.BASE) + tab('raiders_burn', [int(b not in combat.SAFE and combat.BASE[b] != 9) for b in range(42)]))
@@ -286,7 +285,7 @@ def make_pioneer_h(out, d, info):
     tab = lambda n, v: f'static const uint8_t {n}[{len(v)}] = {{{", ".join(map(str, v))}}};\n'
     (out / 'pioneer_tab.h').write_text(
         '/* made by tools/mkdata.py from tools/pioneers.py: do not edit */\n'
-        f'#define DIFFICULTY {europe.DIFFICULTY}\n/* this page: a byte a square, its continent or ocean; then a nibble a square, its prime resource once it is cleared; then a bit, bought from the natives */\n'
+        f'/* this page: a byte a square, its continent or ocean; then a nibble a square, its prime resource once it is cleared; then a bit, bought from the natives */\n'
         f'#define REGION_PAGE 64\n#define CLEARED_AT {sav.LAYER}\n#define BOUGHT_AT {sav.LAYER * 3 // 2}\n'
         + tab('work_turns', pioneers.WORK) + tab('wood', [20 * (r[5] + 1) for r in economy.YIELD[8:16]])
         + tab('v_people', tribes) + tab('v_reach', [pioneers.REACH[natives.LEVEL[t]] for t in tribes])
@@ -302,8 +301,8 @@ def make_econ_h(out, page):
     start = economy.new_record(False)
     (out / 'econ.h').write_text(
         '/* made by tools/mkdata.py from tools/economy.py: do not edit */\n'
-        f'#define REC_PAGE {page}\n#define MAX_IN_BUILDING {economy.MAX_IN_BUILDING}\n#define TORY_LIMIT {economy.TORY_LIMIT}\n'
-        f'#define CUSTOM_GOODS {economy.CUSTOM_GOODS}\n#define DIFFICULTY {economy.DIFFICULTY}\n'
+        f'#define REC_PAGE {page}\n#define MAX_IN_BUILDING {economy.MAX_IN_BUILDING}\n'
+        f'#define CUSTOM_GOODS {economy.CUSTOM_GOODS}\n'
         f'/* the rivals\' towns: tools/rivals.py */\n#define TOWN_LIMIT {rivals.LIMIT}\n#define SPARE_FOOD {rivals.SPARE}\n#define LOW_LUMBER {rivals.LOW_LUMBER}\n#define RAW_ENOUGH {rivals.RAW}\n'
         f'#define UNITS_LEFT {rivals.UNITS_LEFT}\n#define BELL_VALUE {rivals.BELL_VALUE}\n#define NBUILD {len(rivals.BUILD)}\n'
         f'static const uint8_t build_order[NBUILD] = {{{row(rivals.BUILD)}}};\nstatic const uint8_t ton_value[16] = {{{row(rivals.VALUE)}}};\n'
@@ -406,8 +405,24 @@ def make_score_h(out):
     names = score.honours()
     assert all(len(w) < 31 for n in names for w in n), names
     (out / 'score_tab.h').write_text('/* made by tools/mkdata.py from tools/score.py */\n'
-        f'#define DIFFICULTY {europe.DIFFICULTY}\n#define HONOURS {len(names)}\n#define HONOUR {score.HONOUR}\n#define RATE_BY {score.RATE_BY}\n'
+        f'#define HONOURS {len(names)}\n#define HONOUR {score.HONOUR}\n#define RATE_BY {score.RATE_BY}\n'
         'static const char honour_text[] =\n' + '\n'.join('    ' + ' '.join(f'"{w}\\0"' for w in n) for n in names) + ';\n')
+
+
+def make_start_h(out, scenario):
+    """the towns' names, and start_tab.h: what src/start.c and src/hands.c share with tools/start.py"""
+    pool = start.names(scenario)
+    assert len(pool) < 255 and all(len(n) < 24 for n in pool)
+    (out / 'names.bin').write_bytes(b''.join(n.encode('latin1') + b'\0' for n in pool))
+    row = lambda v: ', '.join(map(str, v))
+    words = lambda v: ', '.join(f'"{n}"' for n in v)
+    lists = [[pool.index(n) for n in l] + [start.NO_NAME] for l in start.TOWNS]
+    (out / 'towns_tab.h').write_text('/* made by tools/mkdata.py from tools/start.py: each nation\'s names for its towns */\n'
+        f'static const uint8_t name_list[] = {{ {row(sum(lists, []))} }}, name_first[4] = {{ {row(sum(map(len, lists[:n])) for n in range(4))} }};\n')
+    assert all(len(l) < 32 for a in start.ADVANTAGE for l in a)
+    (out / 'start_tab.h').write_text('/* made by tools/mkdata.py from tools/start.py */\n'
+        f'static const uint16_t gold_of[5] = {{ {row(start.GOLD)} }};\nstatic const uint8_t row_of[4] = {{ {row(start.ROW)} }};\n'
+        f'static const char *const level_word[5] = {{ {words(start.LEVELS)} }};\nstatic const char *const boon[8] = {{ {words(l for a in start.ADVANTAGE for l in a)} }};\n')
 
 
 def make_cities_h(out, d, info):
@@ -443,7 +458,7 @@ def main(save, out):
     (out / 'saves.h').write_text('/* made by tools/mkdata.py: what src/disk.c saves of the map, and which map this is */\n'
         f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n')
     (out / 'sight.h').write_text(f'/* made by tools/mkdata.py from tools/sight.py */\n#define TALES {sight.TALES}\n')
-    (out / 'names.bin').write_bytes(b''.join(c['name'].encode('latin1')[:23].ljust(24, b'\0') for c in sav.colonies(d, info['colonies'])))
+    make_start_h(out, [c['name'] for c in sav.colonies(d, info['colonies'])])
     roads, plows, bought = (bytearray((sav.LAYER + 7) // 8) for _ in range(3))
     for i in range(sav.LAYER):
         if layers[1][i] & 8:

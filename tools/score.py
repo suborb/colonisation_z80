@@ -39,11 +39,11 @@ class Score:
             if c[2] == 0: people += sum(worth(self.recs[k][ec.R_FOLK + 1 + 2 * i]) for i in range(self.recs[k][ec.R_POP]))
         people += sum(worth(self.spec[i]) for i, u in enumerate(self.units) if u[3] == 0 and u[2] in PEOPLE)
         congress, gold = 5 * bin(self.fathers).count('1'), min(self.gold // 1000, 9999)
-        lost = self.burned * (europe.DIFFICULTY + 1)
+        lost = self.burned * (self.hard + 1)
         bells = self.liberty if self.rebellion and self.next_father != revolution.HELP else 0
         n = max(0, people + congress + gold + self.rebels + bells - lost)
         if self.rebellion == revolution.WON: n *= 2
         n = min(n, 9999)
-        return people, congress, gold, self.rebels, lost, bells, n, n * (europe.DIFFICULTY + 1) // RATE_BY
+        return people, congress, gold, self.rebels, lost, bells, n, n * (self.hard + 1) // RATE_BY
 
     def honour(self): return min(len(honours()) - 1, self.score()[-1] // HONOUR)

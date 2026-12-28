@@ -11,7 +11,8 @@ import europe, economy as ec, movement as mv
 
 SENTRY, ROUTED = 16, 32                         # self.flag
 MENU, TOWNS, ROUTES, FIRST, EDIT, DEST, CARGO = range(1, 8)                    # self.orders: the screens
-DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT = range(6)
+DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND = range(7)
+PIONEER = 2
 NONE, NEW, EUROPE = 255, 100, 100
 GO, GO_EUROPE, ON_ROUTE = 0, 1, 16              # self.order
 LAND, SEA = 1, 2
@@ -217,7 +218,7 @@ class Orders:
         self.orders = screen
         if screen == MENU:
             ship = self.is_ship(i)
-            m['list'] = ([] if self.board[i] else [DO_TOWN, DO_PLACE] + [DO_EUROPE] * (ship and not self.rebellion)) + [DO_SENTRY] + [DO_ROUTE] * (ship or self.units[i][2] == europe.WAGON) + [DO_EDIT, NONE]
+            m['list'] = [DO_FOUND] * (self.units[i][2] == PIONEER and self.can_found(i)) + ([] if self.board[i] else [DO_TOWN, DO_PLACE] + [DO_EUROPE] * (ship and not self.rebellion)) + [DO_SENTRY] + [DO_ROUTE] * (ship or self.units[i][2] == europe.WAGON) + [DO_EDIT, NONE]
         elif screen == TOWNS:
             u = self.units[i]
             self.flood(u[0], u[1], self.is_ship(i), None)
@@ -260,6 +261,10 @@ class Orders:
             elif what == DO_PLACE:
                 self.aim, self.sel, self.orders = i, NONE, 0
                 self.cur = self.units[i][:2]
+            elif what == DO_FOUND:
+                self.orders = 0
+                self.found(i)
+                self.select_next()
             elif what == DO_EUROPE: self.give(i, GO_EUROPE)
             elif what == DO_SENTRY:
                 self.flag[i] |= SENTRY

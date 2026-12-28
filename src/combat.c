@@ -206,8 +206,11 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
     }
     f_att = (o_ambush + 4) * strength(i, attack_of) >> 2;
     f_att = f_att * 3 >> 1;
-    if (unation[i] == PLAYER)
+    if (unation[i] == PLAYER) {
+        if (o_village != NONE && REALM == SPAIN)
+            f_att = f_att * 3 >> 1;
         f_att += EASE;
+    }
     if (mine)
         f_def += EASE;
     if (umoves[i] < 3)

@@ -87,7 +87,8 @@ class Europe:
         for g in range(16):
             if only not in (-1, g):
                 continue
-            self.drift[g] += DRIFT[g]
+            step = DRIFT[g] * 2 if self.realm == 3 and DRIFT[g] < 0 else DRIFT[g]             # (the Dutch: tools/start.py)
+            self.drift[g] += step
             if self.drift[g] <= -100 * UP[g]:
                 self.drift[g] += 100 * UP[g]
                 self.price[g] += self.price[g] < PRICE_MAX[g]
@@ -95,7 +96,7 @@ class Europe:
                 self.drift[g] -= 100 * DOWN[g]
                 self.price[g] -= self.price[g] > PRICE_MIN[g]
             if only >= 0:
-                self.drift[g] -= DRIFT[g]
+                self.drift[g] -= step
 
     # --- people
     def fill_docks(self, pool):
@@ -129,7 +130,7 @@ class Europe:
         self.recruit[n] = self.fill_docks(False)
 
     def recruit_price(self):                                     # WINDOWS
-        price = (DIFFICULTY + self.recruits) * 20 + 140
+        price = (self.hard + self.recruits) * 20 + 140
         return max(10, price - (price - max(100, price // 5)) * self.crosses // (self.need + 1))
 
     def shop(self, n):
@@ -183,7 +184,7 @@ class Europe:
 
     def earn(self, g, n):                                        # WINDOWS: n tons sold in Europe
         gross = self.bid(g) * n
-        self.drift[g] += n << SHIFT[g]
+        self.drift[g] += (n << SHIFT[g]) >> (self.realm == 3)
         self.sold[g] += n
         self.gold += gross - gross * self.tax // 100
 
@@ -197,7 +198,7 @@ class Europe:
         n = min(100, self.room(ship, g), self.gold // self.ask(g))
         if n:
             self.gold -= n * self.ask(g)
-            self.drift[g] -= n << SHIFT[g]
+            self.drift[g] -= (n << SHIFT[g]) >> (self.realm == 3)
             self.sold[g] -= n
             self.stow(ship, g, n)
             self.adjust_prices(g)
@@ -258,6 +259,10 @@ class Europe:
                     elif at < 240:
                         self.moves[j] = self.full_moves(j)
 
+    def threshold(self, people, units):                          # WINDOWS; the 2/3 is England's advantage
+        n = (people + units) * 2 + 8
+        return n if self.realm else n * 2 // 3
+
     # --- a turn: before the colonies' (SAVE: the crosses of Colony09 say so)
     def europe_turn(self):
         self.adjust_prices()
@@ -266,7 +271,7 @@ class Europe:
         mine = [i for i, u in enumerate(self.units) if u[3] == 0]
         waiting = sum(self.units[i][0] == IN_PORT and self.units[i][2] not in SHIPS for i in mine)
         people = sum(c[3] for c in self.cols if c[2] == 0)
-        self.need = ((people + len(mine)) * 2 + 8) * 2 // 3     # WINDOWS; the 2/3 is England's advantage
+        self.need = self.threshold(people, len(mine))
         self.crosses = max(0, self.crosses + (-2 * waiting if self.unrest and waiting else 2))
         if self.crosses > self.need and len(self.units) < 160:
             self.crosses = 0
