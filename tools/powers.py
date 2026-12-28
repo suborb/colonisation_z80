@@ -79,5 +79,7 @@ class Powers:
         elif k in ('b', 'enter'):
             if self.talk != DECLARED:
                 self.settle_pact(0, self.them, WAR if self.reply else PEACE)
-                if self.talk == DEMAND and not self.reply: self.gold -= self.demand
+                if self.talk == DEMAND and not self.reply:
+                    self.gold -= self.demand
+                    self.pay_in(self.them, self.demand)
             self.talk = 0

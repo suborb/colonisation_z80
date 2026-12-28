@@ -88,6 +88,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   Attacking somebody you have peace with breaks it. Benjamin Franklin keeps them all friendly. The rivals make peace and war with each other too.
 - Ships come from Europe for the rivals, at most one every 16 turns for each. In peace one may bring settlers, who found a new town on a free piece of coast. In war it brings two veteran soldiers, who land
   beside an enemy port and attack from the next turn on ("enemies land!"): keep soldiers dug in at your ports. Sink the ship on its way and all aboard are lost.
+- The rivals sell what their towns make and pay for muskets, colonists and those ships out of the proceeds; what you pay them for peace goes the same way. The screen of a foreign town shows its power's gold. Who
+  takes a town also takes its people's share of the loser's gold: yours too, so spend it before a war goes badly.
 - Pioneers: each job takes 3 to 9 turns (half for a trained pioneer) and 20 of his 100 tools; out of tools he is a colonist again (G in a town with 100 tools makes him a pioneer). Forest must be cleared
   before it can be plowed; clearing brings lumber to your nearest town within 3 squares, most with a lumber mill. Plowed land grows more food, sugar, tobacco and cotton; a road helps furs, lumber,
   ore and silver, and is quick to walk along. Plow the square of a new town before founding it. Clearing and roads close to a village anger its tribe.
@@ -99,7 +101,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: the computer's colonies do not trade, and its other ships and its wagons only wander.
+Not in it yet: trade with the other powers' colonies; the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and

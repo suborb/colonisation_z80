@@ -95,6 +95,47 @@ pic_src:
         ld      l,0
         ret
 
+; uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) __smallc: the index of the first v from p[from] on, below n, or 255
+        PUBLIC  _plat_find
+_plat_find:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)                  ; n
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; from
+        inc     hl
+        inc     hl
+        ld      d,(hl)                  ; v
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a                     ; p
+        ld      a,c
+        ld      b,c                     ; (n again)
+        sub     e
+        jr      c,find_none
+        jr      z,find_none
+        ld      c,a                     ; how many
+        ld      a,d
+        ld      d,0
+        add     hl,de
+        ld      e,b
+        ld      b,d
+        cpir
+        jr      nz,find_none
+        ld      a,e
+        sub     c
+        dec     a                       ; n - 1 - how many are left
+        ld      l,a
+        ld      h,0
+        ret
+find_none:
+        ld      hl,255
+        ret
+
 ; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5) or G (6) in slots 6 and 7 from now on
         PUBLIC  _plat_code
 _plat_code:

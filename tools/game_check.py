@@ -392,7 +392,8 @@ def pioneers_session(most=330, minuit=True):
     def go(i, goal, ok):
         while tuple(g.units[i][:2]) != goal:
             choose(i)
-            press(name[step(tuple(g.units[i][:2]), goal, ok)])
+            d = step(tuple(g.units[i][:2]), goal, ok)
+            press('t' if d is None else name[d])        # (somebody is in the way: wait)
     land = lambda x, y: not g.land.is_water(x, y)
     go(ship, town, lambda x, y: g.world.can_enter(13, x, y))
     row = lambda x, y: economy.terrain_row(g.land.at(x, y))
@@ -644,7 +645,7 @@ def main(keys):
     if tribes != [[t[n] for t in ref.tribe] for n in ('anger', 'calm', 'horses', 'met')] + [[d for t in ref.tribe for d in t['drift']]]:
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
-                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
+                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
                          ('saved games', num('slot_turn', 1, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):

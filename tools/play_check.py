@@ -22,6 +22,7 @@ char screen[24][33]; int off_screen;
 void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) {}
 void plat_code(uint8_t b) { code_bank = b; }
+uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, (p == 64 ? regions : page) + off, len); }
 uint8_t file_error, files[3][40000], file_new[40000], card_full; int file_len[3], file_at, file_slot, file_writes, new_len;
@@ -263,7 +264,7 @@ class Both:
     def disks(self, lib, seen):
         """at the map: save, or load, and then sometimes load the same game in a new copy of the program, which knows nothing but the file; or a full card, a damaged file.  Returns what it did"""
         g, r, s = self.g, self.rnd, self.rnd.randrange(3)
-        what = r.choice(('save', 'save', 'load', 'new', 'new', 'full', 'damage'))
+        what = r.choice(('save', 'save', 'load', 'new', 'new', 'full', 'damage', 'old'))
         keys = lambda n: ['l', 's'] + ['x'] * n + ['b']
         if what == 'full':
             g.card_full = True; self.val('card_full').value = 1
@@ -272,7 +273,20 @@ class Both:
             g.card_full = False; self.val('card_full').value = 0
         elif what == 'load':
             self.go(keys(4 + s))
-        elif g.slots[s] and g.slots[s][1]:
+        elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 1, which has no purses
+            files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
+            data = bytearray(files[s * 40000:s * 40000 + lens[s]])
+            if data[4] == 2:
+                data = data[:-12]
+                data[4], one, two = 1, 0, 0
+                for x in data:
+                    one = one + x & 0xFFFF
+                    two = two + one & 0xFFFF
+                data += bytes((one & 255, one >> 8, two & 255, two >> 8))
+                files[s * 40000:s * 40000 + len(data)], lens[s] = data, len(data)
+                g.slots[s][1]['purse'] = [0] * 4
+            self.go(keys(4 + s))
+        elif what == 'damage' and g.slots[s] and g.slots[s][1]:
             n = self.arr('file_len', 3, ctypes.c_int)[s]
             at = s * 40000 + r.randrange(8, n)
             self.arr('files', 120000)[at] ^= 1 << r.randrange(8)
@@ -304,6 +318,9 @@ class Both:
                 g.until[p] = self.arr('pact_until', 6, ctypes.c_uint16)[p] = r.choice((0, 0, g.turn, g.turn + 9))
         if r.random() < .3:
             g.gold = self.val('gold', ctypes.c_uint32).value = r.choice((0, 200, 290, 310, 450, 800, 5000, 40000))
+        if r.random() < .3:                             # what is in their purses
+            for n in (1, 2, 3):
+                g.purse[n] = self.arr('purse', 4, ctypes.c_uint16)[n] = r.choice((0, 199, 200, 250, 599, 600, 799, 800, 999, 1000, 5000, 59990, 60000))
         if r.random() < .1:
             g.fathers ^= 1 << 19
             self.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
@@ -606,6 +623,7 @@ class Both:
                     yield 'visit: wants', a('n_wants', 3), g.wants
         yield 'flags', a('uflag', len(g.units)), g.flag
         yield 'pilgrims', a('pilgrims', 4, i16)[1:], g.pilgrims[1:]
+        yield 'purses', a('purse', 4, ctypes.c_uint16)[1:], g.purse[1:]
         yield 'jobs', a('uwork', len(g.units)), g.work
         for name, got, want in (('terrain', 'terrain_map', g.land.t), ('prime resources', 'resource_map', g.land.res), ('roads', 'road_bits', g.land.road), ('plowed land', 'plow_bits', g.land.plow)):
             yield name, bytes(self.arr(got, len(want))), bytes(want)

@@ -46,6 +46,7 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
+    { purse, 8, IN_MAIN },                      /* (since version 2: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define CHUNK REC_SIZE                  /* pieces go by way of rec: no colony is open */
@@ -66,14 +67,15 @@ static void add_up(const uint8_t *p, uint16_t n)
 
 static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when something is wrong */
 {
-    static uint8_t k, n;
+    static uint8_t k, n, blocks;
     static uint16_t off, left;
     static uint8_t *p;
     const struct block *b;
 
     sum_a = sum_b = 0;
     add_up(head, DISK_HEAD);
-    for (k = 0; k < NBLOCKS; k++) {
+    blocks = head[4] == 1 ? NBLOCKS - 1 : NBLOCKS;
+    for (k = 0; k < blocks; k++) {
         b = list + k;
         off = (uint16_t)b->at;
         p = b->at;
@@ -115,7 +117,7 @@ static uint8_t open_slot(uint8_t slot)                  /* to read, as far as th
 {
     if (!plat_file_open(slot, 0))
         return 0;
-    if (plat_file_read(head, DISK_HEAD) && head[0] == 'C' && head[1] == 'O' && head[2] == 'L' && head[3] == 'N' && head[4] == SAVE_VERSION && head[6] == (SCENARIO_SIG & 255) && head[7] == SCENARIO_SIG >> 8)
+    if (plat_file_read(head, DISK_HEAD) && head[0] == 'C' && head[1] == 'O' && head[2] == 'L' && head[3] == 'N' && head[4] && head[4] <= SAVE_VERSION && head[6] == (SCENARIO_SIG & 255) && head[7] == SCENARIO_SIG >> 8)
         return 1;
     plat_file_close(0);
     return 0;
@@ -149,6 +151,8 @@ static uint8_t load_game(uint8_t slot)
     plat_file_close(0);
     if (!ok || !open_slot(slot))
         return DAMAGED_GAME;
+    for (ok = 1; ok < 4; ok++)                          /* (what a game of version 1 does not say) */
+        purse[ok] = 0;
     ok = pass(TAKE);
     plat_file_close(0);
     return ok ? 0 : BROKEN;                             /* (it was whole a moment ago: the card is failing) */

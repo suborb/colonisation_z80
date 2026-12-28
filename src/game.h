@@ -236,7 +236,7 @@ void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);            
 #define EV_LANDED 23                     /* enemies have come ashore near the town */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 1                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 2                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
@@ -357,6 +357,12 @@ void order_build(void);
 void colony_turn(void);                  /* a turn for all the player's colonies, */
 void rivals_turn(void);                  /* and for the other powers' (tools/rivals.py) */
 extern int16_t pilgrims[4];
+extern uint16_t purse[4];                /* the rivals' gold */
+#define FULL_PURSE 60000u
+#define RICH 1000                        /* a power with so much pays */
+#define HIRE 600                         /* for a colonist */
+void pay_in(uint8_t n, uint16_t money);  /* powers.c, in the main code */
+
 
 /* the most important thing that happened in the last turn */
 #define EV_NONE 0

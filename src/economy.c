@@ -917,12 +917,16 @@ static void plan(void)                                  /* who does what in a ri
 
 static void arm(uint8_t k)                              /* a garrison for a town of three */
 {
-    static uint8_t i, guards, keep;
-    static uint16_t muskets;
+    static uint8_t i, n, guards, keep;
+    static uint16_t muskets, cost;
 
     muskets = stock(G_MUSKETS);
-    if (((turn + k) & 15) == 0)                         /* a ship brings some */
+    cost = 50 * (uint16_t)price[G_MUSKETS] + 50;
+    n = cnation[k];
+    if (((turn + k) & 15) == 0 && muskets < 50 && purse[n] >= cost) {       /* a ship brings some */
         muskets += 50;
+        purse[n] -= cost;
+    }
     guards = 0;
     for (i = 0; i < nu; i++)
         if (ux[i] == cx[k] && uy[i] == cy[k] && (utype[i] == 1 || utype[i] == 4 || utype[i] == 11))
@@ -940,11 +944,33 @@ static void arm(uint8_t k)                              /* a garrison for a town
     put16(R_GOODS + 2 * G_MUSKETS, muskets);
 }
 
+uint16_t purse[4];                                      /* their gold (the player's is `gold`) */
+static const uint8_t trade_goods[11] = { 1, 2, 3, 4, 6, 7, 9, 10, 11, 12, G_MUSKETS };
+
+static void sell_surplus(uint8_t n)                     /* what town rec_col has too much of, for power n */
+{
+    static uint8_t i, g;
+    static int16_t over;
+    static uint16_t made;
+
+    made = 0;
+    for (i = 0; i < 11; i++) {
+        g = trade_goods[i];
+        over = stock(g) - (g == G_MUSKETS ? 100 : 20);
+        if (over > 0) {
+            add_stock(g, -over);
+            if (price[g])
+                made += (uint16_t)over * (price[g] - 1);
+        }
+    }
+    pay_in(n, (uint32_t)made * (75 - (turn >> 2)) / 100);
+}
+
 int16_t pilgrims[4];                                    /* crosses towards each power's next immigrant */
 
 void rivals_turn(void)
 {
-    static uint8_t k, i, n;
+    static uint8_t k, i, n, hired;
     static int16_t people;
 
     for (n = 1; n < 4; n++)
@@ -963,6 +989,8 @@ void rivals_turn(void)
             plan();
         one_turn();
         pilgrims[n] += colony_net(G_CROSSES);
+        if (((turn + k) & 15) == 8)
+            sell_surplus(n);
         if (rec[R_POP] >= 3)
             arm(k);
         save_colony();
@@ -979,15 +1007,20 @@ void rivals_turn(void)
         for (i = 0; i < nu; i++)
             if (unation[i] == n)
                 people++;
-        if (pilgrims[n] <= 2 * people + 8)
-            continue;
-        pilgrims[n] = 0;
+        hired = (turn & 7) == n && purse[n] >= RICH;
+        if (!hired) {
+            if (pilgrims[n] <= 2 * people + 8)
+                continue;
+            pilgrims[n] = 0;
+        }
         k = rnd() % nc;
         for (i = 0; i < nc; i++) {
             if (cnation[k] == n && cpop[k] < TOWN_LIMIT) {
                 load_colony(k);
                 settle();
                 save_colony();
+                if (hired)
+                    purse[n] -= HIRE;
                 break;
             }
             if (++k == nc)

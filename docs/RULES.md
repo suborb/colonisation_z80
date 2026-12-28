@@ -143,7 +143,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   difficulty + 6 + squares sold - distance - half of what England's people are short of 10, at least 1, double for a prime resource) x 65 / 2, x 1 to 4 by anger, half as much again near a capital.
 - WINDOWS: a field taken angers the tribe once (5 and the difficulty; x 2 at 2 squares, x 3 beside the village; double for a prime resource). Colonists who place themselves keep off such land.
 - TABLE (Colonizopedia): Minuit makes it free. PORT: and nobody is angry; the other powers farm such land without a word.
-- The squares a tribe has sold are counted in the high bits of t_met, so that saved games stay valid (SAVE_VERSION is still 1).
+- The squares a tribe has sold are counted in the high bits of t_met, so that saved games stay valid (this did not raise SAVE_VERSION).
 
 ## Implemented: tools/rivals.py = the end of src/economy.c (the other powers' towns)
 - SAVE: a computer's town has the player's economy and half the difficulty level in food besides (11 of its towns come out exactly as in the save pair). WINDOWS: it is given the tools a building needs, and lumber if it has no forest, and does
@@ -151,7 +151,10 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: who does what, planned every 8 turns: farmers until there is 4 food to spare, a lumberjack, a carpenter, the rest at what pays best; the building order (the original's, shortened); at most 12 people;
   newcomers go straight to a town; a town of 3 or more has half its people, at most 3, as soldiers dug in, with muskets from a ship every 16 turns.
 - Their size is a little over the saves': by turn 200, 6 to 8 people a town on average; the Amiga's have roughly 3 to 6 at turns 206 and 331.
-- Not in: trade and money; their wagons, and the ships that were there at the start, still wander.
+- PORT: every 16 turns a town sells what it has over 20 tons (100 of muskets) at the player's prices, without moving them, less 25% and 1% more every 4 turns; SAVE: the rivals have 0 to 4000 gold in the
+  saves, about what comes out here. They pay for 50 muskets (when under 50), a colonist (600, when they have 1000), a ship of settlers (600) or soldiers (800).
+- PORT: a captured town brings its people's share of the loser's gold, whoever wins or loses it.
+- Not in: trade with the player (de Witt), prices of their own; their wagons, and the ships that were there at the start, still wander.
 
 ## Implemented: tools/powers.py = src/powers.c, and rival_turn in tools/combat.py = src/combat.c (peace, war and the rivals' attacks)
 - WINDOWS (negotiate_europe): peace offered to strangers; no hostility before turn 100 less 10 a difficulty level, with Franklin, or when the player is three times as strong; gold demanded by the stronger, or from
@@ -164,11 +167,12 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT, all of it: the original plans real passengers between Europe, towns and beaches. Here every 16 turns a power that has a town, no ship on an errand and room in the unit table sends one. At war it
   goes to an enemy's coastal town, else to the best of 12 random squares that would do for a town (coast, 3 from any town, 2 from any village), while there are fewer than 48 towns.
 - It starts on the sea lane nearest its goal, steers straight for it and gives up after 30 turns. Settlers found a town of one with a soldier dug in; two veterans land within 2 squares of the port.
-- The errand is the ship's specialty (100 settlers, 101 soldiers), its goal its home, its age its work: all in a saved game already, so SAVE_VERSION is still 1.
+- The errand is the ship's specialty (100 settlers, 101 soldiers), its goal its home, its age its work: all in a saved game already, so this did not raise SAVE_VERSION.
 - In three simulated games of 199 turns: none to four new towns, 5 to 17 ships with soldiers. A turn takes about 4 frames longer when a ship is sent.
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
-- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21730 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes.
+- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21730 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; games of version 1 can
+  still be loaded, and start the rivals with none.
 - A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
 - `tools/game_check.py disk` does it on the emulated Next under the real NextZXOS, with a power cut, on a copy of the SD card image.
 

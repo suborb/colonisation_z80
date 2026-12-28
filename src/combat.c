@@ -462,6 +462,28 @@ static uint8_t loot(uint8_t level, uint8_t capital)     /* in hundreds of gold *
     return n * (uint8_t)(range(0, 4) + 2);
 }
 
+static void plunder(uint8_t k, uint8_t winner)          /* town k is about to change hands */
+{
+    static uint8_t j, loser;
+    static uint16_t people, n;
+
+    loser = cnation[k];
+    people = 1;
+    for (j = 0; j < nc; j++)
+        if (cnation[j] == loser)
+            people += cpop[j];
+    n = loser == PLAYER ? (gold > FULL_PURSE ? FULL_PURSE : gold) : purse[loser];
+    n = (uint32_t)n * cpop[k] / people;
+    if (loser == PLAYER)
+        gold -= n;
+    else
+        purse[loser] -= n;
+    if (winner == PLAYER)
+        gold += n;
+    else
+        pay_in(winner, n);
+}
+
 static void take_town(uint8_t i)                        /* o_town, where unit i now is */
 {
     static uint8_t j, me;
@@ -471,6 +493,7 @@ static void take_town(uint8_t i)                        /* o_town, where unit i 
         if (ux[j] == ux[i] && uy[j] == uy[i] && unation[j] != me)
             casualty(j, i, 0);
     load_colony(o_town);
+    plunder(o_town, me);
     cnation[o_town] = me;
     put16(R_BELLS, (uint32_t)get16(R_BELLS) * 2 / 3);
     save_colony();

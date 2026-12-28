@@ -67,26 +67,26 @@ uint8_t colony_at(uint8_t x, uint8_t y)
 {
     uint8_t i;
 
-    for (i = 0; i < nc; i++)
-        if (cx[i] == x && cy[i] == y)
+    for (i = 0; (i = plat_find(cx, x, i, nc)) != 255; i++)
+        if (cy[i] == y)
             return i;
     return 255;
 }
 
 /* is the square closed to a unit of this nation: a colony of another power, a native village (to anyone but the natives), a unit of another nation? */
-uint8_t blocked_for(uint8_t nation, uint8_t x, uint8_t y)
+uint8_t blocked_for(uint8_t nation, uint8_t x, uint8_t y)       /* (asked hundreds of times a turn: hence plat_find) */
 {
     uint8_t i;
 
-    for (i = 0; i < nc; i++)
-        if (cx[i] == x && cy[i] == y && cnation[i] != nation)
+    for (i = 0; (i = plat_find(cx, x, i, nc)) != 255; i++)
+        if (cy[i] == y && cnation[i] != nation)
             return 1;
     if (nation != NATIVE)
-        for (i = 0; i < nv; i++)
-            if (wx[i] == x && wy[i] == y)
+        for (i = 0; (i = plat_find(wx, x, i, nv)) != 255; i++)
+            if (wy[i] == y)
                 return 1;
-    for (i = 0; i < nu; i++)
-        if (ux[i] == x && uy[i] == y && unation[i] != nation && unation[i] != DEAD)
+    for (i = 0; (i = plat_find(ux, x, i, nu)) != 255; i++)
+        if (uy[i] == y && unation[i] != nation && unation[i] != DEAD)
             return 1;
     return 0;
 }

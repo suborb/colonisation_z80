@@ -3,6 +3,7 @@
 All of it is PORT: the original's ships carry real passengers between Europe, towns and beaches, planned by a long routine; here a ship has an errand (its specialty) and a goal (its home), and is gone when that is done.
   * Every 16 turns a power with room in the unit table and no ship on an errand sends one: at war to an enemy's coastal town, else to the best of 12 squares taken at random, as long as there are fewer than 48 towns.
   * A site is where the player could found (tools/game_ref.py can_found), on the coast, 3 squares from any town and 2 from any village; it is rated by the land round it, prime resources counting double.
+  * A ship with settlers costs its power 600 gold, one with soldiers 800 (tools/rivals.py): no gold, no ship.
   * The ship starts on the sea lane nearest its goal and steers straight for it, to either side when something is in the way; after 30 turns it gives up.  Sunk, it takes everybody with it.
   * Settlers found a town of one, with a soldier dug in.  Two veterans land on free squares beside the ship within 2 of the port, and attack from the next turn on (tools/combat.py rival_turn).
 """
@@ -12,6 +13,7 @@ SETTLERS, TROOPS = 100, 101             # the specialty of a ship on an errand
 MERCHANTMAN, GALLEON = 14, 15
 TOWNS, TRIES, PATIENCE, EVERY, UNITS_LEFT = 48, 12, 30, 16, 20
 VETERAN = 21
+FARE = {SETTLERS: 600, TROOPS: 800}
 
 
 def apart(ax, ay, bx, by): return max(abs(ax - bx), abs(ay - by))
@@ -40,7 +42,7 @@ class Voyages:
                         return x, y
 
     def send_ship(self, n):
-        if self.slot() >= 160 - UNITS_LEFT or not any(c[2] == n for c in self.cols) or any(u[3] == n and self.spec[i] in (SETTLERS, TROOPS) and self.is_ship(i) for i, u in enumerate(self.units)):
+        if self.purse[n] < FARE[SETTLERS] or self.slot() >= 160 - UNITS_LEFT or not any(c[2] == n for c in self.cols) or any(u[3] == n and self.spec[i] in (SETTLERS, TROOPS) and self.is_ship(i) for i, u in enumerate(self.units)):
             return
         goal, errand = None, TROOPS
         if self.embattled(n):
@@ -60,8 +62,9 @@ class Voyages:
         if goal is None:
             return
         start = self.find_lane(*goal)
-        if start is None or self.blocked_for(n, *start):
+        if start is None or self.blocked_for(n, *start) or self.purse[n] < FARE[errand]:
             return
+        self.purse[n] -= FARE[errand]
         i = self.new_unit(GALLEON if errand == TROOPS else MERCHANTMAN, *start, errand) - 1
         self.units[i][3], self.home[i] = n, goal
 

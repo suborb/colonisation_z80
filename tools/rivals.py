@@ -4,7 +4,10 @@ Their economy is the player's (tools/economy.py), with what the Windows version 
 100 tons of lumber when it has none and no forest, and no famine for a shortage under 3.  Who does what is this port's own, far simpler than the original, but in its order (WINDOWS, colony_plan):
   farmers while a square gives 3 food and the town is to grow; a lumberjack when lumber is low; a carpenter; the rest at what pays best.  What it builds: the original's order, less what the port has no use for.
   * WINDOWS: people come from Europe as they do to the player, by crosses, less England's advantage.  PORT: they go straight to a town, and so do a town's own children.
-  * PORT: a town of 3 has a garrison of half its people, at most 3: soldiers, dug in, armed with muskets it makes or that a ship brings every 16 turns.  At war a town of 5 with its garrison sends more of them out to fight.
+  * PORT: every 16 turns a town sells what it has over 20 tons of what Europe wants (100 of muskets), at the player's prices without moving them (SAVE: each power has prices of its own); freight and
+    the King take a quarter, and 1% more every 4 turns (SAVE: their taxes climb like that).  The purse pays for 50 muskets when a garrison lacks them, for a colonist when there is 1000 in it (600), and for the ships of tools/voyages.py.  Who takes a town takes its
+    people's share of the loser's gold (WINDOWS: the braves' looting reckons so; that it is so here is this port's).
+  * PORT: a town of 3 has a garrison of half its people, at most 3: soldiers, dug in, armed with muskets it makes or buys, looked at every 16 turns.  At war a town of 5 with its garrison sends more of them out to fight.
 """
 import economy as ec
 
@@ -19,6 +22,8 @@ FIELDS = (1, 2, 3, 4, 6, 7)             # field jobs of the rest
 SHOPS = (9, 10, 11, 12, 14, 15)
 BUILD = [6, 0, 36, 15, 3, 1, 37, 19, 40, 16, 12, 7, 20, 2, 4, 13, 17]                      # docks, stockade, mill, warehouse, armory, fort, church, press, smith, expansion, school, drydock, newspaper, fortress ...
 SOLDIER, FORT = 1, 1
+TRADE = (1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 15)              # what they sell
+RICH, HIRE, FULL = 1000, 600, 60000
 
 
 class Town(ec.Colony):
@@ -99,6 +104,30 @@ class Town(ec.Colony):
 class Rivals:
     def rivals_start(self):
         self.pilgrims = [0] * 4                 # crosses towards each power's next immigrant
+        self.purse = [0] * 4                    # their gold (the player's is `gold`)
+
+    def pay_in(self, n, gold):
+        self.purse[n] = min(FULL, self.purse[n] + gold)
+
+    def plunder(self, k, winner):
+        """town k is about to change hands"""
+        loser = self.cols[k][2]
+        people = sum(c[3] for c in self.cols if c[2] == loser)
+        has = min(FULL, self.gold) if loser == 0 else self.purse[loser]
+        n = self.cols[k][3] * has // (people + 1)
+        if loser == 0: self.gold -= n
+        else: self.purse[loser] -= n
+        if winner == 0: self.gold += n
+        else: self.pay_in(winner, n)
+
+    def sell_surplus(self, t, n):
+        made = 0
+        for g in TRADE:
+            over = t.stock(g) - (100 if g == ec.MUSKETS else RAW)
+            if over > 0:
+                ec.put16(t.r, ec.R_GOODS + 2 * g, t.stock(g) - over)
+                made += over * self.bid(g)
+        self.pay_in(n, made * (75 - (self.turn >> 2)) // 100)
 
     def town(self, k):
         c = self.cols[k]
@@ -120,10 +149,14 @@ class Rivals:
                 t.plan(self.free(k))
             t.turn(lambda kind: t.pop() < LIMIT and self.settle(k, ec.NO_SPECIALTY), self.rnd)
             gain[c[2]] += t.net(ec.CROSSES)
+            if (self.turn + k) & 15 == 8:
+                self.sell_surplus(t, c[2])
             pop, muskets = t.pop(), t.stock(ec.MUSKETS)
             if pop >= 3:
-                if (self.turn + k) & 15 == 0:
+                cost = 50 * self.price[ec.MUSKETS] + 50
+                if (self.turn + k) & 15 == 0 and muskets < 50 and self.purse[c[2]] >= cost:
                     muskets += 50
+                    self.purse[c[2]] -= cost
                 guards = sum(u[:2] == c[:2] and u[2] in (1, 4, 11) for u in self.units)
                 keep = guards < min(3, pop >> 1)
                 if muskets >= 50 and (keep or pop >= 5 and self.embattled(c[2])) and self.slot() < 160 - UNITS_LEFT:
@@ -139,13 +172,17 @@ class Rivals:
                 self.pilgrims[n] = 0
                 continue
             self.pilgrims[n] += gain[n]
-            if self.pilgrims[n] <= 2 * (people + sum(u[3] == n for u in self.units)) + 8:
+            hired = self.turn & 7 == n and self.purse[n] >= RICH
+            if not hired and self.pilgrims[n] <= 2 * (people + sum(u[3] == n for u in self.units)) + 8:
                 continue
-            self.pilgrims[n] = 0
+            if not hired:
+                self.pilgrims[n] = 0
             at = self.rnd() % len(self.cols)
             for _ in self.cols:
                 if self.cols[at][2] == n and self.cols[at][3] < LIMIT:
                     self.settle(at, ec.NO_SPECIALTY)
                     self.cols[at][3] += 1
+                    if hired:
+                        self.purse[n] -= HIRE
                     break
                 at = (at + 1) % len(self.cols)

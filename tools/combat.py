@@ -289,6 +289,7 @@ class Combat:
             for j, w in enumerate(self.units):
                 if w[0] == x and w[1] == y and w[3] != 0: self.casualty(j, i)
             r = self.recs[k]
+            self.plunder(k, 0)
             self.cols[k][2] = 0
             ec.put16(r, ec.R_BELLS, ec.u16(r, ec.R_BELLS) * 2 // 3)
             return
@@ -515,6 +516,7 @@ class Combat:
         for j, w in enumerate(self.units):
             if w[0] == x and w[1] == y and w[3] != u[3]: self.casualty(j, i)
         r = self.recs[k]
+        self.plunder(k, u[3])
         self.cols[k][2] = u[3]
         ec.put16(r, ec.R_BELLS, ec.u16(r, ec.R_BELLS) * 2 // 3)
         if foe == 0: self.events.append((k, 'taken', 0))

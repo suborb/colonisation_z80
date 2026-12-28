@@ -26,6 +26,11 @@ void set_pact(uint8_t a, uint8_t b, uint8_t what)
     pact_until[a] = turn + TRUCE;
 }
 
+void pay_in(uint8_t n, uint16_t money)                  /* to a rival's purse */
+{
+    purse[n] = purse[n] > FULL_PURSE - money || money > FULL_PURSE ? FULL_PURSE : purse[n] + money;
+}
+
 #pragma codeseg BANK_34
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
@@ -122,7 +127,10 @@ void talk_key(uint16_t keys)
         if (talk != DECLARED) {
             set_pact(0, t_them, t_say ? WAR : PEACE);
             if (talk == DEMAND && !t_say)
+            {
                 gold -= t_gold;
+                pay_in(t_them, t_gold);
+            }
         }
         talk = 0;
     }

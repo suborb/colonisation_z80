@@ -15,6 +15,8 @@
 #define ROOM (MAXU - 20)
 #define VETERAN 21
 #define NONE 255
+#define FARE 600                        /* what a ship with settlers costs; */
+#define TROOP_FARE 800                  /* with soldiers */
 
 static uint8_t g_x, g_y, g_nation;      /* the goal, and whose ship it is */
 
@@ -93,7 +95,7 @@ static void send_ship(void)                             /* for g_nation */
 {
     static uint8_t i, k, best, bx, by, errand;
 
-    if (free_slot() >= ROOM)
+    if (purse[g_nation] < FARE || free_slot() >= ROOM)
         return;
     for (i = 0; i < nu; i++)
         if (unation[i] == g_nation && on_errand(i))
@@ -138,6 +140,9 @@ static void send_ship(void)                             /* for g_nation */
     g_y = by;
     if (!find_lane() || blocked_for(g_nation, l_x, l_y))
         return;
+    if (purse[g_nation] < (errand == TROOPS ? TROOP_FARE : FARE))
+        return;
+    purse[g_nation] -= errand == TROOPS ? TROOP_FARE : FARE;
     i = new_unit(errand == TROOPS ? GALLEON : MERCHANTMAN, l_x, l_y, errand) - 1;
     unation[i] = g_nation;
     uhx[i] = g_x;
