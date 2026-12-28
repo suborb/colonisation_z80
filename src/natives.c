@@ -20,7 +20,7 @@ uint8_t t_met[8], t_count[8];                          /* (t_met: bit 0 met; the
 static int16_t n_sell[16], n_buy[16];                   /* supply(): what the village has and needs of each good */
 static uint8_t n_order[16];                             /* sort_goods() */
 static uint8_t used[25];
-static int16_t c_worth[MAXC], c_force[25], c_near[4], n_strength;
+static int16_t c_worth[MAXC], c_force[25], c_near[6], n_strength;
 static uint8_t c_half[MAXC], c_region[MAXC], c_owner[25], c_army[MAXU], c_narmy;
 static uint8_t n_vil, n_hold, n_disc;                   /* the visit: the rest of it is in visit.h */
 static int16_t n_mood;
@@ -915,6 +915,17 @@ void native_key(uint16_t keys)                          /* the last line is alwa
         else
             buy_key(n_pick);
     }
+}
+
+void grudges(void)                                      /* the War of Independence: the angry tribes side with the King, who arms them */
+{
+    uint8_t i;
+
+    for (i = 0; i < 8; i++)
+        if (t_met[i] & 1 && t_anger[i] >= GRUDGE) {
+            t_muskets[i] += 2;
+            t_horses[i] += 50;
+        }
 }
 
 void natives_father(uint8_t f)                          /* what a father who joins changes at once */

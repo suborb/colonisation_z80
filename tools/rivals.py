@@ -112,13 +112,15 @@ class Rivals:
     def plunder(self, k, winner):
         """town k is about to change hands"""
         loser = self.cols[k][2]
+        if loser == 5:                          # (the King: tools/revolution.py)
+            return
         people = sum(c[3] for c in self.cols if c[2] == loser)
         has = min(FULL, self.gold) if loser == 0 else self.purse[loser]
         n = self.cols[k][3] * has // (people + 1)
         if loser == 0: self.gold -= n
         else: self.purse[loser] -= n
         if winner == 0: self.gold += n
-        else: self.pay_in(winner, n)
+        elif winner < 4: self.pay_in(winner, n)
 
     def sell_surplus(self, t, n):
         made = 0

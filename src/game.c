@@ -203,7 +203,7 @@ uint8_t can_found(uint8_t i)
 {
     uint8_t v;
 
-    if (utype[i] != 0 || unation[i] != PLAYER || uboard[i] || nc >= MAXC)
+    if (utype[i] != 0 || unation[i] != PLAYER || uboard[i] || nc >= MAXC || rebellion)
         return 0;
     v = terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]];
     if (is_water_sq(v) || (v >> 5) == 5 || (v & 31) == 24 || colony_at(ux[i], uy[i]) != 255)
@@ -228,7 +228,7 @@ uint8_t can_join(uint8_t i)
 /* a ship on a sea lane square can leave for Europe */
 uint8_t can_sail(uint8_t i)
 {
-    return is_ship(utype[i]) && (terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]] & 31) == 26;
+    return is_ship(utype[i]) && !rebellion && (terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]] & 31) == 26;
 }
 
 void remove_unit(uint8_t i)
@@ -448,10 +448,15 @@ static void end_turn(void)
     IN_CODE_D(natives_father(i));                   /* (255: nobody joined) */
     IN_CODE_E(raise_braves());
     IN_CODE_D(natives_turn());
-    rivals_turn();
-    IN_CODE_G(voyages_turn());
+    if (!rebellion) {                               /* (the other powers stay out of the war of independence) */
+        rivals_turn();
+        IN_CODE_G(voyages_turn());
+    }
+    IN_CODE_G(revolution_turn());
     IN_CODE_B(ai_turn());
-    IN_CODE_F(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
+    IN_CODE_G(tide());
+    if (!rebellion)
+        IN_CODE_F(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     IN_CODE_F(pioneers_turn());
     turn++;
     news = ev_kind != EV_NONE;
@@ -638,8 +643,12 @@ static void draw_all(void)                       /* the map and the status line 
 /* the map, or the question that has come up (the King's is on the status line) */
 static void draw_map(void)
 {
-    if (choosing && !tax_rise && turn <= MAX_TURNS)
+    if (turn > last_turn && rebellion)
+        IN_CODE_G(draw_end());
+    else if (choosing && !tax_rise && turn <= last_turn)
         IN_CODE_C(draw_congress());
+    else if (declaring)
+        IN_CODE_G(draw_declare());
     else if (visit)
         IN_CODE_C(draw_village());
     else if (fight)
@@ -661,7 +670,7 @@ void game_key(uint16_t keys)
 {
     uint8_t d, k;
 
-    if (turn > MAX_TURNS)
+    if (turn > last_turn)
         return;                                     /* the game is over */
     if (tax_rise) {                                 /* the King waits for an answer */
         if (keys & KEY_BUILD)
@@ -682,6 +691,15 @@ void game_key(uint16_t keys)
                 else
                     fountain = 0;
             }
+        }
+        draw_map();
+        return;
+    }
+    if (declaring) {
+        IN_CODE_G(d = declare_key(keys));
+        if (d) {
+            IN_CODE_D(grudges());
+            end_turn();
         }
         draw_map();
         return;
@@ -740,6 +758,15 @@ void game_key(uint16_t keys)
         return;
     }
     if (in_congress) {
+        if (keys & KEY_ENDTURN) {                       /* T: independence */
+            IN_CODE_G(d = ready());
+            if (d) {
+                in_congress = 0;
+                IN_CODE_G(ask_liberty());
+                draw_map();
+                return;
+            }
+        }
         if (keys & (KEY_OPEN | KEY_LOAD | KEY_SHIPS)) {
             in_congress = 0;
             if (keys & KEY_SHIPS) {                     /* S: save and load */
@@ -771,12 +798,20 @@ void game_key(uint16_t keys)
     }
     news = 0;
     if (keys & KEY_SHIPS) {
-        IN_CODE_B(open_europe());
+        if (!rebellion)
+            IN_CODE_B(open_europe());
+        else
+            draw_all();
         return;
     }
     if (keys & KEY_LOAD) {                          /* L: liberty */
         in_congress = 1;
-        IN_CODE_C(draw_congress());
+        if (rebellion)
+            IN_CODE_G(draw_war());
+        else {
+            IN_CODE_C(draw_congress());
+            IN_CODE_G(draw_cause());
+        }
         IN_CODE_F(disk_hint());
         return;
     }

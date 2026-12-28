@@ -2,6 +2,6 @@
 #pragma constseg BANK_5
 #include "names.h"
 
-const char *const nation_name[5] = { "England", "France", "Spain", "Netherlands", "Natives" };
+const char *const nation_name[6] = { "England", "France", "Spain", "Netherlands", "Natives", "the King" };
 const char new_colony_name[] = "New colony ";
 const char nothing_name[] = "nothing";

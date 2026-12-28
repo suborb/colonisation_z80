@@ -9,6 +9,7 @@ import struct
 from pathlib import Path
 import economy
 import europe
+import revolution
 
 RULES = json.loads((Path(__file__).resolve().parent.parent / 'build/rules.json').read_text())
 FATHERS = RULES['FATHERS']                                      # TABLE: name, category; WINDOWS: how likely he is to be offered before 1600, before 1700 and after
@@ -51,6 +52,8 @@ class Congress:
         v = (europe.DIFFICULTY * 2 + 6) * 8
         if self.turn >= 108:                                    # from 1600
             v += v >> 1
+        if self.rebellion:                                      # (tools/revolution.py: the bells that bring help)
+            return v * revolution.HELP_BELLS
         n = bin(self.fathers).count('1')
         return ((n + 1) * v + 1) >> (n == 0)
 
@@ -64,6 +67,8 @@ class Congress:
 
     def congress_turn(self):
         """after the colonies' turn.  PORT: who was elected joins now, and the player is asked for the next one now; the original does both between two colonies"""
+        if self.rebellion:
+            return
         if self.joined != NONE:
             self.join(self.joined)
             self.joined = NONE

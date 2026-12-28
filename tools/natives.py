@@ -225,7 +225,7 @@ class Natives:
             dx, dy = u[0] - x, u[1] - y
             if u[3] < 4 and u[2] in ATTACK and abs(dx) <= 2 and abs(dy) <= 2 and abs(dx) + abs(dy) < 4 and not self.land.is_water(u[0], u[1]):
                 force[dx, dy, u[3]] = force.get((dx, dy, u[3]), 0) + ATTACK[u[2]]
-        near = [0] * 4
+        near = [0] * 6
         for (dx, dy, nation), f in force.items():
             if any((c[0], c[1]) == (x + dx, y + dy) for c in self.cols):
                 f >>= 1

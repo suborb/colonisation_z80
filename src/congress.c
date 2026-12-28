@@ -41,6 +41,10 @@ void freedom_level(void)                                /* the bells the next fa
 
     if (turn >= 108)                                    /* from 1600 */
         v += v / 2;
+    if (rebellion) {                                    /* (those that bring help: tools/revolution.py) */
+        freedom = v * HELP_BELLS;
+        return;
+    }
     for (f = 0; f < NFATHERS; f++)
         n += has_father(f);
     freedom = (n + 1) * v + 1;
@@ -116,6 +120,8 @@ static void join(uint8_t f)
 
 void congress_turn(void)                                /* after the colonies' turn */
 {
+    if (rebellion)
+        return;
     if (joined != NO_FATHER) {
         join(joined);
         joined = NO_FATHER;

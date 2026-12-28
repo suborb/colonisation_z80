@@ -12,6 +12,7 @@
 #define MAXV 64
 #define PLAYER 0                         /* England */
 #define NATIVE 4                         /* a unit's nation when it is not one of the four powers */
+#define KING 5                           /* the King's units in the War of Independence, and the towns he takes */
 #define DEAD 7                           /* the nation of a unit that no longer exists: it keeps its slot, off the map */
 
 /* the map (tools/mkdata.py) */
@@ -24,7 +25,7 @@ extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sai
 extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
 
 /* names.c */
-extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[5];
+extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[6];
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has seven code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
@@ -47,7 +48,6 @@ extern const char new_colony_name[], nothing_name[];
 #define GOLD 4
 #define RED FLAG_COLOUR_0
 
-#define MAX_TURNS 200                    /* the game ends after this many turns: the score is England's total population */
 #define NO_SPECIALTY 28
 #define OFF_MAP 240                      /* a unit with this x or more is not on the map: */
 #define TO_EUROPE 240                    /* on the ocean (its y the turns left), */
@@ -251,8 +251,45 @@ void sink(uint8_t i);                    /* the same, from bank G */
 void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);             /* from bank G */
 #define EV_LANDED 23                     /* enemies have come ashore near the town */
 
+/* ---- revolution.c (code bank G).  The rules are in tools/revolution.py. ---- */
+#define CAUSE 7
+extern uint8_t cause[CAUSE];             /* saved as it is: */
+#define rebellion cause[0]               /* one of these: */
+#define NOT_YET 0
+#define AT_WAR 1
+#define VICTORY 2
+#define DEFEAT 3
+#define last_turn cause[1]               /* the game ends after it; the score is England's total population */
+#define PEACE_ENDS 200
+#define WAR_ENDS 250
+#define levy cause[2]                    /* the King's ground forces when the war began */
+#define force (cause + 3)                /* what he can still send: regulars, cavalry, artillery, men-o-war */
+#define FORCE_0 31
+#define FORCE_1 15
+#define FORCE_2 14
+#define FORCE_3 8
+#define HELP 100                         /* next_father, while France considers helping us; joined, when she does */
+#define HELP_BELLS 6
+#define MAJORITY 50
+#define GRUDGE 50
+#define WAR_ROOM 152
+#define EV_FRIENDS 24                    /* help has come to the town */
+#define EV_INVASION 25                   /* the King's men have landed near it */
+extern uint8_t declaring;                /* the question is on the screen */
+void cause_start(void);                  /* (main code) */
+uint8_t ready(void);                     /* may we declare our independence? */
+void ask_liberty(void);
+uint8_t declare_key(uint16_t keys);
+void grudges(void);                      /* natives.c, in bank D */
+void revolution_turn(void);
+void tide(void);
+void draw_cause(void);
+void draw_war(void);
+void draw_declare(void);
+void draw_end(void);
+
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 2                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 3                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

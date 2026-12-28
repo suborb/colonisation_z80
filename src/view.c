@@ -151,7 +151,7 @@ static void build_overlay(void)
         put(wx[i], wy[i], 2, (wpic[i] + 1) | (wflag[i] << 5));
     for (i = 0; i < nu; i++) {
         t = utype[i];
-        put(ux[i], uy[i], t >= 13 && t <= 18 ? 3 : 1, (PIC_UNIT_ID + t + 1) | (unation[i] < 4 ? (unation[i] + 1) << 5 : 0));
+        put(ux[i], uy[i], t >= 13 && t <= 18 ? 3 : 1, (PIC_UNIT_ID + t + 1) | (unation[i] != NATIVE ? (unation[i] + 1) << 5 : 0));
     }
 }
 
@@ -285,7 +285,7 @@ void draw_where(void)
     uint8_t c, p, i;
     uint16_t at;
 
-    if (tax_rise && turn <= MAX_TURNS)
+    if (tax_rise && turn <= last_turn)
         return;
     blank(line, 32);
     if (sel != 255) {
@@ -316,7 +316,7 @@ void draw_where(void)
             if (can_sail(sel))
                 put_str(line, p + 1, "B: Europe");
         }
-    } else if (turn <= MAX_TURNS) {                     /* nothing selected: say what is under the cursor */
+    } else if (turn <= last_turn) {                     /* nothing selected: say what is under the cursor */
         c = colony_at(curx, cury);
         if (c != 255) {
             p = put_colony_name(line, 0, c);

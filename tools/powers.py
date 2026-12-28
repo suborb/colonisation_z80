@@ -27,7 +27,7 @@ class Powers:
         self.pact, self.until = [STRANGERS] * 6, [0] * 6
         self.talk = self.them = self.reply = self.demand = 0
 
-    def at_war(self, a, b): return a != b and a < 4 and b < 4 and self.pact[pair(a, b)] == WAR
+    def at_war(self, a, b): return 0 in (a, b) and 5 in (a, b) or a != b and a < 4 and b < 4 and self.pact[pair(a, b)] == WAR
     def pact_with(self, n): return self.pact[pair(0, n)] if 0 < n < 4 else STRANGERS
     def embattled(self, n): return any(self.at_war(n, m) for m in range(4))
 

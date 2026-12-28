@@ -99,7 +99,13 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
-- The game ends after 200 turns; the score is England's total population (shown on the status line).
+- The game ends after 200 turns; the score is England's total population (shown on the status line). A War of Independence gives it until turn 250.
+- Independence: L (the Congress) shows how many of your people are for it, and how large the King's army is; it grows by one every 16 turns. Statesmen make liberty bells, and bells make rebels. From 50% on, and with a port,
+  T there asks whether to declare it: X, then B. Prepare first. Your ships and people at sea or in Europe are lost, nobody sails to Europe again, taxes and boycotts end, custom houses go on selling, and no new
+  towns can be founded. The other powers stay out of it and cannot be attacked. Angry tribes get muskets and horses from the King. Veterans in your towns become the Continental Army, others when they win a fight.
+- Every second turn some 6 of the King's men land within 2 squares of one of your ports ("the King lands!"), and attack from the next turn on. Attack them first, from outside your towns: the land then helps you as it helps
+  braves. The man-o-war that brought them lies beside the port for that turn. The Congress screen now shows what he has left. You win when he holds no town and has lost more than half of his men; so take back what he
+  takes. You lose when he has all your ports or nine tenths of your people, or when turn 250 ends. Liberty bells bring France in: cavalry, guns, regulars and a man-o-war, to your biggest port.
 
 - With Jan de Witt in your Congress, a ship or wagon train can trade with a power you have peace with: move it into one of their towns and choose a cargo (W, X, then B). They offer goods, gold or both;
   take one, or neither. They pay the price in Europe without the King's tax, and half as much again for what they are short of, but never more gold than their power has. A bargain ends the trader's turn.
@@ -111,5 +117,5 @@ Not in it yet: the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

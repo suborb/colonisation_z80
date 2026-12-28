@@ -42,6 +42,7 @@ static void init_game(void)
 
 void start_game(void)
 {
+    cause_start();
     load_scenario();
     init_game();
     europe_start();
@@ -86,7 +87,7 @@ void ai_turn(void)
 }
 
 static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
-static const char *const war_word[11] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!" };
+static const char *const war_word[13] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 void draw_status(void)
@@ -99,7 +100,7 @@ void draw_status(void)
         if (cnation[c] == PLAYER)
             pop += cpop[c];
     blank(line, 32);
-    if (turn > MAX_TURNS) {
+    if (turn > last_turn) {
         p = put_str(line, 0, "Game over  population ");
         put_num(line, p, pop);
     } else if (tax_rise) {
@@ -174,7 +175,7 @@ void draw_status(void)
     }
     show_on(0, 22, line, 32, INK, PAPER);
     blank(line, 32);
-    if (tax_rise && turn <= MAX_TURNS) {
+    if (tax_rise && turn <= last_turn) {
         p = put_str(line, 0, "B: ");
         p = put_colony_name(line, p, party_col);
         p = put_str(line, p, " ");

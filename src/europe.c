@@ -506,7 +506,7 @@ void taxes(void)                                        /* every 18 turns (15 af
     for (i = 0; i < nc; i++)
         if (cnation[i] == PLAYER)
             people += cpop[i];
-    if (turn < 30 || turn % (turn >= 110 ? 15 : 18) || !people)
+    if (turn < 30 || turn % (turn >= 110 ? 15 : 18) || !people || rebellion)
         return;
     r = (uint16_t)rnd() << 8;
     r |= rnd();
@@ -540,6 +540,8 @@ void europe_turn(void)
     uint16_t people = 0, mine = 0;
 
     adjust_prices(255);
+    if (rebellion)                                      /* nobody crosses the ocean */
+        return;
     for (i = 0; i < nu; i++)
         if (unation[i] == PLAYER) {
             mine++;

@@ -182,9 +182,19 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: 36 cities, placed by tools/mkdata.py; the saves cannot show where they were, as nearly every square has been visited. In the resource map a city is number 14, so it is drawn and saved with it. Only the player finds
   them; a town built on one by another power ends it. Native owners ask as much for its land as for a prime resource's.
 
+## Implemented: tools/revolution.py = src/revolution.c (the War of Independence)
+- TABLE (the game's messages): half the people must be for it; it ends the turn; whoever is at sea or in Europe is seized; no Europe, new towns or attacks on foreign towns during the war; angry tribes are armed by the King; veterans
+  become the Continental Army; bells bring another power's help; the land helps our attacks on the King's men outside towns; what wins and what loses the war.
+- SAVE: the King's army, four words at 0x6A of the file (regulars, cavalry, men-o-war, artillery): 31, 15, 8 and 14 at this difficulty in a new game. tools/mkdata.py refuses a save with another army.
+- PORT, the original's figures are not known: the army grows by one every 16 turns; waves of 6, every second turn, within 2 squares of a port taken at random; odds of 1 to 2 or better make them attack (tools/combat.py rival_turn), and
+  they march on any town; surrender below half; six times the bells of a first father for France's help, always France; anger of 50 for a tribe to side with the King; turn 250 as the end.
+- PORT: the other powers' units go home and their towns stand still, to make room in the table of units.
+- Simulated wars from turn 160, 6 towns near each other with 1 to 3 veterans, three guns and a dragoon each: who attacks what lands won 8 of 12, who sat still lost all 3.
+- Not in: mobilizing where there are 50 muskets, men-o-war that attack ships and towns, the King's reinforcements during the war, other powers' independence, the score's names (EXPLOITS).
+
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
-- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21730 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; games of version 1 can
-  still be loaded, and start the rivals with none.
+- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21737 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
+  the War of Independence. Older games can still be loaded: the rivals start with no gold, the King with his first army.
 - A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
 - `tools/game_check.py disk` does it on the emulated Next under the real NextZXOS, with a power cut, on a copy of the SD card image.
 

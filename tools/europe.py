@@ -261,6 +261,8 @@ class Europe:
     # --- a turn: before the colonies' (SAVE: the crosses of Colony09 say so)
     def europe_turn(self):
         self.adjust_prices()
+        if self.rebellion:                                      # (nobody crosses the ocean)
+            return
         mine = [i for i, u in enumerate(self.units) if u[3] == 0]
         waiting = sum(self.units[i][0] == IN_PORT and self.units[i][2] not in SHIPS for i in mine)
         people = sum(c[3] for c in self.cols if c[2] == 0)
@@ -284,7 +286,7 @@ class Europe:
         """WINDOWS: every 18 turns (15 after 1600) from turn 30 the King may change the tax.  PORT: he does it after
         the colonies' turn, and the player answers when the turn is over"""
         people = sum(c[3] for c in self.cols if c[2] == 0)
-        if self.turn < 30 or self.turn % (15 if self.year() > 1600 else 18) or not people:
+        if self.turn < 30 or self.turn % (15 if self.year() > 1600 else 18) or not people or self.rebellion:
             return
         score = (self.rnd() << 8 | self.rnd()) % 1000 + 1 - 5 * self.tax + people + min(self.gold // 100, 1000) + self.turn // 30 + 10 * self.rebels
         if score < 100:

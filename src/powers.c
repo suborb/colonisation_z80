@@ -7,7 +7,12 @@ uint16_t pact_until[6], t_gold;
 
 static uint8_t pair(uint8_t a, uint8_t b) { return a && b ? a + b : a + b - 1; }
 
-uint8_t pact_of(uint8_t a, uint8_t b) { return a == b || a > 3 || b > 3 ? STRANGERS : pact[pair(a, b)]; }
+uint8_t pact_of(uint8_t a, uint8_t b)
+{
+    if ((a == KING && b == PLAYER) || (b == KING && a == PLAYER))
+        return WAR;
+    return a == b || a > 3 || b > 3 ? STRANGERS : pact[pair(a, b)];
+}
 
 uint8_t embattled(uint8_t n)
 {

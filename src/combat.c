@@ -13,6 +13,10 @@
 #define SOLDIER 1
 #define MISSIONARY 3
 #define DRAGOON 4
+#define REGULAR 6                        /* the War of Independence */
+#define CONT_CAVALRY 7
+#define CAVALRY 8
+#define CONT_ARMY 9
 #define SCOUT 5
 #define TREASURE 10
 #define ARTILLERY 11
@@ -103,7 +107,9 @@ static int16_t strength(uint8_t i, const uint8_t *table)
 }
 
 /* what the place adds to the defender, in quarters; and to the attacker: o_ambush.  (odds() has looked the place up) */
-static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t by_native, uint8_t fort)
+static uint8_t o_sly;                                   /* the attacker knows the land: a brave, or in the War of Independence the player outside a town */
+
+static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t fort)
 {
     static uint8_t bonus, v, f;
 
@@ -119,7 +125,7 @@ static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t by_native, ui
         f = v >> 5;
         v &= 31;
         bonus = v >= 24 ? 0 : f == 5 ? COVER_MOUNTAINS : f == 1 || f == 3 ? COVER_HILLS : cover_tab[v];
-        if (by_native && !native) {                     /* an ambush: the land helps the braves */
+        if (o_sly && !native) {                         /* an ambush: the land helps him */
             o_ambush = bonus;
             bonus = 0;
         }
@@ -129,9 +135,9 @@ static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t by_native, ui
     return bonus;
 }
 
-static int16_t defence(uint8_t i, uint8_t by_native)
+static int16_t defence(uint8_t i)
 {
-    uint8_t b = cover(ux[i], uy[i], unation[i] == NATIVE, by_native, uflag[i] & FORT && !is_ship(utype[i]));
+    uint8_t b = cover(ux[i], uy[i], unation[i] == NATIVE, uflag[i] & FORT && !is_ship(utype[i]));
 
     return (b + 4) * strength(i, defence_of) >> 2;
 }
@@ -146,7 +152,7 @@ static uint8_t defender(uint8_t x, uint8_t y, uint8_t nation)           /* the b
     for (i = 0; i < nu; i++) {
         if (ux[i] != x || uy[i] != y || unation[i] == nation || unation[i] == DEAD || is_ship(utype[i]) != sea || (o_town != NONE && !attack_of[utype[i]]))
             continue;
-        d = defence(i, nation == NATIVE);
+        d = defence(i);
         if (utype[i] == ARTILLERY) {
             if (o_town != NONE) {
                 if (nation == NATIVE)
@@ -176,10 +182,11 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
         load_colony(o_town);
         o_forts = count_forts();
     }
+    o_sly = native || (rebellion && unation[i] == PLAYER && colony_at(ux[i], uy[i]) == NONE);
     o_who = defender(x, y, unation[i]);
     kind = NONE;
     if (o_who != NONE) {
-        f_def = defence(o_who, native);
+        f_def = defence(o_who);
         kind = utype[o_who];
         weak = defence_of[kind] < 2;
         mine = unation[o_who] == PLAYER;
@@ -193,7 +200,7 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
             s = 1 + (mine && has_father(REVERE) && stock(G_MUSKETS) >= 50);
         }
         weak = s < 2;
-        f_def = (cover(x, y, o_village != NONE, native, 0) + 4) * (int16_t)s * 2;
+        f_def = (cover(x, y, o_village != NONE, 0) + 4) * (int16_t)s * 2;
     }
     f_att = (o_ambush + 4) * strength(i, attack_of) >> 2;
     f_att = f_att * 3 >> 1;
@@ -219,7 +226,7 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
                 n++;
                 all += cpop[k];
             }
-        if (unation[i] != PLAYER && n == 1)
+        if (unation[i] != PLAYER && unation[i] != KING && n == 1)
             f_att = 0;                                  /* (the last town cannot fall) */
         if (mine && cpop[o_town] >= all >> 1)
             f_def += EASE * 4;
@@ -288,7 +295,9 @@ static void send_home(uint8_t i, uint8_t by)            /* a damaged ship: to th
     if (where != NONE) {
         ux[i] = cx[where];
         uy[i] = cy[where];
-    } else {
+    } else if (rebellion)
+        lose_unit(i);                                   /* (Europe is closed) */
+    else {
         n = utype[i] == FRIGATE ? 4 : 1;
         k = defence_of[utype[i]];
         if (k > by && k - by > n)
@@ -298,10 +307,17 @@ static void send_home(uint8_t i, uint8_t by)            /* a damaged ship: to th
     }
 }
 
+static const uint8_t less[23] = { NONE, 0, NONE, NONE, SOLDIER, NONE, NONE, CONT_ARMY, REGULAR, 0, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
+
 static uint8_t hurt(uint8_t i)                          /* soldiers lose their horses or muskets, a gun is damaged: 255 when that is not what happens */
 {
-    if (utype[i] == SOLDIER || utype[i] == DRAGOON) {
-        utype[i] = utype[i] == DRAGOON ? SOLDIER : uspec[i] == JESUIT ? MISSIONARY : 0;
+    static uint8_t t;
+
+    t = less[utype[i]];
+    if (t != NONE) {
+        if (utype[i] == SOLDIER && uspec[i] == JESUIT)
+            t = MISSIONARY;
+        utype[i] = t;
         if (umoves[i] > full_moves(i))
             umoves[i] = full_moves(i);
         return DEMOTED;
@@ -344,7 +360,7 @@ static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit 
             }
         }
         send_home(i, sea ? defence_of[w] : defence_of[w] * 2);
-        return DAMAGED;
+        return rebellion && unation[i] == DEAD ? GONE : DAMAGED;
     } else if (!sea) {
         if ((t == 0 || t == TREASURE || t == WAGON) && unation[by] == PLAYER) {
             ux[i] = ux[by];
@@ -365,11 +381,12 @@ static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit 
 
 static uint8_t improve(uint8_t i, int16_t base, int16_t bonus)          /* the winner may be promoted */
 {
-    static uint8_t s, mine;
+    static uint8_t s, mine, hardens;
 
     s = uspec[i];
     mine = unation[i] == PLAYER;
-    if ((utype[i] != SOLDIER && utype[i] != DRAGOON) || (s != JOB_NONE && s != SERVANT && s != CRIMINAL && s != FREE))
+    hardens = s == VETERAN && mine && rebellion;        /* into the Continental Army */
+    if ((utype[i] != SOLDIER && utype[i] != DRAGOON) || (s != JOB_NONE && s != SERVANT && s != CRIMINAL && s != FREE && !hardens))
         return 0;
     base += bonus;
     base += mine ? DIFFICULTY : -DIFFICULTY;
@@ -379,6 +396,10 @@ static uint8_t improve(uint8_t i, int16_t base, int16_t bonus)          /* the w
         base -= 5;
     if (!(mine && has_father(WASHINGTON)) && range(1, base > 1 ? base : 1) > bonus)
         return 0;
+    if (hardens) {
+        utype[i] = utype[i] == SOLDIER ? CONT_ARMY : CONT_CAVALRY;
+        return 1;
+    }
     uspec[i] = s == CRIMINAL ? SERVANT : s == SERVANT ? FREE : VETERAN;
     return 1;
 }
@@ -396,11 +417,26 @@ static uint8_t ship_speed(uint8_t i)
 }
 
 /* ---- the player attacks ---- */
+static uint8_t foreign_at(uint8_t x, uint8_t y)         /* one of the other three powers: nobody attacks them during the War of Independence */
+{
+    static uint8_t i;
+
+    i = colony_at(x, y);
+    if (i != NONE && cnation[i] && cnation[i] < 4)
+        return 1;
+    for (i = 0; i < nu; i++)
+        if (ux[i] == x && uy[i] == y && unation[i] && unation[i] < 4)
+            return 1;
+    return 0;
+}
+
 uint8_t can_attack(uint8_t i, uint8_t d)                /* does a step that way mean a fight?  (a scout goes into a village to talk) */
 {
     uint8_t x = ux[i] + DX[d], y = uy[i] + DY[d], ship = is_ship(utype[i]);
 
     if (!attack_of[utype[i]] || !umoves[i] || uboard[i] || x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || !blocked_for(unation[i], x, y))
+        return 0;
+    if (rebellion && foreign_at(x, y))
         return 0;
     return water_at(x, y) == ship && !(utype[i] == SCOUT && village_at(x, y) != NONE);
 }
@@ -468,6 +504,8 @@ static void plunder(uint8_t k, uint8_t winner)          /* town k is about to ch
     static uint16_t people, n;
 
     loser = cnation[k];
+    if (loser == KING)                                  /* (he keeps none here) */
+        return;
     people = 1;
     for (j = 0; j < nc; j++)
         if (cnation[j] == loser)
@@ -480,7 +518,7 @@ static void plunder(uint8_t k, uint8_t winner)          /* town k is about to ch
         purse[loser] -= n;
     if (winner == PLAYER)
         gold += n;
-    else
+    else if (winner != KING)
         pay_in(winner, n);
 }
 
@@ -620,7 +658,7 @@ uint8_t treasure_home(uint8_t i)                        /* treasure in a port: t
 {
     static uint16_t n, pct;
 
-    if (utype[i] != TREASURE || colony_at(ux[i], uy[i]) == NONE || !coastal(ux[i], uy[i]))
+    if (utype[i] != TREASURE || rebellion || colony_at(ux[i], uy[i]) == NONE || !coastal(ux[i], uy[i]))
         return 0;
     pct = tax;
     if (!has_father(CORTES)) {
@@ -1073,7 +1111,7 @@ uint8_t rival_turn(uint8_t i)                           /* a soldier or gun of a
             }
         }
         for (k = 0; k < nc; k++)
-            if (gap(cx[k], uhx[i]) <= MARCH && gap(cy[k], uhy[i]) <= MARCH && pact_of(me, cnation[k]) == WAR)
+            if (pact_of(me, cnation[k]) == WAR && (me == KING || (gap(cx[k], uhx[i]) <= MARCH && gap(cy[k], uhy[i]) <= MARCH)))
                 towards(i, k);
     }
     if (!goal && (gap(ux[i], uhx[i]) > 4 || gap(uy[i], uhy[i]) > 4)) {

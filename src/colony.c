@@ -91,8 +91,10 @@ void draw_colony(uint8_t k)
         p = put_str(line, 1, nation_name[cnation[k]]);
         st = pact_of(PLAYER, cnation[k]);
         p = put_str(line, p, st == WAR ? " (war) " : st == PEACE ? " (peace) " : " ");
-        p = put_num(line, p, purse[cnation[k]]);
-        put_str(line, p, " gold");
+        if (cnation[k] < 4) {
+            p = put_num(line, p, purse[cnation[k]]);
+            put_str(line, p, " gold");
+        }
     }
     show_on(0, 1, line, 32, BLACK, BG_HEAD);
 

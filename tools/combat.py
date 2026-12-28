@@ -5,7 +5,7 @@ Tags as in tools/economy.py.  `Combat` is a part of game_ref.Game.
 WINDOWS: strengths, terrain, the odds, who is hurt and how, raids, loot, promotion.  TABLE: each unit's attack and defence.
 PORT: the player is always asked first (the original only when it breaks a peace), and sees the two strengths; braves at war walk to the nearest town within REACH of home, and home again
 (the original weighs every square); a damaged ship is in Europe for its repairs or at once in a town with a drydock, a foreign one is gone; the King always fetches treasure from a port;
-the other European powers do not fight back.  Not in: forts that fire on ships, tribute, the powers' treaties and gold, the score for burnt villages."""
+the other European powers do not fight back.  Not in: forts that fire on ships, tribute, the score for burnt villages."""
 import economy as ec
 import europe
 import movement as mv
@@ -24,6 +24,7 @@ MARCH = 12
 REACH = 5
 ASK, RESULT = 1, 2                                              # the screens
 LOST, WON, EVADED, CASHED = range(4)                            # what came of it
+KING, REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY = 5, 6, 7, 8, 9  # the War of Independence: tools/revolution.py
 GONE, CAPTURED, DEMOTED, DAMAGED = range(4)                     # what became of the loser
 NO_TOWN, SMALLER, BURNT, TAKEN = range(4)                       # and of the town
 JOINED, PROMOTED, BOWED = 1, 2, 4                               # (bits) a convert, a promotion, the tribe submits
@@ -60,7 +61,7 @@ class Combat:
             s -= mv_holds(u[2]) - self.free_holds(i)
         return s
 
-    def cover(self, x, y, native, by_native, fort):
+    def cover(self, x, y, native, sly, fort):
         """(what the place adds to the defender, in quarters; what it adds to the attacker)"""
         bonus = ambush = 0
         n, k = self.village_at(x, y), self.town_at(x, y)
@@ -72,24 +73,24 @@ class Combat:
             bonus = 2 + 2 * self.forts(k)
         else:
             t = TERRAIN[ec.terrain_row(self.terrain[y * mv.W + x])]
-            if by_native and not native: ambush = t             # an ambush: the land helps the braves
+            if sly and not native: ambush = t                   # an ambush: the land helps the braves, or the rebels (AMBUSHHINT)
             else: bonus = t
         if fort and bonus < 5:
             bonus += 2
         return bonus, ambush
 
-    def defence(self, i, by_native):
+    def defence(self, i, sly):
         u = self.units[i]
-        bonus, ambush = self.cover(u[0], u[1], u[3] == 4, by_native, self.flag[i] & FORT and not self.is_ship(i))
+        bonus, ambush = self.cover(u[0], u[1], u[3] == 4, sly, self.flag[i] & FORT and not self.is_ship(i))
         return (bonus + 4) * self.strength(i, DEF) >> 2, ambush
 
-    def defender(self, x, y, nation):
+    def defender(self, x, y, nation, sly):
         """the best defender of a square, the last of equals (PORT: compared without the original's 16 bit overflow); None when nobody there can fight"""
         best, sea, town = None, self.land.is_water(x, y), self.town_at(x, y) is not None
         for i, u in enumerate(self.units):
             if (u[0], u[1]) != (x, y) or u[3] in (nation, 7) or self.is_ship(i) != sea or town and ATT[u[2]] == 0:
                 continue
-            d = self.defence(i, nation == 4)[0]
+            d = self.defence(i, sly)[0]
             if u[2] == ARTILLERY:
                 if town: d *= 2 if nation == 4 else 1
                 elif not self.flag[i] & FORT: d >>= 3
@@ -101,9 +102,10 @@ class Combat:
     def odds(self, i, x, y):
         """(attack, defence, the defending unit or None: the people of the town or village)"""
         u, native = self.units[i], self.units[i][3] == 4
-        d, k, n = self.defender(x, y, u[3]), self.town_at(x, y), self.village_at(x, y)
+        sly = native or u[3] == 0 and self.rebellion and self.town_at(u[0], u[1]) is None
+        d, k, n = self.defender(x, y, u[3], sly), self.town_at(x, y), self.village_at(x, y)
         if d is not None:
-            dfn, ambush = self.defence(d, native)
+            dfn, ambush = self.defence(d, sly)
             weak, mine, kind = DEF[self.units[d][2]] < 2, self.units[d][3] == 0, self.units[d][2]
         else:
             if n is not None:
@@ -112,7 +114,7 @@ class Combat:
             else:
                 mine = self.cols[k][2] == 0
                 s = 1 + int(mine and self.has_father(REVERE) and ec.u16(self.recs[k], ec.R_GOODS + 2 * ec.MUSKETS) >= 50)
-            bonus, ambush = self.cover(x, y, n is not None, native, False)
+            bonus, ambush = self.cover(x, y, n is not None, sly, False)
             dfn, weak, kind = (bonus + 4) * s * 8 >> 2, s < 2, None
         att = (ambush + 4) * self.strength(i, ATT) >> 2
         att = att * 3 >> 1
@@ -127,7 +129,7 @@ class Combat:
             dfn *= 2
         if k is not None:
             towns = [c for c in self.cols if c[2] == self.cols[k][2]]
-            if u[3] != 0 and len(towns) == 1: att = 0              # (the last town cannot fall)
+            if u[3] not in (0, KING) and len(towns) == 1: att = 0              # (the last town cannot fall)
             if mine and self.cols[k][3] >= sum(c[3] for c in towns) >> 1: dfn += (4 - europe.DIFFICULTY) * 4
         return att, dfn, d
 
@@ -162,6 +164,8 @@ class Combat:
         self.moves[i] = 0
         if best:
             u[0], u[1] = best[1][:2]
+        elif self.rebellion:
+            self.lose_unit(i)                                   # (Europe is closed)
         else:
             u[0], u[1] = europe.TO_EUROPE, max(4 if u[2] == FRIGATE else 1, DEF[u[2]] - by)
 
@@ -182,31 +186,28 @@ class Combat:
                 self.lose_unit(i)
                 return GONE
             self.send_home(i, DEF[w[2]] * (1 if self.is_ship(by) else 2))
-            return DAMAGED
+            return GONE if self.rebellion and u[3] == 7 else DAMAGED
         elif not self.is_ship(by):
             if u[2] in (COLONIST, TREASURE, WAGON) and w[3] == 0:
                 u[0], u[1], u[3] = w[0], w[1], 0
                 self.moves[i] = self.flag[i] = 0
                 if self.spec[i] == VETERAN and u[2] == COLONIST: self.spec[i] = FREE
                 return CAPTURED
-            if u[2] in (SOLDIER, DRAGOON):
-                u[2] = SOLDIER if u[2] == DRAGOON else MISSIONARY if self.spec[i] == JESUIT else COLONIST
-                self.moves[i] = min(self.moves[i], self.full_moves(i))
-                return DEMOTED
-            if u[2] == ARTILLERY and not self.flag[i] & HURT:
-                self.flag[i] |= HURT
-                return DAMAGED
+            fate = self.hurt(i)
+            if fate is not None: return fate
         self.lose_unit(i)
         return GONE
 
     def improve(self, i, base, bonus):
         """WINDOWS: the winner may be promoted"""
         u, s = self.units[i], self.spec[i]
-        if u[2] not in (SOLDIER, DRAGOON) or s not in (19, 25, 26, FREE):
+        hardens = s == VETERAN and u[3] == 0 and self.rebellion     # (into the Continental Army: tools/revolution.py)
+        if u[2] not in (SOLDIER, DRAGOON) or s not in (19, 25, 26, FREE) and not hardens:
             return False
         chance = base + bonus + (europe.DIFFICULTY if u[3] == 0 else -europe.DIFFICULTY) - {26: 10, 25: 5}.get(s, 0)
         if not (u[3] == 0 and self.has_father(WASHINGTON)) and self.range(1, max(1, chance)) > bonus:
             return False
+        if hardens: return self.harden(i)
         self.spec[i] = {26: 25, 25: FREE}.get(s, VETERAN)
         return True
 
@@ -230,7 +231,7 @@ class Combat:
             return False
         if self.land.is_water(x, y) != self.is_ship(i) or u[2] == SCOUT and self.village_at(x, y) is not None:
             return False
-        return True
+        return not (self.rebellion and any(0 < n < 4 and (a, b) == (x, y) for a, b, n in [c[:3] for c in self.cols] + [[w[0], w[1], w[3]] for w in self.units]))      # NOWARSDURINGREV
 
     def ask_fight(self, i, d):
         u = self.units[i]
@@ -315,15 +316,21 @@ class Combat:
 
     def beaten(self, i):
         """by the people of a town or village, who capture nobody"""
-        u = self.units[i]
-        if u[2] in (SOLDIER, DRAGOON):
-            u[2] = SOLDIER if u[2] == DRAGOON else MISSIONARY if self.spec[i] == JESUIT else COLONIST
+        fate = self.hurt(i)
+        if fate is not None: return fate
+        self.lose_unit(i)
+        return GONE
+
+    def hurt(self, i):
+        """soldiers lose their horses or muskets, a gun is damaged: None when that is not what happens"""
+        u, less = self.units[i], {DRAGOON: SOLDIER, CONT_CAVALRY: CONT_ARMY, CAVALRY: REGULAR, SOLDIER: MISSIONARY if self.spec[i] == JESUIT else COLONIST, CONT_ARMY: COLONIST}
+        if u[2] in less:
+            u[2] = less[u[2]]
+            self.moves[i] = min(self.moves[i], self.full_moves(i))
             return DEMOTED
         if u[2] == ARTILLERY and not self.flag[i] & HURT:
             self.flag[i] |= HURT
             return DAMAGED
-        self.lose_unit(i)
-        return GONE
 
     def lose_village(self, n):
         v = self.village[n]
@@ -355,7 +362,7 @@ class Combat:
         """WINDOWS: treasure in a port: the King's galleon takes it to Europe, for his share.  True when it is done"""
         u = self.units[i]
         k = self.town_at(u[0], u[1])
-        if u[2] != TREASURE or k is None or not self.land.coastal(u[0], u[1]):
+        if u[2] != TREASURE or self.rebellion or k is None or not self.land.coastal(u[0], u[1]):
             return False
         pct = min(90, self.tax if self.has_father(CORTES) else max(60, 2 * self.tax))
         n = self.spec[i] * 100
@@ -479,9 +486,9 @@ class Combat:
                         if att * 2 >= dfn and att:
                             self.storm(i, x, y, att, dfn, d)
                             return True
-            best = MARCH + 1
+            best = 0
             for c in self.cols:
-                if self.at_war(me, c[2]) and max(abs(c[0] - home[0]), abs(c[1] - home[1])) <= MARCH:
+                if self.at_war(me, c[2]) and (me == KING or max(abs(c[0] - home[0]), abs(c[1] - home[1])) <= MARCH):
                     n = max(abs(c[0] - u[0]), abs(c[1] - u[1]))
                     if goal is None or n < best:
                         best, goal = n, (c[0], c[1])

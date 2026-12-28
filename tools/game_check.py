@@ -573,6 +573,56 @@ def cities_session(most=14, turns=45):
     return keys
 
 
+def revolution_session(most=640):
+    """The keys of a War of Independence: everybody settles and speaks for liberty, the soldiers stay; independence is declared as soon as it can be, and then they fight whoever lands"""
+    g, keys, news = new_game(), [], []
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.visit or g.fight == 2:
+                k = 'enter' if g.asked else 'b'
+                g.key(k)
+                keys.append(k)
+    press('space')
+    for _ in range(20):
+        if g.sel == 255: break
+        press('b' if g.can_join(g.sel) is not None and g.units[g.sel][2] in (0, 2, 5) else 'u' if g.units[g.sel][2] in (1, 4) else 'space')
+    for k in [k for k, c in enumerate(g.cols) if c[2] == 0]:
+        if g.sel != 255: press('enter')
+        while g.cur != g.cols[k][:2]:
+            press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.cols[k], g.cur)))])
+        press('enter')
+        for _ in range(g.colony(k).pop()):
+            for _ in range(20):
+                if g.colony(k).job(g.csel) == economy.STATESMAN: break
+                press('t')
+            press('space')
+        press('enter')
+    while not g.ready() and g.turn < 90: press('t')
+    print(f'  {g.rebels}% rebels on turn {g.turn}, ports {len(g.ports())}')
+    press('l', 't', 'x', 'b')
+    while g.rebellion == 1 and len(keys) < most:
+        for i in [i for i, u in enumerate(g.units) if u[3] == 0 and g.moves[i] >= 3]:
+            for d in range(8):
+                if g.rebellion == 1 and g.units[i][3] == 0 and g.can_attack(i, d) and any(w[3] == 5 and (w[0], w[1]) == (g.units[i][0] + mv.DIRS[d][0], g.units[i][1] + mv.DIRS[d][1]) for w in g.units):
+                    if g.flag[i] & 1:                   # (wake him: the cursor there, then U)
+                        if g.sel != 255: press('enter')
+                        while g.cur != g.units[i][:2]:
+                            press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.units[i], g.cur)))])
+                        press('u')
+                    for _ in range(12):
+                        if g.sel != i: press('space')
+                    if g.sel == i: press(name[d], 'x', 'b')
+                    break
+        press('t')
+        news += [e[1] for e in g.events if e[1] in ('invasion', 'friends', 'taken', 'beaten', 'lost')]
+    print(f'  what the war brought: { {k: news.count(k) for k in sorted(set(news))} }; war {g.rebellion} on turn {g.turn}, still to come {g.force}, the King has {sum(c[2] == 5 for c in g.cols)} towns, we {sum(c[2] == 0 for c in g.cols)}; {len(keys)} keys')
+    return keys
+
+
 def merchants_session():
     """The keys of a trading game where Jan de Witt joins the Congress if he is to be had, and the ship then takes goods to a town of another power"""
     import merchants
@@ -777,6 +827,8 @@ def main(keys):
         bad.append(f"lost city: game {num('rumor', 1)[0]}, reference {ref.rumor}")
     if num('barter', 1)[0] != ref.barter:
         bad.append(f"foreign trade: game {num('barter', 1)[0]}, reference {ref.barter}")
+    if num('cause', 1, 7) != [ref.rebellion, ref.last_turn, ref.levy] + ref.force:
+        bad.append(f"war: game {num('cause', 1, 7)}, reference {[ref.rebellion, ref.last_turn, ref.levy] + ref.force}")
     if num('father_bits', 4)[0] != ref.fathers:
         bad.append(f"fathers: game {num('father_bits', 4)[0]:#x}, reference {ref.fathers:#x}")
     asked = (num('tax_rise', 1)[0], num('party_good', 1)[0], num('party_col', 1)[0])
@@ -805,4 +857,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

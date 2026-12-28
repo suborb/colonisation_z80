@@ -26,12 +26,13 @@ import disk
 import voyages
 import merchants
 import cities
+import revolution
 import land as native_land
 
 PLAYER = 0
 MAXU = 160
 MAXC = 64
-MAX_TURNS = 200         # the game ends after this many turns; the score is England's total population
+KING = revolution.KING # nation of the King's units in the War of Independence
 DEAD = 7                # nation of a unit that no longer exists (it keeps its slot; it is off the map)
 NATIVE = 4              # nation of the natives' units
 LEASH_NATIVE = 2        # the computer's land units wander at most this far (Chebyshev) from where they started: natives 2, the European powers 4
@@ -40,7 +41,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -79,6 +80,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.land_start()
         self.merchants_start()
         self.cities_start()
+        self.revolution_start()
         self.rivals_start()
         self.powers_start()
         self.disk_start()
@@ -193,10 +195,13 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.congress_turn()
         self.raise_braves()
         self.natives_turn()
-        self.rivals_turn()
-        self.voyages_turn()
+        if not self.rebellion:                          # (the other powers stay out of the war: tools/revolution.py)
+            self.rivals_turn()
+            self.voyages_turn()
+        self.revolution_turn()
         self.ai_turn()
-        self.powers_turn()
+        self.tide()
+        if not self.rebellion: self.powers_turn()
         self.pioneers_turn()
         self.turn += 1
         self.sel = 255
@@ -205,12 +210,12 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
     def can_sail(self, i):
         """a ship on a sea lane square can leave for Europe (WINDOWS: it asks when a ship moves along the lane)"""
         u = self.units[i]
-        return u[2] in mv.SHIPS and self.world.terrain(u[0], u[1]) & 31 == 26
+        return u[2] in mv.SHIPS and not self.rebellion and self.world.terrain(u[0], u[1]) & 31 == 26
 
     # --- colonies
     def can_found(self, i):
         u = self.units[i]
-        if u[2] != 0 or u[3] != PLAYER or self.board[i] or len(self.cols) >= MAXC:
+        if u[2] != 0 or u[3] != PLAYER or self.board[i] or len(self.cols) >= MAXC or self.rebellion:
             return False
         v = self.world.terrain(u[0], u[1])
         if mv.is_water(v) or (v >> 5) == 5 or (v & 31) == 24:           # not at sea, on mountains or arctic (KNOWN: Pedia/messages for sea and mountains)
@@ -338,12 +343,14 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             economy.put16(c.r, economy.R_GOODS + 2 * g, c.stock(g) + n)
 
     def key(self, k):
-        if self.turn > MAX_TURNS:
+        if self.turn > self.last_turn:
             return
         if self.asked:
             self.answer(k)
         elif self.choosing:
             self.congress_key(k)
+        elif self.declaring:
+            self.declare_key(k)
         elif self.visit:
             self.native_key(k)
             if not self.visit:
@@ -365,6 +372,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         elif self.disk:
             self.disk_key(k)
         elif self.in_congress:
+            if k == 't' and self.ready():
+                self.in_congress, self.declaring, self.liberty_or_death = False, 1, 0
+                return
             self.in_congress = k not in ('enter', 'l', 's')
             if k == 's': self.open_disk()
         elif self.open is not None:
@@ -372,7 +382,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         elif self.in_europe:
             self.europe_key(k)
         elif k == 's':
-            self.open_europe()
+            if not self.rebellion: self.open_europe()
         elif k == 'l':
             self.in_congress = True
         elif k == 'enter':
