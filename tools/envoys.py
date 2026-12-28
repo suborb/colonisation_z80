@@ -9,14 +9,15 @@
     50 gold a unit, times the difficulty and one, when we are more than half as strong, else not at all; "withdraw or perish" works when we are the stronger, and is war when not.  A gift (a quarter of what they have, 50 to 1000) comes
     when we are more than twice as strong, once in 16 turns, and buys them peace that long; a weaker player who threatens risks war (1 in 4).  War on another costs 250 for each difficulty level and one, and 50 for
     each point the enemy is the stronger; it lasts 16 turns at least.  A scout is caught 5 times in 16, a seasoned one 2.  One visit takes the scout's turn.  Merchant strength is the holds of the cargo ships.
-  * Not in: alliances against a tribe (the rivals do not fight the natives here)."""
-import combat, europe, powers
+  * TABLE (@SMITEINDIANS): they fight a tribe too, for gold.  PORT: one with a village within 8 squares of a town of theirs, for 100 gold times its level and one, times the difficulty and one; it lasts 20 turns
+    (tools/tribes.py smite)."""
+import combat, europe, natives, powers, tribes
 import economy as ec
 import movement as mv
 
-GATES, CAUGHT, MAYOR, WHOM, PRICE, COST, REPLY, REPORT = range(1, 9)            # self.envoy: the screens
-LINES = {GATES: 4, MAYOR: 4, WHOM: 3, PRICE: 2, COST: 3}
-(WITHDRAWN, NOT_WITHDRAWN, NOTHING_THERE, LAUGHED, GIFT, ALREADY, NO_CONTACT, TOO_POOR, PROVOKED, SMITTEN, BE_GONE) = range(11)              # what they reply
+GATES, CAUGHT, MAYOR, WHOM, PRICE, COST, REPLY, REPORT, TRIBE = range(1, 10)            # self.envoy: the screens
+LINES = {GATES: 4, MAYOR: 4, WHOM: 4, PRICE: 2, COST: 3}
+(WITHDRAWN, NOT_WITHDRAWN, NOTHING_THERE, LAUGHED, GIFT, ALREADY, NO_CONTACT, TOO_POOR, PROVOKED, SMITTEN, BE_GONE, NO_TRIBES) = range(12)              # what they reply
 DE_WITT = 4
 SCOUT, SEASONED = 5, 22
 
@@ -24,7 +25,7 @@ SCOUT, SEASONED = 5, 22
 class Envoys:
     def envoys_start(self):
         self.envoy = 0
-        self.env = dict(unit=0, town=0, dir=0, pick=0, say=0, sum=0, enemy=0)
+        self.env = dict(unit=0, town=0, dir=0, pick=0, say=0, sum=0, enemy=0, list=[])
 
     def muster(self, n): return sum(combat.ATT[u[2]] for u in self.units if u[3] == n and u[2] < 13 and combat.ATT[u[2]] > 1)
 
@@ -56,7 +57,7 @@ class Envoys:
 
     def envoy_key(self, k):
         a = self.env
-        lines = LINES.get(self.envoy, 1)
+        lines = LINES.get(self.envoy, 1) if self.envoy != TRIBE else len(a['list']) + 1
         if k in ('w', 'x'):
             a['pick'] = (a['pick'] + (1 if k == 'x' else lines - 1)) % lines
         elif k in ('b', 'enter'):
@@ -64,16 +65,33 @@ class Envoys:
             if was == GATES: self.gates(pick)
             elif was == MAYOR: self.mayor(pick)
             elif was == WHOM:
-                if pick == 2: self.envoy = MAYOR
+                if pick == 3: self.envoy = MAYOR
+                elif pick == 2: self.which_tribe()
                 else: self.whom(self.others()[pick])
             elif was == PRICE:
                 them = self.cols[a['town']][2]
                 if pick: self.envoy = MAYOR
                 elif self.spend(them):
-                    self.settle_pact(them, a['enemy'], powers.WAR)
+                    if a['enemy'] < 4: self.settle_pact(them, a['enemy'], powers.WAR)
+                    else: self.foe[a['enemy'] - 4] = them + 4 * tribes.LASTS
                     self.reply_with(SMITTEN)
             elif was == COST: self.cost(pick)
+            elif was == TRIBE:
+                if pick == len(a['list']): self.envoy = MAYOR
+                else:
+                    t, them = a['list'][pick], self.cols[a['town']][2]
+                    a['enemy'] = 4 + t
+                    if self.foe[t] and self.foe[t] & 3 == them: self.reply_with(ALREADY)
+                    else:
+                        a['sum'] = 100 * (natives.LEVEL[t] + 1) * (europe.DIFFICULTY + 1)
+                        self.envoy = PRICE
         if not self.envoy and not self.fight and self.open is None and (self.sel == 255 or not self.moves[self.sel]): self.select_next()
+
+    def which_tribe(self):
+        them = self.cols[self.env['town']][2]
+        self.env['list'] = [t for t in range(8) if any(v['tribe'] == t and v['x'] != 255 and self.town_near(them, n) for n, v in enumerate(self.village))]
+        if self.env['list']: self.envoy = TRIBE
+        else: self.reply_with(NO_TRIBES)
 
     def spend(self, them):
         if self.env['sum'] > self.gold:

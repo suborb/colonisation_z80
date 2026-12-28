@@ -11,11 +11,13 @@
     quarter, 25 to 100.  Refusing angers the tribe and the village, giving soothes both.  Inciting costs 100 gold for each level of the tribe and of difficulty and 10 for each point of anger, half for an
     expert; an angry tribe does not listen, and the victim must have a town within 8 squares of one of its villages.  It lasts 20 turns: their braves raid that power's towns as angry ones raid the player's.  A
     denunciation works 8 times in 16, 4 more for an expert, 4 fewer against one.  One turn in 8 the missionaries of a rival come to a village within 8 squares of a town of theirs: they found a mission, denounce
-    another's, or, where they have one, incite the tribe against somebody they are at war with; against the player that makes it angrier."""
+    another's, or, where they have one, incite the tribe against somebody they are at war with; against the player that makes it angrier.
+    A power at war with a tribe strikes back every 8 turns at its first village within 8 squares of a town of its own, if it has soldiers: their attack (at most 60) against twice the size of the village and the level
+    of the tribe, and 2; the village loses a size, or burns."""
 import europe, natives
 import economy as ec
 
-MISSIONS, WHOM, PRICE, SAID, GOODS, MONEY, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, ASKS, BEGS = range(1, 15)         # self.plea: the screens; the last two are decided when the turn ends
+MISSIONS, WHOM, PRICE, SAID, GOODS, MONEY, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, ASKS, BEGS, SMOTE = range(1, 16)         # self.plea: the screens; ASKS and BEGS are decided when the turn ends
 LINES = {MISSIONS: 3, WHOM: 4, PRICE: 2, GOODS: 2, MONEY: 2, BEG: 2}
 NOT_LISTEN, ALREADY, TOO_FAR, TOO_POOR, WARPATH, CONVERTED, BURNT = range(7)                                            # what is said
 HAVOC, RAZED = 0, 1                                             # what the spies saw
@@ -79,6 +81,20 @@ class Tribes:
                     a['foe'] = foe
                     if self.tribe[t]['met']: self.plea = COUNCIL
                     return
+
+    def smite(self):
+        t, a = self.turn & 7, self.wish
+        b = self.foe[t] & 3
+        n = next((n for n, v in enumerate(self.village) if v['tribe'] == t and v['x'] != 255 and self.town_near(b, n)), None) if self.foe[t] else None
+        if n is None: return
+        v, att = self.village[n], min(60, self.muster(b))
+        if not att or self.rnd() % (att + 2 * v['size'] + 2 * natives.LEVEL[t] + 2) >= att: return
+        if v['size'] > 1: v['size'] -= 1
+        else:
+            self.lose_village(n, False)
+            if not self.plea:
+                self.plea = SMOTE
+                a.update(v=n, who=b, pick=0)
 
     def natives_ask(self):
         """(after the braves have moved) what is it that they ask for?  And who declares war?"""

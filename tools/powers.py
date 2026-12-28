@@ -6,11 +6,18 @@
   * WINDOWS (is_enemy, negotiate_ai): the rivals are at peace with each other until turn 40, and while both are small; then a much stronger one may go to war.
   * PORT: two powers talk when a unit of one is within 2 squares of a town of the other; one pair of powers a turn, so there is never more than one question.  Strength is the attack of the soldiers and guns ashore.
     Among the rivals "much stronger" is half as strong again, and then it is a toss of a coin.
+  * TABLE (the game's messages): what else they come with.  @SIEGES: withdraw your soldiers from beside our towns; @PIRACY: withdraw your privateers (both to Europe); @APOSTATES: cancel your treaty with a power
+    they fight, @HEATHEN: join us against a tribe; @WANTSTUFF: goods as reparations; @GIVECASH: they pay to be spared; @MERCENARIES: soldiers for hire.  @MEEKNESS: they request, or demand.
+  * PORT, as the figures are not in the files: a power at peace with us that could demand gold takes up our soldiers beside its towns first, then our privateers at sea, then a treaty; refusing is war (for the
+    privateers: half the time).  Otherwise it asks for goods as often as for gold, when some town of ours has 40 tons of something (not food): half of it, at most 100 tons.  One that cannot demand anything, at
+    peace: requests about a treaty or a tribe, which may be refused; or, half the time when we have 5000 gold (MANUAL), 3 to 5 veterans for 200 gold each times the difficulty level and one.  At war, when we are
+    more than three times as strong: a quarter of their purse, at most 1000.
 """
 import combat, europe
+import economy as ec
 
 STRANGERS, PEACE, WAR = range(3)
-OFFER, DEMAND, DECLARED = 1, 2, 3               # self.talk: the screens
+OFFER, DEMAND, DECLARED, PIRATES, SIEGE, HEATHENS, APOSTATES, STUFF, CASH, MERCS = range(1, 11)       # self.talk: the screens
 PAIRS = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 TRUCE = 16
 FRANKLIN = 19
@@ -26,6 +33,7 @@ class Powers:
     def powers_start(self):
         self.pact, self.until = [STRANGERS] * 6, [0] * 6
         self.talk = self.them = self.reply = self.demand = 0
+        self.matter = dict(firm=0, third=0, town=0, good=0, village=0)
 
     def at_war(self, a, b): return 0 in (a, b) and 5 in (a, b) or a != b and a < 4 and b < 4 and self.pact[pair(a, b)] == WAR
     def pact_with(self, n): return self.pact[pair(0, n)] if 0 < n < 4 else STRANGERS
@@ -66,9 +74,13 @@ class Powers:
         leads = self.turn >= 80 and towns[0] > 3 and people[0] > max(people[1:])
         self.them, self.reply = b, 0
         if not (more or leads) or power[0] > 3 * power[b] or self.has_father(FRANKLIN) or not war and self.turn < 100 - 10 * europe.DIFFICULTY:
-            if self.pact[p] != PEACE:
-                self.talk = OFFER
+            if self.pact[p] == PEACE: return self.friendly(b)
+            self.talk = OFFER
+            n = min(1000, self.purse[b] >> 2) // 50 * 50
+            if war and n and power[0] > 3 * power[b]: self.talk, self.demand = CASH, n
             return
+        if self.pact[p] == PEACE and self.grievance(b): return
+        if self.wants_stuff(): return
         n = min(400, (more * 2 if war else more) * (europe.DIFFICULTY + 1) >> 3) * 50
         if leads: n = max(n, europe.DIFFICULTY * 200 + 100)
         if n > self.gold:
@@ -80,13 +92,83 @@ class Powers:
             if not war: self.talk = DECLARED
             self.settle_pact(0, b, WAR)
 
+    def besieging(self, b):
+        """the player's soldiers and guns beside a town of theirs, but not in a town"""
+        return [i for i, u in enumerate(self.units) if u[3] == 0 and u[2] < 13 and combat.ATT[u[2]] > 1 and not self.board[i] and self.town_at(u[0], u[1]) is None
+                and any(c[2] == b and max(abs(c[0] - u[0]), abs(c[1] - u[1])) == 1 for c in self.cols)]
+
+    def pirates(self): return [i for i, u in enumerate(self.units) if u[3] == 0 and u[2] == combat.PRIVATEER and u[0] < europe.TO_EUROPE and self.town_at(u[0], u[1]) is None]
+
+    def treaty_with_foe(self, b):
+        third = next((c for c in (1, 2, 3) if c != b and self.at_war(b, c) and self.pact_with(c) == PEACE), 0)
+        if third: self.talk, self.matter['third'] = APOSTATES, third
+        return third
+
+    def grievance(self, b):
+        self.matter['firm'] = 1
+        if self.besieging(b): self.talk = SIEGE
+        elif self.pirates(): self.talk = PIRATES
+        else: return self.treaty_with_foe(b)
+        return True
+
+    def friendly(self, b):
+        self.matter['firm'] = 0
+        if self.treaty_with_foe(b): return
+        for n, v in enumerate(self.village):
+            foe = self.foe[v['tribe']]
+            if v['x'] != 255 and foe and foe & 3 == b and not self.mad >> v['tribe'] & 1:
+                self.talk, self.matter['village'] = HEATHENS, n
+                return
+        if self.gold >= 5000 and self.rnd() & 1:
+            self.talk, self.matter['third'] = MERCS, self.rnd() & 3
+            self.demand = (3 + (self.matter['third'] & 1) + (self.matter['third'] >> 1)) * 200 * (europe.DIFFICULTY + 1)
+
+    def wants_stuff(self):
+        most = 39
+        for k, c in enumerate(self.cols):
+            for g in range(1, 16) if c[2] == 0 else ():
+                n = ec.u16(self.recs[k], ec.R_GOODS + 2 * g)
+                if n > most: most, self.matter['town'], self.matter['good'] = n, k, g
+        if most < 40 or self.rnd() & 1: return False
+        self.talk, self.demand = STUFF, min(100, most >> 1)
+        return True
+
+    def ship_home(self, who):
+        for i in who:
+            for j, u in enumerate(self.units):
+                if j == i or self.board[j] == i + 1:
+                    u[0], u[1], self.moves[j], self.board[j] = europe.IN_PORT, 0, 0, 0
+                    self.flag[j] &= ~combat.FORT
+
     def talk_key(self, k):
         if k in ('w', 'x'):
             if self.talk != DECLARED: self.reply ^= 1
         elif k in ('b', 'enter'):
             if self.talk != DECLARED:
-                self.settle_pact(0, self.them, WAR if self.reply else PEACE)
-                if self.talk == DEMAND and not self.reply:
-                    self.gold -= self.demand
-                    self.pay_in(self.them, self.demand)
+                self.settled()
             self.talk = 0
+
+    def settled(self):
+        m, them, no = self.matter, self.them, self.reply
+        war = no
+        if self.talk in (HEATHENS, MERCS) or self.talk == APOSTATES and not m['firm']: war = 0
+        elif self.talk == PIRATES and no: war = self.rnd() & 1
+        self.settle_pact(0, them, WAR if war else PEACE)
+        if no: return
+        if self.talk in (DEMAND, MERCS): self.gold -= self.demand
+        if self.talk == DEMAND: self.pay_in(them, self.demand)
+        elif self.talk == SIEGE: self.ship_home(self.besieging(them))
+        elif self.talk == PIRATES: self.ship_home(self.pirates())
+        elif self.talk == HEATHENS: self.temper(m['village'], 100)
+        elif self.talk == APOSTATES: self.settle_pact(0, m['third'], WAR)
+        elif self.talk == STUFF:
+            r, at = self.recs[m['town']], ec.R_GOODS + 2 * m['good']
+            ec.put16(r, at, ec.u16(r, at) - self.demand)
+        elif self.talk == CASH:
+            self.gold += self.demand
+            self.purse[them] -= self.demand
+        elif self.talk == MERCS:
+            mine = [k for k, c in enumerate(self.cols) if c[2] == 0]
+            k = max(mine, key=lambda k: self.cols[k][3])
+            for kind in [combat.SOLDIER, combat.DRAGOON, combat.ARTILLERY] + [combat.SOLDIER] * (m['third'] & 1) + [combat.DRAGOON] * (m['third'] >> 1):
+                self.new_unit(kind, *self.cols[k][:2], combat.VETERAN)

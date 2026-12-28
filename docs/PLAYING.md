@@ -65,7 +65,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   land, two squares off. Others' ships and people show only while they are in somebody's sight. A chief who tells of the lands around shows you a large piece of map; Coronado shows all towns, de Soto lets everybody see one square farther.
   In a game saved before the map was hidden, all of it is known.
 - Scouts and foreign towns: step a scout towards a town of another power to meet the mayor, slip into the town to look round it, or attack. A mayor may first offer peace or want tribute; then you can ask him to take away the soldiers
-  beside your towns, threaten him, or pay him to go to war with somebody else. What he says depends on whose army is the stronger. Scouts may be caught in a town, seasoned ones less often. Foreign towns no longer open with Enter.
+  beside your towns, threaten him, or pay him to go to war with somebody else, or with a native tribe near his towns. What he says depends on whose army is the stronger. Scouts may be caught in a town, seasoned ones less often. Foreign towns no longer open with Enter.
 - L, then G: the Foreign Affairs report, who is at war with whom; with Jan de Witt in the Congress also how large and how strong each power is.
 - Schools: somebody with a trade can teach it in a schoolhouse (farmers, fishermen, trappers, lumberjacks, miners, carpenters, pioneers, scouts), a college (planters, the other craftsmen, soldiers) or a university (preachers,
   statesmen, missionaries): one, two or three teachers. It takes 4, 6 or 8 turns on end; then the first criminal, servant or free colonist of the town becomes a servant, free, or learns the trade. With nobody to teach, the teacher
@@ -103,7 +103,9 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   program unless its notes say otherwise.
 - Peace and war: when your people and another power's come near each other's towns, they offer you peace (W, X choose, B answers). From turn 80 the stronger ones demand gold: pay, or it is war, and
   if you cannot pay it is war at once. An agreement holds for 16 turns. Their soldiers then march on towns within 12 squares of their own and take any that nobody defends, though never your last one.
-  Attacking somebody you have peace with breaks it. Benjamin Franklin keeps them all friendly. The rivals make peace and war with each other too.
+  Attacking somebody you have peace with breaks it, except with a privateer, which flies no flag: they seldom find out. Benjamin Franklin keeps them all friendly. The rivals make peace and war with each other too.
+- The other powers may also want your soldiers away from their towns, your privateers off the sea, an end to your treaty with their enemy, or goods; to refuse a demand is war (a request you may refuse). Whoever you withdraw is
+  sent to Europe, and you must fetch them. Weaker ones may pay to be spared, and with 5000 gold in your purse their Kings offer you trained soldiers, who come to your biggest town.
 - Ships come from Europe for the rivals, at most one every 16 turns for each. In peace one may bring settlers, who found a new town on a free piece of coast. In war it brings two veteran soldiers, who land
   beside an enemy port and attack from the next turn on ("enemies land!"): keep soldiers dug in at your ports. Sink the ship on its way and all aboard are lost.
 - The rivals sell what their towns make and pay for muskets, colonists and those ships out of the proceeds; what you pay them for peace goes the same way. The screen of a foreign town shows its power's gold. Who
@@ -136,5 +138,5 @@ Not in it yet: the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

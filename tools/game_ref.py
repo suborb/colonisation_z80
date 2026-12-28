@@ -208,6 +208,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.rivals_turn()
             self.voyages_turn()
             self.rival_missions()
+            self.smite()
         self.revolution_turn()
         self.ai_turn()
         self.natives_ask()
@@ -404,6 +405,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 self.select_next()
         elif self.talk:
             self.talk_key(k)
+            if self.sel != 255 and self.units[self.sel][0] >= europe.TO_EUROPE: self.select_next()       # (withdrawn)
             if not self.talk and self.envoy and self.pact_with(self.cols[self.env['town']][2]) != powers.PEACE:
                 self.envoy = 0
                 self.select_next()

@@ -497,14 +497,14 @@ void ask_fight(uint8_t i, uint8_t d)
     f_pick = 0;
     odds(i, f_x, f_y);
     f_who = o_who != NONE ? utype[o_who] : o_village != NONE ? VILLAGERS : TOWNSMEN;
-    f_breaks = pact_of(PLAYER, foe()) == PEACE;
+    f_breaks = f_kind != PRIVATEER && pact_of(PLAYER, foe()) == PEACE;
     f_lines = 2;
     if (o_village != NONE && f_kind != ARTILLERY)
         f_lines = 3;
     fight = ASK;
 }
 
-static void lose_village(uint8_t n)
+void lose_village(uint8_t n, uint8_t ours)
 {
     static uint8_t i, t, left;
 
@@ -513,7 +513,7 @@ static void lose_village(uint8_t n)
             remove_unit(i);
     wx[n] = wy[n] = 255;
     d_put(v_mission + n, NONE);
-    if (burned != 255)
+    if (ours && burned != 255)
         burned++;
     t = v_tribe[n];
     left = d_get(t_count + t) - 1;
@@ -611,9 +611,9 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         }
         anger_tribe(tribe, t);
     }
-    if (foe() < 4)
-        set_pact(PLAYER, foe(), WAR);
     won = wins();
+    if (foe() < 4 && (utype[i] != PRIVATEER || !(rnd() & 7)))         /* (privateers fly no flag, but rumors travel) */
+        set_pact(PLAYER, foe(), WAR);
     umoves[i] = 0;
     if (o_who != NONE && is_ship(utype[i]) && attack_of[utype[i]] > attack_of[utype[o_who]]) {
         a = ship_speed(i);
@@ -657,7 +657,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         d_put(v_size + n, j - 1);
     } else {
         f_town = BURNT;
-        lose_village(n);
+        lose_village(n, 1);
     }
     if (improve(i, f_att, f_def))
         f_extra |= PROMOTED;

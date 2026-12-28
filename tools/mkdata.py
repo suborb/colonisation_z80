@@ -263,7 +263,7 @@ def make_natives_h(out, d, info):
 
 
 def make_tribe_text(out):
-    (out / 'tribe_text.h').write_text('/* made by tools/mkdata.py: do not edit */\nstatic const char *const tribe_word[8] = {' + ', '.join(f'"{t}"' for t in sav.TRIBES) + '};\n')
+    (out / 'tribe_text.h').write_text('/* made by tools/mkdata.py: do not edit */\n#define TRIBE_WORDS ' + ', '.join(f'"{t}"' for t in sav.TRIBES) + '\n')
 
 
 def make_combat_h(out, d, info):

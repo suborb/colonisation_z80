@@ -265,7 +265,7 @@ class Combat:
         x, y = u[0] + mv.DIRS[d][0], u[1] + mv.DIRS[d][1]
         att, dfn, who = self.odds(i, x, y)
         self.fight = ASK
-        self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) == powers.PEACE
+        self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) == powers.PEACE and u[2] != PRIVATEER
         self.bat.update(n=3 if u[2] in na.ARMED and self.village_at(x, y) is not None else 2, unit=i, x=x, y=y, pick=0, att=att, dfn=dfn, who=self.units[who][2] if who is not None else VILLAGERS if self.village_at(x, y) is not None else TOWNSMEN)
 
     def fight_key(self, k):
@@ -298,7 +298,7 @@ class Combat:
             self.offend(tribe, (5 + europe.DIFFICULTY) * (1 if n is None else 6 if v['flags'] & na.CAPITAL else 2))
         won = self.range(1, max(1, att + dfn)) <= att
         foe = self.units[d][3] if d is not None else self.cols[k][2] if k is not None else 4
-        if foe < 4: self.settle_pact(0, foe, powers.WAR)
+        if foe < 4 and (u[2] != PRIVATEER or self.rnd() & 7 == 0): self.settle_pact(0, foe, powers.WAR)       # MANUAL: privateers fly no flag, but rumors travel (PORT: 1 time in 8)
         self.moves[i] = 0
         if d is not None and self.is_ship(i) and ATT[u[2]] > ATT[self.units[d][2]]:
             a, e = self.ship_speed(i), self.ship_speed(d)
@@ -362,7 +362,7 @@ class Combat:
             self.flag[i] |= HURT
             return DAMAGED
 
-    def lose_village(self, n):
+    def lose_village(self, n, mine=True):
         v = self.village[n]
         for i, u in enumerate(self.units):
             if u[3] == 4 and self.spec[i] == n: self.remove_unit(i)
@@ -370,7 +370,7 @@ class Combat:
         v['x'] = v['y'] = 255
         self.vils[n] = (255, 255) + tuple(self.vils[n][2:])
         v['mission'] = na.NONE
-        self.burned = min(255, self.burned + 1)
+        if mine: self.burned = min(255, self.burned + 1)
         self.count[v['tribe']] -= 1
         left = self.count[v['tribe']]
         if left:

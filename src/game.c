@@ -471,13 +471,16 @@ static void end_turn(void)
         IN_CODE_H(rival_missions());
         if (p_delta)
             IN_CODE_D(temper());
+        IN_CODE_H(smite());
+        if (p_lost != 255)
+            IN_CODE_E(lose_village(p_lost, 0));
     }
     IN_CODE_G(revolution_turn());
     IN_CODE_B(ai_turn());
     IN_CODE_H(natives_ask());
     IN_CODE_G(tide());
     if (!rebellion)
-        IN_CODE_F(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
+        IN_CODE_I(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     IN_CODE_F(pioneers_turn());
     turn++;
     news = ev_kind != EV_NONE;
@@ -679,7 +682,7 @@ static void draw_map(void)
     else if (fight)
         IN_CODE_C(draw_fight());
     else if (talk)
-        IN_CODE_F(draw_talk());
+        IN_CODE_I(draw_talk());
     else if (envoy)
         IN_CODE_H(draw_envoy());
     else if (claim)
@@ -775,7 +778,11 @@ static void act(uint16_t keys)
         return;
     }
     if (talk) {
-        IN_CODE_F(talk_key(keys));
+        IN_CODE_I(talk_key(keys));
+        if (p_delta)
+            IN_CODE_D(temper());
+        if (sel != 255 && ux[sel] >= OFF_MAP)           /* (withdrawn to Europe) */
+            select_next();
         if (!talk && envoy && pact_of(PLAYER, cnation[e_town]) != PEACE) {      /* (it was a mayor's word) */
             envoy = 0;
             select_next();
@@ -786,7 +793,7 @@ static void act(uint16_t keys)
     if (envoy) {                                    /* a scout at a foreign town, or the Foreign Affairs report */
         IN_CODE_H(d = envoy_key(keys));
         if (d == GO_MEET) {
-            IN_CODE_F(parley(cnation[e_town]));
+            IN_CODE_I(parley(cnation[e_town]));
             IN_CODE_H(received());
         } else if (d == GO_LOOK) {
             select_next();

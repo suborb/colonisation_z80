@@ -29,8 +29,8 @@ extern const char colony_names[];        /* 24 bytes each, for the scenario's co
 extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[6];
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has seven code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c) in IN_CODE_H(). None may call another. */
+/* The program has nine code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c) in IN_CODE_I(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -38,6 +38,7 @@ extern const char new_colony_name[], nothing_name[];
 #define IN_CODE_F(call) do { plat_code(5); call; plat_code(0); } while (0)
 #define IN_CODE_G(call) do { plat_code(6); call; plat_code(0); } while (0)
 #define IN_CODE_H(call) do { plat_code(7); call; plat_code(0); } while (0)
+#define IN_CODE_I(call) do { plat_code(8); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -217,7 +218,7 @@ void remove_colonist(uint8_t i);
 void clear_trade(uint8_t i);              /* he forgets his trade */
 extern uint8_t sure;                     /* P has been pressed once */
 
-/* ---- powers.c (code bank F).  The rules, with their sources, are in tools/powers.py. ---- */
+/* ---- powers.c (code bank I).  The rules, with their sources, are in tools/powers.py. ---- */
 #define FRANKLIN 19                      /* a father */
 #define STRANGERS 0                      /* pact: how two powers stand */
 #define PEACE 1
@@ -227,6 +228,13 @@ extern uint8_t sure;                     /* P has been pressed once */
 #define OFFER 1                          /* talk: the screens */
 #define DEMAND 2
 #define DECLARED 3
+#define PIRATES 4
+#define SIEGE 5
+#define HEATHENS 6
+#define APOSTATES 7
+#define STUFF 8
+#define RANSOM 9
+#define MERCS 10
 extern uint8_t pact[6], talk, t_them, t_say;                     /* by pair of powers; the screen where one talks to the player: 0 none; who, and the answer */
 extern uint16_t pact_until[6], t_gold;
 uint8_t pact_of(uint8_t a, uint8_t b);   /* these three are in the main code */
@@ -245,13 +253,16 @@ uint8_t plea_key(uint16_t keys);
 void draw_plea(void);
 void rival_missions(void);
 void natives_ask(void);
+void smite(void);
+extern uint8_t p_lost;                  /* smite(): a village burns, */
+void lose_village(uint8_t n, uint8_t ours);              /* combat.c: and is gone; `ours`: the player did it */
 void temper(void);                      /* natives.c: p_delta */
 void found_mission(void);
 
 /* ---- envoy.c (code bank H): scouts at foreign towns, and the Foreign Affairs report. ---- */
 extern uint8_t envoy, e_unit, e_town, e_dir;            /* the screen, 0 when there is none; the scout, the town and the way to it */
-enum { GATES = 1, CAUGHT, MAYOR, WHOM, PRICE, COST, REPLY, REPORT };
-enum { WITHDRAWN, NOT_WITHDRAWN, NOTHING_THERE, LAUGHED, GIFT, ALREADY, NO_CONTACT, TOO_POOR, PROVOKED, SMITTEN, BE_GONE };        /* what a mayor replies */
+enum { GATES = 1, CAUGHT, MAYOR, WHOM, PRICE, COST, REPLY, REPORT, TRIBE };
+enum { WITHDRAWN, NOT_WITHDRAWN, NOTHING_THERE, LAUGHED, GIFT, ALREADY, NO_CONTACT, TOO_POOR, PROVOKED, SMITTEN, BE_GONE, NO_TRIBES };        /* what a mayor replies */
 #define GO_MEET 1                                       /* envoy_key(): what the main code must do */
 #define GO_LOOK 2
 #define GO_FIGHT 3

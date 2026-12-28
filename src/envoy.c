@@ -8,6 +8,7 @@ uint8_t envoy, e_unit, e_town, e_dir;
 #pragma constseg BANK_36
 #pragma bssseg BANK_36
 #include "combat_tab.h"
+#include "tribes.h"
 
 #define SCOUT 5
 #define SEASONED 22
@@ -17,9 +18,10 @@ uint8_t e_pick, e_say, e_enemy;
 uint16_t e_sum;
 int16_t e_table[6][4];                  /* the report: towns, people, average town, military, naval, merchant */
 
-static const uint8_t lines_of[9] = { 1, 4, 1, 4, 3, 2, 3, 1, 1 };
+uint8_t e_list[8], e_n;           /* the tribes they could fight */
+static const uint8_t lines_of[10] = { 1, 4, 1, 4, 4, 2, 3, 1, 1, 1 };
 
-static uint16_t muster(uint8_t n)                       /* the attack of a power's soldiers and guns */
+uint16_t muster(uint8_t n)                       /* the attack of a power's soldiers and guns */
 {
     static uint8_t i, t;
     static uint16_t sum;
@@ -183,6 +185,34 @@ static void ask_mayor(void)
     reply(LAUGHED);
 }
 
+static void which_tribe(void)
+{
+    static uint8_t t, v;
+
+    e_n = 0;
+    for (t = 0; t < 8; t++)
+        for (v = 0; v < nv; v++)
+            if (v_tribe[v] == t && wx[v] != 255 && town_near(cnation[e_town], v)) {
+                e_list[e_n++] = t;
+                break;
+            }
+    if (e_n)
+        envoy = TRIBE;
+    else
+        reply(NO_TRIBES);
+}
+
+static void against_tribe(uint8_t t)
+{
+    e_enemy = t + 4;
+    if (tribe_foe[t] && (tribe_foe[t] & 3) == cnation[e_town]) {
+        reply(ALREADY);
+        return;
+    }
+    e_sum = 100 * (DIFFICULTY + 1) * (tribe_level[t] + 1);
+    envoy = PRICE;
+}
+
 static void against(void)                               /* what would a war on e_enemy cost? */
 {
     static uint8_t pact_now;
@@ -206,7 +236,7 @@ uint8_t envoy_key(uint16_t keys)                        /* returns what the main
 {
     static uint8_t was, last, go;
 
-    last = lines_of[envoy] - 1;
+    last = envoy == TRIBE ? e_n : lines_of[envoy] - 1;
     if (keys & DIR_S)
         e_pick = e_pick >= last ? 0 : e_pick + 1;
     else if (keys & DIR_N)
@@ -219,8 +249,10 @@ uint8_t envoy_key(uint16_t keys)                        /* returns what the main
         else if (was == MAYOR)
             ask_mayor();
         else if (was == WHOM) {
-            if (e_pick == 2)
+            if (e_pick == 3)
                 envoy = MAYOR;
+            else if (e_pick == 2)
+                which_tribe();
             else {
                 e_enemy = other(e_pick);
                 against();
@@ -229,9 +261,17 @@ uint8_t envoy_key(uint16_t keys)                        /* returns what the main
             if (e_pick)
                 envoy = MAYOR;
             else if (spend()) {
-                set_pact(cnation[e_town], e_enemy, WAR);
+                if (e_enemy < 4)
+                    set_pact(cnation[e_town], e_enemy, WAR);
+                else
+                    tribe_foe[e_enemy - 4] = cnation[e_town] + 4 * LASTS;
                 reply(SMITTEN);
             }
+        } else if (was == TRIBE) {
+            if (e_pick == e_n)
+                envoy = MAYOR;
+            else
+                against_tribe(e_list[e_pick]);
         } else if (was == COST) {
             if (e_pick == 2)
                 envoy = MAYOR;
@@ -334,9 +374,12 @@ static void draw_report(void)
     }
 }
 
+static const char *enemy_word(void) { return e_enemy < 4 ? nation_name[e_enemy] : tribe_word[e_enemy - 4]; }
+
 void draw_envoy(void)
 {
     char line[32];
+    static uint8_t i;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (envoy == REPORT) {
@@ -369,11 +412,16 @@ void draw_envoy(void)
         say(3, "Whom shall they attack?", 0, "", BG_HEAD);
         choice(0, " ", 0, nation_name[other(0)]);
         choice(1, " ", 0, nation_name[other(1)]);
-        choice(2, " Never mind", 0, "");
+        choice(2, " A native tribe", 0, "");
+        choice(3, " Never mind", 0, "");
+    } else if (envoy == TRIBE) {
+        say(3, "Which tribe shall they attack?", 0, "", BG_HEAD);
+        for (i = 0; i <= e_n; i++)
+            say(12 + i, i == e_n ? " Never mind" : " ", 0, i == e_n ? "" : tribe_word[e_list[i]], i == e_pick ? GOLD : BG_HEAD);
     } else if (envoy == PRICE || envoy == COST) {
         if (envoy == PRICE) {
             say(3, "\"We shall make war on", 0, "", BG_HEAD);
-            say(4, "", 0, nation_name[e_enemy], BG_HEAD);
+            say(4, "", 0, enemy_word(), BG_HEAD);
         } else {
             say(3, "\"Our forces protect our", 0, "", BG_HEAD);
             say(4, "interests.  They will go", 0, "", BG_HEAD);
@@ -407,8 +455,10 @@ void draw_envoy(void)
         say(3, "\"Enough! Prepare for war!\"", 0, "", BG_HEAD);
     else if (e_say == SMITTEN) {
         say(3, "They declare war on", 0, "", BG_HEAD);
-        say(4, "", 0, nation_name[e_enemy], BG_HEAD);
-    } else
+        say(4, "", 0, enemy_word(), BG_HEAD);
+    } else if (e_say == NO_TRIBES)
+        say(3, "\"No natives live near us.\"", 0, "", BG_HEAD);
+    else
         say(3, "\"Leave, or be driven out!\"", 0, "", BG_HEAD);
-    say(23, lines_of[envoy] > 1 ? "W, X: choose    B: do it" : "B: go on", 0, "", BG_HEAD);
+    say(23, envoy == TRIBE || lines_of[envoy] > 1 ? "W, X: choose    B: do it" : "B: go on", 0, "", BG_HEAD);
 }

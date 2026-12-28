@@ -166,7 +166,12 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   a leading player from turn 80; 16 turns' truce. (is_enemy): no war among the rivals before turn 40 or while both are small.
 - PORT: who meets (a unit within 2 squares of a town, one pair of powers a turn), the measure of strength, the coin tossed among rivals; soldiers attack at odds of 1 to 2 or better and march on enemy towns
   within 12 squares of home; no power loses its last town to a computer's soldiers; a dead unit's slot is used again.
-- Not in: tribute in goods, privateers; what they ask of the player besides gold (his soldiers or privateers withdrawn, a treaty cancelled, a tribe attacked). What the player can ask of them: tools/envoys.py below.
+- TABLE (@SIEGES, @PIRACY, @APOSTATES, @HEATHEN, @WANTSTUFF, @GIVECASH, @MERCENARIES): withdraw the soldiers beside our towns, or your privateers; cancel a treaty with our enemy; join us against a tribe; goods as reparations;
+  gold to be spared; soldiers for hire. MANUAL: privateers attack without breaking a treaty, though rumors travel; mercenaries are offered from about 5000 gold on, and are veterans.
+- PORT, since the files give no figures (all at the top of tools/powers.py): which demand comes first, half the biggest store and at most 100 tons, a quarter of their purse and at most 1000, 200 gold a mercenary times the
+  difficulty level and one, war half the time when we deny our privateers, and 1 attack in 8 by a privateer found out. What is withdrawn is in Europe at once. Mercenaries come to the biggest town.
+- Not in: news of treaties and wars among the rivals (@SIGNTREATY, @DECLAREWAR); a treaty that divides the land (@WORTHY); what the King does about wars (@KINGNEWWAR, @SUCCESSION); anything of theirs after independence. What the
+  player can ask of them: tools/envoys.py below.
 
 ## Implemented: tools/voyages.py = src/voyages.c (the rivals' ships from Europe)
 - PORT, all of it: the original plans real passengers between Europe, towns and beaches. Here every 16 turns a power that has a town, no ship on an errand and room in the unit table sends one. At war it
@@ -229,7 +234,8 @@ never mentions it, so it was probably dropped from the original, and the saves c
   quarter of their gold, 50 to 1000, once in 16 turns, from a power less than half as strong. A weaker player who threatens risks war (1 in 4). War on another power costs 750 gold and 50 for each point that power is the stronger, and
   lasts at least 16 turns. A scout is caught 5 times in 16, a seasoned one 2.
 - Foreign towns opened with Enter before; the game's own way in is the scout.
-- Not in: alliances against a tribe; the rivals' own scouts; mercenaries (@MERCS).
+- TABLE (@SMITEINDIANS): they can be paid to attack a tribe. PORT: one with a village within 8 squares of a town of theirs, for 100 gold times its level and one, times the difficulty level and one; for 20 turns.
+- Not in: the rivals' own scouts.
 
 ## Implemented: tools/tribes.py = src/tribes.c (what the natives ask for; missionaries; tribes against other powers)
 - TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
@@ -238,4 +244,6 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - PORT, since the files give no figures: how much is asked (half of what the town has most of, at most 50 tons; else gold; food a quarter), what refusing and giving do to the tribe, the price of a war, its 20
   turns, the chances of a denunciation, and how often rival missionaries come (1 turn in 8, to villages within 8 squares of their towns). All of it is at the top of tools/tribes.py.
 - One question or report a turn; a tribe that declares war while another matter is up says so the next turn. Missions of other powers are founded without a missionary walking there.
-- Not in: alliances with a rival against a tribe (@SMITEINDIANS); converts that flock to a mission (@INDIANSLAVES); a rival who learns that you incited a tribe against him does nothing about it.
+- PORT: a power at war with a tribe strikes back every 8 turns, without a march: its soldiers' attack (at most 60) against the size of the village and the level of the tribe; the village loses a size, or burns (which is not
+  counted against the player's score).
+- Not in: converts that flock to a mission (@INDIANSLAVES); a rival who learns that you incited a tribe against him does nothing about it.

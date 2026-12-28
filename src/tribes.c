@@ -3,11 +3,11 @@
 #include "game.h"
 #include "tribes.h"
 
-uint8_t plea, p_unit, p_town, p_village, p_say, p_first, tribe_foe[9];
+uint8_t plea, p_unit, p_town, p_village, p_say, p_first, p_lost, tribe_foe[9];
 int8_t p_delta;                         /* what temper() (natives.c) shall do to the tribe */
 
 /* natives.c, in bank D */
-extern uint8_t v_mission[], t_met[], t_count[];
+extern uint8_t v_mission[], v_size[], t_met[], t_count[];
 extern int16_t t_anger[];
 
 static uint8_t h_get(const uint8_t *p)
@@ -30,10 +30,10 @@ static uint8_t h_anger(uint8_t t)
     return n;
 }
 
-static void h_mission(uint8_t v, uint8_t n)
+static void h_put(uint8_t *p, uint8_t n)
 {
     plat_code(3);
-    v_mission[v] = n;
+    *p = n;
     plat_code(7);
 }
 
@@ -48,16 +48,16 @@ static void h_mission(uint8_t v, uint8_t n)
 #define JESUIT 24
 #define BREBEUF 22                      /* a father */
 #define REACH 8
-#define LASTS 20
 
 enum { NOT_LISTEN, AT_IT, TOO_FAR, NO_GOLD, WARPATH, CONVERTED, SCORCHED };         /* p_say, for ANSWER */
 
 uint8_t p_pick, p_good, p_who, p_foe;
 uint16_t p_sum;
 
-static const uint8_t lines_of[15] = { 1, 3, 4, 2, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1 };
+const char *const tribe_word[8] = { TRIBE_WORDS };
+static const uint8_t lines_of[16] = { 1, 3, 4, 2, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1 };
 
-static uint8_t town_near(uint8_t power, uint8_t v)
+uint8_t town_near(uint8_t power, uint8_t v)
 {
     static uint8_t k, x, y;
 
@@ -90,11 +90,11 @@ void rival_missions(void)                               /* before the braves mov
         j = p_who;
         if (!(rnd() & 3))
             j += EXPERT;
-        h_mission(p_village, j);
+        h_put(v_mission + p_village, j);
     } else if ((m & 15) != p_who) {
         won = (rnd() & 15) < (m & EXPERT ? 4 : 8);
         if (won)
-            h_mission(p_village, p_who);
+            h_put(v_mission + p_village, p_who);
         if (!(m & 15)) {
             plea = HERESY;
             p_say = won;
@@ -113,6 +113,41 @@ void rival_missions(void)                               /* before the braves mov
                 plea = COUNCIL;
             return;
         }
+    }
+}
+
+void smite(void)                                        /* a power at war with a tribe strikes back; p_lost: the village that burns */
+{
+    static uint8_t t, b, v, size, att;
+    static uint16_t n;
+
+    p_lost = 255;
+    t = turn & 7;
+    if (!tribe_foe[t])
+        return;
+    b = tribe_foe[t] & 3;
+    for (v = 0; v < nv; v++)
+        if (v_tribe[v] == t && wx[v] != 255 && town_near(b, v))
+            break;
+    if (v == nv)
+        return;
+    n = muster(b);
+    att = n > 60 ? 60 : n;
+    if (!att)
+        return;
+    size = h_get(v_size + v);
+    if (rnd() % (uint8_t)(att + 2 * size + 2 * tribe_level[t] + 2) >= att)
+        return;
+    if (size > 1) {
+        h_put(v_size + v, size - 1);
+        return;
+    }
+    p_lost = v;
+    if (!plea) {
+        plea = SMOTE;
+        p_village = v;
+        p_who = b;
+        p_pick = 0;
     }
 }
 
@@ -213,7 +248,7 @@ static uint8_t speak(uint8_t pick)                      /* a missionary: 1 to fo
     p_who = m & 15;
     m = (rnd() & 15) < chance;
     if (m)
-        h_mission(p_village, expert() ? EXPERT : 0);
+        h_put(v_mission + p_village, expert() ? EXPERT : 0);
     remove_unit(p_unit);
     answer(m ? CONVERTED : SCORCHED);
     return 0;
@@ -447,6 +482,10 @@ void draw_plea(void)
         text("Spies report: their braves", "", "");
         text(p_say == RAZED ? "burn this town of " : "wreak havoc in this town of ", "", "");
         text(nation_name[p_first], p_say == RAZED ? " to the ground!" : "!", "");
+    } else if (plea == SMOTE) {
+        text("Spies report: soldiers of", "", "");
+        text(nation_name[p_who], " burn one of", "");
+        text("their villages.", "", "");
     } else if (plea == HERESY) {
         text("Missionaries of ", nation_name[p_who], "");
         text("denounce your mission here.", "", "");
