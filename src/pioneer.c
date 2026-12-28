@@ -95,13 +95,13 @@ static uint8_t whose_land(uint8_t x, uint8_t y)         /* 1 if it is the land o
             o_dist = d;
             o_village = v;
         }
-    return o_village != NONE && o_dist <= v_reach[o_village];
+    return o_village != NONE && o_dist <= reach_of[tribe_rank[wtribe[o_village]]];
 }
 
 static void trespass(uint8_t base)                      /* angers the owners of the land, if it has any */
 {
     if (whose_land(w_x, w_y))
-        anger_owners(v_people[o_village], o_dist <= 1 ? base * 3 : o_dist == 2 ? base * 2 : base);
+        anger_owners(wtribe[o_village], o_dist <= 1 ? base * 3 : o_dist == 2 ? base * 2 : base);
 }
 
 static uint8_t toil(uint8_t i)                          /* a turn's work: 255, or what is finished */
@@ -170,7 +170,7 @@ uint8_t claimed(uint8_t x, uint8_t y)                   /* do its owners, whom w
 {
     if (!whose_land(x, y))
         return 0;
-    tribe_facts(v_people[o_village], o_village);
+    tribe_facts(wtribe[o_village], o_village);
     return o_met & 1;
 }
 
@@ -187,7 +187,7 @@ static uint16_t land_price(void)                        /* of the square claimed
     for (i = 0; i < nu; i++)
         if (unation[i] == PLAYER && utype[i] < 6)
             people++;
-    n = v_seat[o_village] + 2 * DIFFICULTY + 6 - o_dist + (o_met >> 1);
+    n = tribe_rank[wtribe[o_village]] + 2 * DIFFICULTY + 6 - o_dist + (o_met >> 1);
     if (people < 10)
         n -= (10 - people) >> 1;
     if (prime(w_at))
@@ -240,11 +240,11 @@ void claim_key(uint16_t keys)                           /* claim becomes 0 when 
     w_at = (uint16_t)c_y * MAP_W + c_x;
     if (c_say == C_PAY) {
         gold -= c_price;
-        land_sold(v_people[c_village]);
+        land_sold(wtribe[c_village]);
     } else if (c_say == C_TAKE && kind == CLAIM_FIELD) {
         base = DIFFICULTY + 5;
         base = c_dist <= 1 ? base * 3 : c_dist == 2 ? base * 2 : base;
-        anger_owners(v_people[c_village], prime(w_at) ? base * 2 : base);
+        anger_owners(wtribe[c_village], prime(w_at) ? base * 2 : base);
     }
     if (c_say == C_PAY || (c_say == C_TAKE && kind == CLAIM_FIELD)) {
         off = BOUGHT_AT + (w_at >> 3);
@@ -286,9 +286,9 @@ void draw_claim(void)
     uint8_t k = claim - 1;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    words(0, "Word from the ", tribes[v_people[c_village]], "", BG_HEAD);
+    words(0, "Word from the ", tribes[wtribe[c_village]], "", BG_HEAD);
     words(3, protest[k][0], "", "", BG_HEAD);
-    words(4, tribes[v_people[c_village]], protest[k][1], "", BG_HEAD);
+    words(4, tribes[wtribe[c_village]], protest[k][1], "", BG_HEAD);
     words(5, protest[k][2], "", "", BG_HEAD);
     number[put_num(number, 0, c_price)] = 0;
     have[put_num(have, 0, gold > 65000 ? 65000 : gold)] = 0;

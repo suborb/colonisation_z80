@@ -55,18 +55,21 @@ def run_emulator(keys, tmp, card=None, new=False):
     snap = os.path.join(tmp, 'state.jns')
     start = 1000 if card else 100
     if not new: keys = TITLE + keys
-    last = start + GAP * len(keys)
+    last = start + GAP * len(keys) + PAUSE * keys.count('pause')
     cmd = [JNEXT, '--headless', *(('--sdcard', card) if card else ('--load', str(NEX))), '--delayed-snapshot', snap, '--delayed-snapshot-frames', str(last + 40),
            '--delayed-automatic-exit-frames', str(last + 60)]
     for i, k in enumerate(keys):
-        cmd += ['--delayed-keypress-frames', str(start + GAP * i), k.upper() if k in ('space', 'enter') else k]
+        if k == 'pause': continue
+        cmd += ['--delayed-keypress-frames', str(start + GAP * i + PAUSE * keys[:i].count('pause')), k.upper() if k in ('space', 'enter') else k]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
     with zipfile.ZipFile(snap) as z:
         return z.read('mem/ram.bin'), z.read('mem/bank5-vram.bin')
 
 
-TITLE = ['x', 'b']                      # "An America already settled": what the other sessions play
+TITLE = ['x', 'x', 'x', 'b']                    # "An America already settled": what the other sessions play
 NEW = ['b', 'x', 'b', 'x', 'b']         # a new game: a Governor, the French
+CUSTOM = ['x', 'x', 'b', 'x', 'b', 'w', 'b', 'w', 'b', 'x', 'b', 'w', 'b', 'x', 'x', 'b', 'pause']          # a large, cool, wet archipelago: an Explorer, the Spanish
+PAUSE = 700                     # frames for 'pause': a new world takes a while to make
 
 
 def new_game():
@@ -76,8 +79,10 @@ def new_game():
     land = economy.Land(ls[0], bytearray(read('resource_map.bin')), bytearray(read('road.bin')), read('ocean.bin'), bytearray(read('plow.bin')))
     page = read('regions.bin')
     land.cleared, land.bought = page[4176:4176 + 2088], page[4176 + 2088:]
+    start = europe.start_state(d, info)
+    start['natives']['region'] = page[:4176]
     return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), land,
-                         europe.start_state(d, info), read('seen.bin'), [c['name'] for c in sav.colonies(d, info['colonies'])])
+                         start, read('seen.bin'), [c['name'] for c in sav.colonies(d, info['colonies'])])
 
 
 def answered(keys):
@@ -259,6 +264,7 @@ def disk_session():
         nonlocal g
         for k in ks:
             keys.append(k)
+            if k == 'pause': continue
             if k == 'off':
                 g = switch_off(g)
                 continue
@@ -266,9 +272,9 @@ def disk_session():
             while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
                 g.key('b')
                 keys.append('b')
-    save, load = (lambda n: ('l', 's', *['x'] * n, 'b', 'b')), (lambda n: ('l', 's', *['x'] * (3 + n), 'b'))
+    save, load = (lambda n: ('l', 's', *['x'] * n, 'b', 'b')), (lambda n: ('l', 's', *['x'] * (3 + n), 'b', 'pause'))         # (the seas are worked out again)
     press('space', 'a', 'a', *['t'] * 6, *save(1), *['t'] * 6, *save(1), *['t'] * 8, *save(3), 't', 'off')
-    press('x', 'x', 'b', 'x', 'b', 't', 't', *load(3), 't', *load(1), 't', 't', 't')
+    press('x', 'x', 'x', 'x', 'b', 'x', 'b', 'pause', 't', 't', *load(3), 't', *load(1), 't', 't', 't')
     print(f'  loaded turn {g.slots[0][0]}, played to {g.turn}; the slots hold turns {[s and s[0] for s in g.slots]}')
     return keys
 
@@ -1018,10 +1024,10 @@ def missions_session():
     return keys
 
 
-def start_session():
+def start_session(first=NEW):
     """The keys of a game from the title on: a new game as the French.  The random numbers depend on how long the title was up, so the machine is asked first.  The ship sails west, the soldier and the
     pioneer land and found a town each, somebody works, the ship goes home; and the other powers arrive"""
-    g, keys, name = fresh_game(), [], {v: n for n, v in game_ref.KEY_DIR.items()}
+    g, keys, name = fresh_game(first), [], {v: n for n, v in game_ref.KEY_DIR.items()}
 
     def press(*ks):
         for k in ks:
@@ -1033,7 +1039,9 @@ def start_session():
             if not g.asked and not g.choosing and peaceful(g): press('x')
             press('enter' if g.asked else 'b')
 
-    press(*NEW)
+    for k in first:
+        if k != 'pause': g.key(k)
+        keys.append(k)
     ship = next(i for i, u in enumerate(g.units) if u[3] == 0 and u[2] in game_ref.mv.SHIPS)
     crew = [i for i, b in enumerate(g.board) if b == ship + 1]
     start = tuple(g.units[ship][:2])
@@ -1074,10 +1082,10 @@ def frames_at_title(sna, bank5):
     return int.from_bytes(bank5[at - 0x4000:][:2] if at < 0x8000 else sna[RAM_BASE + at:][:2], 'little')
 
 
-def fresh_game():
+def fresh_game(first=None):
     """at the title, with the random numbers the machine will have once NEW has been pressed"""
     with tempfile.TemporaryDirectory(prefix='colon_start_') as tmp:
-        sna, bank5 = run_emulator(NEW, tmp, None, True)
+        sna, bank5 = run_emulator(first or NEW, tmp, None, True)
     g = new_game()
     g.waited = frames_at_title(sna, bank5)
     g.title, g.rng = 1, g.rng ^ g.waited or 1
@@ -1327,10 +1335,11 @@ def sight_session(mayors=False):
 
 def main(keys):
     new = keys[:1] == ['new']
-    ref, log = fresh_game() if new else new_game(), []
+    ref, log = fresh_game(keys[1:keys.index('pause') + 1] if 'pause' in keys else None) if new else new_game(), []
     keys = keys[new:]
     for k in keys:
         before = ref.turn
+        if k == 'pause': continue
         if k == 'off':
             ref = switch_off(ref)
             continue
@@ -1396,7 +1405,8 @@ def main(keys):
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
                          ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
-                         ('saved games', num('slot_turn', 1, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)),
+                         ('saved games', num('slot_turn', 1, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
+                         ('open sea', list(mem(sym['_ocean_bits'], 522)), list(ref.land.ocean)), ('villages', list(zip(num('wx', 1, len(ref.vils)), num('wy', 1, len(ref.vils)), num('wpic', 1, len(ref.vils)), num('wflag', 1, len(ref.vils)))), [((255, 255) if ref.village[n]['x'] == 255 else tuple(v[:2])) + tuple(v[2:]) for n, v in enumerate(ref.vils)]), ('tribes', num('wtribe', 1, len(ref.vils)), [v['tribe'] for v in ref.village]),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('seen squares', list(mem(sym['_seen_bits'], 522)), list(ref.seen)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
         if got != want:
@@ -1447,4 +1457,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

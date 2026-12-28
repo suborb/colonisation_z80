@@ -5,10 +5,10 @@
     prices rise by themselves counts double.
   * The player is always power 0 in the state, and the nation he has chosen changes places with England: power_of().  So the other three are the other three, with their names, colours and advantages.
   * A new game: MANUAL: a ship with a soldier and a pioneer.  PORT: where each nation's ship starts (the west side of the sea lane in a row of its own), 1000 gold for a Discoverer, 300 for an
-    Explorer, none for the rest; the King's army grows with the difficulty (the save's, at Conquistador, is the middle one).  The natives are where the saved game has them, in peace, and nobody
+    Explorer, none for the rest; the King's army grows with the difficulty (the save's, at Conquistador, is the middle one).  The natives of America are where the saved game has them (a new world's: tools/newland.py), in peace, and nobody
     has met anybody.  The other powers have no town: each one's first ship costs nothing (tools/voyages.py).
   * PORT: a town is called the next name on its founder's list that no town has had, or "New colony n".  The names are those of the Amiga saves; the lists and their order are ours."""
-import economy, europe, movement as mv, revolution
+import economy, europe, movement as mv, newland, revolution
 
 LEVELS = ['Discoverer', 'Explorer', 'Conquistador', 'Governor', 'Viceroy']
 ENGLAND, FRANCE, SPAIN, NETHERLANDS = range(4)
@@ -18,9 +18,9 @@ ADVANTAGE = [('Immigrants come for two thirds', 'of the crosses.'), ('The native
 GOLD = [1000, 300, 0, 0, 0]
 ROW = [28, 20, 48, 36]                  # where the ship starts
 CARAVEL, MERCHANTMAN, SOLDIER, PIONEER = 13, 14, 1, 2
-MENU, LEVEL, NATION = 1, 2, 3           # self.title: the screens
-AMERICA, SETTLED, LOAD = range(3)       # the menu
-LINES = {MENU: 3, LEVEL: 5, NATION: 4}
+MENU, LEVEL, NATION, QUESTION = 1, 2, 3, 4            # self.title: the screens; QUESTION to QUESTION + 3 those about a new world (tools/newland.py)
+AMERICA, NEW_WORLD, CUSTOM, SETTLED, LOAD = range(5)    # the menu
+LINES = {MENU: 5, LEVEL: 5, NATION: 4, **{QUESTION + i: 3 for i in range(4)}}
 NO_NAME = 255
 TOWNS = [['Jamestown', 'Plymouth', 'Roanoke', 'Boston', 'Charleston', 'Providence', 'Georgetown', 'Halifax', 'Bridgetown', 'New Haven', 'Hartford', 'Baltimore', 'New York', 'Albany', 'Nassau', 'St. Johns', 'Penobscot', 'Barbados', 'Belize City', 'New Jersey'],
          ['Quebec', 'Montreal', 'Port Royal', 'Louisbourg', 'New Orleans', 'Fort Detroit', 'St. Louis', 'Guadeloupe', 'Martinique', 'Cayenne', 'Fort-de-France', 'Port-au-Prince', 'Trois Rivieres', 'Fort Caroline', 'Fort Frontenac'],
@@ -37,6 +37,7 @@ class Start:
     def start_start(self, scenario_names):
         self.hard, self.realm = europe.DIFFICULTY, ENGLAND
         self.title, self.title_pick, self.asked_level = 0, 0, 0
+        self.world_kind = None                          # America, or the four answers about a new world
         pool = names(scenario_names)
         self.name_list = [[pool.index(n) for n in l] for l in TOWNS]
         self.named = len(self.cols)                     # the towns the scenario started with
@@ -57,12 +58,17 @@ class Start:
             self.title, self.title_pick = MENU, 0
         elif k == 'b':
             at = self.title_pick
-            if self.title == LEVEL:
+            if self.title >= QUESTION:
+                self.world_kind[self.title - QUESTION] = at
+                self.title, self.title_pick = (LEVEL, europe.DIFFICULTY) if self.title == QUESTION + 3 else (self.title + 1, 1)
+            elif self.title == LEVEL:
                 self.asked_level, self.title, self.title_pick = at, NATION, 0
             elif self.title == NATION:
                 self.discover(self.asked_level, at)
-            elif at == AMERICA:
-                self.title, self.title_pick = LEVEL, europe.DIFFICULTY
+            elif at == CUSTOM:
+                self.world_kind, self.title, self.title_pick = newland.NORMAL[:], QUESTION, 1
+            elif at in (AMERICA, NEW_WORLD):
+                self.world_kind, self.title, self.title_pick = newland.NORMAL[:] if at else None, LEVEL, europe.DIFFICULTY
             elif at == SETTLED:
                 self.title = 0
             else:
@@ -72,12 +78,16 @@ class Start:
     def discover(self, hard, nation):
         self.hard, self.realm, self.title, self.named = hard, nation, 0, 0
         for i, u in enumerate(self.units):
-            if u[3] != 4: self.remove_unit(i)
+            if u[3] != 4 or self.world_kind: self.remove_unit(i)
+            if self.world_kind: u[2] = 0                # (no place is kept for the braves of the other world)
         self.cols.clear(); self.recs.clear(); self.town_name.clear()
         self.world.colonies.clear()
         for bits in (self.land.road, self.land.plow, self.seen): bits[:] = bytes(len(bits))
         self.land.bought = bytes(len(self.land.bought))
         for i in range(len(self.world.m)): self.world.m[i] &= ~(8 | 0x40)
+        if self.world_kind:
+            self.make_world(self.world_kind)
+            for n, v in enumerate(self.village): self.add_brave(n)
         self.gold = GOLD[hard]
         self.force = [n * (hard + 2) // 4 for n in revolution.FORCE0]
         y = ROW[nation]

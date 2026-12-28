@@ -42,27 +42,6 @@ static int16_t at_least(int16_t n, int16_t low) { return n < low ? low : n; }
 
 static uint8_t gap(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
 
-void natives_start(void)
-{
-    uint8_t i, n = 0;
-
-    for (i = 0; i < nv; i++) {
-        v_flags[i] = v_flags0[i];
-        v_size[i] = v_size0[i];
-        v_growth[i] = v_growth0[i];
-        v_mission[i] = v_refused[i] = v_sold[i] = v_bought[i] = NONE;
-        v_anger[i] = v_anger0[i];
-        t_count[v_tribe[i]]++;
-    }
-    for (i = 0; i < 8; i++) {
-        t_anger[i] = t_anger0[i];
-        t_met[i] = t_met0[i];
-    }
-    for (i = 0; i < nu; i++)                            /* a brave's uspec is the village he is from */
-        if (unation[i] == NATIVE)
-            uspec[i] = brave_home[n++];
-}
-
 /* ---- what a village has and needs ---- */
 static void supply(uint8_t v)
 {
@@ -70,7 +49,7 @@ static void supply(uint8_t v)
     static int16_t a, b, drift;
     static int8_t dx, dy;
 
-    tribe = v_tribe[v];
+    tribe = wtribe[v];
     level = tribe_level[tribe];
     s1 = v_size[v] + 1;
     sea = mountains = hills = cold_forest = deep = cold = warm = food = sugar = cotton = tobacco = ore = 0;
@@ -225,7 +204,7 @@ static void find_wants(uint8_t v)                       /* what they need most, 
 
 static uint8_t skill(uint8_t v)                         /* what the village teaches: always the same draw */
 {
-    uint8_t s, i, x, y, level = tribe_level[v_tribe[v]], water = 0;
+    uint8_t s, i, x, y, level = tribe_level[wtribe[v]], water = 0;
     uint16_t was = rng;
     int16_t roll = 0;
 
@@ -302,7 +281,7 @@ static uint8_t anger_by(uint8_t v)                      /* which power most trou
 
     x = wx[v];
     y = wy[v];
-    level = tribe_level[v_tribe[v]];
+    level = tribe_level[wtribe[v]];
     plat_peek(REGION_PAGE, (uint16_t)y * MAP_W + x, &here, 1);
     french = power_of(FRANCE);
     by = NONE;
@@ -391,12 +370,12 @@ void offend(uint8_t tribe, int16_t delta)        /* the tribe is angrier (or, be
     if (now == 100 && t_met[tribe]) {
         if (range(0, 10) <= DIFFICULTY + 1)             /* they burn the missions */
             for (v = 0; v < nv; v++)
-                if (v_tribe[v] == tribe && ours(v))
+                if (wtribe[v] == tribe && ours(v))
                     v_mission[v] = NONE;
     } else if (delta < 0 && was / 5 != (now > 99 ? 99 : now) / 5) {
         top = now < 50 ? 32 : 96;
         for (v = 0; v < nv; v++)
-            if (v_tribe[v] == tribe && v_anger[v] > top)
+            if (wtribe[v] == tribe && v_anger[v] > top)
                 v_anger[v] = top;
     }
 }
@@ -459,7 +438,7 @@ void natives_turn(void)
             t_muskets[t] = 0;
         pop = 0;
         for (v = 0; v < nv; v++)
-            if (v_tribe[v] == t && wx[v] != 255) {      /* (255: burnt) */
+            if (wtribe[v] == t && wx[v] != 255) {      /* (255: burnt) */
                 village_turn(v, t);
                 pop += v_size[v];
             }
@@ -511,7 +490,7 @@ static void asks(uint8_t what, uint8_t i, uint8_t k)    /* tribes.c finds out fo
 
 void temper(void)                                       /* how a tribe takes what tribes.c says has happened: p_delta */
 {
-    offend(v_tribe[p_village], p_delta);
+    offend(wtribe[p_village], p_delta);
     v_anger[p_village] = p_delta < 0 ? 0 : v_anger[p_village] + 32;
 }
 
@@ -521,7 +500,7 @@ void brave_in_town(uint8_t i, uint8_t k)
     static int16_t cap, n, anger;
 
     v = uspec[i];
-    t = v_tribe[v];
+    t = wtribe[v];
     level = tribe_level[t];
     if (meet(t)) {
         umoves[i] = 0;
@@ -581,7 +560,7 @@ void brave_in_town(uint8_t i, uint8_t k)
 /* ---- the player's unit in a village ---- */
 static void screen(uint8_t what, uint8_t lines)
 {
-    uint8_t t = v_tribe[n_vil];
+    uint8_t t = wtribe[n_vil];
 
     visit = what;
     n_pick = 0;
@@ -607,7 +586,7 @@ static uint8_t what_can(uint8_t type)
 
 void enter_village(uint8_t i, uint8_t v)
 {
-    uint8_t t = v_tribe[v];
+    uint8_t t = wtribe[v];
 
     umoves[i] = 0;
     n_unit = i;
@@ -640,7 +619,7 @@ static int16_t part(int16_t price, uint8_t tons) { return (int32_t)price * tons 
 
 static void offer_hold(void)                            /* what they pay for a hold */
 {
-    uint8_t t = v_tribe[n_vil], h = hold_at(n_hold), g = hold_good[h], roll;
+    uint8_t t = wtribe[n_vil], h = hold_at(n_hold), g = hold_good[h], roll;
     int16_t bonus, b, price;
 
     trade_lists(n_vil);
@@ -689,7 +668,7 @@ static void offer_hold(void)                            /* what they pay for a h
 
 static void trade(void)
 {
-    if (t_anger[v_tribe[n_vil]] >= 75) {
+    if (t_anger[wtribe[n_vil]] >= 75) {
         say(NO_TRADE, 0);
         return;
     }
@@ -713,7 +692,7 @@ static void soothe(uint16_t much)
 
 static void sell_key(uint8_t choice)                    /* 0 accept, 1 ask for more, 2 give it, 3 leave */
 {
-    uint8_t t = v_tribe[n_vil], g = n_good, i, k;
+    uint8_t t = wtribe[n_vil], g = n_good, i, k;
     int16_t n;
 
     if (choice == 3) {
@@ -782,7 +761,7 @@ static void sell_key(uint8_t choice)                    /* 0 accept, 1 ask for m
 
 static void price_of(uint8_t g)                         /* what they ask: for as many tons as you brought, a ship a quarter of that */
 {
-    uint8_t t = v_tribe[n_vil];
+    uint8_t t = wtribe[n_vil];
     int16_t have, price = 200;
 
     if (is_ship(utype[n_unit])) {
@@ -808,7 +787,7 @@ static void price_of(uint8_t g)                         /* what they ask: for as
 
 static void buy_key(uint8_t choice)                     /* 0 pay, 1 offer less */
 {
-    uint8_t t = v_tribe[n_vil];
+    uint8_t t = wtribe[n_vil];
 
     if (choice == 0) {
         if (gold < (uint16_t)n_price) {
@@ -836,7 +815,7 @@ static void buy_key(uint8_t choice)                     /* 0 pay, 1 offer less *
 
 static void live(void)
 {
-    uint8_t t = v_tribe[n_vil], s = skill(n_vil), who = uspec[n_unit];
+    uint8_t t = wtribe[n_vil], s = skill(n_vil), who = uspec[n_unit];
 
     if (t_anger[t] >= 50) {
         offend(t, 3);
@@ -860,7 +839,7 @@ static void live(void)
 
 static void see_chief(void)
 {
-    uint8_t t = v_tribe[n_vil], scout = uspec[n_unit] == 22, kill, k, n;
+    uint8_t t = wtribe[n_vil], scout = uspec[n_unit] == 22, kill, k, n;
     int16_t roll = range(0, scout ? 140 : 100), anger = t_anger[t];
 
     kill = anger >= 75 || (anger >= 25 && anger >> 2 >= roll) || (t == 2 && range(0, (8 - DIFFICULTY) << scout) == 0);
@@ -903,7 +882,7 @@ static void extort(void)                                /* tribute: goods, to th
     static int16_t n;
 
     v = n_vil;
-    t = v_tribe[v];
+    t = wtribe[v];
     capital = (v_flags[v] & CAPITAL) != 0;
     offend(t, capital ? 3 * (1 + DIFFICULTY) : 1 + DIFFICULTY);
     v_anger[v] += 64;
@@ -971,17 +950,17 @@ void demand_of(uint8_t i, uint8_t x, uint8_t y)         /* a soldier asks for tr
     umoves[i] = 0;
     n_unit = i;
     n_vil = v;
-    t_met[v_tribe[v]] |= 1;
+    t_met[wtribe[v]] |= 1;
     extort();
 }
 
 void found_mission(void)                                /* the missionary stays */
 {
-    uint8_t v, t = v_tribe[n_vil], mood = factor(t), n = 0;
+    uint8_t v, t = wtribe[n_vil], mood = factor(t), n = 0;
     int16_t alarm;
 
     for (v = 0; v < nv; v++)
-        if (v_tribe[v] == t && ours(v))
+        if (wtribe[v] == t && ours(v))
             n++;
     if (has_father(LAS_CASAS))
         n >>= 1;

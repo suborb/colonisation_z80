@@ -36,7 +36,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', hands='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I')         # the code bank each file is in
+BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I')         # the code bank each file is in
 
 
 def build(tmp):
@@ -44,7 +44,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -80,7 +80,7 @@ class Both:
         self.rnd, self.seed = random.Random(seed), seed
         page = (DATA / 'colonies.bin').read_bytes()
         self.arr('page', 8192)[:len(page)] = page
-        c.congress_start(); c.start_game(); c.natives_start()
+        c.congress_start(); c.start_game(); c.natives_start(); self.val('code_bank').value = 0
         self.g.rng = self.rnd.randrange(1, 65536)
         self.val('rng', ctypes.c_uint16).value = self.g.rng
         self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150)))
@@ -93,7 +93,8 @@ class Both:
                 at = r.randrange(522)
                 g.land.road[at] = self.arr('road_bits', 522)[at] = r.randrange(256)
                 g.land.plow[at] = self.arr('plow_bits', 522)[at] = r.randrange(256)
-            self.go(r.choice((['b'], ['x', 'x', 'x', 'b'], ['b', 'b', 'enter', 'b'])) + [r.choice('wx')] * r.randrange(7) + ['b'] + [r.choice('wx')] * r.randrange(6) + ['b'])
+            custom = ['x', 'x', 'b'] + [k for _ in range(4) for k in (r.choice((['b'], ['x', 'b'], ['w', 'b'])))]
+            self.go(r.choice((['b'], ['x', 'x', 'x', 'x', 'x', 'b'], ['b', 'b', 'enter', 'b'], ['x', 'b'], ['x', 'b'], ['w', 'w', 'w', 'b', 'x', 'b', 'enter', 'x', 'b'], custom, custom, custom, custom)) + [r.choice('wx')] * r.randrange(7) + ['b'] + [r.choice('wx')] * r.randrange(6) + ['b'])
         else:                                           # (the scenario is a game of England's at Conquistador: here it may be anybody's)
             g.hard, g.realm = self.arr('setup', 66)[0], self.arr('setup', 66)[1] = self.rnd.randrange(5), self.rnd.randrange(4)
             c.name_nations()
@@ -124,6 +125,7 @@ class Both:
         g, r = self.g, self.rnd
         seen[f'new game: level {g.hard}'] += 1
         seen[f'new game: nation {g.realm}'] += 1
+        seen['new game: world ' + ('America' if not g.world_kind else ''.join(map(str, g.world_kind)))] += 1
         if self.differs(f'game {self.seed}, new'): return False
         for _ in range(r.choice((0, 3, 20, 70))):
             for n in range(60):
@@ -372,12 +374,12 @@ class Both:
             self.c = c = ctypes.CDLL(str(other))
             page = (DATA / 'colonies.bin').read_bytes()
             self.arr('page', 8192)[:len(page)] = page
-            c.congress_start(); c.start_game(); c.natives_start()
+            c.congress_start(); c.start_game(); c.natives_start(); self.val('code_bank').value = 0
             self.arr('files', 120000)[:], self.arr('file_len', 3, ctypes.c_int)[:] = files, lens
             self.val('ev_count').value = len(g.events)
             if r.random() < .5:                         # (by way of the title)
                 self.val('title').value = 1
-                self.go(r.choice((['x', 'x'], ['w'])) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
+                self.go(r.choice((['x'] * 4, ['w'])) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
             else: self.go(keys(4 + s), True)
             self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
 
@@ -890,6 +892,12 @@ class Both:
         yield 'turn', v('turn'), g.turn
         yield 'units', v('nu'), n
         yield 'colonies', v('nc'), k
+        yield 'villages', v('nv'), len(g.village)
+        yield 'tribes', a('wtribe', len(g.village)), [x['tribe'] for x in g.village]
+        land = bytes(self.arr('regions', 6786))
+        yield 'regions', land[:4176], bytes(g.region)
+        yield 'under the forest', land[4176:6264], bytes(g.land.cleared)
+        yield 'open sea', bytes(self.arr('ocean_bits', 522)), bytes(g.land.ocean)
         yield 'selected', v('sel'), g.sel
         yield 'random', v('rng', ctypes.c_uint16), g.rng
         for name, f in (('ux', 0), ('uy', 1), ('utype', 2), ('unation', 3)):

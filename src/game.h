@@ -22,7 +22,7 @@ extern uint8_t road_bits[];              /* a bit a square: a road, */
 extern uint8_t plow_bits[];              /* plowed (pioneer.c changes all four) */
 extern uint8_t seen_bits[];              /* the player has seen it (view.c; the rules are in tools/sight.py) */
 
-extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
+extern uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
 extern const char colony_names[];        /* the towns' names, one after the other (tools/mkdata.py names.bin) */
 
 /* names.c */
@@ -30,8 +30,8 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char *nation_name[6];        /* by power: the player's nation has changed places with England (name_nations) */
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has ten code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c) in IN_CODE_I(), or of bank J (orders.c) in IN_CODE_J(). None may call another. */
+/* The program has eleven code banks for the same addresses.  Bank A (economy.c, hands.c) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c, start.c) in IN_CODE_I(), or of bank J (orders.c) in IN_CODE_J(), or of bank K (newland.c) in IN_CODE_K(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -41,6 +41,7 @@ extern const char new_colony_name[], nothing_name[];
 #define IN_CODE_H(call) do { plat_code(7); call; plat_code(0); } while (0)
 #define IN_CODE_I(call) do { plat_code(8); call; plat_code(0); } while (0)
 #define IN_CODE_J(call) do { plat_code(9); call; plat_code(0); } while (0)
+#define IN_CODE_K(call) do { plat_code(10); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -63,7 +64,7 @@ extern uint8_t turn, sel, curx, cury, news;
 extern uint8_t nu, nc, nv, nc0;          /* units, colonies, native villages; nc0 the colonies the scenario started with (the later ones are named by number) */
 extern uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uspec[MAXU];      /* (uspec: what a person was trained as) */
 extern uint8_t umoves[MAXU], uboard[MAXU], uhx[MAXU], uhy[MAXU];
-extern uint8_t wpic[MAXV], wflag[MAXV];
+extern uint8_t wpic[MAXV], wflag[MAXV], wtribe[MAXV];           /* (the tribe is worked out from the other two: name_tribes) */
 extern const int8_t DX[8], DY[8];
 extern uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC];    /* (cpop is a copy of the record's population, for the map) */
 extern uint8_t wx[MAXV], wy[MAXV];
@@ -171,7 +172,7 @@ extern uint8_t visit;                    /* a unit of the player's is in a villa
 extern uint16_t rng;
 
 void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper);          /* congress.c */
-void natives_start(void);
+void natives_start(void);                /* newland.c, in bank K */
 void natives_turn(void);
 void natives_father(uint8_t f);
 void enter_village(uint8_t i, uint8_t v);
@@ -548,10 +549,19 @@ extern uint8_t title, title_pick;        /* the screens before the game: 0 none,
 #define TITLE_MENU 1
 #define TITLE_LEVEL 2
 #define TITLE_NATION 3
+#define TITLE_WORLD 4                    /* the first of four questions about a new world */
 #define DO_NEW 1                         /* title_key(): what the main code must do */
 #define DO_LOAD 2
 uint8_t power_of(uint8_t n);             /* which nation power n is, and which power nation n */
 void name_nations(void);
+
+/* ---- newland.c (code bank K): new worlds, and what is worked out from the terrain of any.  The rules are in tools/newland.py. ---- */
+extern uint8_t world_kind[5];            /* 1: a new world, and the answers: */
+enum { MASS, FORM, TEMPERATURE, CLIMATE };
+extern uint8_t uncharted;                /* a game has been loaded: chart() must run */
+void make_world(void);
+void chart(void);
+void name_tribes(void);
 void no_setup(void);                     /* what a saved game from before there was a choice does not say */
 uint8_t title_key(uint16_t keys);
 void draw_title(void);

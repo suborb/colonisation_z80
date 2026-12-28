@@ -80,7 +80,7 @@ void explore(uint8_t i)                                 /* the player's unit i h
             d = e;
         if (d < best) {
             best = d;
-            r_tribe = city_tribe[v];
+            r_tribe = wtribe[v];
         }
     }
     d = utype[i] != SCOUT ? 0 : uspec[i] == SEASONED ? 2 : 1;

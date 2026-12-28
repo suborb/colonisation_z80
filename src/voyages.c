@@ -18,6 +18,7 @@
 #define FARE 600                        /* what a ship with settlers costs; */
 #define FIRST 50                        /* a power without a town sends no ship after that */
 #define CHARTER 8
+#define EASY 30                         /* more than any land is worth */
 #define TROOP_FARE 800                  /* with soldiers */
 
 static uint8_t g_x, g_y, g_nation;      /* the goal, and whose ship it is */
@@ -93,6 +94,21 @@ static uint8_t find_lane(void)                          /* the sea lane nearest 
     return 0;
 }
 
+static uint8_t clear_way(void)                          /* is it all sea, the straight way (as sail() steers) from the nearest sea lane? */
+{
+    if (!find_lane())
+        return 0;
+    while (apart(l_x, l_y) > 1) {
+        if (l_x != g_x)
+            l_x += l_x < g_x ? 1 : -1;
+        if (l_y != g_y)
+            l_y += l_y < g_y ? 1 : -1;
+        if (!is_water_sq(terrain_map[(uint16_t)l_y * MAP_W + l_x]))
+            return 0;
+    }
+    return 1;
+}
+
 static void send_ship(void)                             /* for g_nation */
 {
     static uint8_t i, k, best, bx, by, errand, towns, free;
@@ -132,6 +148,8 @@ static void send_ship(void)                             /* for g_nation */
             if (!is_site())
                 continue;
             k = rate_site();
+            if (clear_way())
+                k += EASY;
             if (k > best) {
                 best = k;
                 bx = g_x;

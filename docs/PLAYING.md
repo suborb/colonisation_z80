@@ -7,6 +7,8 @@ At the title (W, X choose, B does it, Enter goes back):
 - **A new game in America**: how hard (Discoverer to Viceroy), then your nation. The English need two thirds of the crosses for an immigrant, the French alarm the natives at half the rate, the Spanish are half as strong
   again against native villages, the Dutch have steadier prices and start with a merchantman. You begin on the sea lane with a ship, a soldier and a pioneer, and have seen nothing. The other three nations arrive in the
   first turns and go on founding towns. The land and its native villages are those of the Amiga game's America.
+- **A new game in a New World**: the same in an imaginary world, another one each time. It takes 2 or 3 seconds to make.
+- **Customise a New World**: first say how much land there is (Small, Normal, Large), its form (Archipelago, Normal, Large continents), the temperature (Cool, Temperate, Warm) and the climate (Arid, Normal, Wet).
 - **An America already settled**: England at Conquistador in a game of the Amiga's (the save Colony04), with 38 towns there from the start.
 - **Load a game**: one of the three saved ones.
 
@@ -148,5 +150,5 @@ Not in it yet: the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `start` a new game from the title on, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `start` a new game from the title on, `world` one in a customised world, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

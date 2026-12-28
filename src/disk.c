@@ -169,6 +169,7 @@ static uint8_t load_game(uint8_t slot)
             town_name[head[0]] = head[0];
     name_nations();
     title = 0;
+    uncharted = 1;
     return ok ? 0 : BROKEN;                             /* (it was whole a moment ago: the card is failing) */
 }
 

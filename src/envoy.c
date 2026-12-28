@@ -192,7 +192,7 @@ static void which_tribe(void)
     e_n = 0;
     for (t = 0; t < 8; t++)
         for (v = 0; v < nv; v++)
-            if (v_tribe[v] == t && wx[v] != 255 && town_near(cnation[e_town], v)) {
+            if (wtribe[v] == t && wx[v] != 255 && town_near(cnation[e_town], v)) {
                 e_list[e_n++] = t;
                 break;
             }

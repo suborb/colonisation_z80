@@ -6,6 +6,7 @@ All of it is PORT: the original's ships carry real passengers between Europe, to
   * A ship with settlers costs its power 600 gold, one with soldiers 800 (tools/rivals.py): no gold, no ship.
   * Settlers sail at the crown's expense while their power has fewer towns than one for every 16 turns gone by, up to 8: so it grows in a new game as the powers of the saved games have.
     One without a town, as at the start, tries every 4 turns until turn 50, and then stays away.
+  * A site that can be sailed to straight from the sea lane comes before any that cannot: ships do not find their way round a continent.
   * The ship starts on the sea lane nearest its goal and steers straight for it, to either side when something is in the way; after 30 turns it gives up.  Sunk, it takes everybody with it.
   * Settlers found a town of one, with a soldier dug in.  Two veterans land on free squares beside the ship within 2 of the port, and attack from the next turn on (tools/combat.py rival_turn).
 """
@@ -17,6 +18,7 @@ TOWNS, TRIES, PATIENCE, EVERY, UNITS_LEFT = 48, 40, 30, 16, 20
 VETERAN = 21
 FIRST = 50                              # a power without a town sends no ship after that
 CHARTER = 8
+EASY = 30                               # more than any land is worth: rate_site is 24 at most
 FARE = {SETTLERS: 600, TROOPS: 800}
 
 
@@ -45,6 +47,16 @@ class Voyages:
                     if 1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2 and self.land.t[y * mv.W + x] & 31 == 26:
                         return x, y
 
+    def clear_way(self, gx, gy):
+        """is it all sea, the straight way (as sail() steers) from the nearest sea lane?"""
+        at = self.find_lane(gx, gy)
+        if at is None: return False
+        x, y = at
+        while apart(x, y, gx, gy) > 1:
+            x, y = x + (gx > x) - (gx < x), y + (gy > y) - (gy < y)
+            if not mv.is_water(self.land.t[y * mv.W + x]): return False
+        return True
+
     def send_ship(self, n):
         towns = sum(c[2] == n for c in self.cols)
         first, free = not towns, towns < min(self.turn // EVERY + 1, CHARTER)
@@ -63,8 +75,9 @@ class Voyages:
             errand, best = SETTLERS, 0
             for _ in range(TRIES):
                 x, y = 1 + self.rnd() % (mv.W - 2), 1 + self.rnd() % (mv.H - 2)
-                if self.is_site(n, x, y) and self.rate_site(x, y) > best:
-                    best, goal = self.rate_site(x, y), (x, y)
+                if self.is_site(n, x, y):
+                    rate = self.rate_site(x, y) + (EASY if self.clear_way(x, y) else 0)
+                    if rate > best: best, goal = rate, (x, y)
         if goal is None:
             return
         start = self.find_lane(*goal)

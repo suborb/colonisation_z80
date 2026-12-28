@@ -23,6 +23,7 @@ import pioneers
 import rivals
 import powers
 import disk
+import newland
 import voyages
 import merchants
 import cities
@@ -47,7 +48,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, orders.Orders, beginning.Start):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, orders.Orders, beginning.Start, newland.Newland):
     def __init__(self, scenario, terrain, mask, records, land, start, seen, town_names):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3

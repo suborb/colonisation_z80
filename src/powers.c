@@ -145,7 +145,7 @@ static void friendly(uint8_t b)
     if (treaty_with_foe(b))
         return;
     for (v = 0; v < nv; v++) {
-        t = v_tribe[v];
+        t = wtribe[v];
         if (wx[v] != 255 && tribe_foe[t] && (tribe_foe[t] & 3) == b && !(tribe_foe[MAD] >> t & 1)) {
             talk = HEATHENS;
             t_village = v;
@@ -376,7 +376,7 @@ static void draw_matter(void)                           /* what they have come a
         ask(5, "withdraw them at once.\"", "", "");
     } else if (talk == HEATHENS) {
         ask(3, "\"We are at war with a tribe,", "", "");
-        ask(4, "the ", folk[v_tribe[t_village]], ".");
+        ask(4, "the ", folk[wtribe[t_village]], ".");
         ask(5, "Will you join us?\"", "", "");
     } else if (talk == APOSTATES) {
         ask(3, "\"You have a treaty with", "", "");

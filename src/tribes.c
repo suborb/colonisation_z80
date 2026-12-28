@@ -85,7 +85,7 @@ void rival_missions(void)                               /* before the braves mov
         return;
     p_pick = 0;
     m = h_get(v_mission + p_village);
-    t = v_tribe[p_village];
+    t = wtribe[p_village];
     if (m == NONE) {
         j = p_who;
         if (!(rnd() & 3))
@@ -127,7 +127,7 @@ void smite(void)                                        /* a power at war with a
         return;
     b = tribe_foe[t] & 3;
     for (v = 0; v < nv; v++)
-        if (v_tribe[v] == t && wx[v] != 255 && town_near(b, v))
+        if (wtribe[v] == t && wx[v] != 255 && town_near(b, v))
             break;
     if (v == nv)
         return;
@@ -185,7 +185,7 @@ static void what_they_want(uint8_t begs)
             p_sum = 50;
     } else if (gold >= 100) {
         plea = WANT_GOLD;
-        p_sum = 25 * (DIFFICULTY + 1) * (tribe_level[v_tribe[p_village]] + 1);
+        p_sum = 25 * (DIFFICULTY + 1) * (tribe_level[wtribe[p_village]] + 1);
         if (gold / 4 < p_sum)
             p_sum = gold / 4;
     } else
@@ -216,7 +216,7 @@ void natives_ask(void)                                  /* after the braves have
         b <<= 1;
     tribe_foe[MAD] |= b;
     plea = VENGEANCE;
-    for (p_village = 0; v_tribe[p_village] != t; p_village++)
+    for (p_village = 0; wtribe[p_village] != t; p_village++)
         ;
 }
 
@@ -232,7 +232,7 @@ static uint8_t speak(uint8_t pick)                      /* a missionary: 1 to fo
     static uint8_t m, chance;
 
     if (pick == 1) {
-        if (h_anger(v_tribe[p_village]) >= 75)
+        if (h_anger(wtribe[p_village]) >= 75)
             answer(NOT_LISTEN);
         else
             plea = WHOM_TO;
@@ -258,13 +258,13 @@ static void ask_price(void)
 {
     static uint8_t t, v;
 
-    t = v_tribe[p_village];
+    t = wtribe[p_village];
     if ((tribe_foe[t] & 3) == p_foe) {
         answer(AT_IT);
         return;
     }
     for (v = 0; v < nv; v++)
-        if (v_tribe[v] == t && wx[v] != 255 && town_near(p_foe, v))
+        if (wtribe[v] == t && wx[v] != 255 && town_near(p_foe, v))
             break;
     if (v == nv) {
         answer(TOO_FAR);
@@ -304,7 +304,7 @@ uint8_t plea_key(uint16_t keys)                         /* 1: a missionary found
                 answer(NO_GOLD);
             else {
                 gold -= p_sum;
-                tribe_foe[v_tribe[p_village]] = p_foe + 4 * LASTS;
+                tribe_foe[wtribe[p_village]] = p_foe + 4 * LASTS;
                 answer(WARPATH);
             }
         } else if (was == WANT_GOODS || was == WANT_GOLD) {
@@ -400,7 +400,7 @@ void draw_plea(void)
     static uint8_t m, i;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    tribe = tribe_word[v_tribe[p_village]];
+    tribe = tribe_word[wtribe[p_village]];
     row = 0;
     text(tribe, "", "");
     if ((plea >= WANT_GOODS && plea <= COMPLAIN) || plea == SPIES) {

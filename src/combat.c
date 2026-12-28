@@ -117,7 +117,7 @@ static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t fort)
 
     o_ambush = 0;
     if (o_village != NONE) {
-        bonus = tribe_level[v_tribe[o_village]] >= 2 ? 4 : 2;
+        bonus = tribe_level[wtribe[o_village]] >= 2 ? 4 : 2;
         if (d_get(v_flags + o_village) & CAPITAL)
             bonus += bonus;
     } else if (o_town != NONE)
@@ -194,7 +194,7 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
         mine = unation[o_who] == PLAYER;
     } else {
         if (o_village != NONE) {
-            n = v_tribe[o_village];
+            n = wtribe[o_village];
             s = defence_of[BRAVE + (d_get16(t_muskets + n) > 0) + (d_get16(t_horses + n) >= 25 ? 2 : 0)];
             mine = 0;
         } else {
@@ -386,7 +386,7 @@ static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit 
     sea = is_ship(w);
     if (unation[i] == NATIVE) {
         if (spent || range(0, 1)) {                     /* his gun and horse go back to the tribe */
-            n = v_tribe[uspec[i]];
+            n = wtribe[uspec[i]];
             if (t == 20 || t == 22)
                 d_add(t_muskets + n, 1);
             if (t >= 21)
@@ -518,7 +518,7 @@ void lose_village(uint8_t n, uint8_t ours)
     d_put(v_mission + n, NONE);
     if (ours && burned != 255)
         burned++;
-    t = v_tribe[n];
+    t = wtribe[n];
     left = d_get(t_count + t) - 1;
     d_put(t_count + t, left);
     if (left) {
@@ -604,7 +604,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
     n = o_village;
     if (n != NONE || (o_who != NONE && unation[o_who] == NATIVE)) {
         j = n != NONE ? n : uspec[o_who];
-        tribe = v_tribe[j];
+        tribe = wtribe[j];
         flags = d_get(v_flags + j);
         d_put(t_met + tribe, d_get(t_met + tribe) | 1);
         t = DIFFICULTY + 5;
@@ -687,7 +687,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         if (t > 15)
             anger_tribe(tribe, 15 - t);
         for (j = 0; j < nv; j++)
-            if (v_tribe[j] == tribe)
+            if (wtribe[j] == tribe)
                 d_put16(v_anger + j, 0);
         f_extra |= BOWED;
     }
@@ -812,7 +812,7 @@ void raise_braves(void)                                 /* a village that has lo
             ;
         if (i == nu)
             continue;
-        t = v_tribe[n];
+        t = wtribe[n];
         kind = BRAVE;
         if (d_get16(t_muskets + t) > 0) {
             if (range(0, DIFFICULTY) == 0)
@@ -946,7 +946,7 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
     static int8_t less;
 
     v = uspec[i];
-    tribe = v_tribe[v];
+    tribe = wtribe[v];
     odds(i, x, y);
     k = o_town;
     d = o_who;
@@ -1052,7 +1052,7 @@ uint8_t brave_turn(uint8_t i)                           /* a brave whose people 
     static uint8_t v, t, n, d, x, y, k, start, foe, reach;
 
     v = uspec[i];
-    t = v_tribe[v];
+    t = wtribe[v];
     goal = 0;
     foe = NONE;
     if (d_get(t_met + t) && (d_get16(t_anger + t) >= 75 || d_get16(v_anger + v) >= 128)) {

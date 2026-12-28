@@ -25,7 +25,7 @@ import revolution
 import score
 import json, struct, sys, zlib
 from pathlib import Path
-import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals, start
+import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals, start, newland
 
 NEXT = Path(__file__).resolve().parent.parent / 'build/next'
 
@@ -246,15 +246,16 @@ def make_natives_h(out, d, info):
     assert all(v[k] == 255 for v in vil for k in ('mission', 'refused', 'sold', 'bought')) and not any(t[k] for t in tribe for k in ('muskets', 'herds', 'horses', 'calm')) and not any(any(t['drift']) for t in tribe)
     assert max(map(len, natives.SAY + natives.MOOD + natives.ACT)) <= 31
     # what an open square (tundra ... swamp) adds to: sugar, tobacco, cotton, ore, food, cold, warm (tools/natives.py supply)
+    (out / 'natives0.h').write_text('/* made by tools/mkdata.py: how America\'s villages begin */\n'
+        + ''.join(f'static const uint8_t v_{k}0[] = {{{row(v[k] for v in vil)}}};\n' for k in ('flags', 'size', 'growth', 'anger'))
+        + f'static const uint8_t brave_home[] = {{{row(s["home"])}}};\n'
+        + ''.join(f'static const uint8_t t_{k}0[8] = {{{row(t[k] for t in tribe)}}};\n' for k in ('anger', 'met')))
     (out / 'natives.h').write_text(
         '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
-        + ''.join(f'static const uint8_t v_{k}0[] = {{{row(v[k] for v in vil)}}};\n' for k in ('flags', 'size', 'growth', 'anger'))
-        + f'static const uint8_t v_tribe[] = {{{row(v["tribe"] for v in vil)}}};\nstatic const uint8_t brave_home[] = {{{row(s["home"])}}};\n'
-        + ''.join(f'static const uint8_t t_{k}0[8] = {{{row(t[k] for t in tribe)}}};\n' for k in ('anger', 'met')) + f'static const int16_t t_silver[8] = {{{row(t["silver"] for t in tribe)}}};\n'
+        + f'static const int16_t t_silver[8] = {{{row(t["silver"] for t in tribe)}}};\n'
         + f'static const uint8_t tribe_level[8] = {{{row(natives.LEVEL)}}};\nstatic const uint8_t open_land[56] = {{{row(n for r in natives.OPEN_LAND for n in r)}}};\n'
         + f'static const uint8_t attack_of[23] = {{{row(natives.ATTACK.get(t, 0) for t in range(23))}}};\n'
         + f'#define REGION_PAGE 64\n')
-    (out / 'regions.bin').write_bytes(r)          # (a page of its own: target/zxn/data.asm)
     (out / 'visit_text.h').write_text(
         '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
         + ''.join(f'static const char *const {n}[] = {{{words(v)}}};\n' for n, v in (('tribe_name', sav.TRIBES), ('place_word', [natives.PLACE[n] for n in natives.LEVEL]), ('mood_word', natives.MOOD),
@@ -274,22 +275,20 @@ def make_combat_h(out, d, info):
     (out / 'combat_tab.h').write_text(
         '/* made by tools/mkdata.py from tools/combat.py: do not edit */\n'
         f'#define COVER_MOUNTAINS {combat.TERRAIN[economy.MOUNTAINS]}\n#define COVER_HILLS {combat.TERRAIN[economy.HILLS]}\n'
-        + tab('v_tribe', [v['tribe'] for v in vil]) + tab('tribe_level', natives.LEVEL) + tab('cover_tab', cover)
+        + tab('tribe_level', natives.LEVEL) + tab('cover_tab', cover)
         + tab('attack_of', combat.ATT) + tab('defence_of', combat.DEF) + tab('guns_of', combat.GUNS) + tab('hull_of', combat.HULL) + tab('hold_count', europe.HOLDS)
         + tab('building_base', combat.BASE) + tab('raiders_burn', [int(b not in combat.SAFE and combat.BASE[b] != 9) for b in range(42)]))
 
 
 def make_pioneer_h(out, d, info):
     """pioneer_tab.h: the tables of src/pioneer.c, from tools/pioneers.py"""
-    tribes = [v['tribe'] for v in natives.read_natives(d, info)['village']]
     tab = lambda n, v: f'static const uint8_t {n}[{len(v)}] = {{{", ".join(map(str, v))}}};\n'
     (out / 'pioneer_tab.h').write_text(
         '/* made by tools/mkdata.py from tools/pioneers.py: do not edit */\n'
         f'/* this page: a byte a square, its continent or ocean; then a nibble a square, its prime resource once it is cleared; then a bit, bought from the natives */\n'
         f'#define REGION_PAGE 64\n#define CLEARED_AT {sav.LAYER}\n#define BOUGHT_AT {sav.LAYER * 3 // 2}\n'
         + tab('work_turns', pioneers.WORK) + tab('wood', [20 * (r[5] + 1) for r in economy.YIELD[8:16]])
-        + tab('v_people', tribes) + tab('v_reach', [pioneers.REACH[natives.LEVEL[t]] for t in tribes])
-        + '/* the level of its tribe */\n' + tab('v_seat', [natives.LEVEL[t] for t in tribes])
+        + tab('reach_of', pioneers.REACH) + tab('tribe_rank', natives.LEVEL)
         + '#define TRIBE_WORDS ' + ', '.join(f'"{t}"' for t in sav.TRIBES) + '\n')
 
 
@@ -425,10 +424,27 @@ def make_start_h(out, scenario):
         f'static const char *const level_word[5] = {{ {words(start.LEVELS)} }};\nstatic const char *const boon[8] = {{ {words(l for a in start.ADVANTAGE for l in a)} }};\n')
 
 
+def make_newland_h(out):
+    """newland_tab.h: what src/newland.c shares with tools/newland.py; and the words of its questions for src/start.c"""
+    n = newland
+    row = lambda v: ', '.join(map(str, v))
+    tab = lambda name, v, t='uint8_t': f'static const {t} {name}[{len(v)}] = {{ {row(v)} }};\n'
+    assert n.SPRITE_VILLAGE == SPRITE_VILLAGE
+    assert all(n.prime_table_ok())
+    (out / 'newland_tab.h').write_text('/* made by tools/mkdata.py from tools/newland.py */\n'
+        + ''.join(f'#define {k} {getattr(n, k)}\n' for k in ('WEST', 'EAST', 'NORTH', 'SOUTH', 'EQUATOR', 'QUEUE')) + f'#define CITIES {n.LOST}\n#define REGION_PAGE 64\n#define BITS {sav.LAYER // 8}\n'
+        + f'#define DRY_KINDS {n.DRY_KINDS}u\n#define WET_KINDS {n.WET_KINDS}u\n#define RES_FISH {terrain.RES_FISH}\n#define RES_SILVER {terrain.RES_SILVER}\n#define RES_ORE {terrain.RES_ORE}\n'
+        + tab('land_of', n.LAND, 'uint16_t') + tab('steps_of', n.STEPS) + tab('more_of', n.MORE) + tab('kind_bound', sum(n.BOUNDS, [])) + tab('site_bits', n.SITE) + tab('villages_of', n.VILLAGES)
+        + tab('share_of', n.SHARE) + tab('level_of', natives.LEVEL) + tab('tribe_pic', [p for p, _ in n.PICTURE]) + tab('tribe_flag', [f for _, f in n.PICTURE]) + tab('forest_prime', terrain.RESOURCE_FOREST)
+        + tab('open_prime', terrain.RESOURCE_UNFORESTED))
+    words = lambda v: ', '.join(f'"{w}"' for w in v)
+    (out / 'start_tab.h').write_text((out / 'start_tab.h').read_text()
+        + f'static const char *const ask_word[4] = {{ {words(a for a, _ in n.ASK)} }};\nstatic const char *const answer_word[12] = {{ {words(w for _, l in n.ASK for w in l)} }};\n')
+
+
 def make_cities_h(out, d, info):
     """what src/cities.c shares with tools/cities.py"""
     import cities as c
-    tribes = [v['tribe'] for v in sav.villages(d, info)]
     names = [n for n, _ in sorted(((k, v) for k, v in vars(c).items() if k in ('NOTHING', 'VANISHED', 'SHRINES', 'MOUNDS', 'SURVIVORS', 'GIFT', 'RUINS', 'CIBOLA', 'FOUNTAIN', 'SACRED', 'EMPTY', 'TRINKETS', 'HOARD')), key=lambda t: t[1])]
     text = [('Your people find nothing', 'but rumours.', ''), ('Your expedition has vanished', 'without a trace!', ''), ('"You are trespassing near', 'our holy shrines!"', ''),
             ('Your expedition happens upon', 'strange burial mounds.', ''), ('The desperate survivors of a', 'former colony join you, in', 'exchange for supplies.'),
@@ -441,7 +457,6 @@ def make_cities_h(out, d, info):
         + ''.join(f'#define {n} {getattr(c, n)}\n' for n in ('NEAR', 'YOUTH', 'SHRINE_ANGER', 'GRAVE_ANGER')) + f'#define DIG_BAD {sum(c.DIG[:2])}\n'
         + f'static const uint8_t city_chance[] = {{ {row(sum(c.CHANCE, []))} }}, city_bad[] = {{ {row(sum(k[:3]) for k in c.CHANCE)} }}, dig_chance[] = {{ {row(c.DIG)} }};\n'
         + ''.join(f'static const uint8_t sum_{n}[] = {{ {row([0] + [c.SUM.get(i, (0, 0))[j] for i in range(1, len(names) + 1)])} }};\n' for j, n in enumerate(('least', 'most')))
-        + f'static const uint8_t city_tribe[] = {{ {row(tribes)} }};\n'
         + 'static const char city_people[] = ' + ' '.join('"' + n + '\\0' * (10 - len(n)) + '"' for n in sav.TRIBES) + ';\n'
         + 'static const char city_text[] =\n' + '\n'.join('    "' + l.replace('"', '\\"') + '\\0' * (32 - len(l)) + '"' for t in text for l in t) + ';\n')
 
@@ -459,6 +474,7 @@ def main(save, out):
         f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n')
     (out / 'sight.h').write_text(f'/* made by tools/mkdata.py from tools/sight.py */\n#define TALES {sight.TALES}\n')
     make_start_h(out, [c['name'] for c in sav.colonies(d, info['colonies'])])
+    make_newland_h(out)
     roads, plows, bought = (bytearray((sav.LAYER + 7) // 8) for _ in range(3))
     for i in range(sav.LAYER):
         if layers[1][i] & 8:
@@ -470,7 +486,9 @@ def main(save, out):
     (out / 'road.bin').write_bytes(bytes(roads))
     (out / 'plow.bin').write_bytes(bytes(plows))
     (out / 'seen.bin').write_bytes(bytes(sight.start_bits(layers[3], sav.W, sav.H)))
-    (out / 'ocean.bin').write_bytes(make_ocean(d, info, layers))
+    region, ocean = newland.chart(layers[0])            # (the same as the save's regions, but for the edge of the map and one square)
+    assert ocean == make_ocean(d, info, layers)
+    (out / 'ocean.bin').write_bytes(ocean)
     art = make_art(out, d, info)
     make_rules_h(out)
     make_europe_h(out, d, info)
@@ -490,7 +508,6 @@ def main(save, out):
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))
     cleared = [r if not trans or not 8 <= layers[0][i] & 31 < 16 else       # what would be there without the forest
                terrain.resource(layers[0][:i] + bytes([layers[0][i] - 8]) + layers[0][i + 1:], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) for i, r in enumerate(res)]
-    region = (out / 'regions.bin').read_bytes()
     assert len(region) == sav.LAYER
     (out / 'regions.bin').write_bytes(region + bytes(cleared[2 * j] | cleared[2 * j + 1] << 4 for j in range(sav.LAYER // 2)) + bytes(bought))
     (out / 'overlay.bin').write_bytes(overlay)

@@ -616,6 +616,10 @@ static void new_game(void)
     rng ^= waited;
     if (!rng)
         rng = 1;
+    if (world_kind[0]) {
+        show_on(0, 23, " A New World rises from the sea ", 32, BLACK, GOLD);
+        IN_CODE_K(make_world());
+    }
     IN_CODE_I(discover());
     IN_CODE_B(new_docks());
     select_next();
@@ -765,6 +769,9 @@ static void act(uint16_t keys)
     }
     if (disk) {
         IN_CODE_F(disk_key(keys));
+        if (uncharted)
+            IN_CODE_K(chart());
+        uncharted = 0;
         if (disk)
             IN_CODE_F(draw_disk());
         else
@@ -1012,7 +1019,7 @@ void main(void)
     plat_init();
     IN_CODE_C(congress_start());
     IN_CODE_B(start_game());
-    IN_CODE_D(natives_start());
+    IN_CODE_K(natives_start());
     title = TITLE_MENU;
     draw_map();
     for (;;) {
