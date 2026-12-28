@@ -22,6 +22,7 @@
 Reads build/next (tools/mknext.py's output)."""
 import cities
 import revolution
+import score
 import json, struct, sys, zlib
 from pathlib import Path
 import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals
@@ -395,6 +396,15 @@ def make_war_h(out, d):
         f'static const uint8_t war_force[] = {{ {row(r.FORCE)} }}, war_wave[] = {{ {row(r.WAVE)} }}, war_friends[] = {{ {row(r.FRIENDS)} }};\n')
 
 
+def make_score_h(out):
+    """what src/score.c shares with tools/score.py"""
+    names = score.honours()
+    assert all(len(w) < 31 for n in names for w in n), names
+    (out / 'score_tab.h').write_text('/* made by tools/mkdata.py from tools/score.py */\n'
+        f'#define DIFFICULTY {europe.DIFFICULTY}\n#define HONOURS {len(names)}\n#define HONOUR {score.HONOUR}\n#define RATE_BY {score.RATE_BY}\n'
+        'static const char honour_text[] =\n' + '\n'.join('    ' + ' '.join(f'"{w}\\0"' for w in n) for n in names) + ';\n')
+
+
 def make_cities_h(out, d, info):
     """what src/cities.c shares with tools/cities.py"""
     import cities as c
@@ -453,6 +463,7 @@ def main(save, out):
     for x, y in lost: res[y * sav.W + x] = cities.CITY
     make_cities_h(out, d, info)
     make_war_h(out, d)
+    make_score_h(out)
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))
     cleared = [r if not trans or not 8 <= layers[0][i] & 31 < 16 else       # what would be there without the forest
                terrain.resource(layers[0][:i] + bytes([layers[0][i] - 8]) + layers[0][i + 1:], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) for i, r in enumerate(res)]

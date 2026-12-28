@@ -619,7 +619,8 @@ def revolution_session(most=640):
                     break
         press('t')
         news += [e[1] for e in g.events if e[1] in ('invasion', 'friends', 'taken', 'beaten', 'lost')]
-    print(f'  what the war brought: { {k: news.count(k) for k in sorted(set(news))} }; war {g.rebellion} on turn {g.turn}, still to come {g.force}, the King has {sum(c[2] == 5 for c in g.cols)} towns, we {sum(c[2] == 0 for c in g.cols)}; {len(keys)} keys')
+    if g.rebellion > 1: press('b')                      # (the score)
+    print(f'  what the war brought: { {k: news.count(k) for k in sorted(set(news))} }; war {g.rebellion} on turn {g.turn}, score {g.score()}, still to come {g.force}, the King has {sum(c[2] == 5 for c in g.cols)} towns, we {sum(c[2] == 0 for c in g.cols)}; {len(keys)} keys')
     return keys
 
 
@@ -827,7 +828,7 @@ def main(keys):
         bad.append(f"lost city: game {num('rumor', 1)[0]}, reference {ref.rumor}")
     if num('barter', 1)[0] != ref.barter:
         bad.append(f"foreign trade: game {num('barter', 1)[0]}, reference {ref.barter}")
-    if num('cause', 1, 7) != [ref.rebellion, ref.last_turn, ref.levy] + ref.force:
+    if num('cause', 1, 7) != [ref.rebellion, ref.last_turn, ref.levy] + ref.force or num('burned', 1) != [ref.burned] or num('scoring', 1) != [ref.scoring]:
         bad.append(f"war: game {num('cause', 1, 7)}, reference {[ref.rebellion, ref.last_turn, ref.levy] + ref.force}")
     if num('father_bits', 4)[0] != ref.fathers:
         bad.append(f"fathers: game {num('father_bits', 4)[0]:#x}, reference {ref.fathers:#x}")

@@ -53,7 +53,7 @@ class Congress:
         if self.turn >= 108:                                    # from 1600
             v += v >> 1
         if self.rebellion:                                      # (tools/revolution.py: the bells that bring help)
-            return v * revolution.HELP_BELLS
+            return v * revolution.HELP_BELLS if self.next_father == revolution.HELP else 32767     # (after that they count for the score)
         n = bin(self.fathers).count('1')
         return ((n + 1) * v + 1) >> (n == 0)
 

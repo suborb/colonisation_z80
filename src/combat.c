@@ -465,6 +465,8 @@ static void lose_village(uint8_t n)
             remove_unit(i);
     wx[n] = wy[n] = 255;
     d_put(v_mission + n, NONE);
+    if (burned != 255)
+        burned++;
     t = v_tribe[n];
     left = d_get(t_count + t) - 1;
     d_put(t_count + t, left);

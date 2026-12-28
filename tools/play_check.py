@@ -7,7 +7,7 @@ import ctypes, random, re, subprocess, sys, tempfile
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import congress, economy as ec, europe as eu, natives as na, combat as cb, revolution, game_check, game_ref
+import congress, economy as ec, europe as eu, natives as na, combat as cb, revolution, score, game_check, game_ref
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
@@ -34,7 +34,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', voyages='G', merchant='G', cities='G', revolution='G', battle='C')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C')         # the code bank each file is in
 
 
 def build(tmp):
@@ -42,7 +42,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'battle', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -276,9 +276,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 3:
-                old = r.choice((1, 2))
-                data = data[:-19 if old == 1 else -11]
+            if data[4] == 4:
+                old = r.choice((1, 2, 3))
+                data = data[:{1: -20, 2: -12, 3: -5}[old]]
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -287,7 +287,8 @@ class Both:
                 files[s * 40000:s * 40000 + len(data)], lens[s] = data, len(data)
                 was = g.slots[s][1]
                 if old == 1: was['purse'] = [0] * 4
-                was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
+                was['burned'] = 0
+                if old < 3: was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
             n = self.arr('file_len', 3, ctypes.c_int)[s]
@@ -312,6 +313,8 @@ class Both:
             self.go(keys(4 + s), True)
             self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
 
+    def row(self, n): return bytes(((ctypes.c_uint8 * 33) * 24).in_dll(self.c, 'screen')[n])[:32].decode('latin1')
+
     def uprising(self):
         """the War of Independence: nearly there; or a battle of it, or near its end"""
         g, r, R = self.g, self.rnd, revolution
@@ -329,8 +332,9 @@ class Both:
         what = r.randrange(8)
         ports = g.ports()
         i = g.slot()
-        if what == 0:                                   # nearly enough bells
-            if g.next_father == R.HELP: g.liberty = self.val('liberty', ctypes.c_int16).value = max(0, g.freedom_level() - r.randint(1, 40))
+        if what == 0:                                   # nearly enough bells; or many since
+            if g.next_father != R.HELP: g.liberty = self.val('liberty', ctypes.c_int16).value = r.choice((0, 700, 4000, 20000))
+            else: g.liberty = self.val('liberty', ctypes.c_int16).value = max(0, g.freedom_level() - r.randint(1, 40))
         elif what == 1:                                 # what he has left
             g.force = [r.choice((0, 0, 1, 2, 6, 12)) for _ in range(4)]
             cause[3:] = g.force
@@ -785,6 +789,11 @@ class Both:
         yield 'barter', (v('barter'),) + ((v('m_unit'), v('m_town'), v('m_pick')) if g.barter else ()), (g.barter,) + ((m['unit'], m['town'], m['pick']) if g.barter else ())
         if g.barter in (2, 3):
             yield 'bargain', (v('m_good'), v('m_tons'), v('m_cash', ctypes.c_uint16) if g.barter == 2 else 0, v('m_swap'), v('m_swap_tons')), (m['good'], m['tons'], m['cash'] if g.barter == 2 else 0, m['swap'], m['swap_tons'])
+        yield 'score', (v('scoring'), v('burned')), (g.scoring, g.burned)
+        if g.scoring:
+            u16 = ctypes.c_uint16
+            yield 'points', (v('s_people', u16), v('s_congress', u16), v('s_gold', u16), v('rebels'), v('s_lost', u16), v('s_bells', u16), v('s_total', u16), v('s_rating', u16)), g.score()
+            yield 'named', ''.join(self.row(19)).strip(), score.honours()[g.honour()][1]
         yield 'war', self.arr('cause', 7)[:], [g.rebellion, g.last_turn, g.levy] + g.force
         if g.sel != 255 and g.units[g.sel][0] < 240: yield 'can sail, found', (self.c.can_sail(g.sel) & 255, self.c.can_found(g.sel) & 255), (int(g.can_sail(g.sel)), int(g.can_found(g.sel)))
         yield 'declaration', (v('declaring'),) + ((v('w_pick'),) if g.declaring else ()), (g.declaring,) + ((g.liberty_or_death,) if g.declaring else ())
@@ -806,7 +815,7 @@ def play(lib, seed, nkeys, seen):
         if over > 8: break                              # (the war is over, and so is the game: the keys do nothing)
         if over:
             b.plan, b.toward = [], None
-        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.rumor or g.declaring or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= g.last_turn
+        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.rumor or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= g.last_turn
         if quiet and r.random() < .02:
             b.disks(lib, seen)
             log.append('(disks)')
@@ -824,13 +833,13 @@ def play(lib, seed, nkeys, seen):
             b.city()
         elif quiet and not b.plan and r.random() < (.2 if g.rebellion else .01):
             b.uprising()
-        elif r.random() < .05 and not over and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.claim and not g.barter and not g.rumor and not g.declaring and not g.disk:
+        elif r.random() < .05 and not over and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.claim and not g.barter and not g.rumor and not g.declaring and not g.scoring and not g.disk:
             b.gift()
         elif r.random() < .1 and quiet:
             b.native_gift()
         if quiet and g.sel != 255 and g.units[g.sel][3] != 0:       # (a set-up took the chosen unit away: the game itself never leaves one that is gone chosen)
             g.sel = b.val('sel').value = 255
-        if b.plan and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.rumor or g.declaring or g.disk or g.in_europe or g.in_congress):
+        if b.plan and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.rumor or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress):
             k = b.plan.pop(0)
         elif g.asked:
             k = r.choice('bbt') if r.random() < .8 else 'enter'
@@ -844,6 +853,8 @@ def play(lib, seed, nkeys, seen):
             k = r.choice(('w', 'x', 'b', 'enter', 't'))
         elif g.barter:
             k = r.choice(('w', 'x', 'x', 'b', 'b', 'enter', 't')) if g.barter < 3 else r.choice(('b', 'enter', 'x'))
+        elif g.scoring:
+            k = r.choice(('b', 'enter', 't', 'x'))
         elif g.declaring:
             k = r.choice(('w', 'x', 'x', 'b', 'enter', 't'))
         elif g.rumor:
@@ -932,6 +943,32 @@ def play(lib, seed, nkeys, seen):
         elif k == 'b' and any(u[0] == eu.TO_EUROPE for u in g.units):
             seen['sailed'] += 1
     seen['turns'] += g.turn
+    return True
+
+
+def check_score(lib, seed, count=1500):
+    """the score alone, on random people, purses and pasts"""
+    b, u16 = Both(lib, seed), ctypes.c_uint16
+    g, r = b.g, b.rnd
+    for n in range(count):
+        for i, u in enumerate(g.units):
+            u[2:], g.spec[i] = [r.randrange(23), r.choice((0, 0, 1, 4, 5, 7))], r.randrange(29)
+            b.arr('utype', 160)[i], b.arr('unation', 160)[i], b.arr('uspec', 160)[i] = *u[2:], g.spec[i]
+        few = r.random() < .3                           # (little but burned villages)
+        for k, c in enumerate(g.cols): c[2] = b.arr('cnation', 64)[k] = 1 if few else r.randrange(6)
+        g.fathers = 0 if few else r.getrandbits(25)
+        g.gold = r.choice((0, 999, 1000, 65999, 9998999, 9999000, 20000000)) * (not few)
+        g.burned, g.rebels, g.rebellion = r.choice((0, 1, 5, 40, 255)), r.randrange(101) * (not few), r.randrange(4)
+        g.next_father, g.liberty = r.choice((100, 255)), r.choice((0, 1, 700, 32000))
+        b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        b.val('gold', ctypes.c_uint32).value, b.val('burned').value, b.val('rebels').value, b.arr('cause', 7)[0] = g.gold, g.burned, g.rebels, g.rebellion
+        b.val('next_father').value, b.val('liberty', ctypes.c_int16).value = g.next_father, g.liberty
+        b.c.count_score()
+        got = tuple(b.val(x, u16).value for x in ('s_people', 's_congress', 's_gold')) + (b.val('rebels').value,) + tuple(b.val(x, u16).value for x in ('s_lost', 's_bells', 's_total', 's_rating'))
+        if got != g.score():
+            print(f'game {seed}, score {n}: C {got}, reference {g.score()}')
+            return False
+    print(f'{count} random scores agree')
     return True
 
 
@@ -1025,6 +1062,10 @@ def main(games=12, nkeys=2500, first=1):
         copy = Path(tmp) / 'tide.so'
         copy.write_bytes(lib.read_bytes())
         if not check_tide(copy, first):
+            return 1
+        copy = Path(tmp) / 'score.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_score(copy, first):
             return 1
         for s in range(first, first + games):
             copy = Path(tmp) / f'game{s}.so'                # (a fresh copy each: the state is the library's variables)

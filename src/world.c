@@ -100,10 +100,7 @@ void draw_status(void)
         if (cnation[c] == PLAYER)
             pop += cpop[c];
     blank(line, 32);
-    if (turn > last_turn) {
-        p = put_str(line, 0, "Game over  population ");
-        put_num(line, p, pop);
-    } else if (tax_rise) {
+    if (tax_rise) {
         p = put_str(line, 0, "Tax up ");
         p = put_num(line, p, tax_rise);
         p = put_str(line, p, " to ");

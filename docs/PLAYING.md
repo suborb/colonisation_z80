@@ -99,7 +99,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
-- The game ends after 200 turns; the score is England's total population (shown on the status line). A War of Independence gives it until turn 250.
+- The game ends after 200 turns with your score (L, then B, shows it at any time): 1 for a criminal, servant or convert, 2 for a free colonist, 4 for a skilled one; 5 for each founding father; 1 for each 1000 gold and each
+  point of rebel sentiment; less 3 for every native village you destroyed; and twice all that if you win your independence. The better the score, the grander what they name after you. A War of Independence gives it until turn 250.
 - Independence: L (the Congress) shows how many of your people are for it, and how large the King's army is; it grows by one every 16 turns. Statesmen make liberty bells, and bells make rebels. From 50% on, and with a port,
   T there asks whether to declare it: X, then B. Prepare first. Your ships and people at sea or in Europe are lost, nobody sails to Europe again, taxes and boycotts end, custom houses go on selling, and no new
   towns can be founded. The other powers stay out of it and cannot be attacked. Angry tribes get muskets and horses from the King. Veterans in your towns become the Continental Army, others when they win a fight.

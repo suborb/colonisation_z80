@@ -5,7 +5,7 @@ Tags as in tools/economy.py.  `Combat` is a part of game_ref.Game.
 WINDOWS: strengths, terrain, the odds, who is hurt and how, raids, loot, promotion.  TABLE: each unit's attack and defence.
 PORT: the player is always asked first (the original only when it breaks a peace), and sees the two strengths; braves at war walk to the nearest town within REACH of home, and home again
 (the original weighs every square); a damaged ship is in Europe for its repairs or at once in a town with a drydock, a foreign one is gone; the King always fetches treasure from a port;
-the other European powers do not fight back.  Not in: forts that fire on ships, tribute, the score for burnt villages."""
+the other European powers do not fight back.  Not in: forts that fire on ships, tribute."""
 import economy as ec
 import europe
 import movement as mv
@@ -340,6 +340,7 @@ class Combat:
         v['x'] = v['y'] = 255
         self.vils[n] = (255, 255) + tuple(self.vils[n][2:])
         v['mission'] = na.NONE
+        self.burned = min(255, self.burned + 1)
         self.count[v['tribe']] -= 1
         left = self.count[v['tribe']]
         if left:

@@ -287,9 +287,6 @@ void draw_declare(void)
 
 void draw_end(void)
 {
-    static uint8_t k;
-    static uint16_t pop;
-
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (rebellion == VICTORY) {
         line(2, "We have won our independence!");
@@ -306,10 +303,6 @@ void draw_end(void)
         line(7, "occupies the colonies, and you");
         line(8, "escape into exile.");
     }
-    pop = 0;
-    for (k = 0; k < nc; k++)
-        if (cnation[k] == PLAYER)
-            pop += cpop[k];
-    count_line(14, "Your people: ", pop, "");
-    count_line(15, "The year: ", turn <= 108 ? 1491 + turn : 1600 + (turn - 109) / 2, "");
+    line(23, "B: your score");
+    count_line(14, "The year: ", turn <= 108 ? 1491 + turn : 1600 + (turn - 109) / 2, "");
 }

@@ -27,6 +27,7 @@ import voyages
 import merchants
 import cities
 import revolution
+import score
 import land as native_land
 
 PLAYER = 0
@@ -41,7 +42,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -81,6 +82,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.merchants_start()
         self.cities_start()
         self.revolution_start()
+        self.score_start()
         self.rivals_start()
         self.powers_start()
         self.disk_start()
@@ -343,7 +345,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             economy.put16(c.r, economy.R_GOODS + 2 * g, c.stock(g) + n)
 
     def key(self, k):
-        if self.turn > self.last_turn:
+        if self.turn > self.last_turn or self.scoring:
+            if k in ('b', 'enter') and (self.rebellion or self.scoring): self.scoring ^= 1
             return
         if self.asked:
             self.answer(k)
@@ -372,6 +375,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         elif self.disk:
             self.disk_key(k)
         elif self.in_congress:
+            if k == 'b':
+                self.in_congress, self.scoring = False, 1
+                return
             if k == 't' and self.ready():
                 self.in_congress, self.declaring, self.liberty_or_death = False, 1, 0
                 return

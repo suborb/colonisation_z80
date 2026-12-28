@@ -288,8 +288,13 @@ void draw_war(void);
 void draw_declare(void);
 void draw_end(void);
 
+/* ---- score.c (code bank G).  The rules are in tools/score.py. ---- */
+extern uint8_t burned;                   /* the villages the player has destroyed */
+extern uint8_t scoring;                  /* the score is on the screen */
+void draw_score(void);
+
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 3                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 4                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

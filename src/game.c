@@ -643,7 +643,9 @@ static void draw_all(void)                       /* the map and the status line 
 /* the map, or the question that has come up (the King's is on the status line) */
 static void draw_map(void)
 {
-    if (turn > last_turn && rebellion)
+    if (scoring || (turn > last_turn && !rebellion))
+        IN_CODE_G(draw_score());
+    else if (turn > last_turn)
         IN_CODE_G(draw_end());
     else if (choosing && !tax_rise && turn <= last_turn)
         IN_CODE_C(draw_congress());
@@ -670,8 +672,13 @@ void game_key(uint16_t keys)
 {
     uint8_t d, k;
 
-    if (turn > last_turn)
-        return;                                     /* the game is over */
+    if (turn > last_turn || scoring) {              /* the game is over, or the player looks at the score */
+        if (keys & (KEY_BUILD | KEY_OPEN) && (rebellion || scoring)) {
+            scoring = !scoring;
+            draw_map();
+        }
+        return;
+    }
     if (tax_rise) {                                 /* the King waits for an answer */
         if (keys & KEY_BUILD)
             IN_CODE_B(hold_party());
@@ -758,6 +765,12 @@ void game_key(uint16_t keys)
         return;
     }
     if (in_congress) {
+        if (keys & KEY_BUILD) {
+            in_congress = 0;
+            scoring = 1;
+            draw_map();
+            return;
+        }
         if (keys & KEY_ENDTURN) {                       /* T: independence */
             IN_CODE_G(d = ready());
             if (d) {

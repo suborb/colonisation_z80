@@ -190,11 +190,16 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   they march on any town; surrender below half; six times the bells of a first father for France's help, always France; anger of 50 for a tribe to side with the King; turn 250 as the end.
 - PORT: the other powers' units go home and their towns stand still, to make room in the table of units.
 - Simulated wars from turn 160, 6 towns near each other with 1 to 3 veterans, three guns and a dragoon each: who attacks what lands won 8 of 12, who sat still lost all 3.
-- Not in: mobilizing where there are 50 muskets, men-o-war that attack ships and towns, the King's reinforcements during the war, other powers' independence, the score's names (EXPLOITS).
+- Not in: mobilizing where there are 50 muskets, men-o-war that attack ships and towns, the King's reinforcements during the war, other powers' independence.
+
+## Implemented: tools/score.py = src/score.c (the Colonization score)
+- MANUAL (the 1994 manual, "Scoring"): the points for citizens, fathers, gold, rebels, burned villages and bells after foreign intervention; the score doubled for independence. TABLE (@SCORE, @EXPLOITS): what is named after you.
+- PORT: a convert counts 1; people outside towns count as those in them; never below 0; the rating (score x (difficulty + 1) / 12 per cent) and an honour for each 5 per cent.
+- Not in: more points for declaring early (the manual gives no figure), other powers' independence, the hall of fame.
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
-- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21737 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
-  the War of Independence. Older games can still be loaded: the rivals start with no gold, the King with his first army.
+- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21738 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
+  the War of Independence. Version 4 the villages burned. Older games can still be loaded: the rivals start with no gold, the King with his first army.
 - A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
 - `tools/game_check.py disk` does it on the emulated Next under the real NextZXOS, with a power cut, on a copy of the SD card image.
 
