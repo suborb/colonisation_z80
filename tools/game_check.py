@@ -303,6 +303,96 @@ def powers_session(turns=60):
     return keys
 
 
+def leave_session():
+    """The keys that send units and goods away: a ship back from Europe throws cargo overboard, a pioneer builds a road and a soldier tears it up; two are disbanded, and a ship at sea that carries somebody may not be"""
+    import orders as od
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    g, keys = new_game(), []
+    did = dict.fromkeys(('refused', 'aboard', 'pillaged', 'ashore'), 0)
+
+    def press(*ks):
+        for k in ks:
+            assert len(keys) < 900, 'the session is stuck: ' + ' '.join(keys[-20:])
+            g.key(k)
+            keys.append(k)
+
+    def settle():
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit: press('enter' if g.asked else 'b')
+
+    def select(i):
+        for _ in range(3):
+            for _ in range(60):
+                settle()
+                if g.sel == i: return True
+                if g.sel == 255: break
+                press('space')
+            press('t')
+        return False
+
+    def choose(what):
+        press('o')
+        press(*['x'] * g.menu['list'].index(what), 'b')
+
+    assert select(0)
+    d = next(d for d in range(8) if g.land.bit(g.land.ocean, g.units[0][0] + mv.DIRS[d][0], g.units[0][1] + mv.DIRS[d][1]))
+    press(name[d])
+    choose(od.DO_DISBAND)                               # she carries two
+    did['refused'] = g.menu['list'] == [od.NONE]
+    press('b')
+    man = next(i for i, u in enumerate(g.units) if u[3] == 0 and u[2] == 2 and g.town_at(*u[:2]) is not None)
+    soldier = next(i for i, u in enumerate(g.units) if u[3] == 0 and u[2] == 1 and u[:2] == g.units[man][:2])
+    x, y = g.units[man][:2]
+    for d in range(8):                                  # a road outside the town
+        if select(man) and not g.land.is_water(x + mv.DIRS[d][0], y + mv.DIRS[d][1]): press(name[d])
+        settle()
+        if g.units[man][:2] != [x, y]: break
+    assert select(man)
+    press('b')
+    for _ in range(12):
+        settle()
+        if g.land.bit(g.land.road, *g.units[man][:2]): break
+        press('t')
+    assert select(soldier)
+    press(name[d])
+    assert select(soldier)
+    did['pillaged'] = g.can_pillage(soldier)
+    choose(od.DO_PILLAGE)
+    for i, answer in ((soldier, ('b',)), (soldier, ('w', 'b')), (man, ('x', 'b'))):         # no; yes; yes
+        assert select(i)
+        choose(od.DO_DISBAND)
+        press(*answer)
+        did['ashore'] += g.units[i][3] == 7
+    aboard = next((i for i, b in enumerate(g.board) if b == 1), None)
+    if aboard is not None and select(aboard):
+        choose(od.DO_DISBAND)
+        press('x', 'b')
+        did['aboard'] = g.units[aboard][3] == 7
+    print(f'  sent away: {did}')
+    assert all(did.values()), 'too little was sent away'
+    return keys
+
+
+def cargo_session():
+    """The keys of a voyage to Europe until the ship is chosen with goods aboard, which she throws overboard"""
+    import orders as od
+    g, keys = new_game(), []
+    trip = iter(europe_session(2))
+    while not (g.sel == 0 and not g.busy() and g.units[0][0] < 58 and any(h[0] == 0 for h in g.holds)):
+        keys.append(next(trip))
+        g.key(keys[-1])
+    had = [h[:] for h in g.holds]
+    for k in ['o'] + ['x'] * 20:
+        if g.orders and g.menu['list'][g.menu['pick']] == od.DO_DUMP: break
+        g.key(k)
+        keys.append(k)
+    for k in 'bbt':
+        g.key(k)
+        keys.append(k)
+    print(f'  overboard: {had}, then {g.holds}')
+    assert len(g.holds) < len(had)
+    return keys
+
+
 def king_session(turns=199):
     """The keys of a quiet game, long enough for the King's wars, his frigate, the succession and the news of who may soon be free"""
     g, keys, seen = new_game(), [], []
@@ -1475,4 +1565,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else leave_session() if keys == ['leave'] else cargo_session() if keys == ['cargo'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

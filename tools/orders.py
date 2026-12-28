@@ -5,13 +5,16 @@
   * PORT: 'o' on the map opens the orders of the chosen unit, or the routes when none is chosen.  They are carried out when given and as each turn begins.  The way is the one with the fewest squares, those with a road
     first among equals, round the towns, villages and units of others; ships do not call at ports on their way.  When somebody is in the way the unit waits; when there is no way it asks for orders.
     A stop loads 100 tons of each good on its list in turn until the holds are full; in Europe it buys as long as there is gold.  A stop that is lost to somebody is passed over; with fewer than two the route ends.
+    Nothing says what pillage does but its name.  PORT: whoever can attack, ashore and outside a town, destroys the plowed field on his square, or else the road, and that ends his turn; not beside a town of a power we have
+    peace with.  TABLE (@OVERBOARD): a ship throws a hold's cargo away.  MANUAL, TABLE (@SUREDISBAND, @DISBANDSHIP): a unit is disbanded for good, after a question; not a ship at sea that carries units.  PORT: the
+    cargo is lost, and the King does not mourn his frigate (tools/king.py).
     Sentries stay so aboard, and wake in the next port, or when their ship is sent against the shore.  A route has a number, not a name.
 """
-import europe, economy as ec, movement as mv
+import combat, europe, economy as ec, movement as mv, powers
 
 SENTRY, ROUTED = 16, 32                         # self.flag
-MENU, TOWNS, ROUTES, FIRST, EDIT, DEST, CARGO = range(1, 8)                    # self.orders: the screens
-DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND = range(7)
+MENU, TOWNS, ROUTES, FIRST, EDIT, DEST, CARGO, DUMP, SURE = range(1, 10)                    # self.orders: the screens
+DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND, DO_PILLAGE, DO_DUMP, DO_DISBAND = range(10)
 PIONEER = 2
 NONE, NEW, EUROPE = 255, 100, 100
 GO, GO_EUROPE, ON_ROUTE = 0, 1, 16              # self.order
@@ -211,6 +214,29 @@ class Orders:
         self.at_order, self.end_order = i, i + 1
         self.orders = 0
 
+    # --- no more of it
+    def can_pillage(self, i):
+        x, y, kind, _ = self.units[i]
+        if not combat.ATT[kind] or self.is_ship(i) or self.board[i] or not self.moves[i] or self.town_at(x, y) is not None: return False
+        if any(0 < n < 4 and abs(a - x) < 2 and abs(b - y) < 2 and self.pact_with(n) == powers.PEACE for a, b, n, _ in self.cols): return False
+        return bool(self.land.bit(self.land.plow, x, y) or self.land.bit(self.land.road, x, y))
+
+    def pillage(self, i):
+        x, y = self.units[i][:2]
+        at = y * mv.W + x
+        if self.land.bit(self.land.plow, x, y): self.land.plow[at >> 3] &= ~(1 << (at & 7))
+        else:
+            self.land.road[at >> 3] &= ~(1 << (at & 7))
+            self.world.m[at] &= ~8
+        self.moves[i] = 0
+
+    def may_disband(self, i): return i + 1 not in self.board              # (in port everybody is ashore)
+
+    def disband(self, i):
+        self.holds = [h for h in self.holds if h[0] != i]
+        if self.crown[3] == i + 1: self.crown[3] = 0
+        self.remove_unit(i)
+
     # --- the screens
     def list_of(self, screen):
         m, i = self.menu, self.sel
@@ -218,7 +244,12 @@ class Orders:
         self.orders = screen
         if screen == MENU:
             ship = self.is_ship(i)
-            m['list'] = [DO_FOUND] * (self.units[i][2] == PIONEER and self.can_found(i)) + ([] if self.board[i] else [DO_TOWN, DO_PLACE] + [DO_EUROPE] * (ship and not self.rebellion)) + [DO_SENTRY] + [DO_ROUTE] * (ship or self.units[i][2] == europe.WAGON) + [DO_EDIT, NONE]
+            m['list'] = [DO_FOUND] * (self.units[i][2] == PIONEER and self.can_found(i)) + ([] if self.board[i] else [DO_TOWN, DO_PLACE] + [DO_EUROPE] * (ship and not self.rebellion)) + [DO_SENTRY] + [DO_ROUTE] * (ship or self.units[i][2] == europe.WAGON) + [DO_EDIT] \
+                + [DO_PILLAGE] * self.can_pillage(i) + [DO_DUMP] * (ship and any(h[0] == i for h in self.holds)) + [DO_DISBAND, NONE]
+        elif screen == DUMP: m['list'] = [n for n, h in enumerate(self.holds) if h[0] == i] + [NONE]
+        elif screen == SURE:
+            m['list'] = [0, NONE] if self.may_disband(i) else [NONE]
+            m['pick'] = len(m['list']) - 1
         elif screen == TOWNS:
             u = self.units[i]
             self.flood(u[0], u[1], self.is_ship(i), None)
@@ -243,7 +274,7 @@ class Orders:
             m['pick'] = (m['pick'] + (1 if k == 'x' else -1)) % self.lines()
         elif k == 'enter' or k == 'b' and self.orders not in (EDIT, CARGO) and m['list'][m['pick']] == NONE and self.orders != DEST: self.back()
         elif k == 'b': self.choose(m['pick'])
-        if not self.orders and self.sel != NONE and self.flag[self.sel] & self.PASSED: self.select_next()
+        if not self.orders and self.sel != NONE and (self.flag[self.sel] & self.PASSED or not self.moves[self.sel]): self.select_next()
 
     def back(self):
         m = self.menu
@@ -269,9 +300,21 @@ class Orders:
             elif what == DO_SENTRY:
                 self.flag[i] |= SENTRY
                 self.orders = 0
+            elif what == DO_PILLAGE:
+                self.pillage(i)
+                self.orders = 0
+            elif what == DO_DUMP: self.list_of(DUMP)
+            elif what == DO_DISBAND: self.list_of(SURE)
             else:
                 m['edit'] = int(what == DO_EDIT)
                 self.list_of(ROUTES)
+        elif self.orders == DUMP:
+            del self.holds[what]
+            self.list_of(DUMP)
+            if m['list'] == [NONE]: self.orders = 0
+        elif self.orders == SURE:
+            self.disband(i)
+            self.orders = 0
         elif self.orders == TOWNS:
             self.home[i] = tuple(self.cols[what][:2])
             self.give(i, GO)

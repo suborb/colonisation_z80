@@ -830,7 +830,7 @@ static void act(uint16_t keys)
             found_colony(sel);
             select_next();
         }
-        if (!orders && sel != 255 && uflag[sel] & PASSED)
+        if (!orders && sel != 255 && (uflag[sel] & PASSED || !umoves[sel]))
             select_next();
         draw_map();
         return;

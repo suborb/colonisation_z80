@@ -66,8 +66,8 @@ void no_orders(void)                                    /* from code bank F */
 #define WAGON 12
 #define FIRST_SHIP 13
 
-enum { MENU_S = 1, TOWNS_S, ROUTES_S, FIRST_S, EDIT_S, DEST_S, CARGO_S };       /* the screens */
-enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND };
+enum { MENU_S = 1, TOWNS_S, ROUTES_S, FIRST_S, EDIT_S, DEST_S, CARGO_S, DUMP_S, SURE_S };       /* the screens */
+enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND, DO_PILLAGE, DO_DUMP, DO_DISBAND };
 static uint8_t o_found;
 #define GO 0                            /* an order: to (uhx, uhy), */
 #define GO_EUROPE 1
@@ -380,6 +380,57 @@ uint8_t carry_on(void)                                  /* what is still to be d
     return did;
 }
 
+/* ---- no more of it ---- */
+static uint8_t can_pillage(uint8_t i)
+{
+    static uint8_t k, n;
+    static uint16_t at;
+
+    if (is_ship(utype[i]) || uboard[i] || !umoves[i] || colony_at(ux[i], uy[i]) != NONE || !call_in(4, armed, i, 9))
+        return 0;
+    for (k = 0; k < nc; k++) {
+        n = cnation[k];
+        if (n && n < 4 && (uint8_t)(cx[k] - ux[i] + 1) < 3 && (uint8_t)(cy[k] - uy[i] + 1) < 3 && pact_of(PLAYER, n) == PEACE)
+            return 0;
+    }
+    at = square(ux[i], uy[i]);
+    return bit(plow_bits, at) || bit(road_bits, at);
+}
+
+static void pillage(uint8_t i)                          /* the field, or else the road */
+{
+    static uint16_t at;
+    static uint8_t *map;
+
+    at = square(ux[i], uy[i]);
+    map = road_bits;
+    if (bit(plow_bits, at))
+        map = plow_bits;
+    map[at >> 3] &= ~(1 << (at & 7));
+    umoves[i] = 0;
+}
+
+static uint8_t may_disband(uint8_t i)                   /* not a ship at sea that carries units (in port everybody is ashore) */
+{
+    static uint8_t j;
+
+    for (j = 0; j < nu; j++)
+        if (uboard[j] == i + 1)
+            return 0;
+    return 1;
+}
+
+static void disband(uint8_t i)
+{
+    static uint8_t g;
+
+    while (take_hold(i, 0, &g))
+        ;
+    if (crown[3] == i + 1)
+        crown[3] = 0;
+    remove_unit(i);
+}
+
 /* ---- the screens ---- */
 uint8_t o_pick, o_edit, o_route, o_stop, o_what, o_n, o_list[MAXC + 2];
 #define THE_STOP (o_route * STOPS + o_stop)
@@ -406,6 +457,24 @@ static void list_of(uint8_t screen)
         if (is_ship(utype[i]) || utype[i] == WAGON)
             add(DO_ROUTE);
         add(DO_EDIT);
+        if (can_pillage(i))
+            add(DO_PILLAGE);
+        if (is_ship(utype[i]))
+            for (n = 0; n < nhold; n++)
+                if (hold_ship[n] == i) {
+                    add(DO_DUMP);
+                    break;
+                }
+        add(DO_DISBAND);
+    } else if (screen == DUMP_S) {
+        for (n = 0; n < nhold; n++)
+            if (hold_ship[n] == i)
+                add(n);
+    } else if (screen == SURE_S) {
+        if (may_disband(i)) {
+            add(0);
+            o_pick = 1;                                 /* (No) */
+        }
     } else if (screen == TOWNS_S) {
         flood(square(ux[i], uy[i]), is_ship(utype[i]), EVERYWHERE);
         for (n = 0; n < nc; n++) {
@@ -558,7 +627,15 @@ static void choose(void)
         back();
     } else if (what == NONE)
         back();
-    else if (orders == TOWNS_S) {
+    else if (orders == DUMP_S) {
+        drop_hold(what);
+        list_of(DUMP_S);
+        if (o_n == 1)
+            orders = 0;
+    } else if (orders == SURE_S) {
+        disband(i);
+        orders = 0;
+    } else if (orders == TOWNS_S) {
         uhx[i] = cx[what];
         uhy[i] = cy[what];
         give(i, GO);
@@ -593,7 +670,14 @@ static void choose(void)
     else if (what == DO_SENTRY) {
         uflag[i] |= SENTRY;
         orders = 0;
-    } else {
+    } else if (what == DO_PILLAGE) {
+        pillage(i);
+        orders = 0;
+    } else if (what == DO_DUMP)
+        list_of(DUMP_S);
+    else if (what == DO_DISBAND)
+        list_of(SURE_S);
+    else {
         o_edit = what == DO_EDIT;
         list_of(ROUTES_S);
     }
@@ -660,8 +744,8 @@ static void put_route(uint8_t r)                        /* its number and its st
         }
 }
 
-static const char *const do_word[7] = { "Go to a town", "Go to a place on the map", "Sail to Europe", "Sentry", "Trade route", "Change the trade routes", "Found a town here" };
-static const char *const heading[8] = { "", "Orders for the ", "Go to which town?", "Trade routes", "Which stop first?", "", "Where does it stop?", "" };
+static const char *const do_word[10] = { "Go to a town", "Go to a place on the map", "Sail to Europe", "Sentry", "Trade route", "Change the trade routes", "Found a town here", "Pillage", "Throw cargo overboard", "Disband" };
+static const char *const heading[10] = { "", "Orders for the ", "Go to which town?", "Trade routes", "Which stop first?", "", "Where does it stop?", "", "Throw what overboard?", "Really disband " };
 
 static void draw_edit(void)
 {
@@ -722,14 +806,32 @@ static void draw_list(void)
     put(heading[orders]);
     if (orders == MENU_S)
         put(unit_name[utype[sel]]);
-    show(0, 0);
+    if (orders == SURE_S) {
+        put(unit_name[utype[sel]]);
+        put("?");
+        show(0, 0);
+        if (o_n == 1) {
+            put("Not a ship at sea while she");
+            show(1, 0);
+            put("carries units.");
+        }
+        show(2, 0);
+    } else
+        show(0, 0);
     top = o_pick < ROWS ? 0 : o_pick - ROWS + 1;
     for (i = top; i < o_n && i < top + ROWS; i++) {
         what = o_list[i];
         if (what == NONE)
-            put(orders == DEST_S ? "Nowhere" : o_edit && orders == ROUTES_S ? "Done" : "Never mind");
+            put(orders == DEST_S ? "Nowhere" : orders == SURE_S && o_n > 1 ? "No" : o_edit && orders == ROUTES_S ? "Done" : "Never mind");
         else if (orders == MENU_S)
             put(do_word[what]);
+        else if (orders == SURE_S)
+            put("Yes");
+        else if (orders == DUMP_S) {
+            at_col = put_num(line, at_col, hold_tons[what]);
+            put(" ");
+            put(good_name[hold_good[what]]);
+        }
         else if (orders == ROUTES_S) {
             if (what == NEW)
                 put("A new route");

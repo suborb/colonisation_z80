@@ -268,6 +268,8 @@ static void empty(uint8_t i)                            /* what he carries is lo
     empty_holds(i);
 }
 
+uint8_t armed(uint8_t i) { return attack_of[utype[i]]; }
+
 void lose_unit(uint8_t i)
 {
     uint8_t *f;

@@ -1,7 +1,7 @@
 # Colonisation.  Needs z88dk (~/z88dk) on the PATH with ZCCCFG set, and Python 3 with Pillow.
 #   make assets   decode the Amiga game's art (tools/) into build/next
 #   make zxn      build/zxn/colonisation.nex, the ZX Spectrum Next prototype (Layer 2, 256 colours)
-#   make test-zxn run it headless in JNext and check the screen (JNEXT=/Applications/jnext.app/Contents/MacOS/jnext)
+#   python3 tools/zxn_check.py   run it headless in JNext and check the screen (JNEXT=/Applications/jnext.app/Contents/MacOS/jnext)
 
 AMIGA = poc/amiga/Colonization/Exe
 SAVE ?= $(AMIGA)/Colony04.sav

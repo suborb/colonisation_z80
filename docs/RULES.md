@@ -267,7 +267,11 @@ never mentions it, so it was probably dropped from the original, and the saves c
   wagons with four stops and six goods each way. SAVE: twelve routes.
 - PORT: the way with the fewest squares, by road first among equals, round what is closed; ships call at no port on their way. Orders are carried out when given and as each turn begins. How much is loaded, passing over a
   stop that is lost, a sentry's sleep aboard. A route has a number, not a name.
-- Not in: disbanding a unit, throwing cargo overboard, pillaging, going to a foreign town or village by order.
+- TABLE (@OVERBOARD): a ship throws cargo away, a hold at a time. MANUAL, TABLE (@SUREDISBAND, @DISBANDSHIP): a unit is disbanded for good, after a question, but not a ship at sea that carries units. PORT: what it
+  carries is lost; the King's frigate, disbanded, lowers no tax.
+- TABLE (@ORDERS) only names pillage, and the manual does not mention it. PORT, all of it: whoever can attack, ashore and outside a town, destroys the plowed field on his square, or else the road; it ends his turn; not beside
+  a town of a power we have peace with. The others do not pillage.
+- Not in: abandoning a town (@ABANDON, @ABANDON2: the last colonist stays), going to a foreign town or village by order.
 
 ## Implemented: tools/tribes.py = src/tribes.c (what the natives ask for; missionaries; tribes against other powers)
 - TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's

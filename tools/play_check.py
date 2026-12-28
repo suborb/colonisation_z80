@@ -951,9 +951,9 @@ class Both:
         if g.orders:
             m = g.menu
             yield 'orders: line', (v('o_pick'), v('o_edit')), (m['pick'], m['edit'])
-            if g.orders in (1, 2, 3, 4, 6): yield 'orders: list', a('o_list', 66)[:v('o_n')], m['list']
-            if g.orders > 3: yield 'orders: route', v('o_route'), m['route']
-            if g.orders > 5: yield 'orders: stop', v('o_stop'), m['stop']
+            if g.orders in (1, 2, 3, 4, 6, 8, 9): yield 'orders: list', a('o_list', 66)[:v('o_n')], m['list']
+            if 3 < g.orders < 8: yield 'orders: route', v('o_route'), m['route']
+            if 5 < g.orders < 8: yield 'orders: stop', v('o_stop'), m['stop']
             if g.orders == 7: yield 'orders: side', v('o_what'), m['what']
         book = a('book', 412)
         yield 'orders given', [x for x, f in zip(book, g.flag) if f & 32], [x for x, f in zip(g.order, g.flag) if f & 32]
@@ -1674,6 +1674,7 @@ def check_orders(lib, seed, count=700):
             for a in range(16): ec.put16(g.recs[k], ec.R_GOODS + 2 * a, r.choice((0, 5, 100, 150, 300)))
         b.arr('page', 8192)[:len(g.recs) * ec.SIZE] = b''.join(map(bytes, g.recs))
         for n in range(522): g.land.road[n] = b.arr('road_bits', 522)[n] = r.choice((0, 0, r.randrange(256)))
+        for n in range(522): g.land.plow[n] = b.arr('plow_bits', 522)[n] = r.choice((0, 0, 0, r.randrange(256)))
         for n in range(58 * 72): g.world.m[n] = g.world.m[n] & ~8 | (g.land.road[n >> 3] >> (n & 7) & 1) << 3
         g.holds[:] = []
         ours = [w[:2] for w in g.cols if w[2] == 0]
@@ -1755,6 +1756,31 @@ def check_orders(lib, seed, count=700):
                 g.flag[passenger] = b.arr('uflag', 160)[passenger] = 0
                 g.sel = b.val('sel').value = passenger
                 keys = ['o', 'x', 'b']
+            if r.random() < .5:                         # pillage, cargo overboard, disbanding
+                i = r.choice(mine + [passenger] * 3 if passenger is not None else mine)
+                if r.random() < .4:                     # somebody ashore, by a road or a field, perhaps beside a town
+                    i = r.choice(mine)
+                    by = [q for q in land if any(max(abs(q[0] - w[0]), abs(q[1] - w[1])) == 1 for w in g.cols)] if r.random() < .5 else land
+                    at = r.choice([q for q in by if g.land.bit(g.land.plow, *q) or g.land.bit(g.land.road, *q)] + ours)
+                    b.put_unit(i, *at, r.choice((1, 1, 4, 5, 11, 0, 2)), 28, 0, 0)
+                    g.moves[i] = b.arr('umoves', 160)[i] = 3
+                    for j in range(160):
+                        if j < len(g.board) and g.board[j] == i + 1: g.board[j] = b.arr('uboard', 160)[j] = 0
+                    g.holds = [h for h in g.holds if h[0] != i]
+                    b.put_holds()
+                if g.units[i][0] < 58 and g.moves[i]:
+                    if r.random() < .3: g.moves[i] = b.arr('umoves', 160)[i] = 1
+                    g.flag[i] = b.arr('uflag', 160)[i] = 0
+                    g.sel = b.val('sel').value = i
+                    g.crown[3] = b.arr('crown', 5)[3] = r.choice((0, i + 1, i))
+                    for p in range(6): g.pact[p] = b.arr('pact', 6)[p] = r.choice((0, 1, 1, 2))
+                    what = r.choice((od.DO_PILLAGE, od.DO_PILLAGE, od.DO_DUMP, od.DO_DUMP, od.DO_DISBAND))
+                    g.look(); c.look()
+                    g.open_orders()
+                    if what not in g.menu['list']: what = od.DO_DISBAND
+                    keys = ['o'] + ['x'] * g.menu['list'].index(what) + ['b'] + ([] if what == od.DO_PILLAGE else r.choice((['x', 'b'], ['w', 'b'], ['b'], ['b', 'b', 'b', 'b'], ['x', 'b', 'b'])))
+                    seen[f'asked {what}' + (' aboard' if g.board[i] else ' with units' if i + 1 in g.board else '')] += 1
+                    g.orders = 0
         if g.sel != 255 and g.units[g.sel][0] > 57: g.sel = b.val('sel').value = 255; keys = ['w']
         g.look(); c.look()
         did = [g.order[i] if g.flag[i] & 32 else -1 for i in mine]

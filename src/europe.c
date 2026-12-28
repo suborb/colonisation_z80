@@ -71,6 +71,16 @@ void stow(uint8_t ship, uint8_t good, uint8_t tons)
     }
 }
 
+void drop_hold(uint8_t i)
+{
+    nhold--;
+    for (; i < nhold; i++) {
+        hold_ship[i] = hold_ship[i + 1];
+        hold_good[i] = hold_good[i + 1];
+        hold_tons[i] = hold_tons[i + 1];
+    }
+}
+
 uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good)
 {
     uint8_t i, tons;
@@ -80,12 +90,7 @@ uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good)
         if (hold_ship[i] == ship && !(but >> hold_good[i] & 1)) {
             *good = hold_good[i];
             tons = hold_tons[i];
-            nhold--;
-            for (; i < nhold; i++) {
-                hold_ship[i] = hold_ship[i + 1];
-                hold_good[i] = hold_good[i + 1];
-                hold_tons[i] = hold_tons[i + 1];
-            }
+            drop_hold(i);
             return tons;
         }
     return 0;

@@ -115,6 +115,7 @@ extern uint8_t recruit[3];               /* who waits to emigrate (specialties) 
 uint8_t free_holds(uint8_t ship);        /* in the main code */
 uint8_t hold_room(uint8_t ship, uint8_t good);                   /* tons, up to 200 */
 void stow(uint8_t ship, uint8_t good, uint8_t tons);
+void drop_hold(uint8_t i);              /* hold i of them all is empty */
 uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good);    /* empty its first hold, passing over the goods in the bit mask `but`: how many tons, 0 when it has none */
 void next_ship(uint8_t x, uint8_t y);
 uint8_t bid(uint8_t good);               /* what Europe pays */
@@ -333,6 +334,7 @@ void enrage(uint8_t tribe, int16_t delta);       /* offend(), from bank G */
 
 /* ---- voyages.c (code bank G).  The rules are in tools/voyages.py. ---- */
 void voyages_turn(void);
+uint8_t armed(uint8_t i);               /* combat.c: can it attack?  (for call_in) */
 void lose_unit(uint8_t i);               /* combat.c */
 void sink(uint8_t i);                    /* the same, from bank G */
 void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);             /* from bank G */
