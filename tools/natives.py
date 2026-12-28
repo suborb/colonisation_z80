@@ -6,7 +6,7 @@ SAVE: a village is 18 bytes: x, y, 4 + tribe, flags (2 has taught, 4 capital, 8 
 refused, sold, bought (255 none), and what it holds against each power (4 i16).  A tribe is 78 bytes: level 2, muskets 7, herds 8, horses i16 10, silver i16 12, 16 goods' drift 14,
 calm 54 (i8 each power), treaty 58 (0x20 met, 0x40 peace), anger 70 (i16 each power).  tools/save_pair_check.py: village_anger() gives the Amiga's own numbers for a turn.
 
-`Natives` is a part of game_ref.Game.  Not in it: fighting, tribute, whose land it is, begging and demands, the computer's missions; nor Sepulveda,
+`Natives` is a part of game_ref.Game.  Not in it: fighting, whose land it is, begging and demands, the computer's missions; nor Sepulveda,
 who makes missions less welcome and conquered natives join: the second needs fighting."""
 import struct
 import economy as ec
@@ -17,7 +17,8 @@ import sav
 FATHERS = dict(coronado=6, pocahontas=16, brebeuf=22, las_casas=24)
 EXPERT = 16
 NONE = 255
-TAUGHT, CAPITAL, SPOKE = 2, 4, 8
+TAUGHT, CAPITAL, SPOKE, PAID = 2, 4, 8, 16
+ARMED = {1: 2, 4: 3, 5: 1, 7: 5, 9: 4}                           # who may demand tribute (MANUAL: soldiers, dragoons and scouts), and how much he frightens them
 LEVEL = sav.TRIBE_LEVEL
 LIVE, CHIEF, MISSION, TRADE = 1, 2, 3, 4                         # what a unit can do in a village: colonists and pioneers, scouts, missionaries, wagons and ships
 WHAT = {0: LIVE, 2: LIVE, 5: CHIEF, 3: MISSION, 12: TRADE, **{t: TRADE for t in mv.SHIPS}}
@@ -26,6 +27,7 @@ GREET, HOLD, SELL, BUY_WHICH, BUY, SAID = range(1, 7)
 # what they say at the end (`said`)
 (NOT_MET, MAD_AT_SHIPS, NO_TRADE, NO_NEED, NO_MORE, HAGGLED, EMPTY, POOR, DONE, LEARN_MAD, LEARN_CRIMINAL, LEARN_CONVERT, LEARN_MASTER, LEARN_ALREADY, LEARN_SLOW, LEARNED,
  CHIEF_BORED, CHIEF_KILL, CHIEF_GUIDES, CHIEF_TALES, CHIEF_GIFT, MISSION_SAID) = range(22)       # (MISSION_SAID + 0-3: curious, cautious, offended, hostile)
+TRIBUTE_PAID, TRIBUTE_POOR, TRIBUTE_LAUGH, TRIBUTE_NO = range(MISSION_SAID + 4, MISSION_SAID + 8)      # TABLE: @EXTORTSTUFF, POOR, LAUGH and NO
 SKILL_SCOUT, FISHERMAN = 22, 8
 ATTACK = {1: 2, 4: 3, 6: 5, 7: 5, 8: 6, 9: 4, 11: 7}             # TABLE: the land units that frighten a village (more than 1)
 
@@ -35,7 +37,7 @@ OPEN_LAND = [(0, 0, 0, 2, 0, 3, 0), (0, 0, 0, 0, 0, 0, 4), (0, 0, 1, 0, 5, 2, 0)
 PLACE = ['camp', 'village', 'city', 'city']
 MOOD = ['They wave to you happily.', 'They frown at you.', 'Warriors eye you warily.', 'You hear war drums inside.']
 VALUE = ['of poor quality', 'good', 'fine', 'excellent']
-ACT = ['Live and learn among them', 'Speak with the chief', 'Found a mission', 'Trade with them']
+ACT = ['Live and learn among them', 'Speak with the chief', 'Found a mission', 'Trade with them', 'Demand tribute']
 SAY = ['They do not know your people:', 'send somebody on foot first.', 'They are angry with you,', 'and will not trade with ships.', 'They are at war with you,', 'and will not trade.',
        'They have enough of that,', 'and need no more now.', 'You have asked too much for', 'that before: they want no more.', 'Their patience is at an end:', 'they will not trade for it.',
        'You have brought no goods,', 'so there is nothing to trade.', 'You do not have so much gold.', '', 'They thank you for the trade.', '', 'Your manners infuriate them:', 'they teach you nothing.',
@@ -43,7 +45,9 @@ SAY = ['They do not know your people:', 'send somebody on foot first.', 'They ar
        'This village has already taught', 'what it knows to somebody.', 'He finds their ways difficult.', 'Perhaps another time.', 'They have taught him all', 'that they know.',
        'The chief is always pleased', 'to see travellers.', 'You have broken their taboos:', 'your scout is killed.', 'The chief sends guides:', 'your scout is now an expert.',
        'The chief tells tales of', 'the lands around.', 'The chief is glad to see you.', '', 'Your mission is founded.', 'They are curious.', 'Your mission is founded.', 'They are cautious.',
-       'Your mission is founded.', 'They are offended.', 'Your mission is founded.', 'They are hostile.']
+       'Your mission is founded.', 'They are offended.', 'Your mission is founded.', 'They are hostile.',
+       'They bow before your weapons,', 'and will deliver:', 'They tremble before you, but', 'have nothing worthy to give.', 'They laugh at your threats:', 'do not try their patience.',
+       'You have had your tribute:', 'they are not so foolish.']
 
 
 def base_size(tribe, flags):
@@ -284,6 +288,7 @@ class Natives:
                 t['horses'] = min(t['horses'] + t['herds'], 2 * sum(v['size'] for v in self.village if v['tribe'] == tribe and v['x'] != 255) + 50)
 
     def village_turn(self, n, v, t):
+        if self.turn & 15 == n & 15: v['flags'] &= ~PAID                              # PORT: it may be asked for tribute again
         if not v['flags'] & 1 and v['size'] < base_size(v['tribe'], v['flags']):      # (1: it brings up a brave instead, tools/combat.py)
             v['growth'] += v['size']
             if v['growth'] >= 20:
@@ -382,7 +387,7 @@ class Natives:
             if t['anger'] >= 75 or v['anger'] >= 64:
                 return self.say(MAD_AT_SHIPS)
         self.nat['arg'] = int(bool(self.meet(v['tribe'])))      # (they welcome you)
-        self.show(GREET, 2 if kind in WHAT else 1)
+        self.show(GREET, 3 if kind == 5 else 2 if kind in WHAT else 1)      # (a scout may also demand tribute)
 
     def native_key(self, k):
         """W and X go through the lines, B or Enter takes one; the last line is always to leave"""
@@ -398,7 +403,8 @@ class Natives:
             self.visit = 0
         elif self.visit == GREET:
             what = WHAT[self.units[a['unit']][2]]
-            if what == TRADE: self.trade(v)
+            if pick == 1: self.extort(v)
+            elif what == TRADE: self.trade(v)
             elif what == LIVE: self.live(v)
             elif what == CHIEF: self.chief(v)
             else: self.mission(v)
@@ -585,6 +591,39 @@ class Natives:
             self.gold += gift
             a['price'] = gift
             self.say(CHIEF_GIFT, self.skill(v))
+
+    def demand_of(self, i, n):
+        """a soldier asks for tribute instead of attacking (from the question in tools/combat.py)"""
+        self.moves[i] = 0
+        self.nat.update(unit=i, v=n)
+        self.tribe[self.village[n]['tribe']]['met'] = 1
+        self.extort(self.village[n])
+
+    def extort(self, v):
+        """Tribute.  TABLE (@EXTORT...): goods, delivered to a town; or they have nothing, or laugh, or will not be fooled again.  MANUAL: it angers the tribe, a capital more.
+        PORT: the player's armed units within 2 squares against the size of the village and the level of the tribe, double for a capital; an angry tribe always laughs; a village pays once in 16 turns or so;
+        what they have most of, at most 50 tons, to the nearest town"""
+        a, t = self.nat, self.tribe[v['tribe']]
+        capital = v['flags'] & CAPITAL != 0
+        self.offend(v['tribe'], (1 + europe.DIFFICULTY) * (3 if capital else 1))
+        v['anger'] += 64
+        if v['flags'] & PAID: return self.say(TRIBUTE_NO)
+        might = min(200, sum(ARMED.get(u[2], 0) for u in self.units if u[3] == 0 and abs(u[0] - v['x']) <= 2 and abs(u[1] - v['y']) <= 2))
+        theirs = v['size'] + 2 * LEVEL[v['tribe']] + 2 << capital
+        if t['anger'] >= 75 or self.range(1, might + theirs) > might: return self.say(TRIBUTE_LAUGH)
+        sell, _, order = self.trade_lists(v)
+        g, best = order[15], None
+        for k, c in enumerate(self.cols):
+            if c[2] == 0 and (best is None or dist(c[0] - v['x'], c[1] - v['y']) < best[0]): best = dist(c[0] - v['x'], c[1] - v['y']), k
+        if best is None or sell[g] <= 0: return self.say(TRIBUTE_POOR)
+        r = self.recs[best[1]]
+        at = ec.R_GOODS + 2 * g
+        n = min(50, sell[g] + 5, 100 + 100 * r[ec.R_WAREHOUSES] - ec.u16(r, at))
+        if n <= 0: return self.say(TRIBUTE_POOR)
+        ec.put16(r, at, ec.u16(r, at) + n)
+        v['flags'] |= PAID
+        a.update(good=g, tons=n)
+        self.say(TRIBUTE_PAID, best[1])
 
     def mission(self, v):
         """WINDOWS: the missionary stays"""

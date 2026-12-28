@@ -9,6 +9,7 @@
 #include "visit.h"
 #include "natives.h"
 
+#define PAID 16                         /* v_flags: it has paid tribute lately */
 #define TAUGHT 2                        /* v_flags */
 #define CAPITAL 4
 #define SPOKE 8
@@ -400,6 +401,8 @@ static void village_turn(uint8_t v, uint8_t t)
     uint8_t i, q, by, capital = (v_flags[v] & CAPITAL) != 0, level = tribe_level[t];
     int16_t c;
 
+    if (!((turn ^ v) & 15))
+        v_flags[v] &= ~PAID;                            /* it may be asked for tribute again */
     if (!(v_flags[v] & 1) && v_size[v] < level * 2 + 3 + (capital ? level + 1 : 0)) {          /* (1: it brings up a brave instead, combat.c) */
         v_growth[v] += v_size[v];
         if (v_growth[v] >= 20) {
@@ -594,7 +597,7 @@ void enter_village(uint8_t i, uint8_t v)
     }
     n_can = what_can(utype[i]);
     n_arg = meet(t);                                    /* (they welcome you) */
-    screen(GREET, n_can ? 2 : 1);
+    screen(GREET, n_can == CHIEF ? 3 : n_can ? 2 : 1);  /* (a scout may also demand tribute) */
 }
 
 static uint8_t hold_at(uint8_t n) { return hold_of(n_unit, n); }
@@ -857,6 +860,86 @@ static void see_chief(void)
     }
 }
 
+
+static void extort(void)                                /* tribute: goods, to the nearest town */
+{
+    static uint8_t t, v, i, k, best, g, at, capital, dx, dy;
+    static uint16_t might;
+    static int16_t n;
+
+    v = n_vil;
+    t = v_tribe[v];
+    capital = (v_flags[v] & CAPITAL) != 0;
+    offend(t, capital ? 3 * (1 + DIFFICULTY) : 1 + DIFFICULTY);
+    v_anger[v] += 64;
+    if (v_flags[v] & PAID) {
+        say(TRIBUTE_NO, 0);
+        return;
+    }
+    might = 0;
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && gap(ux[i], wx[v]) <= 2 && gap(uy[i], wy[v]) <= 2) {
+            k = utype[i];
+            if (k == 5)                                 /* a scout */
+                might++;
+            else if (k == 1 || k == 4 || k == 7 || k == 9)
+                might += attack_of[k];
+        }
+    if (might > 200)
+        might = 200;
+    n = (v_size[v] + 2 * tribe_level[t] + 2) << capital;
+    if (t_anger[t] >= 75 || range(1, might + n) > (int16_t)might) {
+        say(TRIBUTE_LAUGH, 0);
+        return;
+    }
+    trade_lists(v);
+    g = n_order[15];
+    k = NONE;
+    best = 255;
+    for (i = 0; i < nc; i++)
+        if (cnation[i] == PLAYER) {
+            dx = gap(cx[i], wx[v]);
+            dy = gap(cy[i], wy[v]);
+            at = dx > dy ? dx + dy / 2 : dy + dx / 2;
+            if (at < best) {
+                best = at;
+                k = i;
+            }
+        }
+    n = 0;
+    if (k != NONE && n_sell[g] > 0) {
+        load_colony(k);
+        n = 100 + 100 * rec[R_WAREHOUSES] - stock(g);
+        if (n > n_sell[g] + 5)
+            n = n_sell[g] + 5;
+        if (n > 50)
+            n = 50;
+    }
+    if (n <= 0) {
+        say(TRIBUTE_POOR, 0);
+        return;
+    }
+    add_stock(g, n);
+    save_colony();
+    v_flags[v] |= PAID;
+    n_good = g;
+    n_tons = n;
+    say(TRIBUTE_PAID, k);
+}
+
+void demand_of(uint8_t i, uint8_t x, uint8_t y)         /* a soldier asks for tribute instead of attacking */
+{
+    static uint8_t v;
+
+    for (v = 0; wx[v] != x || wy[v] != y; v++)
+        ;
+    umoves[i] = 0;
+    n_unit = i;
+    n_vil = v;
+    t_met[v_tribe[v]] |= 1;
+    extort();
+}
+
 static void found_mission(void)                         /* the missionary stays */
 {
     uint8_t v, t = v_tribe[n_vil], mood = factor(t), n = 0;
@@ -897,7 +980,9 @@ void native_key(uint16_t keys)                          /* the last line is alwa
             visit = 0;
         else if (visit == GREET) {
             what = n_can;
-            if (what == TRADE)
+            if (n_pick)
+                extort();
+            else if (what == TRADE)
                 trade();
             else if (what == LIVE)
                 live();

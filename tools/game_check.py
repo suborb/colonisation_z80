@@ -288,7 +288,7 @@ def powers_session(turns=60):
 
 def war_session(turns=45, most=420):
     """The keys of a war: one soldier takes up other gear in his town and one digs in, the rest go for the nearest village, brave or foreign town they can walk to; then the braves come"""
-    import combat
+    import combat, natives
     g, keys = new_game(), []
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
     came = []
@@ -316,6 +316,7 @@ def war_session(turns=45, most=420):
                 if g.blocked_for(0, *to):
                     return seen[to]
                 todo.append(to)
+    asked = []
     home = next(i for i, u in enumerate(g.units) if u[2] == 1 and u[3] == 0 and any(c[:2] == u[:2] and c[2] == 0 for c in g.cols))
     raids = []
     dug = False
@@ -333,13 +334,17 @@ def war_session(turns=45, most=420):
                     break
                 at = g.units[i][:2]
                 press(name[way(i)])
-                if g.fight:
+                if g.fight and g.bat['n'] == 3 and natives.TRIBUTE_PAID not in asked and len(asked) < 12:      # (until somebody pays)
+                    press('w', 'b')                     # demands tribute
+                    asked.append(g.nat['said'])
+                    press('b')
+                elif g.fight:
                     press('x', 'b')
                 elif g.units[i][:2] == at:
                     break                               # (somebody in the way)
         press('t')
         raids += [e[1] for e in g.events]
-    print(f'  fights (end, fate, town, extra): {came}; what turns brought: {sorted(set(raids))}')
+    print(f'  fights (end, fate, town, extra): {came}; tribute: {asked}; what turns brought: {sorted(set(raids))}')
     return keys
 
 

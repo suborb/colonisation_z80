@@ -60,7 +60,7 @@ static void draw_line(uint8_t i)                        /* a line to choose */
     else if (last)
         put_str(line, 2, visit == BUY_WHICH ? "Nothing" : "Leave");
     else if (visit == GREET)
-        put_str(line, 2, what_word[n_can - 1]);
+        put_str(line, 2, what_word[i ? 4 : n_can - 1]);
     else if (visit == HOLD) {
         h = hold_of(n_unit, i);
         put_load(line, 2, hold_tons[h], hold_good[h]);
@@ -121,6 +121,14 @@ void draw_village(void)
             two_words(6, "A master ", job_name[n_arg], n_said == LEARNED ? "!" : ".");
         if (n_said >= CHIEF_BORED && n_said < MISSION_SAID && n_said != CHIEF_KILL)
             two_words(6, "They teach: ", job_name[n_arg], "");
+        if (n_said == TRIBUTE_PAID) {
+            blank(line, 32);
+            put_load(line, 1, n_tons, n_good);
+            show_on(0, 6, line, 32, BLACK, BG_HEAD);
+            blank(line, 32);
+            put_colony_name(line, put_str(line, 1, "to "), n_arg);
+            show_on(0, 7, line, 32, BLACK, BG_HEAD);
+        }
         if (n_said == CHIEF_GIFT) {
             blank(line, 32);
             put_gold_of(line, "A gift of ", n_price);

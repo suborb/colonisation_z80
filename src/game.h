@@ -290,6 +290,7 @@ void draw_declare(void);
 void draw_end(void);
 
 /* ---- score.c (code bank G).  The rules are in tools/score.py. ---- */
+void demand_of(uint8_t i, uint8_t x, uint8_t y);         /* natives.c: unit i asks the village there for tribute */
 extern uint8_t burned;                   /* the villages the player has destroyed */
 extern uint8_t scoring;                  /* the score is on the screen */
 void draw_score(void);

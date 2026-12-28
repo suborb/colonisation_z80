@@ -7,7 +7,7 @@ PORT: the player is always asked first (the original only when it breaks a peace
 (the original weighs every square); a damaged ship is in Europe for its repairs or at once in a town with a drydock, a foreign one is gone; the King always fetches treasure from a port;
 the other European powers do not fight back.
 MANUAL ("Forts and Fortresses"): those of a coastal town open fire on enemy ships that pass beside it and slow them, harder with artillery in the town and when it is a fortress.  PORT: 8 for a fort, 16 for a fortress and
-7 for each gun there, against the ship's defence; a hit sinks or damages her as a warship's would; each passing costs a point of movement.  Not in: tribute."""
+7 for each gun there, against the ship's defence; a hit sinks or damages her as a warship's would; each passing costs a point of movement."""
 import economy as ec
 import europe
 import movement as mv
@@ -265,14 +265,17 @@ class Combat:
         att, dfn, who = self.odds(i, x, y)
         self.fight = ASK
         self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) == powers.PEACE
-        self.bat.update(unit=i, x=x, y=y, pick=0, att=att, dfn=dfn, who=self.units[who][2] if who is not None else VILLAGERS if self.village_at(x, y) is not None else TOWNSMEN)
+        self.bat.update(n=3 if u[2] in na.ARMED and self.village_at(x, y) is not None else 2, unit=i, x=x, y=y, pick=0, att=att, dfn=dfn, who=self.units[who][2] if who is not None else VILLAGERS if self.village_at(x, y) is not None else TOWNSMEN)
 
     def fight_key(self, k):
         b = self.bat
         if k in ('w', 'x'):
-            if self.fight == ASK: b['pick'] ^= 1
+            if self.fight == ASK: b['pick'] = (b['pick'] + (1 if k == 'x' else b['n'] - 1)) % b['n']
         elif k in ('b', 'enter'):
-            if self.fight == ASK and b['pick']:
+            if self.fight == ASK and b['pick'] == 2:            # tribute (tools/natives.py)
+                self.fight = 0
+                self.demand_of(b['unit'], self.village_at(b['x'], b['y']))
+            elif self.fight == ASK and b['pick']:
                 self.fight = RESULT
                 self.attack(b['unit'], b['x'], b['y'])
             else:

@@ -203,7 +203,7 @@ class Both:
         if r.random() < .2:
             v['mission'] = self.arr('v_mission', 64)[n] = r.choice((0, 16, 255))
         if r.random() < .3:
-            v['flags'] |= r.choice((2, 8))
+            v['flags'] |= r.choice((2, 8, 16))
             self.arr('v_flags', 64)[n] = v['flags']
         mine = [i for i, u in enumerate(g.units) if u[3] == 0 and u[0] < 240 and not g.board[i]]
         if not mine or r.random() < .1:
@@ -790,6 +790,7 @@ class Both:
             if g.visit == na.BUY_WHICH:
                 yield 'visit: goods', a('n_offer', 3), g.offer
             if g.visit == na.SAID:
+                if n['said'] == na.TRIBUTE_PAID: yield 'visit: tribute', (v('n_good'), v('n_tons')), (n['good'], n['tons'])
                 yield 'visit: said', (v('n_said'), v('n_arg')), (n['said'], n['arg'])
                 if n['said'] in (na.NO_NEED, na.EMPTY, na.CHIEF_BORED, na.CHIEF_GUIDES, na.CHIEF_TALES, na.CHIEF_GIFT):
                     yield 'visit: wants', a('n_wants', 3), g.wants
@@ -802,6 +803,7 @@ class Both:
         yield 'fight', v('fight'), g.fight
         if g.fight:
             w = g.bat
+            yield 'fight: lines', v('f_lines') if g.fight == cb.ASK else 0, w['n'] if g.fight == cb.ASK else 0
             yield 'fight: who, strengths', (v('f_unit'), v('f_x'), v('f_y'), v('f_pick'), v('f_who'), v('f_att', i16), v('f_def', i16)) if w['end'] != cb.CASHED or g.fight == cb.ASK else (v('f_who'),), \
                 tuple(w[x] for x in ('unit', 'x', 'y', 'pick', 'who', 'att', 'dfn')) if w['end'] != cb.CASHED or g.fight == cb.ASK else (w['who'],)
             if g.fight == cb.RESULT:
@@ -982,6 +984,49 @@ def play(lib, seed, nkeys, seen):
     return True
 
 
+def check_tribute(lib, seed, count=1500):
+    """tribute demanded of random villages by random bands of soldiers"""
+    b = Both(lib, seed)
+    g, r, seen, i16 = b.g, b.rnd, Counter(), ctypes.c_int16
+    nations = [c[2] for c in g.cols]
+    for n in range(count):
+        q = r.randrange(len(g.village))
+        v, t = g.village[q], g.village[q]['tribe']
+        v['flags'] = b.arr('v_flags', 64)[q] = r.choice((0, 2, 4, 8)) | (r.random() < .15) * 16
+        v['size'] = b.arr('v_size', 64)[q] = r.randint(1, 11)
+        v['anger'] = b.arr('v_anger', 64, i16)[q] = r.choice((0, 30, 70, 200))
+        g.tribe[t]['anger'] = b.arr('t_anger', 8, i16)[t] = r.choice((0, 10, 40, 70, 72, 74, 80, 97))
+        g.fathers = r.choice((0, 1 << na.FATHERS['pocahontas']))
+        b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        for d in range(16): g.tribe[t]['drift'][d] = b.arr('t_drift', 128, i16)[t * 16 + d] = r.choice((0, 0, 0, 600, 3000, -900))
+        none = r.random() < .05                         # (no town at all)
+        for k, c in enumerate(g.cols):
+            c[2] = b.arr('cnation', 64)[k] = 1 if none else r.choice((nations[k], nations[k], 0, 1))
+            for s in range(1, 16):
+                o = ec.R_GOODS + 2 * s
+                ec.put16(g.recs[k], o, r.choice((0, 0, 50, 88, 99, 100)))
+                b.arr('page', 8192)[k * ec.SIZE + o] = g.recs[k][o]
+                b.arr('page', 8192)[k * ec.SIZE + o + 1] = g.recs[k][o + 1]
+        for i in range(8):
+            b.put_unit(i, max(0, v['x'] + r.randint(-3, 3)), max(0, v['y'] + r.randint(-3, 3)), r.choice((0, 1, 1, 4, 4, 5, 7, 9, 11)), 28, r.choice((0, 0, 0, 1)), 3)
+        g.fight = b.val('fight').value = 0
+        g.demand_of(0, q)
+        b.c.demand_of(0, v['x'], v['y'])
+        said, k = g.nat['said'], g.nat['arg']
+        mine = [b.val('n_said').value, b.val('n_arg').value, b.arr('v_flags', 64)[q], b.arr('v_anger', 64, i16)[q], b.arr('t_anger', 8, i16)[t], b.arr('umoves', 160)[0], b.val('rng', ctypes.c_uint16).value]
+        ref = [said, k, v['flags'], v['anger'], g.tribe[t]['anger'], g.moves[0], g.rng]
+        if said == na.TRIBUTE_PAID:
+            mine += [b.val('n_good').value, b.val('n_tons').value]
+            ref += [g.nat['good'], g.nat['tons']]
+        goods = lambda rec, at: bytes(rec[at + ec.R_GOODS:at + ec.R_GOODS + 32])
+        if mine != ref or any(goods(b.arr('page', 8192), j * ec.SIZE) != goods(g.recs[j], 0) for j in range(len(g.cols))):
+            print(f'game {seed}, tribute {n}: C {mine}, reference {ref}')
+            return False
+        seen[{na.TRIBUTE_PAID: 'paid', na.TRIBUTE_POOR: 'poor', na.TRIBUTE_LAUGH: 'laughed', na.TRIBUTE_NO: 'not again'}[said]] += 1
+    print(f'{count} demands for tribute agree: {dict(seen)}')
+    return len(seen) == 4
+
+
 def check_forts(lib, seed, count=400):
     """a ship beside a fort, at sea or in a town that stands next to it: do the guns fire, and what becomes of her?"""
     b = Both(lib, seed)
@@ -1132,6 +1177,10 @@ def main(games=12, nkeys=2500, first=1):
         copy = Path(tmp) / 'score.so'
         copy.write_bytes(lib.read_bytes())
         if not check_score(copy, first):
+            return 1
+        copy = Path(tmp) / 'tribute.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_tribute(copy, first):
             return 1
         copy = Path(tmp) / 'forts.so'
         copy.write_bytes(lib.read_bytes())

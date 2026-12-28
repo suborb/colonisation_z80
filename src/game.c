@@ -2,6 +2,7 @@
    (colonies, native villages, units).  Platform independent: see plat.h.  The pictures are the atlas of tools/terrain.py, whose numbers
    atlas.h (made by tools/mkdata.py) gives. */
 #include "game.h"
+#include "combat.h"
 #pragma constseg BANK_5
 #include "atlas.h"
 #include "rules.h"
@@ -728,7 +729,10 @@ void game_key(uint16_t keys)
     }
     if (fight) {
         IN_CODE_E(fight_key(keys));
-        if (!fight && (sel == 255 || !umoves[sel]))
+        if (fight == TRIBUTE) {
+            fight = 0;
+            IN_CODE_D(demand_of(f_unit, f_x, f_y));
+        } else if (!fight && (sel == 255 || !umoves[sel]))
             select_next();
         draw_map();
         return;

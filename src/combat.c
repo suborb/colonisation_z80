@@ -496,6 +496,9 @@ void ask_fight(uint8_t i, uint8_t d)
     odds(i, f_x, f_y);
     f_who = o_who != NONE ? utype[o_who] : o_village != NONE ? VILLAGERS : TOWNSMEN;
     f_breaks = pact_of(PLAYER, foe()) == PEACE;
+    f_lines = 2;
+    if (o_village != NONE && f_kind != ARTILLERY)
+        f_lines = 3;
     fight = ASK;
 }
 
@@ -689,9 +692,11 @@ void fight_key(uint16_t keys)
 {
     if (keys & (DIR_N | DIR_S)) {
         if (fight == ASK)
-            f_pick ^= 1;
+            f_pick = keys & DIR_S ? (f_pick == f_lines - 1 ? 0 : f_pick + 1) : (f_pick ? f_pick - 1 : f_lines - 1);
     } else if (keys & (KEY_BUILD | KEY_OPEN)) {
-        if (fight == ASK && f_pick) {
+        if (fight == ASK && f_pick == 2)
+            fight = TRIBUTE;
+        else if (fight == ASK && f_pick) {
             fight = RESULT;
             attack(f_unit, f_x, f_y);
         } else

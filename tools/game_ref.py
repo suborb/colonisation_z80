@@ -360,7 +360,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 self.select_next()
         elif self.fight:
             self.fight_key(k)
-            if not self.fight and (self.sel == 255 or not self.moves[self.sel]):
+            if not self.fight and not self.visit and (self.sel == 255 or not self.moves[self.sel]):
                 self.select_next()
         elif self.talk:
             self.talk_key(k)

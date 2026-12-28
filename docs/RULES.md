@@ -81,7 +81,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the back taxes (500 x the asking price) are the Windows version's.
 - Differences on purpose: the King asks after the colonies' turn, not before it; a party cannot ring more bells than the town can count; our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
   ashore when their ship enters a town; the other powers do not trade.
-- Not in: the King's wars, gifts and frigates, treasure, the Royal University, selling units, repairs.
+- Not in: the King's wars, gifts and frigates, the Royal University, selling units, repairs.
 
 ## Implemented: tools/congress.py = src/congress.c (the Continental Congress)
 - SAVE: a power's block has the fathers it has as bits at 7-10 (they add up to the count at 20 in every save), its bells at 12, and the father it is working towards at 18 (-1 none).
@@ -110,7 +110,9 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Differences on purpose: peace is not a question; braves neither beg nor demand; the squares that towns use are left out of what a village has (the original looks for them on the wrong side
   of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game; the braves still wander at
   random, and what they bring happens when they walk into a town.
-- Not in: tribute, begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing).
+- TABLE (@EXTORTSTUFF, POOR, LAUGH, NO): tribute is goods, delivered to a town; or they have none, laugh, or will not be fooled. MANUAL: soldiers, dragoons and scouts demand it, and it angers the tribe, a capital more.
+  PORT, as the files give no numbers: the chance (armed units within 2 squares against the village's size and the tribe's level), the anger (3, a capital 9), what (most plentiful good, at most 50 tons), once in up to 16 turns.
+- Not in: begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing).
 - Not tested: the Arawak chief's temper (no Arawak village on this map).
 
 ## Implemented: tools/combat.py = src/combat.c, src/battle.c (combat)
@@ -126,7 +128,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   building or damage a ship; walls help. One that wins kills a colonist, or destroys a town of one; your last town cannot fall. Each raid calms the tribe. A village raises a new brave for each it lost.
 - Differences on purpose (PORT): the question before every attack; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
   drydock, and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
-- Not in: other powers fighting back or making peace, tribute, attacks from a ship.
+- Not in: other powers fighting back or making peace, attacks from a ship.
 - MANUAL: the forts and fortresses of coastal towns fire on enemy ships that pass beside them and slow them; guns in the town help. PORT: strength 8 or 16 and 7 a gun, against the ship's defence; sunk or damaged as by a warship.
 
 ## Implemented: tools/pioneers.py = src/pioneer.c (clearing, plowing, roads)

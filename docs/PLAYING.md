@@ -71,6 +71,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   A colonist or pioneer without a trade learns one (each village teaches once, a capital always); a scout speaks with the chief, who may give gold, or kill him if his tribe is angry; a missionary
   founds a mission and stays; a ship or wagon trades: take their price, ask for more (they lose patience), or give it as a gift, and then buy from them. Ships are only received by tribes you
   have met: send somebody on foot first, or wait for their braves to come to a town.
+- Tribute: a soldier or dragoon who steps towards a village can demand it instead of attacking (X twice, then B), and so can a scout inside. If they give in, goods arrive in your nearest town. The more soldiers you have within 2
+  squares, and the smaller the village, the better the chance. Every demand angers the tribe, a capital's three times as much; a village that has paid will not pay again for up to 16 turns.
 - Braves who come to your towns bring gifts, food when you are short, and converts if their village has a mission of yours. Big towns and soldiers near a village make it angry; trade, gifts
   and missions calm it.
 - Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and are asked first: X, then B attacks.
