@@ -423,7 +423,7 @@ def pioneers_session(most=330, minuit=True):
     return keys
 
 
-def europe_session(voyages=3, minuit=True):
+def europe_session(voyages=3, minuit=True, wanted=None):
     """The keys of a trading game: the Caravel lands its people, two towns grow what sells, and the ship carries it to Europe and brings back tools and people"""
     g, keys = new_game(), []
     mv = game_ref.mv
@@ -437,6 +437,9 @@ def europe_session(voyages=3, minuit=True):
                 g.key('b')
                 keys.append('b')
             while g.choosing or g.talk or g.claim:
+                while wanted in g.cand and g.choosing & 1 and not g.talk and g.cand[g.pick] != wanted:
+                    g.key('x')
+                    keys.append('x')
                 if not minuit and g.choosing & 1 and g.cand[g.pick] == 2:
                     g.key('x')
                     keys.append('x')
@@ -527,6 +530,83 @@ def europe_session(voyages=3, minuit=True):
                 while g.sel != i:
                     press('space')
                 press('b')
+    return keys
+
+
+def merchants_session():
+    """The keys of a trading game where Jan de Witt joins the Congress if he is to be had, and the ship then takes goods to a town of another power"""
+    import merchants
+    keys = europe_session(3, wanted=merchants.DE_WITT)
+    g, seen = new_game(), []
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    for k in keys:
+        g.key(k)
+
+    def press(*ks):
+        for k in ks:
+            assert len(keys) < 900, 'the session is stuck: ' + ' '.join(keys[-20:])
+            g.key(k)
+            keys.append(k)
+            while g.asked or g.choosing or g.talk or g.claim or g.fight:
+                k = 'x' if g.choosing & 1 and not g.asked and not g.talk and merchants.DE_WITT in g.cand and g.cand[g.pick] != merchants.DE_WITT else 'b'
+                g.key(k)
+                keys.append(k)
+
+    def way(ship, ends):
+        """the first step to one of the squares `ends`, round whatever is in the way (the last may be a town)"""
+        start = tuple(g.units[ship][:2])
+        first, todo = {start: None}, [start]
+        for at in todo:
+            for d, (dx, dy) in enumerate(mv.DIRS):
+                to = at[0] + dx, at[1] + dy
+                if to in ends: return d if first[at] is None else first[at]
+                if to not in first and g.world.can_enter(13, *to) and not g.blocked_for(0, *to):
+                    first[to] = d if first[at] is None else first[at]
+                    todo.append(to)
+
+    def step(ship, ends):
+        d = way(ship, ends) if g.moves[ship] else None
+        if d is None:
+            press('t')
+            return
+        while g.sel != ship:
+            press('space')
+        press(name[d])
+    ship = 0
+    towns = lambda n: {tuple(c[:2]) for c in g.cols if (c[2] == 0) == (n == 0) and c[2] < 4 and g.land.coastal(*c[:2])}
+
+    def trade(answers):
+        """into the nearest foreign town, and through its screens"""
+        while not g.barter:
+            step(ship, towns(1))
+        for a in answers:
+            if g.barter == merchants.DEAL:
+                for _ in range(3):
+                    if g.deal['pick'] != a: press('x')
+            seen.append((g.barter, g.deal['pick'], g.deal['cash'], g.deal['swap_tons']))
+            press('b')
+        while g.barter:
+            while g.barter == merchants.WARES and g.deal['pick'] < len(g.wares()): press('x')
+            press('b')
+    trade(())                                           # with nothing, or without de Witt
+    seen.append(g.barter)
+    while not g.has_father(merchants.DE_WITT) and g.turn < 190:
+        press('t')
+    for answer in (merchants.SWAP, merchants.CASH, merchants.REFUSE):
+        while not tuple(g.units[ship][:2]) in towns(0):
+            step(ship, towns(0))
+        k = g.town_at(*g.units[ship][:2])
+        if g.sel != 255: press('enter')
+        while g.cur != list(g.cols[k][:2]):
+            press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.cols[k], g.cur)))])
+        press('enter')
+        t = g.colony(k)
+        best = max(range(16), key=t.stock)
+        while g.good != best:
+            press('g')
+        press('l', 'enter')
+        trade((0, answer))
+    print(f'  the traders saw (screen, choice, gold, tons of goods): {seen}, turn {g.turn}')
     return keys
 
 
@@ -653,6 +733,8 @@ def main(keys):
             bad.append(f"units', tribes' or map's {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
     if num('visit', 1)[0] != ref.visit:
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
+    if num('barter', 1)[0] != ref.barter:
+        bad.append(f"foreign trade: game {num('barter', 1)[0]}, reference {ref.barter}")
     if num('father_bits', 4)[0] != ref.fathers:
         bad.append(f"fathers: game {num('father_bits', 4)[0]:#x}, reference {ref.fathers:#x}")
     asked = (num('tax_rise', 1)[0], num('party_good', 1)[0], num('party_col', 1)[0])
@@ -681,4 +763,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

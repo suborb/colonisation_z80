@@ -630,6 +630,8 @@ static void draw_map(void)
         IN_CODE_F(draw_talk());
     else if (claim)
         IN_CODE_F(draw_claim());
+    else if (barter)
+        IN_CODE_G(draw_barter());
     else
         draw_all();
 }
@@ -673,6 +675,13 @@ void game_key(uint16_t keys)
     }
     if (talk) {
         IN_CODE_F(talk_key(keys));
+        draw_map();
+        return;
+    }
+    if (barter) {                                   /* in a foreign town */
+        IN_CODE_G(barter_key(keys));
+        if (!barter && !umoves[sel])
+            select_next();
         draw_map();
         return;
     }
@@ -810,6 +819,11 @@ void game_key(uint16_t keys)
                     draw_map();
                     return;
                 }
+            IN_CODE_G(k = enter_market(sel, d));
+            if (k) {
+                draw_map();
+                return;
+            }
             if (try_move(sel, d)) {
                 if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
                     center_on(ux[sel], uy[sel]);

@@ -24,6 +24,7 @@ import rivals
 import powers
 import disk
 import voyages
+import merchants
 import land as native_land
 
 PLAYER = 0
@@ -38,7 +39,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -75,6 +76,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.combat_start()
         self.pioneers_start()
         self.land_start()
+        self.merchants_start()
         self.rivals_start()
         self.powers_start()
         self.disk_start()
@@ -351,6 +353,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.talk_key(k)
         elif self.claim:
             self.claim_key(k)
+        elif self.barter:
+            self.barter_key(k)
+            if not self.barter and not self.moves[self.sel]: self.select_next()
         elif self.disk:
             self.disk_key(k)
         elif self.in_congress:
@@ -404,6 +409,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.ask_fight(self.sel, KEY_DIR[k])
         elif k in KEY_DIR and self.sel != 255 and self.moves[self.sel] and self.village_beside(self.sel, KEY_DIR[k]) is not None:
             self.enter_village(self.sel, self.village_beside(self.sel, KEY_DIR[k]))
+        elif k in KEY_DIR and self.sel != 255 and self.enter_market(self.sel, KEY_DIR[k]):
+            pass
         elif k in KEY_DIR and self.sel != 255:
             if self.try_move(self.sel, KEY_DIR[k]) and not self.treasure_home(self.sel) and self.moves[self.sel] == 0:
                 self.select_next()

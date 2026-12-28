@@ -95,7 +95,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Among the natives: Coronado (no chief kills a scout), Pocahontas (all anger forgotten, later anger halved), Brebeuf (every missionary an expert), las Casas (missions calm twice as much).
 - In a fight: Drake (privateers half as strong again), Washington (every winning soldier without a trade is promoted), Revere (a town's people defend it with muskets when 50 are stored), Cortes (always treasure, and
   half as much again or more; the King takes only the tax rate), Sepulveda (more converts from a beaten village; that he makes missions less welcome is not in).
-- **No effect yet**, as what they change is not in the game: de Witt, de Soto, Franklin. The screen says so.
+- **No effect yet**, as what they change is not in the game: de Soto. The screen says so. (Of de Witt, the more revealing Foreign Affairs report is missing: there is no such report.)
 - The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
   cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
 - Differences on purpose: who is elected joins after all the colonies have had their turn, not between two of them, and the question comes then too; a boycotted good is still sold by the
@@ -154,7 +154,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: every 16 turns a town sells what it has over 20 tons (100 of muskets) at the player's prices, without moving them, less 25% and 1% more every 4 turns; SAVE: the rivals have 0 to 4000 gold in the
   saves, about what comes out here. They pay for 50 muskets (when under 50), a colonist (600, when they have 1000), a ship of settlers (600) or soldiers (800).
 - PORT: a captured town brings its people's share of the loser's gold, whoever wins or loses it.
-- Not in: trade with the player (de Witt), prices of their own; their wagons, and the ships that were there at the start, still wander.
+- Not in: prices of their own; their wagons, and the ships that were there at the start, still wander.
 
 ## Implemented: tools/powers.py = src/powers.c, and rival_turn in tools/combat.py = src/combat.c (peace, war and the rivals' attacks)
 - WINDOWS (negotiate_europe): peace offered to strangers; no hostility before turn 100 less 10 a difficulty level, with Franklin, or when the player is three times as strong; gold demanded by the stronger, or from
@@ -169,6 +169,11 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - It starts on the sea lane nearest its goal, steers straight for it and gives up after 30 turns. Settlers found a town of one with a soldier dug in; two veterans land within 2 squares of the port.
 - The errand is the ship's specialty (100 settlers, 101 soldiers), its goal its home, its age its work: all in a saved game already, so this did not raise SAVE_VERSION.
 - In three simulated games of 199 turns: none to four new towns, 5 to 17 ships with soldiers. A turn takes about 4 frames longer when a ship is sent.
+
+## Implemented: tools/merchants.py = src/merchant.c (the player trades in foreign towns)
+- TABLE (Pedia, the game's messages): only with Jan de Witt, with a power we have peace with, and with a cargo; they offer goods or gold for one cargo, or are not interested.
+- PORT (the original's figures are not known): the price in Europe for a ton, half more when the town has less than 20 of it, and no more gold than the power has; or goods the town has over 20 of, 10 to 100 tons at a gold over
+  the price, the kind worth most. Not interested when their warehouse is full of it, or they have neither gold nor goods to give. A bargain takes the rest of the trader's moves.
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
 - Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21730 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; games of version 1 can

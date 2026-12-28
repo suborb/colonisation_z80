@@ -101,7 +101,10 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
 - The game ends after 200 turns; the score is England's total population (shown on the status line).
 
-Not in it yet: trade with the other powers' colonies; the computer's other ships and its wagons only wander.
+- With Jan de Witt in your Congress, a ship or wagon train can trade with a power you have peace with: move it into one of their towns and choose a cargo (W, X, then B). They offer goods, gold or both;
+  take one, or neither. They pay the price in Europe without the King's tax, and half as much again for what they are short of, but never more gold than their power has. A bargain ends the trader's turn.
+
+Not in it yet: the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
