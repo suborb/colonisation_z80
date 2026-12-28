@@ -21,6 +21,7 @@ import natives
 import combat
 import pioneers
 import rivals
+import king
 import powers
 import disk
 import newland
@@ -48,7 +49,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, orders.Orders, beginning.Start, newland.Newland):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, king.King, orders.Orders, beginning.Start, newland.Newland):
     def __init__(self, scenario, terrain, mask, records, land, start, seen, town_names):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -92,6 +93,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.score_start()
         self.rivals_start()
         self.powers_start()
+        self.king_start()
         self.disk_start()
         self.europe_start(start)                                                                        # tools/europe.py's state
         self.sight_start(seen)
@@ -227,6 +229,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.tide()
         if self.rebellion: self.hirelings()
         else: self.powers_turn()
+        self.king_turn()
         self.pioneers_turn()
         self.turn += 1
         self.sel = 255

@@ -1041,3 +1041,15 @@ void natives_father(uint8_t f)                          /* what a father who joi
             if (ours(i))
                 v_mission[i] = EXPERT;
 }
+
+uint8_t missions_to(uint8_t who)                        /* the missions of power who & 15 are now those of who >> 4 */
+{
+    static uint8_t i, n;
+
+    for (i = 0; i < nv; i++) {
+        n = v_mission[i];
+        if (n != 255 && (n & 15) == (who & 15))
+            v_mission[i] = (n & 240) | who >> 4;
+    }
+    return 0;
+}

@@ -117,7 +117,7 @@ static uint8_t send_warship(void)                       /* a power with the mone
 {
     static uint8_t i, k;
 
-    if (turn < 60 || purse[g_nation] < COMMISSION || free_slot() >= ROOM)
+    if (FREED >> g_nation & 1 || turn < 60 || purse[g_nation] < COMMISSION || free_slot() >= ROOM)
         return 0;
     for (i = 0; i < nu; i++)
         if (unation[i] == g_nation && utype[i] >= PRIVATEER && utype[i] <= MAN_O_WAR)
@@ -146,6 +146,8 @@ static void send_ship(void)                             /* for g_nation */
 {
     static uint8_t i, k, best, bx, by, errand, towns, free;
 
+    if (FREED >> g_nation & 1)                          /* (its King sends no more) */
+        return;
     towns = 0;
     for (k = 0; k < nc; k++)
         if (cnation[k] == g_nation)

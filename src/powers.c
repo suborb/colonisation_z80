@@ -344,7 +344,9 @@ void talk_key(uint16_t keys)
         if (talk != DECLARED)
             t_say ^= 1;
     } else if (keys & (KEY_BUILD | KEY_OPEN)) {
-        if (talk != DECLARED)
+        if (talk > MERCS)
+            king_key();
+        else if (talk != DECLARED)
             settle();
         talk = 0;
     }
@@ -422,6 +424,10 @@ static void draw_matter(void)                           /* what they have come a
 
 void draw_talk(void)
 {
+    if (talk > MERCS) {
+        draw_king();
+        return;
+    }
     plat_fill(0, 0, 0, 192, BG_HEAD);
     say(0, "Word from ", 0, nation_name[t_them], BG_HEAD);
     if (talk == DECLARED) {

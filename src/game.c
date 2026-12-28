@@ -441,7 +441,7 @@ static void end_turn(void)
     IN_CODE_B(ai_turn());
     IN_CODE_H(natives_ask());
     IN_CODE_G(tide());
-    IN_CODE_I(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
+    IN_CODE_I(powers_turn(); king_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     IN_CODE_F(pioneers_turn());
     turn++;
     news = ev_kind != EV_NONE;

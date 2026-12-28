@@ -151,7 +151,8 @@ class Powers:
         if k in ('w', 'x'):
             if self.talk != DECLARED: self.reply ^= 1
         elif k in ('b', 'enter'):
-            if self.talk != DECLARED:
+            if self.talk > MERCS: self.answer_king()
+            elif self.talk != DECLARED:
                 self.settled()
             self.talk = 0
 

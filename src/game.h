@@ -209,6 +209,20 @@ uint8_t treasure_home(uint8_t i);
 void dig_in(void);
 uint8_t call_in(uint8_t bank, uint8_t (*f)(uint8_t), uint8_t i, uint8_t back);
 uint8_t rebels_in(uint8_t k);
+void king_turn(void);                   /* king.c */
+void king_key(void);
+uint8_t missions_to(uint8_t who);       /* natives.c, for king.c: by way of call_in */
+void draw_king(void);
+extern uint8_t crown[5];                /* bits: the powers that are free (1 << power); that are said to be nearly so; is the succession over; the frigate he gave, + 1; the turn he may offer one again */
+#define FREED crown[0]
+#define NEARLY crown[1]
+#define NEW_WAR 11                      /* talk: the King's matters, after those of the powers */
+#define NAVY 12
+#define MERCY 13
+#define CEDED 14
+#define MIGHT 15
+#define LESS 16
+#define GRANTED 17
 void rally(void);                       /* rally.c */
 #define HUNT 6                          /* how far a warship sees */
 #define LIES_OFF 255                    /* look_out: nobody, but she is beside an enemy's port */
@@ -379,7 +393,7 @@ uint8_t fort_fire(uint8_t i);            /* combat.c */
 uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code or any bank but E, whose number is given */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 8                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 9                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

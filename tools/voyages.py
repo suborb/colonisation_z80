@@ -29,7 +29,7 @@ def apart(ax, ay, bx, by): return max(abs(ax - bx), abs(ay - by))
 class Voyages:
     def send_warship(self, n):
         """PORT: a power with the money, and none at sea, sometimes sends a warship to one of the player's ports: a frigate in a war with him, else a privateer.  True when it does"""
-        if self.turn < 60 or self.purse[n] < COMMISSION or self.slot() >= 160 - UNITS_LEFT or any(u[3] == n and self.is_ship(i) and combat.ATT[u[2]] for i, u in enumerate(self.units)) or self.rnd() & 3:
+        if self.is_free(n) or self.turn < 60 or self.purse[n] < COMMISSION or self.slot() >= 160 - UNITS_LEFT or any(u[3] == n and self.is_ship(i) and combat.ATT[u[2]] for i, u in enumerate(self.units)) or self.rnd() & 3:
             return False
         k = self.rnd() % len(self.cols)
         for _ in self.cols:
@@ -75,6 +75,7 @@ class Voyages:
         return True
 
     def send_ship(self, n):
+        if self.is_free(n): return                      # (tools/king.py)
         towns = sum(c[2] == n for c in self.cols)
         first, free = not towns, towns < min(self.turn // EVERY + 1, CHARTER)
         if first and self.turn >= FIRST or not free and self.purse[n] < FARE[SETTLERS] or self.slot() >= 160 - UNITS_LEFT or any(u[3] == n and self.spec[i] in (SETTLERS, TROOPS) and self.is_ship(i) for i, u in enumerate(self.units)):

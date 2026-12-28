@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Colonization score, at the end of the game or whenever the player asks.  The reference for src/score.c (tools/play_check.py, tools/game_check.py).  Tags as in tools/economy.py, and
   * MANUAL (the game's manual of 1994, "Scoring"): 1 for a petty criminal or indentured servant, 2 for a free colonist, 4 for a skilled one; 5 for each founding father; 1 for every 1000 gold; 1 for each point of rebel
-    sentiment; less the difficulty level + 1 for each native village destroyed; 1 for each liberty bell after another power has joined the war; and twice all that for independence won before any other power's.
+    sentiment; less the difficulty level + 1 for each native village destroyed; 1 for each liberty bell after another power has joined the war; and for independence won, twice all that, or half as much again if another power was free before, or a quarter if two were.
   * PORT, where the manual gives no figures: a convert counts 1; colonists outside the towns count as those in them; the score is never below 0; nothing for how early independence was declared.  The rating is the score
     times the difficulty level + 1, by 12, in per cent, and names one more of the game's list of honours (TABLE: @SCORE) for every 5 per cent."""
 import re
@@ -42,7 +42,7 @@ class Score:
         lost = self.burned * (self.hard + 1)
         bells = self.liberty if self.rebellion and self.next_father != revolution.HELP else 0
         n = max(0, people + congress + gold + self.rebels + bells - lost)
-        if self.rebellion == revolution.WON: n *= 2
+        if self.rebellion == revolution.WON: n += [n, n >> 1, n >> 2, 0][bin(self.crown[0]).count('1')]
         n = min(n, 9999)
         return people, congress, gold, self.rebels, lost, bells, n, n * (self.hard + 1) // RATE_BY
 

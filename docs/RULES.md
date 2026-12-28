@@ -83,7 +83,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the back taxes (500 x the asking price) are the Windows version's.
 - Differences on purpose: the King asks after the colonies' turn, not before it; a party cannot ring more bells than the town can count; our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
   ashore when their ship enters a town; the other powers do not trade.
-- Not in: the King's wars, gifts and frigates, the Royal University, selling units, repairs.
+- The King's wars and gifts: tools/king.py below. The Royal University (@KINGRECRUIT) is the training list. Not in: selling units; the reasons he gives for a tax (@KINGWIFE, @KINGNAVACT and so on), which change nothing.
 
 ## Implemented: tools/congress.py = src/congress.c (the Continental Congress)
 - SAVE: a power's block has the fathers it has as bits at 7-10 (they add up to the count at 20 in every save), its bells at 12, and the father it is working towards at 18 (-1 none).
@@ -173,7 +173,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   gold to be spared; soldiers for hire. MANUAL: privateers attack without breaking a treaty, though rumors travel; mercenaries are offered from about 5000 gold on, and are veterans.
 - PORT, since the files give no figures (all at the top of tools/powers.py): which demand comes first, half the biggest store and at most 100 tons, a quarter of their purse and at most 1000, 200 gold a mercenary times the
   difficulty level and one, war half the time when we deny our privateers, and 1 attack in 8 by a privateer found out. What is withdrawn is in Europe at once. Mercenaries come to the biggest town.
-- Not in: news of treaties and wars among the rivals (@SIGNTREATY, @DECLAREWAR); a treaty that divides the land (@WORTHY); what the King does about wars (@KINGNEWWAR, @SUCCESSION); anything of theirs after independence. What the
+- Not in: news of treaties and wars among the rivals (@SIGNTREATY, @DECLAREWAR); a treaty that divides the land (@WORTHY); anything of theirs after independence. What the
   player can ask of them: tools/envoys.py below.
 
 ## Implemented: tools/voyages.py = src/voyages.c (the rivals' ships from Europe)
@@ -208,12 +208,11 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - MANUAL: in the war the King's troops attack towns with 50% more, ours too once help has come, and the attacker of a town has as many per cent more as people there are on his side.
 - TABLE: Parliament votes more troops (@KINGMOBILIZE; PORT: one unit every 8 turns); loyalists take up arms (@TORYUPRISING; PORT: one man, one turn in four, near a town taken at random, if most there are Tories).
 - MANUAL: men-o-war attack ships and blockade ports (PORT: up to four stay for it); smugglers pay custom houses half; the power that may join us offers mercenaries (PORT: every 8 turns, if there is the gold).
-- Not in: other powers' independence.
 
 ## Implemented: tools/score.py = src/score.c (the Colonization score)
-- MANUAL (the 1994 manual, "Scoring"): the points for citizens, fathers, gold, rebels, burned villages and bells after foreign intervention; the score doubled for independence. TABLE (@SCORE, @EXPLOITS): what is named after you.
+- MANUAL (the 1994 manual, "Scoring"): the points for citizens, fathers, gold, rebels, burned villages and bells after foreign intervention; the score doubled for independence before any other power's, half as much again after one, a quarter after two. TABLE (@SCORE, @EXPLOITS): what is named after you.
 - PORT: a convert counts 1; people outside towns count as those in them; never below 0; the rating (score x (difficulty + 1) / 12 per cent) and an honour for each 5 per cent.
-- Not in: more points for declaring early (the manual gives no figure), other powers' independence, the hall of fame.
+- Not in: more points for declaring early (the manual gives no figure), the hall of fame.
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
 - Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; about 22 KB. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
@@ -280,3 +279,13 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - PORT: a power at war with a tribe strikes back every 8 turns, without a march: its soldiers' attack (at most 60) against the size of the village and the level of the tribe; the village loses a size, or burns (which is not
   counted against the player's score).
 - Not in: converts that flock to a mission (@INDIANSLAVES); a rival who learns that you incited a tribe against him does nothing about it.
+
+## Implemented: tools/king.py = src/king.c (what the King does besides taxes; the other powers' independence)
+- TABLE: he declares war on a power and sends us gold and veterans (@KINGNEWWAR); offers a frigate when warships prey on us and we have none (@KINGFRIGATE); lowers the tax when it is lost (@KINGMERCY); a power ravaged by war
+  cedes all it has to another (@SUCCESSION); the others' colonists come to want independence, and get it, with peace all round (@OTHERMIGHT, @OTHERLESS, @OTHERGRANTED). MANUAL: Franklin ends the effect of his wars.
+- PORT, since the files give no figures: his wars 1 time in 4 every 16 turns from turn 50, 100 to 500 gold and 1 to 3 soldiers by difficulty; the frigate waits in Europe, one offer in 30 turns; the succession after 1600, once half
+  our people are rebels, the smallest power to the biggest. Whole games have one or two of his wars.
+- PORT: the others' support is the rebels in their towns (only 10 to 20% in our trials, as their Congresses are not followed) and as many per cent more as 2/5 of the turns after 100; it takes half the people and 10 more. The first
+  warning comes about turn 180, the grants after turn 200, so they matter to who is still at war. A free power gets no more ships from Europe.
+- Saved games are of version 9; older ones can still be loaded, and then nobody is free yet.
+- Not in: an audience with the King (@KINGFUND, @KINGLOWER ...): the game has messages for it but no way to ask for one.

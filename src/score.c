@@ -15,6 +15,8 @@ void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c,
 
 static uint8_t worth(uint8_t spec) { return spec >= 25 && spec <= 27 ? 1 : spec == NO_SPECIALTY || spec == 19 ? 2 : 4; }
 
+static uint8_t free_powers(void) { return (FREED >> 1 & 1) + (FREED >> 2 & 1) + (FREED >> 3 & 1); }
+
 void count_score(void)
 {
     static uint8_t i, k;
@@ -39,8 +41,11 @@ void count_score(void)
     n = (int32_t)s_people + s_congress + s_gold + rebels + s_bells - s_lost;
     if (n < 0)
         n = 0;
-    if (rebellion == VICTORY)
-        n += n;
+    if (rebellion == VICTORY) {                         /* for how many were free before */
+        i = free_powers();
+        if (i < 3)
+            n += n >> i;
+    }
     s_total = n > 9999 ? 9999 : n;
     s_rating = s_total * (DIFFICULTY + 1) / RATE_BY;
 }
@@ -70,8 +75,9 @@ void draw_score(void)
     item(7, "Villages burned", s_lost, s_lost ? "-" : " ");
     if (rebellion)
         item(8, "Bells, France with us", s_bells, " ");
+    k = free_powers();
     if (rebellion == VICTORY)
-        words(9, "Independence achieved:  doubled", 0, "", "", BG_HEAD);
+        words(9, !k ? "Independence achieved:  doubled" : k == 1 ? "Independence achieved:  + half" : k == 2 ? "Independence:  + a quarter" : "Independence achieved", 0, "", "", BG_HEAD);
     item(11, "Total", s_total, " ");
     item(12, "Colonization rating, %", s_rating, " ");
     k = s_rating >= (HONOURS - 1) * HONOUR ? HONOURS - 1 : s_rating / HONOUR;

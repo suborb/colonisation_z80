@@ -303,6 +303,19 @@ def powers_session(turns=60):
     return keys
 
 
+def king_session(turns=199):
+    """The keys of a quiet game, long enough for the King's wars, his frigate, the succession and the news of who may soon be free"""
+    g, keys, seen = new_game(), [], []
+    while g.turn < turns and 15 not in [s[1] for s in seen]:
+        k = 'enter' if g.asked else 'b' if g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit else 't'
+        if g.talk > 10: seen.append((g.turn, g.talk, g.them))
+        g.key(k)
+        keys.append(k)
+    print(f'  the King and the powers: {seen}; crown {g.crown}, towns {[sum(c[2] == n for c in g.cols) for n in range(4)]}')
+    assert {11, 12, 14, 15} <= {s[1] for s in seen}, 'the King has done too little'
+    return keys
+
+
 def war_session(turns=45, most=420):
     """The keys of a war: one soldier takes up other gear in his town and one digs in, the rest go for the nearest village, brave or foreign town they can walk to; then the braves come"""
     import combat, natives
@@ -1409,7 +1422,7 @@ def main(keys):
     if tribes != [[t[n] for t in ref.tribe] for n in ('anger', 'calm', 'horses', 'met')] + [[d for t in ref.tribe for d in t['drift']]]:
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
-                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
+                         ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('crown', num('crown', 1, 5), ref.crown), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
                          ('saved games', num('slot_turn', 1, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
                          ('open sea', list(mem(sym['_ocean_bits'], 522)), list(ref.land.ocean)), ('villages', list(zip(num('wx', 1, len(ref.vils)), num('wy', 1, len(ref.vils)), num('wpic', 1, len(ref.vils)), num('wflag', 1, len(ref.vils)))), [((255, 255) if ref.village[n]['x'] == 255 else tuple(v[:2])) + tuple(v[2:]) for n, v in enumerate(ref.vils)]), ('tribes', num('wtribe', 1, len(ref.vils)), [v['tribe'] for v in ref.village]),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('seen squares', list(mem(sym['_seen_bits'], 522)), list(ref.seen)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
@@ -1462,4 +1475,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

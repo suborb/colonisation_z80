@@ -36,7 +36,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I', rally='I', warship='I')         # the code bank each file is in
+BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I')         # the code bank each file is in
 
 
 def build(tmp):
@@ -44,7 +44,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -62,6 +62,16 @@ def build(tmp):
         parts = (ROOT / f'src/{a}.c').read_text().split('#pragma codeseg BANK_', 1)        # (a file's part in the main code may, with plat_code())
         if len(parts) > 1: crossed = {n for n in crossed if re.search(rf'\b{n.lstrip("_")}\(', parts[1])}
         assert not crossed, f'{a}.c calls {b}.c, which is in the other code bank: {crossed}'
+    back = {}                                               # a function of the main code that ends by bringing in bank n is for that bank only
+    for f in (ROOT / 'src').glob('*.c'):
+        for name, body in re.findall(r'^(?:\w+ )+\*?(\w+)\([^;{]*\)[^;\n]*\n\{(.*?)^\}', f.read_text().split('#pragma codeseg BANK_')[0], re.M | re.S):
+            ends = re.findall(r'plat_code\((\w+)\)', body)
+            if ends and ends[-1].isdigit(): back[name] = 'ABCDEFGHIJK'[int(ends[-1])]
+    assert back.get('d_get') == 'E' and len(back) > 10, back
+    for a in BANK:
+        parts = (ROOT / f'src/{a}.c').read_text().split('#pragma codeseg BANK_', 1)
+        wrong = {n for n in back if back[n] != BANK[a] and re.search(rf'(?<!\w ){n}\(', re.sub(r'/\*.*?\*/', '', parts[-1], flags=re.S))} if len(parts) > 1 else set()
+        assert not wrong, f'{a}.c (bank {BANK[a]}) calls {({n: back[n] for n in wrong})}, which bring another bank back in'
     for b in BANK:                                          # and a bank's own variables are only there while it is (natives.c's are fetched with d_get and the like)
         parts = (ROOT / f'src/{b}.c').read_text().split('#pragma bssseg BANK_', 1)
         own = {v for l in re.findall(r'^u?int\d+_t ([^()=]*);', parts[-1] if len(parts) > 1 else '', re.M) for v in re.findall(r'(\w+)(?:\[[^]]*\])*(?:,|$)', l)} if b != 'natives' else set()
@@ -338,9 +348,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 8:
-                old = r.choice((3, 4, 5, 6, 7)) if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3, 4, 5, 6, 7))         # (there was no war before version 3)
-                data = data[:{1: -1029, 2: -1021, 3: -1014, 4: -1013, 5: -491, 6: -482, 7: -70}[old]]
+            if data[4] == 9:
+                old = r.choice((3, 4, 5, 6, 7, 8)) if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3, 4, 5, 6, 7, 8))         # (there was no war before version 3)
+                data = data[:{1: -1034, 2: -1026, 3: -1019, 4: -1018, 5: -496, 6: -487, 7: -75, 8: -9}[old]]
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -353,7 +363,8 @@ class Both:
                 if old < 5: was['seen'] = bytearray([255] * 522)
                 if old < 6: was.update(foe=[0] * 8, mad=0)
                 n = was['named']
-                was.update(hard=2, realm=0, town_name=list(range(n)) + [255] * (len(was['cols']) - n))
+                if old < 8: was.update(hard=2, realm=0, town_name=list(range(n)) + [255] * (len(was['cols']) - n))
+                was['crown'] = [0] * 5
                 if old < 7: was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
                 if old < 3: was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
@@ -1003,13 +1014,15 @@ class Both:
                     yield 'fight: result', (v('f_fate'), v('f_town'), v('f_extra')), (w['fate'], w['town'], w['extra'])
         yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 3)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 3)) if g.disk else ())
         if g.envoy == 9: yield 'tribes to choose from', a('e_list', 8)[:v('e_n')], g.env['list']
+        yield 'crown', a('crown', 5), g.crown
+        if g.talk in (15, 16): yield 'support', (v('t_town'), v('t_good')), g.shown
         yield 'pacts', (a('pact', 6), a('pact_until', 6, ctypes.c_uint16), v('talk')), (g.pact, g.until, g.talk)
         if g.fight == cb.ASK:
             yield 'fight: breaks the peace', v('f_breaks'), int(g.breaks)
         if g.talk:
-            yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk in (2, 8, 9, 10) else ()), (g.them, g.reply) + ((g.demand,) if g.talk in (2, 8, 9, 10) else ())
+            yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ()), (g.them, g.reply) + ((g.demand,) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ())
             m = g.matter
-            for name in {4: (), 5: (), 6: ('village',), 7: ('third', 'firm'), 8: ('town', 'good'), 10: ('third',)}.get(g.talk, ()): yield 'talk: ' + name, v('t_' + name), m[name]
+            for name in {4: (), 5: (), 6: ('village',), 7: ('third', 'firm'), 8: ('town', 'good'), 10: ('third',), 11: ('third',), 14: ('third',)}.get(g.talk, ()): yield 'talk: ' + name, v('t_' + name), m[name]
         yield 'claim', (v('claim'),) + ((v('c_say'), v('c_price', ctypes.c_uint16), v('c_dir')) if g.claim else ()), (g.claim,) + ((g.claim_say, g.claim_price, g.claim_dir) if g.claim else ())
         f = g.found_there
         yield 'lost city', (v('rumor'), v('fountain')) + ((v('r_unit'), v('r_pick'), v('r_tribe'), v('r_sum', ctypes.c_uint16) if f['sum'] else 0) if g.rumor else ()), (g.rumor, g.fountain) + ((f['unit'], f['pick'], f['tribe'], f['sum']) if g.rumor else ())
@@ -1285,6 +1298,7 @@ def check_score(lib, seed, count=1500):
         g.gold = r.choice((0, 999, 1000, 65999, 9998999, 9999000, 20000000)) * (not few)
         g.burned, g.rebels, g.rebellion = r.choice((0, 1, 5, 40, 255)), r.randrange(101) * (not few), r.randrange(4)
         g.next_father, g.liberty = r.choice((100, 255)), r.choice((0, 1, 700, 32000))
+        g.crown[0] = b.arr('crown', 5)[0] = r.choice((0, 0, 2, 4, 8, 6, 10, 12, 14))
         b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
         b.val('gold', ctypes.c_uint32).value, b.val('burned').value, b.val('rebels').value, b.arr('cause', 7)[0] = g.gold, g.burned, g.rebels, g.rebellion
         b.val('next_father').value, b.val('liberty', ctypes.c_int16).value = g.next_father, g.liberty
@@ -2058,11 +2072,14 @@ def check_war(lib, seed, count=700):
             for i, u in enumerate(g.units):
                 if u[3] == nation and g.is_ship(i) and r.random() < .8: b.put_unit(i, 255, 255, 0, 28, 7, 0)
             val('g_nation').value = nation
+            g.crown[0] = arr('crown', 5)[0] = r.choice((0, 0, 0, 1 << nation))
             had = g.send_warship(nation)
             if bool(b.c.send_warship() & 255) != had:
                 print(f'war {seed}, state {n}: only one of the two sends a warship')
                 return False
             seen['warship sent' if had else 'none sent'] += 1
+            if b.differs(f'war {seed}, state {n}, warship'): return False
+            g.send_ship(nation); b.c.send_ship()
         elif what == 'landing':
             g.force = [r.choice((0, 0, 1, 9)) for _ in range(4)]
             arr('cause', 7)[3:] = g.force
@@ -2096,6 +2113,69 @@ def check_war(lib, seed, count=700):
     return True
 
 
+def check_king(lib, seed, count=1200):
+    """the King's matters and the other powers' independence, on random states, often at the limits of the rules"""
+    b, seen = Both(lib, seed), Counter()
+    g, r, u16, val, arr = b.g, b.rnd, ctypes.c_uint16, b.val, b.arr
+    page = arr('page', 8192)
+    b.key('space')
+    was = [c[:] for c in g.cols], [bytes(x) for x in g.recs], [u[:] for u in g.units]
+    for n in range(count):
+        g.cols, g.recs = [c[:] for c in was[0]], [bytearray(x) for x in was[1]]
+        some, even, most = r.sample((1, 2, 3), r.choice((2, 3, 3))), r.random() < .2, r.choice((6, 6, 25))
+        for k, c in enumerate(g.cols):
+            if r.random() < .3: c[2] = r.choice((0, *some))
+            elif c[2] and c[2] not in some: c[2] = some[0]
+            c[3] = g.recs[k][ec.R_POP] = 2 if even else r.randint(1, most)
+            if even and c[2]: c[2] = 1 + k % 3
+            ec.put16(g.recs[k], ec.R_BELLS_CAP, 200)
+            ec.put16(g.recs[k], ec.R_BELLS, r.choice((0, 40, 100, 200)))
+        page[:len(g.cols) * ec.SIZE] = b''.join(map(bytes, g.recs))
+        g.units = [u[:] for u in was[2]]
+        for i, u in enumerate(g.units):
+            if u[2] >= 13 and u[2] <= 18 and u[0] < 240 or r.random() < .02:
+                if g.world.terrain(*u[:2]) & 31 in (25, 26): u[2], u[3] = r.choice((13, 14, 15, 16, 17)), r.choice((0, 0, 0, *some))
+            if u[3] == 0 and u[2] in (16, 17) and r.random() < .8: u[2] = 14
+        for k, name in enumerate(('ux', 'uy', 'utype', 'unation')):
+            for i, u in enumerate(g.units): arr(name, 160)[i] = u[k]
+        for k, name in enumerate(('cx', 'cy', 'cnation', 'cpop')):
+            for i, c in enumerate(g.cols): arr(name, 64)[i] = c[k]
+        for v, m in enumerate(g.village): m['mission'] = arr('v_mission', 64)[v] = r.choice((255, 255, 1, 2, 3, 17, 18, 0))
+        for t in range(8): g.foe[t] = arr('tribe_foe', 9)[t] = r.choice((0, 0, 0, 5, 6, 7, 9))
+        for m in (1, 2, 3): g.purse[m] = arr('purse', 4, u16)[m] = r.choice((0, 500, 40000))
+        g.pact, g.until = [r.choice((0, 1, 1, 2)) for _ in range(6)], [0] * 6
+        arr('pact', 6)[:], arr('pact_until', 6, u16)[:] = g.pact, g.until
+        g.turn = val('turn').value = r.choice((49, 56, 72, 99, 100, 101, 107, 108, 109, 111, 120, 136, 139, 152, 168, 191, 195, 199, 230))
+        g.rebellion = arr('cause', 7)[0] = r.choice((0, 0, 0, 1, 2))
+        g.scoring, g.last_turn = 0, 250
+        val('scoring').value, arr('cause', 7)[1] = 0, 250
+        g.rebels, g.tax = r.choice((49, 50, 80)), r.choice((0, 1, 2, 30))
+        val('rebels').value, val('tax').value = g.rebels, g.tax
+        g.fathers = r.choice((0, 0, 0, 1 << 19))
+        arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        mine = [i + 1 for i, u in enumerate(g.units) if u[2] == 17 and u[3] == 0]
+        g.crown = [r.choice((0, 0, 2, 4, 8, 14)), r.choice((0, 0, 2, 8, 14)), r.choice((0, 0, 0, 1)), r.choice((0, 0, 0, 1, *mine)), r.choice((0, 0, g.turn, g.turn + 1))]
+        arr('crown', 5)[:] = g.crown
+        g.gold = val('gold', ctypes.c_uint32).value = r.choice((0, 700))
+        g.rng = val('rng', u16).value = r.randrange(1, 65536)
+        g.talk = val('talk').value = r.choice((0,) * 20 + (3,))
+        had = g.talk
+        g.king_turn(); b.c.king_turn()
+        val('code_bank').value = 0
+        if b.differs(f'king {seed}, state {n}, turn {g.turn}, talk {g.talk}'): return False
+        if g.talk and not had:
+            keys = r.choice(('b', 'xb', 'xxb'))
+            seen[f'{g.talk}' + (f' {keys}' if g.talk == 12 else '')] += 1
+            b.c.draw_talk()
+            for k in keys: b.key(k)
+            if b.differs(f'king {seed}, state {n}, answered {keys}'): return False
+        g.talk = val('talk').value = 0
+        for a in (g.spec, g.moves, g.board, g.flag, g.work, g.home): del a[len(was[2]):]
+        val('nu').value = len(was[2])
+    print(f'{count} states of the King and the other powers agree: {dict(sorted(seen.items()))}')
+    return all(any(k.startswith(str(w)) for k in seen) for w in range(11, 18))
+
+
 def main(games=12, nkeys=2500, first=1):
     seen = Counter()
     with tempfile.TemporaryDirectory(prefix='colon_play_') as tmp:
@@ -2113,6 +2193,10 @@ def main(games=12, nkeys=2500, first=1):
             copy.write_bytes(lib.read_bytes())
             if not check_war(copy, 10 * first + n):
                 return 1
+        copy = Path(tmp) / 'king.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_king(copy, first):
+            return 1
         copy = Path(tmp) / 'score.so'
         copy.write_bytes(lib.read_bytes())
         if not check_score(copy, first):

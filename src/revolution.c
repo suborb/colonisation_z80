@@ -9,6 +9,7 @@ void cause_start(void)                                  /* also for a saved game
     rebellion = NOT_YET;
     last_turn = PEACE_ENDS;
     levy = 0;
+    crown[0] = crown[1] = crown[2] = crown[3] = crown[4] = 0;
     force[0] = FORCE_0;
     force[1] = FORCE_1;
     force[2] = FORCE_2;
