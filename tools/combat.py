@@ -5,7 +5,9 @@ Tags as in tools/economy.py.  `Combat` is a part of game_ref.Game.
 WINDOWS: strengths, terrain, the odds, who is hurt and how, raids, loot, promotion.  TABLE: each unit's attack and defence.
 PORT: the player is always asked first (the original only when it breaks a peace), and sees the two strengths; braves at war walk to the nearest town within REACH of home, and home again
 (the original weighs every square); a damaged ship is in Europe for its repairs or at once in a town with a drydock, a foreign one is gone; the King always fetches treasure from a port;
-the other European powers do not fight back.  Not in: forts that fire on ships, tribute."""
+the other European powers do not fight back.
+MANUAL ("Forts and Fortresses"): those of a coastal town open fire on enemy ships that pass beside it and slow them, harder with artillery in the town and when it is a fortress.  PORT: 8 for a fort, 16 for a fortress and
+7 for each gun there, against the ship's defence; a hit sinks or damages her as a warship's would; each passing costs a point of movement.  Not in: tribute."""
 import economy as ec
 import europe
 import movement as mv
@@ -22,6 +24,7 @@ FORT, HURT = 1, 2                                               # flag: dug in; 
 LACKS_BRAVE = 1                                                 # a village's flag (natives.py has the others)
 MARCH = 12
 REACH = 5
+MISSED, HIT, SUNK = range(3)                                    # a fort's fire
 ASK, RESULT = 1, 2                                              # the screens
 LOST, WON, EVADED, CASHED = range(4)                            # what came of it
 KING, REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY = 5, 6, 7, 8, 9  # the War of Independence: tools/revolution.py
@@ -168,6 +171,29 @@ class Combat:
             self.lose_unit(i)                                   # (Europe is closed)
         else:
             u[0], u[1] = europe.TO_EUROPE, max(4 if u[2] == FRIGATE else 1, DEF[u[2]] - by)
+
+    def fort_fire(self, i):
+        """ship i has just moved: the forts beside her open fire if they are an enemy's.  True when she is gone from there"""
+        u = self.units[i]
+        if not self.is_ship(i) or self.town_at(u[0], u[1]) is not None:
+            return False
+        for k, c in enumerate(self.cols):
+            if max(abs(c[0] - u[0]), abs(c[1] - u[1])) > 1 or not self.at_war(u[3], c[2]) or self.forts(k) < 2:
+                continue
+            guns = 8 * (self.forts(k) - 1) + 7 * sum(w[:3] == [c[0], c[1], ARTILLERY] and w[3] == c[2] for w in self.units)
+            self.moves[i] = max(0, self.moves[i] - 3)
+            mine, said = u[3] == 0, MISSED
+            if self.range(1, guns + DEF[u[2]]) <= guns:
+                said = HIT
+                if self.range(1, guns + HULL[u[2]]) > HULL[u[2]]:
+                    said = SUNK
+                    self.lose_unit(i)
+                else: self.send_home(i, guns)
+                if u[3] == 7: said = SUNK
+            if mine: self.events = [(k, 'fort', said)]
+            elif said != MISSED and c[2] == 0: self.events.append((k, 'guns', 0))
+            if said != MISSED: return True
+        return False
 
     def casualty(self, i, by, spent=False):
         """unit i has lost to unit `by`: what becomes of it"""

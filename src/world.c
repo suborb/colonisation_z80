@@ -81,13 +81,15 @@ void ai_turn(void)
                     }
                 }
             }
-            try_move(i, d);
+            if (try_move(i, d) && ship && under_fire(i, 1))
+                break;
         }
     }
 }
 
 static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
-static const char *const war_word[13] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!" };
+static const char *const fort_word[3] = { "fires, misses", "ship damaged!", "our ship sunk!" };
+static const char *const war_word[14] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 void draw_status(void)
@@ -142,7 +144,9 @@ void draw_status(void)
                 p = put_str(line, p, good_name[ev_arg]);
             else if (ev_kind == EV_BURNT)
                 p = put_str(line, p, build_name[ev_arg]);
-            p = put_str(line, p, war_word[ev_kind - EV_BEATEN]);
+            else if (ev_kind == EV_FORT)
+                p = put_str(line, p, fort_word[ev_arg]);
+            p = put_str(line, p, ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : war_word[ev_kind - EV_BEATEN]);
         } else if (ev_kind == EV_CONVERT)
             p = put_str(line, p, "a convert");
         else if (ev_kind == EV_STARVED)

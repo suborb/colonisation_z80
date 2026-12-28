@@ -417,6 +417,14 @@ uint8_t field_objection(uint8_t x, uint8_t y, uint8_t d)
     return x;
 }
 
+uint8_t under_fire(uint8_t i, uint8_t bank)
+{
+    plat_code(4);
+    i = fort_fire(i);
+    plat_code(bank);
+    return i;
+}
+
 void sink(uint8_t i)                            /* lose_unit() for bank G */
 {
     plat_code(4);
@@ -905,6 +913,11 @@ void game_key(uint16_t keys)
             if (try_move(sel, d)) {
                 if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
                     center_on(ux[sel], uy[sel]);
+                if (is_ship(utype[sel]) && under_fire(sel, 0)) {
+                    select_next();
+                    draw_map();
+                    return;
+                }
                 IN_CODE_E(k = treasure_home(sel));
                 IN_CODE_G(explore(sel));
                 if (!k && !rumor && umoves[sel] == 0)

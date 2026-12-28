@@ -126,7 +126,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   building or damage a ship; walls help. One that wins kills a colonist, or destroys a town of one; your last town cannot fall. Each raid calms the tribe. A village raises a new brave for each it lost.
 - Differences on purpose (PORT): the question before every attack; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
   drydock, and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
-- Not in: other powers fighting back or making peace, forts firing on ships, tribute, attacks from a ship, the score for burnt villages.
+- Not in: other powers fighting back or making peace, tribute, attacks from a ship.
+- MANUAL: the forts and fortresses of coastal towns fire on enemy ships that pass beside them and slow them; guns in the town help. PORT: strength 8 or 16 and 7 a gun, against the ship's defence; sunk or damaged as by a warship.
 
 ## Implemented: tools/pioneers.py = src/pioneer.c (clearing, plowing, roads)
 - TABLE: the third number of a terrain row is the turns a road takes; WINDOWS: clearing or plowing takes 2 more, a trained pioneer half.
@@ -203,5 +204,6 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
 - `tools/game_check.py disk` does it on the emulated Next under the real NextZXOS, with a power cut, on a copy of the SD card image.
 
-Also known from the game's files, not used yet: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half); CLASS prices (300 petty criminals
+Also known from the game's files, not used: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half). It is left out on purpose: the 1994 manual, which describes every building,
+never mentions it, so it was probably dropped from the original, and the saves cannot tell; CLASS prices (300 petty criminals
 ... 2000 educated elite).

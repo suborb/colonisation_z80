@@ -329,6 +329,49 @@ static uint8_t hurt(uint8_t i)                          /* soldiers lose their h
     return NONE;
 }
 
+uint8_t fort_fire(uint8_t i)                            /* ship i has just moved: the forts beside her open fire if they are an enemy's.  1 when she is gone from there */
+{
+    static uint8_t k, j, said, x, y, mine;
+    static uint8_t guns;
+
+    x = ux[i];
+    y = uy[i];
+    mine = unation[i] == PLAYER;
+    if (!is_ship(utype[i]) || colony_at(x, y) != NONE)
+        return 0;
+    for (k = 0; k < nc; k++) {
+        if ((uint8_t)(cx[k] - x + 1) > 2 || (uint8_t)(cy[k] - y + 1) > 2 || pact_of(unation[i], cnation[k]) != WAR)
+            continue;
+        load_colony(k);
+        guns = count_forts();
+        if (guns < 2)
+            continue;
+        guns = (guns - 1) * 8;
+        for (j = 0; j < nu; j++)
+            if (ux[j] == cx[k] && uy[j] == cy[k] && utype[j] == ARTILLERY && unation[j] == cnation[k] && guns < 200)
+                guns += 7;
+        umoves[i] = umoves[i] > 3 ? umoves[i] - 3 : 0;
+        said = FORT_MISSED;
+        if (range(1, guns + defence_of[utype[i]]) <= guns) {
+            if (range(1, guns + hull_of[utype[i]]) > hull_of[utype[i]])
+                lose_unit(i);
+            else
+                send_home(i, guns);
+            said = unation[i] == DEAD ? FORT_SUNK : FORT_HIT;
+        }
+        if (mine) {
+            ev_kind = EV_NONE;
+            ev_count = 0;
+            news_of(EV_FORT, k, said);
+            news = 1;
+        } else if (said != FORT_MISSED && cnation[k] == PLAYER)
+            news_of(EV_SHIP_HIT, k, OUR_GUNS);
+        if (said != FORT_MISSED)
+            return 1;
+    }
+    return 0;
+}
+
 static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit i has lost to unit `by`: what becomes of it */
 {
     static uint8_t t, w, h, n, sea;

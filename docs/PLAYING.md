@@ -76,6 +76,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and are asked first: X, then B attacks.
   An attack ends the unit's turn. Units must be ashore to attack. Beaten dragoons lose their horses, soldiers their muskets (G gives them new ones). A burnt village may leave treasure: walk it to one
   of your ports, where the King takes his share (60% or more). A foreign town falls when nobody is left to defend it.
+- Forts and fortresses in ports fire on enemy ships that sail beside the town, theirs on yours and yours on theirs, and slow them. Guns stationed in the town make them much more dangerous. A ship that is hit is damaged or sunk.
 - Attacks on natives, big towns and soldiers near them make a tribe angry. At war its braves walk to your nearest town and attack: keep a soldier dug in there, and build a stockade. A town of
   one colonist that loses is destroyed; your last town cannot be.
 - The other powers' towns grow too: they farm, build stockades and docks, take in people from Europe, and from 3 people on keep soldiers dug in. Take the ones you want early. Enter with the cursor on

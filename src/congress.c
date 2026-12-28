@@ -42,7 +42,7 @@ void freedom_level(void)                                /* the bells the next fa
     if (turn >= 108)                                    /* from 1600 */
         v += v / 2;
     if (rebellion) {                                    /* (those that bring help: tools/revolution.py) */
-        freedom = next_father == HELP ? v * HELP_BELLS : 32767;          /* (once it has come, they are counted for the score) */
+        freedom = next_father == HELP ? v * HELP_BELLS : MOST_BELLS;          /* (once it has come, they are counted for the score) */
         return;
     }
     for (f = 0; f < NFATHERS; f++)

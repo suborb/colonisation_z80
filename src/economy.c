@@ -785,7 +785,7 @@ void colony_turn(void)
                     joined = next_father;
                     next_father = NO_FATHER;
                 }
-                liberty = 0;
+                liberty = freedom == MOST_BELLS ? MOST_BELLS : 0;
             }
             people += rec[R_POP];
             sum += (uint16_t)rec[R_POP] * sons();

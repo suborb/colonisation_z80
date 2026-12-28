@@ -34,6 +34,7 @@ def read_congress(block):
     """SAVE: from a power's 316 bytes.  The bits of `fathers` count up to the byte at 0x14 in every save"""
     n = struct.unpack_from('<h', block, 0x12)[0]
     return dict(fathers=int.from_bytes(block[7:11], 'little'), liberty=struct.unpack_from('<h', block, 0x0c)[0], next_father=NONE if n < 0 else n)
+MOST_BELLS = 32000                                              # PORT: no more are counted for the score
 
 
 class Congress:
@@ -53,7 +54,7 @@ class Congress:
         if self.turn >= 108:                                    # from 1600
             v += v >> 1
         if self.rebellion:                                      # (tools/revolution.py: the bells that bring help)
-            return v * revolution.HELP_BELLS if self.next_father == revolution.HELP else 32767     # (after that they count for the score)
+            return v * revolution.HELP_BELLS if self.next_father == revolution.HELP else MOST_BELLS     # (after that they count for the score)
         n = bin(self.fathers).count('1')
         return ((n + 1) * v + 1) >> (n == 0)
 
@@ -63,7 +64,7 @@ class Congress:
         if self.liberty >= self.level:
             if self.next_father != NONE:
                 self.joined, self.next_father = self.next_father, NONE
-            self.liberty = 0
+            self.liberty = MOST_BELLS if self.level == MOST_BELLS else 0
 
     def congress_turn(self):
         """after the colonies' turn.  PORT: who was elected joins now, and the player is asked for the next one now; the original does both between two colonies"""

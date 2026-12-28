@@ -140,6 +140,7 @@ uint8_t put_gold(char *line, uint8_t pos);
 #define LAS_CASAS 24
 #define NO_FATHER 255
 extern int16_t liberty;                  /* bells towards the next father, */
+#define MOST_BELLS 32000                 /* `freedom` once help has come: no more bells are counted */
 extern uint16_t freedom;                 /* and how many he costs (freedom_level) */
 extern uint8_t next_father, joined;      /* chosen; and elected in this colony_turn() */
 extern uint8_t choosing, in_congress;    /* a question to the player on the Congress screen (both bits: the father first); or he is looking at it */
@@ -292,6 +293,12 @@ void draw_end(void);
 extern uint8_t burned;                   /* the villages the player has destroyed */
 extern uint8_t scoring;                  /* the score is on the screen */
 void draw_score(void);
+
+#define EV_FORT 26                       /* a fort has fired on the player's ship: */
+enum { FORT_MISSED, FORT_HIT, FORT_SUNK };
+#define OUR_GUNS 255                     /* EV_SHIP_HIT: an enemy's, by the guns of the town */
+uint8_t fort_fire(uint8_t i);            /* combat.c */
+uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code or any bank but E, whose number is given */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
 #define SAVE_VERSION 4                   /* raise it when the list in disk.c, or the size of anything in it, changes */

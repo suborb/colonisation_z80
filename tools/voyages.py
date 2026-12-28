@@ -110,6 +110,8 @@ class Voyages:
             side = 1 if self.rnd() & 1 else -1
             if not any(self.try_move(i, d + s * side & 7) for s in (0, 1, -1, 2, -2, 3)):
                 self.moves[i] = 0
+            elif self.fort_fire(i):
+                return
 
     def voyages_turn(self):
         for i in range(len(self.units)):

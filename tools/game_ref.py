@@ -182,7 +182,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                     if u[3] == NATIVE and town is not None:
                         self.brave_meets(i, town)
                         continue
-                self.try_move(i, d)
+                if self.try_move(i, d) and ship and self.fort_fire(i): break
 
     def full_moves(self, i):
         u = self.units[i]
@@ -435,6 +435,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             pass
         elif k in KEY_DIR and self.sel != 255:
             if self.try_move(self.sel, KEY_DIR[k]):
+                if self.fort_fire(self.sel):
+                    self.select_next()
+                    return
                 home = self.treasure_home(self.sel)
                 if not self.explore(self.sel) and not home and self.moves[self.sel] == 0: self.select_next()
         elif k in KEY_DIR:

@@ -107,7 +107,7 @@ class Revolution:
             x, y = tx + dx, ty + dy
             if self.slot() < 160 and self.land.bit(self.land.ocean, x, y) and not self.blocked_for(KING, x, y):
                 self.force[3] -= 1
-                self.come(MAN_O_WAR, x, y)
+                self.fort_fire(self.come(MAN_O_WAR, x, y))
                 break
         self.events.append((k, 'invasion', 0))
         return True
@@ -115,6 +115,7 @@ class Revolution:
     def come(self, kind, x, y):
         i = self.new_unit(kind, x, y) - 1
         self.units[i][3], self.moves[i] = KING, 0
+        return i
 
     def friends(self):
         """to the biggest port"""

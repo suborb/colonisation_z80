@@ -7,6 +7,7 @@ import ctypes, random, re, subprocess, sys, tempfile
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from powers import pair
 import congress, economy as ec, europe as eu, natives as na, combat as cb, revolution, score, game_check, game_ref
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -277,7 +278,7 @@ class Both:
             files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
             if data[4] == 4:
-                old = r.choice((1, 2, 3))
+                old = 3 if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3))         # (there was no war before version 3)
                 data = data[:{1: -20, 2: -12, 3: -5}[old]]
                 data[4], one, two = old, 0, 0
                 for x in data:
@@ -313,6 +314,37 @@ class Both:
             self.go(keys(4 + s), True)
             self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
 
+    def forts(self):
+        """a fort or fortress, with guns or without, and a ship of an enemy that is about to pass it"""
+        g, r = self.g, self.rnd
+        k = r.choice([k for k, c in enumerate(g.cols) if c[2] < 4 and g.land.coastal(c[0], c[1])] or [None])
+        if k is None: return
+        c = g.cols[k]
+        g.recs[k][0] = g.recs[k][0] & 0xF8 | r.choice((1, 3, 3, 7, 7))
+        self.arr('page', 8192)[k * ec.SIZE] = g.recs[k][0]
+        other = r.randrange(1, 4) if c[2] == 0 else 0
+        if not g.rebellion:
+            p = pair(c[2], other)
+            g.pact[p] = self.arr('pact', 6)[p] = r.choice((0, 1, 2, 2, 2, 2))
+        for _ in range(r.choice((0, 0, 1, 3))):
+            i = g.slot()
+            if i < min(150, len(g.units)): self.put_unit(i, c[0], c[1], 11, 28, c[2], 0, 1)
+        if other:                                       # (theirs wanders past)
+            i, n = g.slot(), 5 if g.rebellion else other
+            at = [(c[0] + dx, c[1] + dy) for dx in range(-2, 3) for dy in range(-2, 3)]
+            at = [(x, y) for x, y in at if 1 <= x <= 56 and 1 <= y <= 70 and g.land.bit(g.land.ocean, x, y) and not g.blocked_for(n, x, y)]
+            if at and n != 5 and i < min(150, len(g.units)): self.put_unit(i, *r.choice(at), r.randrange(13, 19), 28, n, 6)
+            return
+        near = [(c[0] + dx, c[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        sea = lambda x, y: 1 <= x <= 56 and 1 <= y <= 70 and g.land.bit(g.land.ocean, x, y) and not g.blocked_for(0, x, y)
+        at = [(d, x - dx, y - dy) for x, y in near if sea(x, y) for d, (dx, dy) in enumerate(game_ref.mv.DIRS) if sea(x - dx, y - dy)]
+        i = g.slot()
+        if at and i < min(150, len(g.units)):
+            d, x, y = r.choice(at)
+            self.put_unit(i, x, y, r.randrange(13, 19), 28, 0, r.choice((3, 6, 12)))
+            g.sel = self.val('sel').value = i
+            self.toward = d
+
     def row(self, n): return bytes(((ctypes.c_uint8 * 33) * 24).in_dll(self.c, 'screen')[n])[:32].decode('latin1')
 
     def uprising(self):
@@ -333,7 +365,7 @@ class Both:
         ports = g.ports()
         i = g.slot()
         if what == 0:                                   # nearly enough bells; or many since
-            if g.next_father != R.HELP: g.liberty = self.val('liberty', ctypes.c_int16).value = r.choice((0, 700, 4000, 20000))
+            if g.next_father != R.HELP: g.liberty = self.val('liberty', ctypes.c_int16).value = r.choice((0, 700, 4000, 20000, 31995))
             else: g.liberty = self.val('liberty', ctypes.c_int16).value = max(0, g.freedom_level() - r.randint(1, 40))
         elif what == 1:                                 # what he has left
             g.force = [r.choice((0, 0, 1, 2, 6, 12)) for _ in range(4)]
@@ -831,6 +863,8 @@ def play(lib, seed, nkeys, seen):
             b.market()
         elif quiet and not b.plan and r.random() < .06:
             b.city()
+        elif quiet and not b.plan and r.random() < .06:
+            b.forts()
         elif quiet and not b.plan and r.random() < (.2 if g.rebellion else .01):
             b.uprising()
         elif r.random() < .05 and not over and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.claim and not g.barter and not g.rumor and not g.declaring and not g.scoring and not g.disk:
@@ -911,6 +945,8 @@ def play(lib, seed, nkeys, seen):
         if g.rebellion != uprising: seen[f'war {uprising} -> {g.rebellion}'] += 1
         for e in g.events if g.turn != before[0] else ():
             if e[1] == 'friends': seen['France helps'] += 1
+        for e in g.events:
+            if e[1] in ('fort', 'guns') and (g.turn != before[0] or e[1] == 'fort' and k in game_ref.KEY_DIR): seen[f'{e[1]} {e[2]}'] += 1
         if g.rumor and g.rumor != finding:
             seen[f'lost city {g.rumor}'] += 1
             if g.slot() >= 160: seen['lost city, no room'] += 1
@@ -944,6 +980,36 @@ def play(lib, seed, nkeys, seen):
             seen['sailed'] += 1
     seen['turns'] += g.turn
     return True
+
+
+def check_forts(lib, seed, count=400):
+    """a ship beside a fort, at sea or in a town that stands next to it: do the guns fire, and what becomes of her?"""
+    b = Both(lib, seed)
+    g, r, seen = b.g, b.rnd, Counter()
+    i = min(len(g.units) - 1, 100)
+    for n in range(count):
+        k, j = r.sample(range(len(g.cols)), 2)
+        x, y = g.cols[k][0], g.cols[k][1]
+        old, where = g.cols[j][:2], (x + 1, y + r.choice((-1, 0, 1)))
+        if g.town_at(*where) is not None or not 2 < x < 54: continue
+        g.recs[k][0] = b.arr('page', 8192)[k * ec.SIZE] = g.recs[k][0] & 0xF8 | r.choice((0, 1, 3, 7))
+        port = r.random() < .5
+        if port: g.cols[j][:2] = b.arr('cx', 64)[j], b.arr('cy', 64)[j] = where
+        nation = r.randrange(4)
+        for p in range(6): g.pact[p] = b.arr('pact', 6)[p] = r.choice((0, 2))
+        b.put_unit(i, *where, r.randrange(13, 19), 28, nation, 12)
+        war = g.at_war(nation, g.cols[k][2]) and g.forts(k) > 1
+        want = bool(g.fort_fire(i))
+        got = bool(b.c.fort_fire(i))
+        mine = got, b.arr('ux', 160)[i], b.arr('uy', 160)[i], b.arr('unation', 160)[i], b.arr('umoves', 160)[i]
+        ref = want, g.units[i][0], g.units[i][1], g.units[i][3], g.moves[i]
+        if mine != ref:
+            print(f'game {seed}, fort {n}, in port {port}: C {mine}, reference {ref}')
+            return False
+        if war: seen['in port' if port else 'at sea'] += 1
+        g.cols[j][:2] = b.arr('cx', 64)[j], b.arr('cy', 64)[j] = old
+    print(f'{sum(seen.values())} ships beside an enemy fort agree: {dict(seen)}')
+    return min(seen['in port'], seen['at sea']) > 0
 
 
 def check_score(lib, seed, count=1500):
@@ -1066,6 +1132,10 @@ def main(games=12, nkeys=2500, first=1):
         copy = Path(tmp) / 'score.so'
         copy.write_bytes(lib.read_bytes())
         if not check_score(copy, first):
+            return 1
+        copy = Path(tmp) / 'forts.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_forts(copy, first):
             return 1
         for s in range(first, first + games):
             copy = Path(tmp) / f'game{s}.so'                # (a fresh copy each: the state is the library's variables)

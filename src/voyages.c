@@ -223,6 +223,8 @@ static void sail(uint8_t i)
             ;
         if (s == 6)
             umoves[i] = 0;
+        else if (under_fire(i, 6))
+            return;
     }
 }
 

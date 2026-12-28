@@ -110,13 +110,14 @@ static void word_of(uint8_t kind, uint8_t k)
     }
 }
 
-static void arrive(uint8_t kind, uint8_t x, uint8_t y)
+static uint8_t arrive(uint8_t kind, uint8_t x, uint8_t y)
 {
     static uint8_t i;
 
     i = new_unit(kind, x, y, NO_SPECIALTY) - 1;
     unation[i] = KING;
     umoves[i] = 0;
+    return i;
 }
 
 static uint8_t invade(uint8_t k)                        /* a wave near town k: 0 when there is no place for it */
@@ -148,7 +149,7 @@ static uint8_t invade(uint8_t k)                        /* a wave near town k: 0
         y = cy[k] + DY[at];
         if (bit(ocean_bits, (uint16_t)y * MAP_W + x) && !blocked_for(KING, x, y)) {
             force[3]--;
-            arrive(MAN_O_WAR, x, y);
+            under_fire(arrive(MAN_O_WAR, x, y), 6);
             break;
         }
     }
