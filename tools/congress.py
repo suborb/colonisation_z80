@@ -108,6 +108,7 @@ class Congress:
             self.recruit = [28 if r in (25, 26) else r for r in self.recruit]
         elif f == LAS_CASAS:
             self.spec = [28 if s == 27 and u[3] == 0 and u[2] == 0 else s for s, u in zip(self.spec, self.units)]
+        self.sight_father(f)
         self.natives_father(f)                                  # tools/natives.py: Pocahontas, Brebeuf
         if f in (LA_SALLE, LAS_CASAS):
             for k, c in enumerate(self.cols):

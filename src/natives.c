@@ -847,9 +847,10 @@ static void see_chief(void)
     if (k == 1 && !scout) {
         uspec[n_unit] = 22;
         say(CHIEF_GUIDES, n);
-    } else if (k < 3)
+    } else if (k < 3) {
         say(CHIEF_TALES, n);
-    else {
+        tell_tales(wx[n_vil], wy[n_vil]);
+    } else {
         n_price = range(1, 10 - DIFFICULTY);
         n_price += range(1, 10 - DIFFICULTY);
         n_price += range(1, 10 - DIFFICULTY);

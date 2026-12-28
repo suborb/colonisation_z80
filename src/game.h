@@ -20,6 +20,7 @@ extern uint8_t terrain_map[];           /* a byte a square: low 5 bits the terra
 extern uint8_t resource_map[];          /* a nibble a square (the even square in the low nibble): the prime resource, 0 none */
 extern uint8_t road_bits[];              /* a bit a square: a road, */
 extern uint8_t plow_bits[];              /* plowed (pioneer.c changes all four) */
+extern uint8_t seen_bits[];              /* the player has seen it (view.c; the rules are in tools/sight.py) */
 
 extern const uint8_t ocean_bits[];       /* a bit a square: where a ship may sail (tools/movement.py) */
 extern const char colony_names[];        /* 24 bytes each, for the scenario's colonies (tools/mkdata.py names.bin) */
@@ -169,6 +170,10 @@ void natives_father(uint8_t f);
 void enter_village(uint8_t i, uint8_t v);
 void native_key(uint16_t keys);
 void draw_village(void);
+void look(void);                                     /* the player's units and towns see what is round them */
+enum { SEE_LAND, SEE_SEA, SEE_ALL };
+void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what);
+void tell_tales(uint8_t x, uint8_t y);               /* game.c: a chief's, from bank D */
 void draw_view(void);                                /* the map: view.c, bank C */
 void draw_land(uint8_t k);
 void draw_where(void);                               /* the status line's second row */
@@ -304,7 +309,7 @@ uint8_t fort_fire(uint8_t i);            /* combat.c */
 uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code or any bank but E, whose number is given */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 4                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 5                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

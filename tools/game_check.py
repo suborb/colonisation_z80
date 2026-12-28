@@ -72,7 +72,7 @@ def new_game():
     page = read('regions.bin')
     land.cleared, land.bought = page[4176:4176 + 2088], page[4176 + 2088:]
     return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), land,
-                         europe.start_state(d, info))
+                         europe.start_state(d, info), read('seen.bin'))
 
 
 def answered(keys):
@@ -862,6 +862,93 @@ def school_session(most=170):
     return keys
 
 
+def sight_session():
+    """The keys of a game that explores: it starts as powers_session, which leaves a scout on the docks in Europe and the ship there too; it takes him along the coast, from village to village, till a chief tells of the lands around.
+    How many turns it waits first is tried here, since what a chief says is chance"""
+    import sight
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+
+    first = powers_session()
+
+    def play(wait):
+        g, keys, told = new_game(), [], []
+        see = g.see
+        g.see = lambda x, y, r, what: (told.append((x, y)) if r == sight.TALES else None, see(x, y, r, what))[1]
+
+        def press(*ks):
+            for k in ks:
+                g.key(k)
+                keys.append(k)
+                while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight:
+                    k = 'enter' if g.asked else 'b'
+                    g.key(k)
+                    keys.append(k)
+
+        def turn_until(done, most):
+            for _ in range(most):
+                if done(): return True
+                press('t')
+            return done()
+
+        def select(i):
+            for _ in range(80):
+                if g.sel == i: return True
+                press('space')
+            return False
+
+        press(*first)
+        def sail(goal):
+            for _ in range(60):
+                here = tuple(g.units[ship][:2])
+                if goal(*here): return True
+                seen, todo, way = {here: None}, [here], None
+                for a in todo:
+                    if goal(*a):
+                        way = seen[a]
+                        break
+                    for d, (dx, dy) in enumerate(mv.DIRS):
+                        to = a[0] + dx, a[1] + dy
+                        if to not in seen and 1 <= to[0] <= 56 and 1 <= to[1] <= 70 and g.world.can_enter(13, *to) and not g.blocked_for(0, *to):
+                            seen[to] = d if seen[a] is None else seen[a]
+                            todo.append(to)
+                if way is None: return False
+                if not g.moves[ship]: press('t')
+                elif select(ship): press(name[way])
+                else: return None
+            return None
+
+        ship, before = 0, sum(map(int.bit_count, g.seen))
+        press(*['t'] * wait)
+        scouts = lambda: [i for i, u in enumerate(g.units) if u[2] == 5 and u[3] == 0]
+        if not turn_until(lambda: scouts() and g.units[ship][0] == game_ref.europe.IN_PORT, 90): return
+        for _ in range(6):                              # (others may stand before him: they are put ashore in a town)
+            press('s', 't', 'enter')
+            if not turn_until(lambda: g.units[ship][0] < 58, 8): return
+            scout = scouts()[0]
+            if g.board[scout] == ship + 1: break
+            if not sail(lambda x, y: any(c[2] == 0 and c[:2] == [x, y] for c in g.cols)): return
+            if not sail(lambda x, y: (g.terrain[y * 58 + x] & 31) == 26) or not select(ship) or not g.can_sail(ship): return
+            press('b')
+            if not turn_until(lambda: g.units[ship][0] == game_ref.europe.IN_PORT, 8): return
+        else: return
+        for v in sorted(g.village, key=lambda v: max(abs(v['x'] - g.units[ship][0]), abs(v['y'] - g.units[ship][1])))[:8]:
+            goal = lambda x, y: max(abs(x - v['x']), abs(y - v['y'])) == 1
+            if sail(goal) is None: return
+            if not goal(*g.units[ship][:2]): continue
+            if not g.moves[scout]: press('t')
+            if not select(scout): return
+            press(name[mv.DIRS.index((v['x'] - g.units[scout][0], v['y'] - g.units[scout][1]))])
+            if not g.visit: return
+            press('b')
+            while g.visit: press('b')
+            if told or g.units[scout][3] != 0: break
+        if told:
+            press('t', 'enter', *['w'] * 3, *['a'] * 4)
+            print(f'  tales told at {told}, turn {g.turn}; {before} squares seen at first, {sum(map(int.bit_count, g.seen))} at the end; waited {wait} turns')
+            return keys
+    return next(k for k in map(play, range(24)) if k)
+
+
 def main(keys):
     ref, log = new_game(), []
     for k in keys:
@@ -931,7 +1018,7 @@ def main(keys):
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
                          ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
                          ('saved games', num('slot_turn', 1, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)),
-                         ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
+                         ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('seen squares', list(mem(sym['_seen_bits'], 522)), list(ref.seen)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
         if got != want:
             bad.append(f"units', tribes' or map's {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
@@ -971,4 +1058,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

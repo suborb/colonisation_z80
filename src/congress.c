@@ -86,6 +86,9 @@ static void join(uint8_t f)
 
     father_bits[f >> 3] |= 1 << (f & 7);
     note(EV_FATHER, f);
+    if (f == CORONADO)
+        for (k = 0; k < nc; k++)
+            see(cx[k], cy[k], 1, SEE_ALL);
     if (f == FUGGER)
         boycott = 0;
     else if (f == JONES)

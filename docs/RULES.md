@@ -181,7 +181,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the price, the kind worth most. Not interested when their warehouse is full of it, or they have neither gold nor goods to give. A bargain takes the rest of the trader's moves.
 
 ## Implemented: tools/cities.py = src/cities.c (the lost cities)
-- TABLE (the game's messages @LOSTCITY1-9, @BURIAL1-3, @SCREWED): what can be found. TABLE (Pedia): with de Soto always something good (his longer sight is not in: the whole map is seen).
+- TABLE (the game's messages @LOSTCITY1-9, @BURIAL1-3, @SCREWED): what can be found. TABLE (Pedia): with de Soto always something good.
 - PORT, the original's figures are not known: the chances (ordinary people, scouts, seasoned scouts), the sums, five immigrants for the Fountain of Youth, chosen as @LOSTCITY0 asks; the offended tribe is that of the
   nearest village within 5 squares, and without one nobody is offended. With no room for new units there is gold instead.
 - PORT: 36 cities, placed by tools/mkdata.py; the saves cannot show where they were, as nearly every square has been visited. In the resource map a city is number 14, so it is drawn and saved with it. Only the player finds
@@ -211,3 +211,12 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 Also known from the game's files, not used: the BUILDING table's last column is upkeep in gold a turn (message UPKEEP: unpaid, buildings work at half). It is left out on purpose: the 1994 manual, which describes every building,
 never mentions it, so it was probably dropped from the original, and the saves cannot tell; CLASS prices (300 petty criminals
 ... 2000 educated elite).
+
+## Implemented: tools/sight.py = src/view.c see() and look() (the hidden map)
+- MANUAL: unknown land looks like "one large ocean"; what has been seen stays visible; other powers and tribes are hidden until met.
+- SAVE (the fourth map layer's high nibble, a bit for each power; counted away from towns in nine saves): everybody sees the squares next to him (all of 3368). Ships see the sea two squares off (750 of 750), scouts the land (814 of 814);
+  the other element at that distance is not always known (368 of 386, 91 of 114), so it is not in sight. The start is England's own bits.
+- SAVE (the high nibble of a unit's fourth byte: who sees it): 558 of 564 units next to somebody of a power are seen by it, most of those farther off are not. PORT: a unit shows exactly while its square is in sight.
+- TABLE (Pedia): de Soto and Coronado. PORT: de Soto adds one square, of the unit's own element.
+- MANUAL: a chief's tales reveal "vast areas". PORT: 6 squares round his village.
+- PORT: the edge of the map, never marked in the saves, is seen like the rest. A town that has been seen shows its state of today, not of the day it was seen. The computer's powers do not need to explore.

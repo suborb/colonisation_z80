@@ -2,6 +2,7 @@
    variables, so a saved game outlives a new build of the program; whoever changes the list, or the size of anything in it, must raise SAVE_VERSION.  (Is everything in the list?  tools/play_check.py saves in one
    copy of the game, loads in a new one and plays on.)  Games are saved from the map only, so no question is ever open.
    In code bank F (bank 34); what reaches the other banks, and the variables, are in the main memory. */
+#include <string.h>
 #include "game.h"
 #include "saves.h"
 
@@ -46,7 +47,7 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN },                      /* (since version 2, as the next one since version 3 and the last since 4: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and the last since 5: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define CHUNK REC_SIZE                  /* pieces go by way of rec: no colony is open */
@@ -154,7 +155,9 @@ static uint8_t load_game(uint8_t slot)
     for (ok = 1; ok < 4; ok++)                          /* (what a game of version 1 does not say) */
         purse[ok] = 0;
     cause_start();                                      /* (nor one of version 2, */
-    burned = 0;                                         /* nor of version 3) */
+    burned = 0;                                         /* nor of version 3, */
+    if (head[4] < 5)                                    /* nor of version 4, where all could be seen) */
+        memset(seen_bits, 255, BITS);
     ok = pass(TAKE);
     plat_file_close(0);
     return ok ? 0 : BROKEN;                             /* (it was whole a moment ago: the card is failing) */

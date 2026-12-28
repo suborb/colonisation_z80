@@ -2,6 +2,7 @@
    (colonies, native villages, units).  Platform independent: see plat.h.  The pictures are the atlas of tools/terrain.py, whose numbers
    atlas.h (made by tools/mkdata.py) gives. */
 #include "game.h"
+#include "sight.h"
 #include "combat.h"
 #pragma constseg BANK_5
 #include "atlas.h"
@@ -433,6 +434,13 @@ void sink(uint8_t i)                            /* lose_unit() for bank G */
     plat_code(6);
 }
 
+void tell_tales(uint8_t x, uint8_t y)
+{
+    plat_code(2);
+    see(x, y, TALES, SEE_ALL);
+    plat_code(3);
+}
+
 void kill_colonist(uint8_t i)
 {
     plat_code(0);
@@ -677,7 +685,7 @@ static void draw_map(void)
 }
 
 /* act on the keys that have just gone down */
-void game_key(uint16_t keys)
+static void act(uint16_t keys)
 {
     uint8_t d, k;
 
@@ -881,7 +889,7 @@ void game_key(uint16_t keys)
             sel = 255;
         } else {
             k = colony_at(curx, cury);
-            if (k != 255) {
+            if (k != 255 && bit(seen_bits, (uint16_t)cury * MAP_W + curx)) {
                 open_col = k;
                 csel = 0;
                 cur_ship = 255;
@@ -934,6 +942,12 @@ void game_key(uint16_t keys)
     draw_map();
 }
 
+void game_key(uint16_t keys)
+{
+    act(keys);
+    IN_CODE_C(look());
+}
+
 uint8_t more_keys;
 
 void more_key(uint8_t keys)                             /* on the colony screen: O sends the chosen colonist out of the town, P twice makes him forget his trade */
@@ -954,6 +968,7 @@ void more_key(uint8_t keys)                             /* on the colony screen:
         sure = rec[R_FOLK + 1 + 2 * csel] < 25 && rec[R_FOLK + 1 + 2 * csel] != 19;
     save_colony();
     show_colony();
+    IN_CODE_C(look());
 }
 
 void main(void)

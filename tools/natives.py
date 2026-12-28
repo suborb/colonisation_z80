@@ -8,6 +8,7 @@ calm 54 (i8 each power), treaty 58 (0x20 met, 0x40 peace), anger 70 (i16 each po
 
 `Natives` is a part of game_ref.Game.  Not in it: fighting, whose land it is, begging and demands, the computer's missions; nor Sepulveda,
 who makes missions less welcome and conquered natives join: the second needs fighting."""
+import sight
 import struct
 import economy as ec
 import europe
@@ -564,7 +565,7 @@ class Natives:
         self.say(LEARNED, s)
 
     def chief(self, v):
-        """WINDOWS.  (Tales of the lands around change nothing: this map is not hidden)"""
+        """WINDOWS"""
         a, t = self.nat, self.tribe[v['tribe']]
         scout = int(self.spec[a['unit']] == SKILL_SCOUT)
         roll = self.range(0, 100 + 40 * scout)
@@ -584,6 +585,7 @@ class Natives:
             self.say(CHIEF_GUIDES, self.skill(v))
         elif k < 3:
             self.say(CHIEF_TALES, self.skill(v))
+            self.see(v['x'], v['y'], sight.TALES, sight.ALL)
         else:
             n = 10 - europe.DIFFICULTY
             gift = self.range(1, n) + self.range(1, n) + self.range(1, n)

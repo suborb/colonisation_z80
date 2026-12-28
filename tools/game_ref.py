@@ -28,6 +28,7 @@ import merchants
 import cities
 import revolution
 import score
+import sight
 import land as native_land
 
 PLAYER = 0
@@ -42,8 +43,8 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score):
-    def __init__(self, scenario, terrain, mask, records, land, start):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight):
+    def __init__(self, scenario, terrain, mask, records, land, start, seen):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
         self.cols = [tuple(scenario[p + 4 * i:p + 4 * i + 4]) for i in range(nc)]; p += 4 * nc            # x, y, nation, population
@@ -88,6 +89,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.powers_start()
         self.disk_start()
         self.europe_start(start)                                                                        # tools/europe.py's state
+        self.sight_start(seen)
 
     # --- queries
     def blocked_for(self, nation, x, y):
@@ -368,6 +370,10 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             economy.put16(c.r, economy.R_GOODS + 2 * g, c.stock(g) + n)
 
     def key(self, k):
+        self.act(k)
+        self.look()
+
+    def act(self, k):
         if k in ('o', 'p'): return self.more_key(k)
         if self.turn > self.last_turn or self.scoring:
             if k in ('b', 'enter') and (self.rebellion or self.scoring): self.scoring ^= 1
@@ -420,7 +426,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 self.cur = self.units[self.sel][:2]
                 self.sel = 255
             else:
-                self.open = next((i for i, c in enumerate(self.cols) if [c[0], c[1]] == self.cur), None)
+                self.open = next((i for i, c in enumerate(self.cols) if [c[0], c[1]] == self.cur and self.has_seen(*self.cur)), None)
                 self.csel = 0
                 self.ship = 255
                 if self.open is not None:

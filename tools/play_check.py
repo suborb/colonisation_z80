@@ -12,7 +12,7 @@ import congress, economy as ec, europe as eu, natives as na, combat as cb, revol
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
-INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin')
+INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', seen_bits='seen.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin')
 STUBS = '''#include <stdint.h>
 #include <string.h>
 uint8_t page[8192], code_bank;
@@ -49,7 +49,7 @@ def build(tmp):
             src = tmp / 'natives.c'
             src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M).replace('static uint8_t anger_by(', 'uint8_t anger_by(').replace('static void colony_worths(', 'void colony_worths('))
         # `static` is taken away so that the state can be read; __smallc is z88dk's
-        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe', 'congress', 'voyages') else []
+        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'europe', 'congress', 'voyages', 'view') else []
         subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
         objs.append(str(o))
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
@@ -281,9 +281,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 4:
-                old = 3 if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3))         # (there was no war before version 3)
-                data = data[:{1: -20, 2: -12, 3: -5}[old]]
+            if data[4] == 5:
+                old = r.choice((3, 4)) if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3, 4))         # (there was no war before version 3)
+                data = data[:{1: -542, 2: -534, 3: -527, 4: -526}[old]]
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -292,7 +292,8 @@ class Both:
                 files[s * 40000:s * 40000 + len(data)], lens[s] = data, len(data)
                 was = g.slots[s][1]
                 if old == 1: was['purse'] = [0] * 4
-                was['burned'] = 0
+                if old < 4: was['burned'] = 0
+                was['seen'] = bytearray([255] * 522)
                 if old < 3: was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
@@ -830,7 +831,7 @@ class Both:
         yield 'pilgrims', a('pilgrims', 4, i16)[1:], g.pilgrims[1:]
         yield 'purses', a('purse', 4, ctypes.c_uint16)[1:], g.purse[1:]
         yield 'jobs', a('uwork', len(g.units)), g.work
-        for name, got, want in (('terrain', 'terrain_map', g.land.t), ('prime resources', 'resource_map', g.land.res), ('roads', 'road_bits', g.land.road), ('plowed land', 'plow_bits', g.land.plow)):
+        for name, got, want in (('terrain', 'terrain_map', g.land.t), ('prime resources', 'resource_map', g.land.res), ('roads', 'road_bits', g.land.road), ('plowed land', 'plow_bits', g.land.plow), ('seen squares', 'seen_bits', g.seen)):
             yield name, bytes(self.arr(got, len(want))), bytes(want)
         yield 'fight', v('fight'), g.fight
         if g.fight:
@@ -1117,6 +1118,65 @@ def check_score(lib, seed, count=1500):
     return True
 
 
+def check_sight(lib, seed, count=300):
+    """units and towns strewn over the map: what is in the player's sight, what the status line says is under the cursor, and whether Enter opens the town there"""
+    b, seen = Both(lib, seed), Counter()
+    g, r = b.g, b.rnd
+    names = (ctypes.c_char_p * 23).in_dll(b.c, 'unit_name')
+    n, bits = len(g.units), b.arr('seen_bits', 522)
+    clamp = lambda v, top: max(0, min(top, v))
+    for t in range(count):
+        middle = r.randrange(58), r.randrange(72)               # (half of them close together, so that they see each other)
+        for i, u in enumerate(g.units):
+            near = i % 2 or i > 40
+            u[:] = [clamp(middle[0] + r.randrange(-6, 7), 57) if near else r.randrange(58), clamp(middle[1] + r.randrange(-5, 6), 71) if near else r.randrange(72), r.randrange(23), r.choice((0, 1, 2, 3, 4, 7) if i < 60 else (1, 4))]
+            if u[3] == 7 or r.random() < .1: u[0] = u[1] = 255
+            for name, v in zip(('ux', 'uy', 'utype', 'unation'), u): b.arr(name, 160)[i] = v
+        for k, c in enumerate(g.cols): c[2] = b.arr('cnation', 64)[k] = r.choice((0, 1, 2, 3))
+        g.fathers = r.choice((0, 1 << 7))
+        b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        g.seen[:] = bytes(522)
+        bits[:] = [0] * 522
+        g.look()
+        b.c.look()
+        if list(bits) != list(g.seen):
+            print(f'game {seed}, sight {t}: squares {[(i, x, y) for i, (x, y) in enumerate(zip(bits, g.seen)) if x != y][:8]}')
+            return False
+        now = [g.has_seen(x, y) for y in range(72) for x in range(58)]
+        some = [r.getrandbits(8) | r.getrandbits(8) for _ in range(522)]
+        g.seen[:] = bytes(x | y for x, y in zip(some, g.seen))
+        bits[:] = list(g.seen)
+        g.sel = b.val('sel').value = 255
+        for _ in range(12):
+            x, y = r.choice([u[:2] for u in g.units if u[0] < 58] + [c[:2] for c in g.cols] * 3 + [[v['x'], v['y']] for v in g.village])
+            g.cur = [x, y]
+            b.val('curx').value, b.val('cury').value = x, y
+            b.val('vx').value, b.val('vy').value = clamp(x - r.randrange(16), 58 - 16), clamp(y - r.randrange(11), 72 - 11)
+            b.c.draw_view(); b.c.draw_where()
+            line = ctypes.string_at(ctypes.addressof((ctypes.c_char * (24 * 33)).in_dll(b.c, 'screen')) + 23 * 33).decode()
+            town = g.town_at(x, y)
+            here = next((u for u in g.units if u[:2] == [x, y] and (u[3] == 0 or now[y * 58 + x])), None)
+            hidden = here is None and any(u[:2] == [x, y] for u in g.units)
+            if not g.has_seen(x, y): what, ok = 'unexplored', line.startswith('Unexplored')
+            elif town is not None: what, ok = 'town', ') p' in line
+            elif any((v['x'], v['y']) == (x, y) for v in g.village): what, ok = 'village', line.startswith('Native village')
+            elif here: what, ok = 'unit', line.startswith(names[here[2]].decode() + ' (')
+            else: what, ok = 'hidden unit' if hidden else 'land', '(' not in line and not line.startswith('Unexp')
+            pic = b.arr('vis_over', 176)[(y - b.val('vy').value) * 16 + x - b.val('vx').value]
+            if what in ('unit', 'hidden unit', 'land', 'unexplored') and town is None and not any((v['x'], v['y']) == (x, y) for v in g.village) and bool(pic) != bool(here): what, ok = what + f', picture {pic}', False
+            if town is not None and ok:
+                b.key('enter')
+                ok = b.val('open_col').value == (255 if g.open is None else g.open)
+                what += ', opened' if g.open is not None else ', not opened'
+                if g.open is not None: b.key('enter')
+            if not ok:
+                print(f'game {seed}, sight {t}: at {x},{y}, {what}: the status line is "{line}", open {b.val("open_col").value}, reference {g.open}')
+                return False
+            seen[what] += 1
+    print(f'{count} random maps: what is in sight, and what the status line shows of it, agree: {dict(seen)}')
+    return min(seen[k] for k in ('unexplored, not opened', 'town, opened', 'hidden unit', 'unit', 'village')) > 0
+
+
 def check_tide(lib, seed, count=1500):
     """tide alone: when the war is won or lost, on states at the very limits of its rules"""
     b, R, ends = Both(lib, seed), revolution, Counter()
@@ -1218,6 +1278,8 @@ def main(games=12, nkeys=2500, first=1):
             return 1
         copy = Path(tmp) / 'forts.so'
         copy.write_bytes(lib.read_bytes())
+        if not check_sight(copy, first):
+            return 1
         if not check_forts(copy, first):
             return 1
         for s in range(first, first + games):

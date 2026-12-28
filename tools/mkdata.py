@@ -20,7 +20,7 @@
   overlay.bin  58x72 bytes (what the scenario looks like drawn: the checker's expectation): 0 = nothing, else (sprite + 1) | flag << 5, flag 0 = none or 1 + nation (a flag in that power's colour)
   palette.pal  the Layer 2 palette (256 x 2 bytes, Next format)
 Reads build/next (tools/mknext.py's output)."""
-import cities
+import cities, sight
 import revolution
 import score
 import json, struct, sys, zlib
@@ -438,6 +438,7 @@ def main(save, out):
     (out / 'scenario.bin').write_bytes(scenario)
     (out / 'saves.h').write_text('/* made by tools/mkdata.py: what src/disk.c saves of the map, and which map this is */\n'
         f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n')
+    (out / 'sight.h').write_text(f'/* made by tools/mkdata.py from tools/sight.py */\n#define TALES {sight.TALES}\n')
     (out / 'names.bin').write_bytes(b''.join(c['name'].encode('latin1')[:23].ljust(24, b'\0') for c in sav.colonies(d, info['colonies'])))
     roads, plows, bought = (bytearray((sav.LAYER + 7) // 8) for _ in range(3))
     for i in range(sav.LAYER):
@@ -449,6 +450,7 @@ def main(save, out):
             bought[i >> 3] |= 1 << (i & 7)
     (out / 'road.bin').write_bytes(bytes(roads))
     (out / 'plow.bin').write_bytes(bytes(plows))
+    (out / 'seen.bin').write_bytes(bytes(sight.start_bits(layers[3], sav.W, sav.H)))
     (out / 'ocean.bin').write_bytes(make_ocean(d, info, layers))
     art = make_art(out, d, info)
     make_rules_h(out)

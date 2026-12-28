@@ -22,6 +22,7 @@
         PUBLIC  _ocean_bits
         PUBLIC  _road_bits
         PUBLIC  _plow_bits
+        PUBLIC  _seen_bits
         PUBLIC  _palette
 
 _terrain_map:   BINARY "build/zxn/data/terrain.bin"
@@ -33,6 +34,7 @@ _road_bits:     BINARY "build/zxn/data/road.bin"
 _colony_names:  BINARY "build/zxn/data/names.bin"
 _ocean_bits:    BINARY "build/zxn/data/ocean.bin"
 _plow_bits:     BINARY "build/zxn/data/plow.bin"
+_seen_bits:     BINARY "build/zxn/data/seen.bin"
 ; which continent or ocean each square belongs to (page 64: src/natives.c), what is under its forest and whether it was bought (src/pioneer.c)
         SECTION BANK_32
         BINARY "build/zxn/data/regions.bin"
