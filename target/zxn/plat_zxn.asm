@@ -136,7 +136,7 @@ find_none:
         ld      hl,255
         ret
 
-; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5), G (6), H (7) or I (8) in slots 6 and 7 from now on
+; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5), G (6), H (7), I (8) or J (9) in slots 6 and 7 from now on
         PUBLIC  _plat_code
 _plat_code:
         ld      hl,2
@@ -149,7 +149,7 @@ _plat_code:
         neg
         add     a,CODE_PAGE
         jr      code_set
-code_efg:                               ; (E, F, G, H and I are one after the other)
+code_efg:                               ; (E, F, G, H, I and J are one after the other)
         add     a,a
         add     a,CODE_PAGE_E - 8
         jr      code_set

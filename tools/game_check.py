@@ -1009,6 +1009,72 @@ def missions_session():
     return keys
 
 
+def orders_session():
+    """The keys of a game with standing orders: soldiers go to a town and to a place, one is on sentry and sails, the ship follows a trade route of two ports and Europe, and sails to Europe by itself"""
+    import orders as od
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    g, keys, did = new_game(), [], []
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+
+    def settle():
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit:
+            if not g.asked and not g.choosing and peaceful(g): press('x')
+            press('enter' if g.asked else 'b')
+
+    def turns(n):
+        for _ in range(n):
+            press('t')
+            settle()
+
+    def select(i):
+        for _ in range(80):
+            if g.sel == i: return True
+            press('space')
+        return False
+
+    def pick(*what):
+        for w in what:
+            press(*['x'] * (((w if g.orders in (od.EDIT, od.CARGO) else g.menu['list'].index(w)) - g.menu['pick']) % g.lines()), 'b')
+
+    ship = 0
+    ports = [k for k, c in enumerate(g.cols) if c[2] == 0 and g.land.coastal(*c[:2])]
+    g.flood(*g.units[ship][:2], True, None)
+    near = sorted(ports, key=lambda k: g.dist[g.cols[k][1] * mv.W + g.cols[k][0]])[:2]
+    press('enter', 'o')                                 # the route: two ports and Europe
+    pick(od.NEW, 1, near[0], 4, near[1], 7, od.EUROPE)
+    for stop, out, load in ((0, (14, 15), (2, 4)), (1, (), (3, 4, 12)), (2, (2, 3, 4, 12), (14, 15))):
+        for side, goods in enumerate((out, load)):
+            if goods: pick(2 + 3 * stop + side, *goods, 16)
+    press('enter', 'enter')
+    if not select(ship): press('t'); settle(); select(ship)
+    press('o')
+    pick(od.DO_ROUTE, 0, 0)
+    settle()
+    soldiers = [i for i, u in enumerate(g.units) if u[3] == 0 and u[2] == 1 and not g.board[i]]
+    for n, i in enumerate(soldiers[:6]):
+        if not select(i): continue
+        press('o')
+        if n % 3 == 2: pick(od.DO_SENTRY)
+        elif n % 3 == 0:
+            pick(od.DO_TOWN)
+            if len(g.menu['list']) > 1: pick(g.menu['list'][-2])
+            else: pick(od.NONE)
+        else:
+            pick(od.DO_PLACE)
+            press('d', 'x', 'd', 'b')
+        did.append((n, tuple(g.units[i][:2]), g.flag[i]))
+        settle()
+    for _ in range(30):
+        turns(1)
+        did.append((g.turn, tuple(g.units[ship][:2]), g.order[ship], len(g.holds)))
+    print(f'  the orders: {did}')
+    return keys
+
+
 def demands_session():
     """The keys of a game in which the other powers come with their demands and offers (tools/powers.py); from turn 60 on a soldier stands beside one of their towns.  The answers are chance: the best of some games"""
     import random, combat, powers
@@ -1257,6 +1323,12 @@ def main(keys):
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
         if got != want:
             bad.append(f"units', tribes' or map's {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
+    book = num('book', 1, 412)
+    given = [(i, book[i], x, y) for i, (f, x, y) in enumerate(zip(ref.flag, num('uhx', 1, len(ref.flag)), num('uhy', 1, len(ref.flag)))) if f & 32]
+    if given != [(i, ref.order[i], *ref.home[i]) for i, f in enumerate(ref.flag) if f & 32]: bad.append(f'orders: game {given}, reference {[(i, ref.order[i], *ref.home[i]) for i, f in enumerate(ref.flag) if f & 32]}')
+    for n, route in enumerate(ref.routes):
+        got = book[160 + n], book[172 + 4 * n:176 + 4 * n], *([book[220 + 2 * k] + 256 * book[221 + 2 * k] for k in range(h + 4 * n, h + 4 * n + 4)] for h in (0, 48))
+        if (route['kind'] or got[0]) and got != (route['kind'], route['town'], route['out'], route['load']): bad.append(f'route {n}: game {got}, reference {route}')
     if num('visit', 1)[0] != ref.visit:
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
     if num('rumor', 1)[0] != ref.rumor:
@@ -1297,4 +1369,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

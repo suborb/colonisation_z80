@@ -16,6 +16,7 @@ Spain, the Netherlands, the natives) wander about at random, except for braves a
 | G outside a town | the selected pioneer clears the forest off his square, or plows it when it is open |
 | G in a town | the selected colonist, soldier, dragoon, scout, pioneer or missionary, in one of your towns: takes up the next of these there is gear for (soldiers 50 muskets, dragoons 50 horses too, scouts 50 horses, pioneers 100 tools, missionaries a church) and hands in what he had |
 | U | the selected unit digs in: harder to beat, and passed over by Space. To wake him: Enter, the cursor on him, U (this also stops a pioneer's work) |
+| O | orders for the selected unit: go to a town or a place, Europe, sentry, a trade route. With nobody selected: the trade routes. On a town's screen it still sends a colonist out |
 | T | end the turn |
 | (nothing selected) the direction keys | move the map cursor (a white frame; the map scrolls when it nears the edge); the status line says what is under it |
 | Enter | on a colony: open its colony screen (below). With a unit selected, Enter lets go of it and returns to the cursor |
@@ -66,6 +67,11 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   In a game saved before the map was hidden, all of it is known.
 - Scouts and foreign towns: step a scout towards a town of another power to meet the mayor, slip into the town to look round it, or attack. A mayor may first offer peace or want tribute; then you can ask him to take away the soldiers
   beside your towns, threaten him, or pay him to go to war with somebody else, or with a native tribe near his towns. What he says depends on whose army is the stronger. Scouts may be caught in a town, seasoned ones less often. Foreign towns no longer open with Enter.
+- Standing orders: O with a unit chosen. It can go to one of your towns, or to a place you choose with the cursor (B sets it, Enter gives up); a ship can sail to Europe by itself. It goes on every turn until it is there, waits when somebody
+  is in the way, and asks for orders when there is no way. A unit on sentry is passed over; it boards any ship of yours that leaves its town while there is room, sleeps aboard until the next port or until you steer the ship
+  against the shore, and wakes when somebody else's unit comes next to it. U with the cursor on a unit takes back its orders.
+- Trade routes: O with nothing chosen (Enter lets go of a unit) lists them; there can be twelve, each with up to four stops, by sea (your ports and Europe) or by land, and at each stop up to six goods to unload and six to
+  load. Then O, "Trade route" with a ship or wagon train. At a stop it takes 100 tons of each good on the list in turn until it is full; in Europe it buys while there is gold, so mind your purse.
 - L, then G: the Foreign Affairs report, who is at war with whom; with Jan de Witt in the Congress also how large and how strong each power is.
 - Schools: somebody with a trade can teach it in a schoolhouse (farmers, fishermen, trappers, lumberjacks, miners, carpenters, pioneers, scouts), a college (planters, the other craftsmen, soldiers) or a university (preachers,
   statesmen, missionaries): one, two or three teachers. It takes 4, 6 or 8 turns on end; then the first criminal, servant or free colonist of the town becomes a servant, free, or learns the trade. With nobody to teach, the teacher
@@ -138,5 +144,5 @@ Not in it yet: the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

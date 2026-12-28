@@ -405,7 +405,7 @@ void draw_where(void)
                     p = put_str(line, p, " (");
                     p = put_str(line, p, nation_name[unation[i]]);
                     p = put_str(line, p, ")");
-                    if (uflag[i] & (PLOWING | ROADWORK))
+                    if (uflag[i] & (PLOWING | ROADWORK | SENTRY | ROUTED))
                         put_str(line, p, " U: stop");
                 } else {
                     at = (uint16_t)cury * MAP_W + curx;

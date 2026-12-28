@@ -31,6 +31,7 @@ import score
 import sight
 import envoys
 import tribes
+import orders
 import land as native_land
 
 PLAYER = 0
@@ -45,7 +46,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, orders.Orders):
     def __init__(self, scenario, terrain, mask, records, land, start, seen):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -94,6 +95,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.sight_start(seen)
         self.envoys_start()
         self.tribes_start()
+        self.orders_start()
 
     # --- queries
     def blocked_for(self, nation, x, y):
@@ -139,6 +141,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                     return False
         if self.blocked_for(u[3], x, y):
             return False
+        if ship and u[3] == PLAYER and self.town_at(u[0], u[1]) is not None:        # the sentries of the town come aboard
+            for j, other in enumerate(self.units):
+                if self.flag[j] & orders.SENTRY and other[:2] == u[:2] and not europe.WAGON <= other[2] <= 18 and self.free_holds(i): self.board[j] = i + 1
         cost = self.world.step_cost(u[2], (u[0], u[1]), (x, y))
         self.moves[i] = max(0, self.moves[i] - cost)
         u[0], u[1] = x, y
@@ -148,6 +153,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                     other[0], other[1] = x, y
                     if any((c[0], c[1]) == (x, y) for c in self.cols):
                         self.board[j] = 0                       # in port everybody goes ashore
+                        self.flag[j] &= ~orders.SENTRY
         else:
             self.board[i] = 0 if aboard == 255 else aboard + 1
         return True
@@ -156,12 +162,14 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         at = self.units[i][0] + mv.DIRS[d][0], self.units[i][1] + mv.DIRS[d][1]
         return next((n for n, v in enumerate(self.vils) if (v[0], v[1]) == at), None)
 
+    PASSED = combat.FORT | orders.SENTRY | orders.ROUTED
+
     def select_next(self):
         n = len(self.units)
         i = n - 1 if self.sel == 255 else self.sel
         for _ in range(n):
             i = (i + 1) % n
-            if self.units[i][3] == PLAYER and self.moves[i] > 0 and not self.flag[i] & combat.FORT:
+            if self.units[i][3] == PLAYER and self.moves[i] > 0 and not self.flag[i] & self.PASSED:
                 self.sel = i
                 self.cur = self.units[i][:2]
                 return
@@ -218,6 +226,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.turn += 1
         self.sel = 255
         self.select_next()
+        self.at_order, self.end_order = 0, 255
 
     def can_sail(self, i):
         """a ship on a sea lane square can leave for Europe (WINDOWS: it asks when a ship moves along the lane)"""
@@ -378,9 +387,12 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def key(self, k):
         self.act(k)
+        if k == 'o' and self.orders: return             # (nobody has moved)
+        self.carry_on()
         self.look()
 
     def act(self, k):
+        if k == 'o' and self.aim == 255 and not self.busy(): return self.open_orders()
         if k in ('o', 'p'): return self.more_key(k)
         if self.turn > self.last_turn or self.scoring:
             if k in ('b', 'enter') and (self.rebellion or self.scoring): self.scoring ^= 1
@@ -437,6 +449,11 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.colony_key(k)
         elif self.in_europe:
             self.europe_key(k)
+        elif self.orders:
+            self.orders_key(k)
+        elif self.aim != 255:
+            if k in KEY_DIR: self.move_cursor(KEY_DIR[k])
+            else: self.aim_key(k)
         elif k == 's':
             if not self.rebellion: self.open_europe()
         elif k == 'l':
@@ -492,5 +509,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                     return
                 home = self.treasure_home(self.sel)
                 if not self.explore(self.sel) and not home and self.moves[self.sel] == 0: self.select_next()
+            elif self.is_ship(self.sel):                    # against the shore: whoever sleeps aboard wakes
+                for j in range(len(self.units)):
+                    if self.board[j] == self.sel + 1: self.flag[j] &= ~orders.SENTRY
         elif k in KEY_DIR:
             self.move_cursor(KEY_DIR[k])

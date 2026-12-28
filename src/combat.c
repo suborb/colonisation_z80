@@ -741,8 +741,8 @@ void dig_in(void)                                       /* U: the chosen soldier
         return;
     }
     for (i = 0; i < nu; i++)
-        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & (FORT | PLOWING | ROADWORK)) {
-            uflag[i] &= ~(FORT | PLOWING | ROADWORK);
+        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & (PASSED | PLOWING | ROADWORK)) {
+            uflag[i] &= ~(PASSED | PLOWING | ROADWORK);
             sel = i;
             return;
         }

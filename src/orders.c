@@ -1,0 +1,746 @@
+/* Standing orders: go to, sentry and trade routes.  The rules are in tools/orders.py: tools/play_check.py compares this with it.  In code bank J (bank 38), with the map of the way; the first part, which also reaches the
+   other banks, is in the main code. */
+#include <string.h>
+#include "game.h"
+
+uint8_t orders, aim = 255, at_order = 255, end_order;
+uint16_t r_out, r_load;
+
+static uint8_t in_bank(uint8_t bank, uint8_t (*f)(uint8_t), uint8_t i)
+{
+    plat_code(bank);
+    i = f(i);
+    plat_code(9);
+    return i;
+}
+
+static void j_look(void)
+{
+    plat_code(2);
+    look();
+    plat_code(9);
+}
+
+static void j_explore(uint8_t i)
+{
+    plat_code(6);
+    explore(i);
+    plat_code(9);
+}
+
+static void j_europe(uint8_t i, uint8_t call)           /* sail there; or trade there, and back */
+{
+    plat_code(1);
+    if (call)
+        port_call(i);
+    else
+        sail_to_europe(i);
+    plat_code(9);
+}
+
+static void j_america(uint8_t i)
+{
+    r_out = r_load = 0;
+    j_europe(i, 1);
+}
+
+void no_orders(void)                                    /* from code bank F */
+{
+    plat_code(9);
+    memset(book, 0, BOOK);
+    plat_code(5);
+}
+
+#pragma codeseg BANK_38
+#pragma constseg BANK_38
+#pragma bssseg BANK_38
+
+#define NONE 255
+#define NEW 100
+#define EUROPE 100                      /* among the towns */
+#define NROUTES 12
+#define STOPS 4
+#define MOST 6                          /* goods at a stop */
+#define LAND 1
+#define SEA 2
+#define WAGON 12
+#define FIRST_SHIP 13
+
+enum { MENU_S = 1, TOWNS_S, ROUTES_S, FIRST_S, EDIT_S, DEST_S, CARGO_S };       /* the screens */
+enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT };
+#define GO 0                            /* an order: to (uhx, uhy), */
+#define GO_EUROPE 1
+#define ON_ROUTE 16                     /* and 4 * route + stop */
+
+uint8_t book[BOOK];                     /* saved as it is: */
+#define order book                      /* what each unit with ROUTED has been told */
+#define r_kind (book + 160)
+#define r_town (book + 172)             /* 4 a route: town + 1, EUROPE, or 0 */
+#define r_goods ((uint16_t *)(book + 220))              /* 4 a route: what to unload; and 48 on, what to load */
+
+/* ---- the way ---- */
+#define UNKNOWN 255
+#define BLOCKED 254
+#define HARBOUR 253                     /* a ship may go in, but not through */
+#define FAR 252
+#define SIZE (MAP_W * MAP_H)
+#define QUEUE 1024
+
+static uint8_t dist[SIZE];
+static uint16_t todo[QUEUE], lane;
+static const int16_t step_to[8] = { -MAP_W, 1 - MAP_W, 1, MAP_W + 1, MAP_W, MAP_W - 1, -1, -MAP_W - 1 };
+
+#define TO_LANE 0xFFFE                  /* flood(): stop at the nearest square of the sea lane */
+#define EVERYWHERE 0xFFFF
+
+static uint16_t square(uint8_t x, uint8_t y) { return (uint16_t)y * MAP_W + x; }
+
+static uint8_t flood(uint16_t start, uint8_t ship, uint16_t goal)       /* dist: how many squares it is from there; 1 when it came to the goal */
+{
+    static uint16_t head, tail, at, to;
+    static uint8_t i, d, n;
+
+    memset(dist, UNKNOWN, SIZE);
+    memset(dist, BLOCKED, MAP_W);
+    memset(dist + SIZE - MAP_W, BLOCKED, MAP_W);
+    for (at = MAP_W; at < SIZE; at += MAP_W)
+        dist[at] = dist[at - 1] = BLOCKED;
+    for (i = 0; i < nc; i++)
+        if (cx[i] < MAP_W && (cnation[i] != PLAYER || ship)) {
+            n = BLOCKED;
+            if (cnation[i] == PLAYER && coastal(cx[i], cy[i]))
+                n = HARBOUR;
+            dist[square(cx[i], cy[i])] = n;
+        }
+    for (i = 0; i < nv; i++)
+        if (wx[i] < MAP_W)
+            dist[square(wx[i], wy[i])] = BLOCKED;
+    for (i = 0; i < nu; i++)
+        if (unation[i] != PLAYER && unation[i] != DEAD && ux[i] < MAP_W)
+            dist[square(ux[i], uy[i])] = BLOCKED;
+    if (goal < SIZE)
+        dist[goal] = HARBOUR;
+    dist[start] = 0;
+    todo[0] = start;
+    head = 0;
+    tail = 1;
+    while (head != tail) {
+        at = todo[head];
+        head = (head + 1) & (QUEUE - 1);
+        if (goal == TO_LANE && (terrain_map[at] & 31) == 26) {
+            lane = at;
+            return 1;
+        }
+        n = dist[at];
+        if (n >= FAR)
+            continue;
+        n++;
+        for (d = 0; d < 8; d++) {
+            to = at + step_to[d];
+            if (to >= SIZE)
+                continue;
+            i = dist[to];
+            if (i == HARBOUR) {
+                dist[to] = n;
+                if (to == goal)
+                    return 1;
+            } else if (i == UNKNOWN) {
+                if (ship) {
+                    if (!bit(ocean_bits, to))
+                        continue;
+                } else {
+                    i = terrain_map[to] & 31;
+                    if (i == 25 || i == 26)
+                        continue;
+                }
+                dist[to] = n;
+                todo[tail] = to;
+                tail = (tail + 1) & (QUEUE - 1);
+            }
+        }
+    }
+    return 0;
+}
+
+static uint8_t walk(uint8_t i, uint8_t gx, uint8_t gy)  /* towards (gx, gy) as far as the moves go: 1 when it got there */
+{
+    static uint8_t left, d, any, x, y, ship;
+    static uint16_t at;
+
+    if (ux[i] == gx && uy[i] == gy)
+        return 1;
+    if (!umoves[i])
+        return 0;
+    ship = is_ship(utype[i]);
+    flood(square(gx, gy), ship, square(ux[i], uy[i]));
+    while (umoves[i]) {
+        left = dist[square(ux[i], uy[i])];
+        if (left >= HARBOUR) {
+            uflag[i] &= ~ROUTED;
+            return 0;
+        }
+        for (any = 0; any < 2; any++) {                 /* along a road, or any way */
+            for (d = 0; d < 8; d++) {
+                x = ux[i] + DX[d];
+                y = uy[i] + DY[d];
+                if (x >= MAP_W || y >= MAP_H)
+                    continue;
+                at = square(x, y);
+                if ((uint8_t)(dist[at] + 1) != left || (!any && !bit(road_bits, at)))
+                    continue;
+                if (try_move(i, d))
+                    break;
+            }
+            if (d < 8)
+                break;
+        }
+        if (any == 2) {
+            if (left == 1 && order[i] < ON_ROUTE)       /* (the place itself is closed: near enough) */
+                uflag[i] &= ~ROUTED;
+            return 0;
+        }
+        j_look();
+        if (ship && under_fire(i, 9))
+            return 0;
+        if (in_bank(4, treasure_home, i))
+            return 0;
+        if (!ship) {
+            j_explore(i);
+            if (rumor)
+                return 0;
+        }
+        if (ux[i] == gx && uy[i] == gy)
+            return 1;
+    }
+    return 0;
+}
+
+/* ---- trade ---- */
+static uint8_t is_stop(uint8_t n)                       /* 4 * route + stop */
+{
+    uint8_t t = r_town[n];
+
+    if (t == EUROPE)
+        return !rebellion;
+    return t && cnation[t - 1] == PLAYER;
+}
+
+static uint8_t next_stop(uint8_t i)
+{
+    static uint8_t n, s, k;
+
+    n = order[i] - ON_ROUTE;
+    for (k = 1; k < STOPS; k++) {
+        s = (n & ~3) + ((n + k) & 3);
+        if (is_stop(s)) {
+            order[i] = ON_ROUTE + s;
+            return 1;
+        }
+    }
+    uflag[i] &= ~ROUTED;
+    return 0;
+}
+
+static void call_at(uint8_t i, uint8_t k)               /* the warehouse: unload r_out, load r_load */
+{
+    static uint8_t g, n, more;
+
+    load_colony(k);
+    while ((n = take_hold(i, ~r_out, &g)) != 0)
+        add_stock(g, n);
+    do {
+        more = 0;
+        for (g = 0; g < 16; g++) {
+            if (!(r_load >> g & 1))
+                continue;
+            n = hold_room(i, g);
+            if (n > 100)
+                n = 100;
+            if (n > stock(g))
+                n = stock(g);
+            if (n) {
+                stow(i, g, n);
+                add_stock(g, -(int16_t)n);
+                more = 1;
+            }
+        }
+    } while (more);
+    save_colony();
+}
+
+static void obey(uint8_t i)
+{
+    static uint8_t n, o, s, to, legs;
+
+    if (ux[i] == TO_EUROPE || ux[i] == TO_AMERICA || uboard[i])
+        return;
+    for (legs = 0; legs < 2 * STOPS; legs++) {
+        o = order[i];
+        if (o < ON_ROUTE && ux[i] == IN_PORT) {
+            uflag[i] &= ~ROUTED;
+            return;
+        }
+        if (o == GO) {
+            if (walk(i, uhx[i], uhy[i]))
+                uflag[i] &= ~ROUTED;
+            return;
+        }
+        s = o - ON_ROUTE;
+        if (o == GO_EUROPE)
+            to = EUROPE;
+        else {
+            if (!is_stop(s)) {
+                if (!next_stop(i))
+                    return;
+                continue;
+            }
+            to = r_town[s];
+        }
+        r_out = r_load = 0;
+        if (o >= ON_ROUTE) {
+            r_out = r_goods[s];
+            r_load = r_goods[s + NROUTES * STOPS];
+        }
+        if (to == EUROPE) {
+            if (ux[i] == IN_PORT) {
+                if (next_stop(i))
+                    j_europe(i, 1);
+                return;
+            }
+            if (rebellion) {
+                uflag[i] &= ~ROUTED;
+                return;
+            }
+            if (!can_sail(i)) {
+                if (!umoves[i])
+                    return;
+                if (!flood(square(ux[i], uy[i]), 1, TO_LANE)) {
+                    uflag[i] &= ~ROUTED;
+                    return;
+                }
+                n = lane / MAP_W;
+                if (!walk(i, lane - (uint16_t)n * MAP_W, n))
+                    return;
+            }
+            if (o == GO_EUROPE)
+                uflag[i] &= ~ROUTED;
+            j_europe(i, 0);
+            return;
+        }
+        if (ux[i] == IN_PORT) {                         /* (its stop is on this side) */
+            j_america(i);
+            return;
+        }
+        to--;
+        if (!walk(i, cx[to], cy[to]) || !next_stop(i))
+            return;
+        call_at(i, to);
+    }
+}
+
+static uint8_t wake_sentries(void)                      /* somebody else's unit is next to them */
+{
+    static uint8_t i, j, woke;
+
+    woke = 0;
+    for (i = 0; i < nu; i++) {
+        if (!(uflag[i] & SENTRY))
+            continue;
+        for (j = 0; j < nu; j++)
+            if (unation[j] != PLAYER && unation[j] != DEAD && (uint8_t)(ux[j] - ux[i] + 1) < 3 && (uint8_t)(uy[j] - uy[i] + 1) < 3) {
+                uflag[i] &= ~SENTRY;
+                woke = 1;
+                break;
+            }
+    }
+    return woke;
+}
+
+uint8_t carry_on(void)                                  /* what is still to be done, until there is a question: 1 when something was */
+{
+    static uint8_t did;
+
+    did = 0;
+    if (!at_order && end_order > 1)
+        did = wake_sentries();
+    for (; at_order < end_order; at_order++) {
+        if (at_order >= nu)
+            break;
+        if (unation[at_order] != PLAYER || !(uflag[at_order] & ROUTED))
+            continue;
+        did = 1;
+        obey(at_order);
+        if (rumor)
+            sel = at_order;
+        if (rumor || fight)
+            return 1;
+    }
+    at_order = NONE;
+    return did;
+}
+
+/* ---- the screens ---- */
+uint8_t o_pick, o_edit, o_route, o_stop, o_what, o_n, o_list[MAXC + 2];
+#define THE_STOP (o_route * STOPS + o_stop)
+
+static void add(uint8_t what) { o_list[o_n++] = what; }
+
+static void list_of(uint8_t screen)
+{
+    static uint8_t i, n, k, kind;
+
+    i = sel;
+    o_pick = o_n = 0;
+    orders = screen;
+    if (screen == MENU_S) {
+        if (!uboard[i]) {
+            add(DO_TOWN);
+            add(DO_PLACE);
+            if (is_ship(utype[i]) && !rebellion)
+                add(DO_EUROPE);
+        }
+        add(DO_SENTRY);
+        if (is_ship(utype[i]) || utype[i] == WAGON)
+            add(DO_ROUTE);
+        add(DO_EDIT);
+    } else if (screen == TOWNS_S) {
+        flood(square(ux[i], uy[i]), is_ship(utype[i]), EVERYWHERE);
+        for (n = 0; n < nc; n++) {
+            if (cnation[n] != PLAYER)
+                continue;
+            k = dist[square(cx[n], cy[n])];
+            if (k && k < HARBOUR)
+                add(n);
+        }
+    } else if (screen == ROUTES_S) {
+        kind = i != NONE && is_ship(utype[i]) ? SEA : LAND;
+        for (n = 0; n < NROUTES; n++) {
+            if (o_edit) {
+                if (r_kind[n])
+                    add(n);
+                continue;
+            }
+            if (r_kind[n] != kind)
+                continue;
+            k = 0;
+            for (i = 0; i < STOPS; i++)
+                k += is_stop(n * STOPS + i);
+            if (k > 1)
+                add(n);
+        }
+        if (o_edit && o_n < NROUTES)
+            add(NEW);
+    } else if (screen == FIRST_S) {
+        for (n = 0; n < STOPS; n++)
+            if (is_stop(o_route * STOPS + n))
+                add(n);
+    } else if (screen == DEST_S) {
+        kind = r_kind[o_route];
+        for (n = 0; n < nc; n++)
+            if (cnation[n] == PLAYER && (kind == LAND || coastal(cx[n], cy[n])))
+                add(n);
+        if (kind == SEA && !rebellion)
+            add(EUROPE);
+    }
+    add(NONE);
+}
+
+void open_orders(void)
+{
+    o_edit = sel == NONE;
+    list_of(sel == NONE ? ROUTES_S : MENU_S);
+}
+
+static void give(uint8_t i, uint8_t what)
+{
+    order[i] = what;
+    uflag[i] |= ROUTED;
+    at_order = i;
+    end_order = i + 1;
+    orders = 0;
+}
+
+void aim_here(void)
+{
+    uhx[aim] = curx;
+    uhy[aim] = cury;
+    give(aim, GO);
+    aim = NONE;
+}
+
+static void back(void)
+{
+    if (orders == DEST_S || orders == CARGO_S) {
+        o_pick = 1 + 3 * o_stop;
+        if (orders == CARGO_S)
+            o_pick += 1 + o_what;
+        orders = EDIT_S;
+    } else if (orders == EDIT_S)
+        list_of(ROUTES_S);
+    else
+        orders = 0;
+}
+
+static void clear_route(uint8_t r)
+{
+    static uint8_t s;
+
+    for (s = r * STOPS; s < r * STOPS + STOPS; s++) {
+        r_town[s] = 0;
+        r_goods[s] = r_goods[s + NROUTES * STOPS] = 0;
+    }
+}
+
+static void edit(void)                                  /* a line of the route's screen */
+{
+    static uint8_t i, n;
+
+    n = o_pick ? o_pick - 1 : 0;
+    o_stop = n / 3;
+    if (!o_pick) {
+        r_kind[o_route] = SEA + LAND - r_kind[o_route];
+        clear_route(o_route);
+    } else if (n >= 3 * STOPS) {
+        if (n == 3 * STOPS) {
+            r_kind[o_route] = 0;
+            for (i = 0; i < nu; i++)
+                if (uflag[i] & ROUTED && order[i] >= ON_ROUTE && (uint8_t)(order[i] - ON_ROUTE) >> 2 == o_route)
+                    uflag[i] &= ~ROUTED;
+        }
+        list_of(ROUTES_S);
+    } else if (n % 3 == 0)
+        list_of(DEST_S);
+    else if (r_town[THE_STOP]) {
+        o_what = n % 3 - 1;
+        o_pick = 0;
+        orders = CARGO_S;
+    }
+}
+
+static void toggle(void)
+{
+    static uint16_t *side, now;
+    static uint8_t g, n;
+
+    side = r_goods + THE_STOP;
+    if (o_what)
+        side += NROUTES * STOPS;
+    now = *side ^ (uint16_t)1 << o_pick;
+    n = 0;
+    for (g = 0; g < 16; g++)
+        n += now >> g & 1;
+    if (n <= MOST)
+        *side = now;
+}
+
+static void choose(void)
+{
+    static uint8_t what, i;
+
+    i = sel;
+    what = o_list[o_pick];
+    if (orders == EDIT_S)
+        edit();
+    else if (orders == CARGO_S) {
+        if (o_pick == 16)
+            back();
+        else
+            toggle();
+    } else if (orders == DEST_S) {
+        if (what == NONE) {
+            r_town[THE_STOP] = 0;
+            r_goods[THE_STOP] = r_goods[THE_STOP + NROUTES * STOPS] = 0;
+        } else
+            r_town[THE_STOP] = what == EUROPE ? EUROPE : what + 1;
+        back();
+    } else if (what == NONE)
+        back();
+    else if (orders == TOWNS_S) {
+        uhx[i] = cx[what];
+        uhy[i] = cy[what];
+        give(i, GO);
+    } else if (orders == FIRST_S)
+        give(i, ON_ROUTE + o_route * STOPS + what);
+    else if (orders == ROUTES_S) {
+        if (what == NEW) {
+            for (what = 0; r_kind[what]; what++)
+                ;
+            r_kind[what] = SEA;
+            clear_route(what);
+        }
+        o_route = what;
+        if (o_edit) {
+            orders = EDIT_S;
+            o_pick = 0;
+        } else
+            list_of(FIRST_S);
+    } else if (what == DO_TOWN)
+        list_of(TOWNS_S);
+    else if (what == DO_PLACE) {
+        aim = i;
+        curx = ux[i];
+        cury = uy[i];
+        sel = NONE;
+        orders = 0;
+    } else if (what == DO_EUROPE)
+        give(i, GO_EUROPE);
+    else if (what == DO_SENTRY) {
+        uflag[i] |= SENTRY;
+        orders = 0;
+    } else {
+        o_edit = what == DO_EDIT;
+        list_of(ROUTES_S);
+    }
+}
+
+void orders_key(uint16_t keys)
+{
+    static uint8_t n;
+
+    n = orders == EDIT_S ? 3 + 3 * STOPS : orders == CARGO_S ? 17 : o_n;
+    if (keys & DIR_S) {
+        if (++o_pick == n)
+            o_pick = 0;
+    } else if (keys & DIR_N)
+        o_pick = o_pick ? o_pick - 1 : n - 1;
+    else if (keys & KEY_OPEN)
+        back();
+    else if (keys & KEY_BUILD)
+        choose();
+}
+
+static char line[32];
+static uint8_t at_col;
+
+static void put(const char *s) { at_col = put_str(line, at_col, s); }
+
+static void show(uint8_t row, uint8_t chosen)           /* the line, and begin the next */
+{
+    show_on(0, row, line, 32, BLACK, chosen ? GOLD : BG_HEAD);
+    blank(line, 32);
+    at_col = 1;
+}
+
+static void put_town(uint8_t t)                         /* as in r_town */
+{
+    if (!t)
+        put("-");
+    else if (t == EUROPE)
+        put("Europe");
+    else
+        at_col = put_colony_name(line, at_col, t - 1);
+}
+
+static void put_route(uint8_t r)                        /* its number and its stops, as far as there is room */
+{
+    static uint8_t s, any;
+
+    at_col = put_num(line, at_col, r + 1);
+    put(r_kind[r] == SEA ? " Sea: " : " Land: ");
+    any = 0;
+    for (s = r * STOPS; s < r * STOPS + STOPS; s++)
+        if (r_town[s]) {
+            if (any)
+                put(", ");
+            any = 1;
+            put_town(r_town[s]);
+        }
+}
+
+static const char *const do_word[6] = { "Go to a town", "Go to a place on the map", "Sail to Europe", "Sentry", "Trade route", "Change the trade routes" };
+static const char *const title[8] = { "", "Orders for the ", "Go to which town?", "Trade routes", "Which stop first?", "", "Where does it stop?", "" };
+
+static void draw_edit(void)
+{
+    static uint8_t s, g, w, row;
+    static uint16_t mask;
+
+    put("Trade route ");
+    at_col = put_num(line, at_col, o_route + 1);
+    show(0, 0);
+    put(r_kind[o_route] == SEA ? "By sea" : "By land");
+    show(2, !o_pick);
+    row = 4;
+    for (s = 0; s < STOPS; s++) {
+        at_col = put_num(line, at_col, s + 1);
+        put(" ");
+        put_town(r_town[o_route * STOPS + s]);
+        show(row++, o_pick == 1 + 3 * s);
+        for (w = 0; w < 2; w++) {
+            put(w ? "  load " : "  unload ");
+            mask = r_goods[o_route * STOPS + s + (w ? NROUTES * STOPS : 0)];
+            for (g = 0; g < 16; g++)
+                if (mask >> g & 1) {
+                    put(good_name[g]);
+                    put(" ");
+                }
+            show(row++, o_pick == 2 + 3 * s + w);
+        }
+    }
+    put("Delete this route");
+    show(17, o_pick == 1 + 3 * STOPS);
+    put("Done");
+    show(19, o_pick == 2 + 3 * STOPS);
+}
+
+static void draw_cargo(void)
+{
+    static uint8_t g;
+    static uint16_t mask;
+
+    put(o_what ? "Load at " : "Unload at ");
+    put_town(r_town[THE_STOP]);
+    show(0, 0);
+    mask = r_goods[THE_STOP + (o_what ? NROUTES * STOPS : 0)];
+    for (g = 0; g < 16; g++) {
+        put(mask >> g & 1 ? "* " : "  ");
+        put(good_name[g]);
+        show(3 + g, o_pick == g);
+    }
+    put("Done");
+    show(20, o_pick == 16);
+}
+
+#define ROWS 17
+static void draw_list(void)
+{
+    static uint8_t i, top, what;
+
+    put(title[orders]);
+    if (orders == MENU_S)
+        put(unit_name[utype[sel]]);
+    show(0, 0);
+    top = o_pick < ROWS ? 0 : o_pick - ROWS + 1;
+    for (i = top; i < o_n && i < top + ROWS; i++) {
+        what = o_list[i];
+        if (what == NONE)
+            put(orders == DEST_S ? "Nowhere" : o_edit && orders == ROUTES_S ? "Done" : "Never mind");
+        else if (orders == MENU_S)
+            put(do_word[what]);
+        else if (orders == ROUTES_S) {
+            if (what == NEW)
+                put("A new route");
+            else
+                put_route(what);
+        } else if (orders == FIRST_S)
+            put_town(r_town[o_route * STOPS + what]);
+        else
+            put_town(what == EUROPE ? EUROPE : what + 1);
+        show(3 + i - top, i == o_pick);
+    }
+}
+
+void draw_orders(void)
+{
+    plat_fill(0, 0, 0, 192, BG_HEAD);
+    blank(line, 32);
+    at_col = 1;
+    if (orders == EDIT_S)
+        draw_edit();
+    else if (orders == CARGO_S)
+        draw_cargo();
+    else
+        draw_list();
+    put("W,X choose  B do it  Enter back");
+    show(23, 0);
+}

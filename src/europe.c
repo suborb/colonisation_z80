@@ -397,6 +397,28 @@ static uint8_t landfall(uint8_t *px, uint8_t *py)
     return 0;
 }
 
+void port_call(uint8_t ship)                            /* on a trade route: sell r_out, buy r_load, and back */
+{
+    static uint8_t g, n, more;
+    static uint32_t was;
+
+    while ((n = take_hold(ship, ~r_out | boycott, &g)) != 0) {
+        earn(g, n);
+        adjust_prices(g);
+    }
+    do {
+        more = 0;
+        for (g = 0; g < 16; g++)
+            if ((r_load & ~boycott) >> g & 1) {
+                was = gold;
+                buy_goods(ship, g);
+                if (gold != was)
+                    more = 1;
+            }
+    } while (more);
+    sail_to_america(ship);
+}
+
 static void ships_turn(void)
 {
     uint8_t i, j, at, y;

@@ -237,6 +237,13 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (@SMITEINDIANS): they can be paid to attack a tribe. PORT: one with a village within 8 squares of a town of theirs, for 100 gold times its level and one, times the difficulty level and one; for 20 turns.
 - Not in: the rivals' own scouts.
 
+## Implemented: tools/orders.py = src/orders.c (go to, sentry, trade routes)
+- MANUAL, TABLE (@ORDERS, @TRADE, @UNITOPTIONS): go to a town or a place, or to Europe; sentries are passed over, board ships that leave their town, wake when a foreign unit comes next to them; trade routes for ships and
+  wagons with four stops and six goods each way. SAVE: twelve routes.
+- PORT: the way with the fewest squares, by road first among equals, round what is closed; ships call at no port on their way. Orders are carried out when given and as each turn begins. How much is loaded, passing over a
+  stop that is lost, a sentry's sleep aboard. A route has a number, not a name.
+- Not in: disbanding a unit, throwing cargo overboard, pillaging, going to a foreign town or village by order.
+
 ## Implemented: tools/tribes.py = src/tribes.c (what the natives ask for; missionaries; tribes against other powers)
 - TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
   mission (its converts burn it and erect yours, or burn your missionary); the other powers' missionaries do the same; spies report raids on other powers' towns.

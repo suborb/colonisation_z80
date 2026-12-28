@@ -12,9 +12,9 @@ static uint8_t head[DISK_HEAD];
 extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], v_refused[], v_sold[], v_bought[], t_met[], t_count[];     /* natives.c, in bank D */
 extern int16_t v_anger[], t_muskets[], t_herds[], t_horses[], t_drift[], t_calm[], t_anger[];
 
-static void d_copy(uint8_t *to, const uint8_t *from, uint8_t n)         /* to or from bank D */
+static void d_copy(uint8_t *to, const uint8_t *from, uint8_t n, uint8_t bank)         /* to or from bank D or J */
 {
-    plat_code(3);
+    plat_code(bank);
     while (n--)
         *to++ = *from++;
     plat_code(5);
@@ -28,6 +28,7 @@ static void d_copy(uint8_t *to, const uint8_t *from, uint8_t n)         /* to or
 #define IN_D 1
 #define IN_RECS 2                       /* `at` is an offset in the page */
 #define IN_LAND 3
+#define IN_J 4
 struct block { void *at; uint16_t len; uint8_t where; };
 
 static const struct block list[] = {
@@ -47,7 +48,7 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and the last since 5: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J },                      /* (since version 2, as the next one since version 3 one since 4 and the last since 5: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define CHUNK REC_SIZE                  /* pieces go by way of rec: no colony is open */
@@ -83,8 +84,8 @@ static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when 
         for (left = b->len; left; left -= n) {
             n = left > CHUNK ? CHUNK : left;
             if (what == SAVE) {
-                if (b->where == IN_MAIN || b->where == IN_D)
-                    d_copy(rec, p, n);
+                if (b->where == IN_MAIN || b->where == IN_D || b->where == IN_J)
+                    d_copy(rec, p, n, b->where == IN_J ? 9 : 3);
                 else
                     plat_peek(b->where == IN_RECS ? REC_PAGE : REGION_PAGE, off, rec, n);
                 add_up(rec, n);
@@ -95,8 +96,8 @@ static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when 
                     return 0;
                 add_up(rec, n);
                 if (what == TAKE) {
-                    if (b->where == IN_MAIN || b->where == IN_D)
-                        d_copy(p, rec, n);
+                    if (b->where == IN_MAIN || b->where == IN_D || b->where == IN_J)
+                        d_copy(p, rec, n, b->where == IN_J ? 9 : 3);
                     else
                         plat_poke(b->where == IN_RECS ? REC_PAGE : REGION_PAGE, off, rec, n);
                 }
@@ -159,6 +160,7 @@ static uint8_t load_game(uint8_t slot)
     if (head[4] < 5)                                    /* nor of version 4, where all could be seen) */
         memset(seen_bits, 255, BITS);
     memset(tribe_foe, 0, 9);                            /* (nor one of version 5) */
+    no_orders();                                        /* (nor of 6) */
     ok = pass(TAKE);
     plat_file_close(0);
     return ok ? 0 : BROKEN;                             /* (it was whole a moment ago: the card is failing) */

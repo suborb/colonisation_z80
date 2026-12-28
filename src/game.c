@@ -153,6 +153,10 @@ uint8_t try_move(uint8_t i, uint8_t d)
         cost = 1;
     else
         cost = terr_cost(v) * 3;
+    if (ship && unation[i] == PLAYER && colony_at(ux[i], uy[i]) != 255)
+        for (j = 0; j < nu; j++)                    /* the sentries of the town come aboard */
+            if (uflag[j] & SENTRY && ux[j] == ux[i] && uy[j] == uy[i] && utype[j] < 12 && free_holds(i))
+                uboard[j] = i + 1;
     umoves[i] = umoves[i] > cost ? umoves[i] - cost : 0;
     ux[i] = x;
     uy[i] = y;
@@ -162,8 +166,10 @@ uint8_t try_move(uint8_t i, uint8_t d)
             if (uboard[j] == i + 1) {
                 ux[j] = x;
                 uy[j] = y;
-                if (aboard != 255)
+                if (aboard != 255) {
                     uboard[j] = 0;              /* in port everybody goes ashore */
+                    uflag[j] &= ~SENTRY;
+                }
             }
     } else
         uboard[i] = aboard == 255 ? 0 : aboard + 1;
@@ -189,7 +195,7 @@ static void select_next(void)                      /* the next of the player's u
     for (n = 0; n < nu; n++) {
         if (++i >= nu)
             i = 0;
-        if (unation[i] == PLAYER && umoves[i] > 0 && !(uflag[i] & FORT)) {
+        if (unation[i] == PLAYER && umoves[i] > 0 && !(uflag[i] & PASSED)) {
             sel = i;
             center_on(ux[i], uy[i]);
             curx = ux[i];
@@ -486,6 +492,8 @@ static void end_turn(void)
     news = ev_kind != EV_NONE;
     sel = 255;
     select_next();
+    at_order = 0;
+    end_order = 255;
 }
 
 /* ---- the status line: the bottom two rows of characters ---- */
@@ -691,6 +699,8 @@ static void draw_map(void)
         IN_CODE_G(draw_barter());
     else if (rumor)
         IN_CODE_G(draw_rumor());
+    else if (orders)
+        IN_CODE_J(draw_orders());
     else
         draw_all();
 }
@@ -889,6 +899,29 @@ static void act(uint16_t keys)
         }
         return;
     }
+    if (orders) {
+        IN_CODE_J(orders_key(keys));
+        if (!orders && sel != 255 && uflag[sel] & PASSED)
+            select_next();
+        draw_map();
+        return;
+    }
+    if (aim != 255) {                               /* choosing a place to go to, with the cursor */
+        if (keys & KEY_BUILD) {
+            IN_CODE_J(aim_here());
+            select_next();
+        } else if (keys & KEY_OPEN) {
+            sel = aim;
+            aim = 255;
+        }
+        for (d = 0; d < 8; d++)
+            if (keys & (1 << d)) {
+                move_cursor(d);
+                break;
+            }
+        draw_map();
+        return;
+    }
     if (in_europe) {
         IN_CODE_B(europe_key(keys));
         if (!in_europe)
@@ -1000,16 +1033,34 @@ static void act(uint16_t keys)
                 IN_CODE_G(explore(sel));
                 if (!k && !rumor && umoves[sel] == 0)
                     select_next();
-            }
+            } else if (is_ship(utype[sel]))             /* against the shore: whoever sleeps aboard wakes */
+                for (k = 0; k < nu; k++)
+                    if (uboard[k] == sel + 1)
+                        uflag[k] &= ~SENTRY;
         } else
             move_cursor(d);
     }
     draw_map();
 }
 
+static uint8_t busy(void)                               /* is there a question or a screen? */
+{
+    return turn > last_turn || (scoring | tax_rise | choosing | declaring | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
+}
+
 void game_key(uint16_t keys)
 {
+    uint8_t d;
+
     act(keys);
+    if (at_order != 255 && !busy()) {
+        IN_CODE_J(d = carry_on());
+        if (d) {
+            if (!busy() && (sel == 255 || !umoves[sel] || uflag[sel] & PASSED))
+                select_next();
+            draw_map();
+        }
+    }
     IN_CODE_C(look());
 }
 
@@ -1017,6 +1068,11 @@ uint8_t more_keys;
 
 void more_key(uint8_t keys)                             /* on the colony screen: O sends the chosen colonist out of the town, P twice makes him forget his trade */
 {
+    if (keys & KEY_OUT && aim == 255 && !busy()) {      /* on the map: orders */
+        IN_CODE_J(open_orders());
+        draw_map();
+        return;
+    }
     if (open_col == 255 || claim || cnation[open_col] != PLAYER || turn > last_turn)
         return;
     if (keys & KEY_OUT) {

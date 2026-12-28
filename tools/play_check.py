@@ -36,7 +36,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J')         # the code bank each file is in
 
 
 def build(tmp):
@@ -44,7 +44,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'envoy', 'tribes', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'envoy', 'tribes', 'orders', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -59,10 +59,13 @@ def build(tmp):
         crossed = syms[a][1] & syms[b][0]
         main_code = {'_' + n for n in re.findall(r'^\w+ \*?(\w+)\(', (ROOT / f'src/{b}.c').read_text().split('#pragma codeseg BANK_')[0], re.M)}
         crossed -= main_code | {n[1:] for n in main_code}
+        parts = (ROOT / f'src/{a}.c').read_text().split('#pragma codeseg BANK_', 1)        # (a file's part in the main code may, with plat_code())
+        if len(parts) > 1: crossed = {n for n in crossed if re.search(rf'\b{n.lstrip("_")}\(', parts[1])}
         assert not crossed, f'{a}.c calls {b}.c, which is in the other code bank: {crossed}'
     for b in BANK:                                          # and a bank's own variables are only there while it is (natives.c's are fetched with d_get and the like)
         parts = (ROOT / f'src/{b}.c').read_text().split('#pragma bssseg BANK_', 1)
         own = {v for l in re.findall(r'^u?int\d+_t ([^()=]*);', parts[-1] if len(parts) > 1 else '', re.M) for v in re.findall(r'(\w+)(?:\[[^]]*\])*(?:,|$)', l)} if b != 'natives' else set()
+        own -= {'book'}                                     # (disk.c copies it with its bank there)
         for a in syms:
             used = own & {n.lstrip('_') for n in syms[a][1]} if BANK.get(a) != BANK[b] else set()
             assert not used, f'{a}.c uses {used}, in the code bank of {b}.c'
@@ -282,9 +285,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 6:
-                old = r.choice((3, 4, 5)) if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3, 4, 5))         # (there was no war before version 3)
-                data = data[:{1: -551, 2: -543, 3: -536, 4: -535, 5: -13}[old]]
+            if data[4] == 7:
+                old = r.choice((3, 4, 5, 6)) if g.slots[s][1]['rebellion'] else r.choice((1, 2, 3, 4, 5, 6))         # (there was no war before version 3)
+                data = data[:{1: -963, 2: -955, 3: -948, 4: -947, 5: -425, 6: -416}[old]]
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -295,7 +298,8 @@ class Both:
                 if old == 1: was['purse'] = [0] * 4
                 if old < 4: was['burned'] = 0
                 if old < 5: was['seen'] = bytearray([255] * 522)
-                was.update(foe=[0] * 8, mad=0)
+                if old < 6: was.update(foe=[0] * 8, mad=0)
+                was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
                 if old < 3: was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
@@ -865,6 +869,19 @@ class Both:
             if g.envoy == 7: yield 'envoy: reply', v('e_say'), g.env['say']
             if g.envoy in (5, 6): yield 'envoy: price', v('e_sum', ctypes.c_uint16), g.env['sum']
         if g.envoy == 8 and g.has_father(4): yield 'report', [list(x) for x in zip(*[iter(a('e_table', 24, i16))] * 4)], [list(x) for x in zip(*g.report())]
+        yield 'orders', (v('orders'), v('aim'), v('at_order')), (g.orders, g.aim, g.at_order)
+        if g.orders:
+            m = g.menu
+            yield 'orders: line', (v('o_pick'), v('o_edit')), (m['pick'], m['edit'])
+            if g.orders in (1, 2, 3, 4, 6): yield 'orders: list', a('o_list', 66)[:v('o_n')], m['list']
+            if g.orders > 3: yield 'orders: route', v('o_route'), m['route']
+            if g.orders > 5: yield 'orders: stop', v('o_stop'), m['stop']
+            if g.orders == 7: yield 'orders: side', v('o_what'), m['what']
+        book = a('book', 412)
+        yield 'orders given', [x for x, f in zip(book, g.flag) if f & 32], [x for x, f in zip(g.order, g.flag) if f & 32]
+        yield 'where to', [p for p, f in zip(zip(a('uhx', 160), a('uhy', 160)), g.flag) if f & 32], [tuple(h) for h, f in zip(g.home, g.flag) if f & 32]
+        yield 'routes', (book[160:172], [t for n in range(12) if book[160 + n] for t in book[172 + 4 * n:176 + 4 * n]], [book[220 + 2 * k] + 256 * book[221 + 2 * k] for h in (0, 48) for n in range(12) if book[160 + n] for k in range(h + 4 * n, h + 4 * n + 4)]), (
+            [r['kind'] for r in g.routes], [t for r in g.routes if r['kind'] for t in r['town']], [t for side in ('out', 'load') for r in g.routes if r['kind'] for t in r[side]])
         yield 'choosing', (v('choosing'), v('pick'), v('in_congress')), (g.choosing, g.pick, int(g.in_congress))
         if g.choosing & 1:
             yield 'candidates', a('cand', v('ncand')), g.cand
@@ -959,7 +976,7 @@ def play(lib, seed, nkeys, seen):
         if over > 8: break                              # (the war is over, and so is the game: the keys do nothing)
         if over:
             b.plan, b.toward = [], None
-        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.plea or g.fight or g.talk or g.claim or g.barter or g.envoy or g.rumor or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= g.last_turn
+        quiet = g.open is None and g.aim == 255 and not (g.orders or g.asked or g.choosing or g.visit or g.plea or g.fight or g.talk or g.claim or g.barter or g.envoy or g.rumor or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= g.last_turn
         if quiet and r.random() < .02:
             b.disks(lib, seen)
             log.append('(disks)')
@@ -985,7 +1002,7 @@ def play(lib, seed, nkeys, seen):
             b.council()
         elif quiet and not b.plan and r.random() < (.2 if g.rebellion else .01):
             b.uprising()
-        elif r.random() < .05 and not over and not g.fight and not g.asked and not g.choosing and not g.visit and not g.plea and not g.talk and not g.claim and not g.barter and not g.envoy and not g.rumor and not g.declaring and not g.scoring and not g.disk:
+        elif r.random() < .05 and not over and not g.orders and g.aim == 255 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.plea and not g.talk and not g.claim and not g.barter and not g.envoy and not g.rumor and not g.declaring and not g.scoring and not g.disk:
             b.gift()
         elif r.random() < .1 and quiet:
             b.native_gift()
@@ -1009,6 +1026,13 @@ def play(lib, seed, nkeys, seen):
         elif g.envoy:
             seen[f'envoy {g.envoy}' + (f' {g.env["say"]}' if g.envoy == 7 else '')] += 1
             k = r.choice(('w', 'x', 'x', 'b', 'enter', 't'))
+        elif g.orders:
+            seen[f'orders {g.orders}'] += 1
+            k = r.choice(('w', 'x', 'x', 'x', 'b', 'b', 'b', 'enter', 't')) if g.orders != 7 else r.choice(('w', 'w', 'x', 'b', 'b', 'enter'))
+        elif g.aim != 255:
+            k = r.choice(('w', 'd', 'x', 'a', 'e', 'z', 'd', 'x', 'b', 'enter', 't'))
+        elif not b.plan and not g.busy() and r.random() < .06:
+            k = 'o'
         elif g.barter:
             k = r.choice(('w', 'x', 'x', 'b', 'b', 'enter', 't')) if g.barter < 3 else r.choice(('b', 'enter', 'x'))
         elif g.scoring:
@@ -1533,8 +1557,9 @@ def check_smites(lib, seed, turns=24):
         near = [m for m in (1, 2, 3) if g.town_near(m, n)]
         if near: g.foe[v['tribe']] = b.arr('tribe_foe', 9)[v['tribe']] = near[0] + 4 * 60
     before = sum(v['x'] != 255 for v in g.village)
+    end = g.turn + turns
     for n in range(turns * 8):
-        if g.turn >= turns: break
+        if g.turn >= end: break
         busy = g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight or g.visit or g.plea
         k = 'enter' if g.asked else 'b' if busy else 't'
         burnt += g.plea == 15
@@ -1544,6 +1569,131 @@ def check_smites(lib, seed, turns=24):
                 print(f'smites {seed}, key {n} ({k}), turn {g.turn}: {name}: C {got}, reference {want}'[:300])
                 return False
     print(f'{turns} turns of the powers against the tribes agree: {before - sum(v["x"] != 255 for v in g.village)} villages burnt, {burnt} reports')
+    return True
+
+
+def check_orders(lib, seed, count=700):
+    """units with orders of every kind on random maps of towns, rivals and routes: a few turns' worth of carrying them out, and the screens"""
+    import orders as od
+    b, seen, u16, u32 = Both(lib, seed), Counter(), ctypes.c_uint16, ctypes.c_uint32
+    g, r, c = b.g, b.rnd, b.c
+    r.seed(seed)
+    size = len(g.units)
+    others = [i for i, u in enumerate(g.units) if u[3] != 4]
+    at0, towns = [u[:] for u in g.units], [w[:] for w in g.cols]
+    for i, u in enumerate(g.units): g.flag[i] = b.arr('uflag', 160)[i] = 0
+    sea = [(x, y) for x in range(58) for y in range(72) if g.land.bit(g.land.ocean, x, y) and not g.blocked_for(9, x, y)]
+    land = [(x, y) for x in range(1, 57) for y in range(1, 71) if not g.land.is_water(x, y) and not g.blocked_for(9, x, y)]
+    masks = lambda: sum(1 << n for n in r.sample(range(16), r.randrange(7)))
+    for t in range(count):
+        for k, w in enumerate(g.cols):
+            w[2] = b.arr('cnation', 64)[k] = r.choice((0, 0, 0, towns[k][2]))
+            for a in range(16): ec.put16(g.recs[k], ec.R_GOODS + 2 * a, r.choice((0, 5, 100, 150, 300)))
+        b.arr('page', 8192)[:len(g.recs) * ec.SIZE] = b''.join(map(bytes, g.recs))
+        for n in range(522): g.land.road[n] = b.arr('road_bits', 522)[n] = r.choice((0, 0, r.randrange(256)))
+        for n in range(58 * 72): g.world.m[n] = g.world.m[n] & ~8 | (g.land.road[n >> 3] >> (n & 7) & 1) << 3
+        g.holds[:] = []
+        ours = [w[:2] for w in g.cols if w[2] == 0]
+        ports = [w for w in ours if g.land.coastal(*w)]
+        for i in range(size):
+            u = at0[i]
+            if u[3] == 4 or i % 3 and u[3]: b.put_unit(i, *u[:3], 28, u[3], 0)
+            else: b.put_unit(i, 255, 255, 0, 28, 7, 0)
+        for p in range(12):
+            route = g.routes[p]
+            route['kind'] = b.arr('book', 412)[160 + p] = r.choice((0, 1, 1, 2, 2, 2))
+            own = [k + 1 for k, w in enumerate(g.cols) if w[2] == 0 and (route['kind'] == 1 or g.land.coastal(*w[:2]))]
+            for s in range(4):
+                route['town'][s] = r.choice(own) if r.random() < .6 else 100 if r.random() < .5 and route['kind'] == 2 else r.choice((0, 0, 1 + r.randrange(len(g.cols))))
+                route['out'][s], route['load'][s] = masks(), masks()
+                b.arr('book', 412)[172 + 4 * p + s] = route['town'][s]
+                for h, side in ((0, 'out'), (48, 'load')): b.arr('book', 412)[220 + 2 * (h + 4 * p + s)], b.arr('book', 412)[221 + 2 * (h + 4 * p + s)] = route[side][s] & 255, route[side][s] >> 8
+        mine, shunned = r.sample(others, 8), 0
+        for q, i in enumerate(mine):
+            kind = r.choice((13, 14, 15, 16, 12, 12, 0, 1, 4, 5, 10))
+            ship = kind >= 13
+            where = r.choice(sea) if ship and r.random() < .5 else r.choice(ports) if ship else r.choice(ours) if r.random() < .6 else r.choice(land)
+            if ship and r.random() < .15: where = (241, 0)
+            b.put_unit(i, *where, kind, r.choice((28, 1, 3)), 0, 0)
+            g.moves[i] = b.arr('umoves', 160)[i] = g.full_moves(i)
+            what = r.random()
+            if what < .15: g.flag[i] = od.SENTRY
+            elif what < .9: g.flag[i] = od.ROUTED
+            b.arr('uflag', 160)[i] = g.flag[i]
+            fit = [p for p in range(12) if g.routes[p]['kind'] == (2 if ship else 1)]
+            order = 16 + 4 * r.choice(fit) + r.randrange(4) if kind >= 12 and fit and r.random() < .7 else 1 if ship and r.random() < .3 else 0
+            g.order[i] = b.arr('book', 412)[i] = order
+            g.home[i] = r.choice(ours) if r.random() < .5 else r.choice(sea if ship else land) if r.random() < .8 else (r.randrange(1, 57), r.randrange(1, 71))
+            g.home[i] = tuple(g.home[i])
+            b.arr('uhx', 160)[i], b.arr('uhy', 160)[i] = g.home[i]
+            if ship or kind == 12:
+                for _ in range(r.randrange(3)):
+                    good = r.randrange(16)
+                    if order >= 16 and r.random() < .7:         # something of its stop's lists, and perhaps nobody in Europe wants it
+                        p, s = divmod(order - 16, 4)
+                        good = r.choice([n for n in range(16) if (g.routes[p]['out'][s] | g.routes[p]['load'][s]) >> n & 1] or [good])
+                        if r.random() < .3: shunned |= 1 << good
+                    if g.free_holds(i): g.stow(i, good, r.choice((20, 100)))
+            if ship and q < 7 and r.random() < .4 and g.free_holds(i): 
+                j = next(j for j in others if j not in mine and g.units[j][3] == 7)
+                b.put_unit(j, *where, 1, 28, 0, 0)
+                if where[0] < 58 and list(where) not in ours: g.board[j] = b.arr('uboard', 160)[j] = i + 1
+                g.flag[j] = b.arr('uflag', 160)[j] = r.choice((0, od.SENTRY))
+        b.put_holds()
+        g.turn = b.val('turn').value = r.choice((3, 100))
+        g.gold = b.val('gold', u32).value = r.choice((0, 300, 5000, 100000))
+        g.boycott = b.val('boycott', u16).value = r.choice((0, shunned, shunned | masks()))
+        g.rebellion = b.arr('cause', 7)[0] = r.choice((0, 0, 0, 0, 1))
+        g.port = list(r.choice(sea))
+        b.val('port_x').value, b.val('port_y').value = g.port
+        g.rng = b.val('rng', u16).value = r.randrange(1, 65536)
+        g.sel = b.val('sel').value = r.choice((255, *mine))
+        g.cur = list(r.choice(ours)); b.val('curx').value, b.val('cury').value = g.cur
+        g.events = []; b.val('ev_count').value = 0
+        g.aim = b.val('aim').value = 255
+        keys = []
+        if r.random() < .5:                             # the turn begins
+            g.at_order = b.val('at_order').value = 0
+            g.end_order = b.val('end_order').value = 255
+            keys = ['enter' if g.sel != 255 else 'w']
+            if keys == ['enter']: g.cur = list(g.units[g.sel][:2]) if g.units[g.sel][0] < 58 else g.cur
+        else:
+            if g.sel != 255 and (g.units[g.sel][0] > 57 or g.flag[g.sel]): g.sel = b.val('sel').value = 255
+            g.at_order = b.val('at_order').value = 255
+            keys = ['o'] + ['x'] * r.randrange(7) + ['b'] + ['x'] * r.randrange(20) + ['b'] + ['x'] * r.randrange(8) + ['b', 'x', 'b', 'enter', 'b', 'w', 'b']
+            i = r.choice(mine)
+            passenger = next((j for j in others if g.board[j]), None)
+            if r.random() < .35 and g.units[i][2] >= 12 and g.units[i][0] < 58:                       # to a route by the menu, or whatever a passenger is asked
+                g.flag[i] = b.arr('uflag', 160)[i] = 0
+                g.sel = b.val('sel').value = i
+                keys = ['o'] + ['x'] * (3 if g.units[i][2] == 12 else 4 if g.rebellion else 4) + ['b'] + ['x'] * r.randrange(4) + ['b'] + ['x'] * r.randrange(4) + ['b']
+                if g.units[i][2] == 12 or g.rebellion: keys = ['o'] + ['x'] * 3 + keys[4 if g.units[i][2] == 12 else 5:]
+            elif passenger is not None:
+                g.flag[passenger] = b.arr('uflag', 160)[passenger] = 0
+                g.sel = b.val('sel').value = passenger
+                keys = ['o', 'x', 'b']
+        if g.sel != 255 and g.units[g.sel][0] > 57: g.sel = b.val('sel').value = 255; keys = ['w']
+        g.look(); c.look()
+        did = [g.order[i] if g.flag[i] & 32 else -1 for i in mine]
+        was = [tuple(g.units[i][:2]) for i in mine]
+        for n, k in enumerate(keys):
+            if n and not g.orders and (g.busy() or k == 'b' and g.aim == 255): break
+            b.key(k)
+            if g.orders: seen[f'screen {g.orders}'] += 1
+            for name, got, want in sorted(b.state(), key=lambda x: x[0] in ('seen squares', 'random')):         # (first what tells most)
+                if got != want:
+                    if isinstance(want, (list, bytes)) and len(want) == len(got) and len(want) > 4:
+                        got, want = zip(*(((q, x), (q, y)) for q, (x, y) in enumerate(zip(got, want)) if x != y))
+                    print(f'orders {seed}, case {t}, keys {keys[:n + 1]}: {name}: C {got}, reference {want}'[:500])
+                    return False
+        for i, o, w in zip(mine, did, was):
+            seen[('idle' if o < 0 else 'go' if o == 0 else 'to Europe' if o == 1 else 'route') + (' done' if o >= 0 and not g.flag[i] & 32 else ' moved' if tuple(g.units[i][:2]) != w else ' stays')] += 1
+        for name in ('rumor', 'fight', 'orders', 'talk', 'plea', 'choosing', 'claim', 'visit', 'envoy', 'barter'): setattr(g, name, 0); b.val(name).value = 0
+        for a in (g.units, g.spec, g.moves, g.board, g.flag, g.work, g.home): del a[size:]
+        b.val('nu').value = size
+        if g.open is not None or g.in_europe or g.in_congress: b.key('enter')
+        if g.open is not None or g.in_europe: return print('orders: something is open')
+    print(f'{count} cases of standing orders agree: {dict(sorted(seen.items()))}')
     return True
 
 
@@ -1774,6 +1924,10 @@ def main(games=12, nkeys=2500, first=1):
         copy = Path(tmp) / 'smites.so'
         copy.write_bytes(lib.read_bytes())
         if not check_smites(copy, first):
+            return 1
+        copy = Path(tmp) / 'orders.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_orders(copy, first):
             return 1
         for s in range(first, first + games):
             copy = Path(tmp) / f'game{s}.so'                # (a fresh copy each: the state is the library's variables)

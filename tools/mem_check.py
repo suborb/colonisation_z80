@@ -21,6 +21,7 @@ rows = [('code bank A (bank 25, $C000-$FFFF)', 16384 - s['__BANK_25_size']),
         ('code bank G (bank 35, the same addresses)', 16384 - s['__BANK_35_size']),
         ('code bank H (bank 36, the same addresses)', 16384 - s['__BANK_36_size']),
         ('code bank I (bank 37, the same addresses)', 16384 - s['__BANK_37_size']),
+        ('code bank J (bank 38, the same addresses)', 16384 - s['__BANK_38_size']),
         ('bank 5 data, below the variables', s['__BSS_head'] - 0x4000 - s['__BANK_5_size']),
         ('variables, below $8000', 0x8000 - s['__BSS_END_tail']),
         (f'main code, below {STACK_ROOM} bytes of stack', STACK - STACK_ROOM - s['__DATA_END_tail'])]

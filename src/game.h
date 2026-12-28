@@ -29,8 +29,8 @@ extern const char colony_names[];        /* 24 bytes each, for the scenario's co
 extern const char *const open_name[8], *const forest_name[8], *const other_name[5], *const unit_name[], *const build_name[42], *const job_name[29], *const good_name[19], *const nation_name[6];
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has nine code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c) in IN_CODE_I(). None may call another. */
+/* The program has ten code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c) in IN_CODE_I(), or of bank J (orders.c) in IN_CODE_J(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -39,6 +39,7 @@ extern const char new_colony_name[], nothing_name[];
 #define IN_CODE_G(call) do { plat_code(6); call; plat_code(0); } while (0)
 #define IN_CODE_H(call) do { plat_code(7); call; plat_code(0); } while (0)
 #define IN_CODE_I(call) do { plat_code(8); call; plat_code(0); } while (0)
+#define IN_CODE_J(call) do { plat_code(9); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -272,6 +273,22 @@ void received(void);
 void draw_envoy(void);
 void parley(uint8_t b);                                 /* powers.c */
 
+/* ---- orders.c (code bank J): go to, sentry, trade routes.  The rules are in tools/orders.py. ---- */
+#define SENTRY 16                        /* uflag: on sentry, */
+#define ROUTED 32                        /* or on the way (orders.c knows where to) */
+#define PASSED (FORT | SENTRY | ROUTED)  /* whoever is not asked for orders */
+extern uint8_t orders, aim, at_order, end_order;                 /* the screen; who waits for a place from the cursor; whose orders are to be carried out: NONE nobody's */
+extern uint16_t r_out, r_load;           /* for port_call(): the goods to sell and to buy */
+void open_orders(void);
+void orders_key(uint16_t keys);
+void draw_orders(void);
+void aim_here(void);
+uint8_t carry_on(void);
+void no_orders(void);
+void port_call(uint8_t ship);            /* europe.c: a ship on a trade route is in Europe */
+#define BOOK 412                         /* what is saved of it */
+extern uint8_t book[BOOK];               /* (in its bank) */
+
 extern uint8_t barter;                   /* the screen, 0 when there is none */
 uint8_t enter_market(uint8_t i, uint8_t d);
 void barter_key(uint16_t keys);
@@ -344,7 +361,7 @@ uint8_t fort_fire(uint8_t i);            /* combat.c */
 uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code or any bank but E, whose number is given */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 6                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 7                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
