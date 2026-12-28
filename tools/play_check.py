@@ -34,7 +34,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', voyages='G', merchant='G', battle='C')         # the code bank each file is in
+BANK = dict(economy='A', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='F', disk='F', voyages='G', merchant='G', cities='G', battle='C')         # the code bank each file is in
 
 
 def build(tmp):
@@ -42,7 +42,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'battle', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'battle', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -72,7 +72,7 @@ class Both:
     def __init__(self, lib, seed):
         self.c = c = ctypes.CDLL(str(lib))
         self.g = game_check.new_game()
-        self.rnd = random.Random(seed)
+        self.rnd, self.seed = random.Random(seed), seed
         page = (DATA / 'colonies.bin').read_bytes()
         self.arr('page', 8192)[:len(page)] = page
         c.congress_start(); c.start_game(); c.natives_start()
@@ -421,6 +421,46 @@ class Both:
             name = {v: n for n, v in game_ref.KEY_DIR.items()}
             self.plan = ['enter'] + ['space'] * r.randrange(3) + [name[d]]
 
+    def city(self):
+        """a lost city, with somebody of the player's beside it: often a scout, now and then with de Soto in the Congress, or no room for new units but one or none"""
+        g, r = self.g, self.rnd
+        if r.random() < .2:
+            g.fathers ^= 1 << 7
+            self.arr('father_bits', 4)[0] ^= 1 << 7
+        if r.random() < .03 and self.seed % 3 == 0:     # no room for more units
+            while g.slot() < 160:
+                n = g.new_unit(12, *r.choice([c[:2] for c in g.cols if c[2] == 0])) - 1
+                self.val('nu').value = len(g.units)
+                self.arr('uhx', 160)[n], self.arr('uhy', 160)[n] = g.home[n]
+                self.put_unit(n, *g.units[n][:3], 28, 0, 0)
+        near = r.choice([(c[0], c[1]) for c in g.cols if c[2] == 0] + [(v['x'], v['y']) for v in g.village if v['x'] != 255])
+        free = lambda x, y: 1 <= x <= 56 and 1 <= y <= 70 and not g.land.is_water(x, y) and not g.blocked_for(0, x, y) and g.town_at(x, y) is None and g.village_at(x, y) is None
+        sites = [(x, y) for x in range(near[0] - 12, near[0] + 13) for y in range(near[1] - 12, near[1] + 13) if free(x, y)]
+        loaded = r.random() < .3
+        if loaded or r.random() < .5:                   # at the limit of what is near a village, or beyond it
+            apart = lambda s: min([max(abs(s[0] - v['x']), abs(s[1] - v['y'])) for v in g.village if v['x'] != 255] or [99])
+            sites = [(x, y) for y in range(1, 71) for x in range(1, 57) if free(x, y) and apart((x, y)) in ((6, 7, 8) if loaded else (4, 5, 6, 7))] or sites
+        mine = [i for i, u in enumerate(g.units) if u[3] == 0]
+        if not sites or not mine: return
+        x, y = r.choice(sites)
+        spots = [(x + dx, y + dy, d) for d, (dx, dy) in enumerate(game_ref.mv.DIRS) if free(x + dx, y + dy)]
+        if not spots: return
+        at = y * 58 + x
+        g.land.res[at >> 1] = self.arr('resource_map', 2088)[at >> 1] = g.land.res[at >> 1] & 0xF0 >> 4 * (at & 1) | 14 << 4 * (at & 1)
+        sx, sy, d = r.choice(spots)
+        i = r.choice(mine)
+        self.put_unit(i, sx, sy, r.choice((0, 1, 2, 4, 5, 5, 5, 10, 12)), r.choice((22, 22, 28, 21)), 0, r.choice((1, 3, 12)))
+        if loaded:                                      # loaded dice: the bad things, for ordinary people 30 to 52 of 100
+            while True:
+                g.rng = r.randrange(1, 65536)
+                keep = g.rng
+                lot = g.rnd() % 100
+                g.rng = keep
+                if 30 <= lot < 53: break
+            self.val('rng', ctypes.c_uint16).value = g.rng
+        g.sel = self.val('sel').value = i
+        self.plan = [{v: n for n, v in game_ref.KEY_DIR.items()}[(d + 4) & 7]]
+
     def market(self):
         """a ship or wagon train of the player beside a foreign town, with a cargo or two; the town with some goods, its power with some gold, and de Witt more often than not"""
         g, r = self.g, self.rnd
@@ -672,6 +712,8 @@ class Both:
         if g.talk:
             yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk == 2 else ()), (g.them, g.reply) + ((g.demand,) if g.talk == 2 else ())
         yield 'claim', (v('claim'),) + ((v('c_say'), v('c_price', ctypes.c_uint16), v('c_dir')) if g.claim else ()), (g.claim,) + ((g.claim_say, g.claim_price, g.claim_dir) if g.claim else ())
+        f = g.found_there
+        yield 'lost city', (v('rumor'), v('fountain')) + ((v('r_unit'), v('r_pick'), v('r_tribe'), v('r_sum', ctypes.c_uint16) if f['sum'] else 0) if g.rumor else ()), (g.rumor, g.fountain) + ((f['unit'], f['pick'], f['tribe'], f['sum']) if g.rumor else ())
         m = g.deal
         yield 'barter', (v('barter'),) + ((v('m_unit'), v('m_town'), v('m_pick')) if g.barter else ()), (g.barter,) + ((m['unit'], m['town'], m['pick']) if g.barter else ())
         if g.barter in (2, 3):
@@ -688,7 +730,7 @@ def play(lib, seed, nkeys, seen):
     r, log = b.rnd, []
     for n in range(nkeys):
         g = b.g
-        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
+        quiet = g.open is None and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.rumor or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= game_ref.MAX_TURNS
         if quiet and r.random() < .02:
             b.disks(lib, seen)
             log.append('(disks)')
@@ -702,13 +744,15 @@ def play(lib, seed, nkeys, seen):
             b.plot()
         elif quiet and not b.plan and r.random() < .06:
             b.market()
-        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.claim and not g.barter and not g.disk:
+        elif quiet and not b.plan and r.random() < .06:
+            b.city()
+        elif r.random() < .05 and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.claim and not g.barter and not g.rumor and not g.disk:
             b.gift()
         elif r.random() < .1 and quiet:
             b.native_gift()
         if quiet and g.sel != 255 and g.units[g.sel][3] != 0:       # (a set-up took the chosen unit away: the game itself never leaves one that is gone chosen)
             g.sel = b.val('sel').value = 255
-        if b.plan and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.disk or g.in_europe or g.in_congress):
+        if b.plan and not (g.asked or g.choosing or g.visit or g.fight or g.talk or g.claim or g.barter or g.rumor or g.disk or g.in_europe or g.in_congress):
             k = b.plan.pop(0)
         elif g.asked:
             k = r.choice('bbt') if r.random() < .8 else 'enter'
@@ -722,6 +766,8 @@ def play(lib, seed, nkeys, seen):
             k = r.choice(('w', 'x', 'b', 'enter', 't'))
         elif g.barter:
             k = r.choice(('w', 'x', 'x', 'b', 'b', 'enter', 't')) if g.barter < 3 else r.choice(('b', 'enter', 'x'))
+        elif g.rumor:
+            k = r.choice(('w', 'x', 'b', 'b', 'enter', 't'))
         elif g.claim:
             if r.random() < .3:                         # just enough, or just not
                 g.gold = b.val('gold', ctypes.c_uint32).value = g.claim_price - (r.randrange(2) if g.claim_say != 1 else 0)
@@ -759,6 +805,7 @@ def play(lib, seed, nkeys, seen):
                 print(f'game {seed}, key {n}: who angers a village and how much (village, C, reference): {[(i, x, y) for i, (x, y) in enumerate(zip(got, want)) if x != y][:4]}')
                 return False
         asking = g.claim, g.claim_say
+        finding = g.rumor
         selling = g.barter, g.deal['pick'], len(g.holds)
         had, before = g.boycott, (g.turn, g.gold, len(g.holds), g.in_europe, len(g.units), sum(map(bool, g.board)))
         fighting = g.fight == cb.RESULT
@@ -770,6 +817,9 @@ def play(lib, seed, nkeys, seen):
                     got, want = zip(*((( i, x), (i, y)) for i, (x, y) in enumerate(zip(got, want)) if x != y))
                 print(f'game {seed}, key {n} ({k}), turn {g.turn}: {name}: C {got}, reference {want}\n  last keys {" ".join(log[-12:])}')
                 return False
+        if g.rumor and g.rumor != finding:
+            seen[f'lost city {g.rumor}'] += 1
+            if g.slot() >= 160: seen['lost city, no room'] += 1
         if g.barter != selling[0] and g.barter > 1:
             seen[f'barter {g.barter}'] += 1
         if selling[0] == 2 and g.barter < 2:

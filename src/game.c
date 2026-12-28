@@ -240,8 +240,19 @@ void remove_unit(uint8_t i)
     uflag[i] = uwork[i] = 0;
 }
 
+uint8_t raze_city(uint16_t at)
+{
+    uint8_t *p = resource_map + (at >> 1);
+
+    if ((at & 1 ? *p >> 4 : *p & 15) != LOST_CITY)     /* (not a comparison in each arm: sccz80 gets that wrong) */
+        return 0;
+    *p &= at & 1 ? 0x0F : 0xF0;
+    return 1;
+}
+
 static void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)
 {
+    raze_city((uint16_t)y * MAP_W + x);
     cx[nc] = x; cy[nc] = y; cnation[nc] = nation;
     nc++;
     new_colony(nc - 1, spec);
@@ -350,6 +361,13 @@ void anger_tribe(uint8_t tribe, int16_t delta)
     plat_code(3);
     offend(tribe, delta);
     plat_code(4);
+}
+
+void enrage(uint8_t tribe, int16_t delta)                       /* the same from code bank G (cities.c) */
+{
+    plat_code(3);
+    offend(tribe, delta);
+    plat_code(6);
 }
 
 void anger_owners(uint8_t tribe, int16_t delta)                 /* the same from code bank F (pioneer.c) */
@@ -632,6 +650,8 @@ static void draw_map(void)
         IN_CODE_F(draw_claim());
     else if (barter)
         IN_CODE_G(draw_barter());
+    else if (rumor)
+        IN_CODE_G(draw_rumor());
     else
         draw_all();
 }
@@ -654,8 +674,15 @@ void game_key(uint16_t keys)
     }
     if (choosing) {                                 /* who shall join the Congress, or emigrate? */
         IN_CODE_C(d = congress_key(keys));
-        if (d != 255)
+        if (d != 255) {
             IN_CODE_B(emigrate(d));
+            if (fountain && --fountain) {               /* the Fountain of Youth: the next, while there is room */
+                if (free_slot() < MAXU)
+                    choosing = CHOOSE_EMIGRANT;
+                else
+                    fountain = 0;
+            }
+        }
         draw_map();
         return;
     }
@@ -678,9 +705,12 @@ void game_key(uint16_t keys)
         draw_map();
         return;
     }
-    if (barter) {                                   /* in a foreign town */
-        IN_CODE_G(barter_key(keys));
-        if (!barter && !umoves[sel])
+    if (barter || rumor) {                          /* in a foreign town, or a lost city */
+        if (barter)
+            IN_CODE_G(barter_key(keys));
+        else
+            IN_CODE_G(rumor_key(keys));
+        if (!barter && !rumor && !umoves[sel])
             select_next();
         draw_map();
         return;
@@ -828,7 +858,8 @@ void game_key(uint16_t keys)
                 if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
                     center_on(ux[sel], uy[sel]);
                 IN_CODE_E(k = treasure_home(sel));
-                if (!k && umoves[sel] == 0)
+                IN_CODE_G(explore(sel));
+                if (!k && !rumor && umoves[sel] == 0)
                     select_next();
             }
         } else

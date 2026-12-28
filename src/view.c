@@ -223,7 +223,7 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
         res >>= 4;
     res &= 15;
     if (res)
-        plat_sprite(tx, ty, PIC_RESOURCE + res - 1);
+        plat_sprite(tx, ty, res == LOST_CITY ? PIC_LOST_CITY : PIC_RESOURCE + res - 1);
     draw_roads(tx, ty, x, y, at);
     if (over) {
         plat_sprite(tx, ty, PIC_UNITS + (over & 31) - 1);

@@ -25,6 +25,8 @@ rows = [('code bank A (bank 25, $C000-$FFFF)', 16384 - s['__BANK_25_size']),
 for f in sorted((MAP.parent.parent.parent / 'src').glob('*.c')):          # z88dk puts a table declared inside a function between the function's name and its code when both go to a bank
     inside = re.findall(r'^[ \t]+static const [^;]*\{.*', f.read_text(), re.M)
     assert not inside, f'{f.name}: a constant table inside a function would be run as code: {inside[0].strip()}'
+    arms = re.findall(r'\b(?:if|while) \([^;{\n?]*\?[^;{\n:]*(?:==|!=|<=|>=|(?<![<-])<(?!<)|(?<![>-])>(?!>))[^;{\n:]*:[^;{\n]*', f.read_text())        # one arm's answer ends up in the carry flag, the other's in HL
+    assert not arms, f'{f.name}: sccz80 gets a condition wrong that is a ?: with comparisons in its arms: {arms[0]}'
 for name, left in rows:
     print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))
 sys.exit(any(left < 0 for _, left in rows))

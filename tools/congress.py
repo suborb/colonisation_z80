@@ -23,7 +23,7 @@ NONE = 255
  FRANKLIN, BREWSTER, PENN, BREBEUF, SEPULVEDA, LAS_CASAS) = range(25)
 # what he does (Pedia), in a line of the screen; * for those with nothing to change in this game yet
 EFFECT = ['Factories can be built', 'Ends every boycott, unpaid', 'Natives give land for nothing', 'Custom houses can be built', 'Trade with foreign colonies',
-          'Ships move 1 more, fast voyages', 'No chief kills your scouts', '*Good news from lost cities', 'Fur trappers make double', 'Stockade in towns of 3 or more',
+          'Ships move 1 more, fast voyages', 'No chief kills your scouts', 'Good news from lost cities', 'Fur trappers make double', 'Stockade in towns of 3 or more',
           'More treasure from conquest', 'Winning soldiers are promoted', 'Townsmen take up muskets', 'Privateers fight half better', 'A frigate, for nothing',
           'Half as many bells again', 'Natives forgive, anger halved', 'More bells, by the tax rate', 'Sons of Liberty 20% stronger', 'Europeans offer peace', 'You choose who emigrates',
           'Preachers: half more crosses', 'All missionaries are experts', 'More natives convert', 'Converts become colonists']
@@ -126,4 +126,5 @@ class Congress:
             else:
                 self.emigrate(self.pick)
                 self.choosing = 0
+                self.youth()                                    # (tools/cities.py)
             self.pick = 0

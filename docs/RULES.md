@@ -95,7 +95,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Among the natives: Coronado (no chief kills a scout), Pocahontas (all anger forgotten, later anger halved), Brebeuf (every missionary an expert), las Casas (missions calm twice as much).
 - In a fight: Drake (privateers half as strong again), Washington (every winning soldier without a trade is promoted), Revere (a town's people defend it with muskets when 50 are stored), Cortes (always treasure, and
   half as much again or more; the King takes only the tax rate), Sepulveda (more converts from a beaten village; that he makes missions less welcome is not in).
-- **No effect yet**, as what they change is not in the game: de Soto. The screen says so. (Of de Witt, the more revealing Foreign Affairs report is missing: there is no such report.)
+- Every father now has an effect. (Of de Witt, the more revealing Foreign Affairs report is missing: there is no such report.)
 - The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
   cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
 - Differences on purpose: who is elected joins after all the colonies have had their turn, not between two of them, and the question comes then too; a boycotted good is still sold by the
@@ -174,6 +174,13 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - TABLE (Pedia, the game's messages): only with Jan de Witt, with a power we have peace with, and with a cargo; they offer goods or gold for one cargo, or are not interested.
 - PORT (the original's figures are not known): the price in Europe for a ton, half more when the town has less than 20 of it, and no more gold than the power has; or goods the town has over 20 of, 10 to 100 tons at a gold over
   the price, the kind worth most. Not interested when their warehouse is full of it, or they have neither gold nor goods to give. A bargain takes the rest of the trader's moves.
+
+## Implemented: tools/cities.py = src/cities.c (the lost cities)
+- TABLE (the game's messages @LOSTCITY1-9, @BURIAL1-3, @SCREWED): what can be found. TABLE (Pedia): with de Soto always something good (his longer sight is not in: the whole map is seen).
+- PORT, the original's figures are not known: the chances (ordinary people, scouts, seasoned scouts), the sums, five immigrants for the Fountain of Youth, chosen as @LOSTCITY0 asks; the offended tribe is that of the
+  nearest village within 5 squares, and without one nobody is offended. With no room for new units there is gold instead.
+- PORT: 36 cities, placed by tools/mkdata.py; the saves cannot show where they were, as nearly every square has been visited. In the resource map a city is number 14, so it is drawn and saved with it. Only the player finds
+  them; a town built on one by another power ends it. Native owners ask as much for its land as for a prime resource's.
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
 - Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21730 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; games of version 1 can

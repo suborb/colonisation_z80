@@ -25,6 +25,7 @@ import powers
 import disk
 import voyages
 import merchants
+import cities
 import land as native_land
 
 PLAYER = 0
@@ -39,7 +40,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities):
     def __init__(self, scenario, terrain, mask, records, land, start):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -77,6 +78,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.pioneers_start()
         self.land_start()
         self.merchants_start()
+        self.cities_start()
         self.rivals_start()
         self.powers_start()
         self.disk_start()
@@ -247,6 +249,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def found_town(self, x, y, nation, who_founds=economy.NO_SPECIALTY):
         k = len(self.cols)
+        self.raze_city(x, y)
         self.cols.append([x, y, nation, 1])
         self.recs.append(economy.new_record(self.land.coastal(x, y)))
         self.world.colonies.add((x, y))
@@ -356,6 +359,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         elif self.barter:
             self.barter_key(k)
             if not self.barter and not self.moves[self.sel]: self.select_next()
+        elif self.rumor:
+            self.rumor_key(k)
+            if not self.rumor and not self.moves[self.sel]: self.select_next()
         elif self.disk:
             self.disk_key(k)
         elif self.in_congress:
@@ -412,7 +418,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         elif k in KEY_DIR and self.sel != 255 and self.enter_market(self.sel, KEY_DIR[k]):
             pass
         elif k in KEY_DIR and self.sel != 255:
-            if self.try_move(self.sel, KEY_DIR[k]) and not self.treasure_home(self.sel) and self.moves[self.sel] == 0:
-                self.select_next()
+            if self.try_move(self.sel, KEY_DIR[k]):
+                home = self.treasure_home(self.sel)
+                if not self.explore(self.sel) and not home and self.moves[self.sel] == 0: self.select_next()
         elif k in KEY_DIR:
             self.move_cursor(KEY_DIR[k])

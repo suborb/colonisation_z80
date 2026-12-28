@@ -153,7 +153,7 @@ void barter_key(uint16_t keys)
     }
 }
 
-static void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper)
+void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper)
 {
     char line[32];
     uint8_t p;

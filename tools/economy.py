@@ -55,7 +55,7 @@ def terrain_row(v):
 
 # --- prime resources, numbered as in tools/terrain.py (0 none).  WINDOWS: what each adds to a field job (doubled for an expert), -1 = the yield is doubled
 import terrain as _t
-BONUS = [[0] * 9 for _ in range(14)]
+BONUS = [[0] * 9 for _ in range(15)]                              # (14: a lost city, no use to a farmer)
 for _res, _job, _n in ((_t.RES_OASIS, 0, 2), (_t.RES_WHEAT, 0, 2), (_t.RES_GAME, 0, 2), (_t.RES_GAME, 4, 2), (_t.RES_BEAVER, 4, 3), (_t.RES_COTTON, 3, -1), (_t.RES_TOBACCO, 2, -1), (_t.RES_SUGAR, 1, -1),
                        (_t.RES_TIMBER, 5, 2), (_t.RES_MINERALS, 6, 3), (_t.RES_ORE, 6, 2), (_t.RES_MINERALS, 7, 1), (_t.RES_SILVER, 7, 2), (_t.RES_FISH, 8, 3)):
     BONUS[_res][_job] = _n

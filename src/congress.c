@@ -157,7 +157,7 @@ void draw_congress(void)
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (choosing == CHOOSE_EMIGRANT) {
-        line_of(1, "Unrest at home: who emigrates?", 1, BG_HEAD);
+        line_of(1, fountain ? "Fountain of Youth: who comes?" : "Unrest at home: who emigrates?", 1, BG_HEAD);
         for (i = 0; i < 3; i++) {
             art_person(8, 32 + 24 * i, recruit[i]);
             blank(line, 32);

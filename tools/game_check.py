@@ -81,7 +81,7 @@ def answered(keys):
     for k in keys:
         g.key(k)
         out.append(k)
-        while g.asked or g.choosing or g.talk or g.claim:
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor:
             g.key('b')
             out.append('b')
     return out
@@ -99,7 +99,7 @@ def economy_session(turns=70, colonies=3):
             if g.asked:                                 # the King's tax: pay
                 g.key('enter')
                 keys.append('enter')
-            while g.choosing or g.talk or g.claim:                           # a founding father, or an emigrant: the first on the list
+            while g.choosing or g.talk or g.claim or g.rumor:                           # a founding father, or an emigrant: the first on the list
                 g.key('b')
                 keys.append('b')
 
@@ -153,7 +153,7 @@ def natives_session():
             g.key(k)
             keys.append(k)
             assert len(keys) < 600 and g.turn < 190, 'the session is stuck: ' + ' '.join(keys[-20:])
-            while g.asked or g.choosing or g.talk or g.claim:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
                 g.key('b')
                 keys.append('b')
 
@@ -257,7 +257,7 @@ def disk_session():
                 g = switch_off(g)
                 continue
             g.key(k)
-            while g.asked or g.choosing or g.talk or g.claim:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
                 g.key('b')
                 keys.append('b')
     save, load = (lambda n: ('l', 's', *['x'] * n, 'b', 'b')), (lambda n: ('l', 's', *['x'] * (3 + n), 'b'))
@@ -278,7 +278,7 @@ def powers_session(turns=60):
         press('t')
         brought += [e[1] for e in g.events]
         n = 0
-        while g.asked or g.choosing or g.talk or g.claim:
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor:
             if g.talk and g.turn > 6 and g.talk != 3 and not g.reply:
                 press('x')
             press('b')
@@ -297,7 +297,7 @@ def war_session(turns=45, most=420):
         for k in ks:
             g.key(k)
             keys.append(k)
-            while g.asked or g.choosing or g.talk or g.claim:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
                 g.key('b')
                 keys.append('b')
         if g.fight == combat.RESULT:
@@ -359,7 +359,7 @@ def pioneers_session(most=330, minuit=True):
             g.key(k)
             keys.append(k)
             done.extend(e[2] for e in g.worked)
-            while g.asked or g.choosing or g.talk or g.claim:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
                 if not minuit and g.choosing & 1 and not g.asked and g.cand[g.pick] == 2:
                     g.key('x')
                     keys.append('x')
@@ -436,7 +436,7 @@ def europe_session(voyages=3, minuit=True, wanted=None):
             if g.asked:                                 # the King's tax: throw a party
                 g.key('b')
                 keys.append('b')
-            while g.choosing or g.talk or g.claim:
+            while g.choosing or g.talk or g.claim or g.rumor:
                 while wanted in g.cand and g.choosing & 1 and not g.talk and g.cand[g.pick] != wanted:
                     g.key('x')
                     keys.append('x')
@@ -533,6 +533,46 @@ def europe_session(voyages=3, minuit=True, wanted=None):
     return keys
 
 
+def cities_session(most=14, turns=45):
+    """The keys of a search for lost cities: everybody who can walk goes to the nearest one"""
+    import cities, collections
+    g, keys, found = new_game(), [], []
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+
+    def press(k):
+        g.key(k)
+        keys.append(k)
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight or g.visit:
+            if g.rumor: found.append(g.rumor)
+            k = 'x' if g.rumor == cities.MOUNDS and not g.found_there['pick'] and found.count(cities.MOUNDS) % 3 == 0 or g.choosing == 2 and g.fountain % 2 and not g.pick else 'b'
+            g.key(k)
+            keys.append(k)
+
+    def way(i):
+        start = tuple(g.units[i][:2])
+        first, todo = {start: None}, [start]
+        for at in todo:
+            if at != start and g.land.resource(*at) == cities.CITY: return first[at]
+            for d, (dx, dy) in enumerate(mv.DIRS):
+                to = at[0] + dx, at[1] + dy
+                if to not in first and 1 <= to[0] <= 56 and 1 <= to[1] <= 70 and not g.land.is_water(*to) and not g.blocked_for(0, *to):
+                    first[to] = d if first[at] is None else first[at]
+                    todo.append(to)
+    press('t')
+    while len(found) < most and g.turn < turns and len(keys) < 700:
+        d = None
+        if g.sel != 255 and g.units[g.sel][2] in (0, 1, 2, 3, 4, 5, 11, 12) and g.units[g.sel][0] < 240 and not g.board[g.sel]:
+            d = way(g.sel)
+        if d is not None:
+            press(name[d])
+        elif g.sel != 255 and any(m and g.units[i][3] == 0 and i > g.sel and not g.flag[i] & 1 for i, m in enumerate(g.moves)):
+            press('space')
+        else:
+            press('t')
+    print(f'  lost cities: {dict(collections.Counter(found))}, gold {g.gold}, turn {g.turn}, {sum(g.land.resource(x, y) == cities.CITY for y in range(72) for x in range(58))} left')
+    return keys
+
+
 def merchants_session():
     """The keys of a trading game where Jan de Witt joins the Congress if he is to be had, and the ship then takes goods to a town of another power"""
     import merchants
@@ -547,7 +587,7 @@ def merchants_session():
             assert len(keys) < 900, 'the session is stuck: ' + ' '.join(keys[-20:])
             g.key(k)
             keys.append(k)
-            while g.asked or g.choosing or g.talk or g.claim or g.fight:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight:
                 k = 'x' if g.choosing & 1 and not g.asked and not g.talk and merchants.DE_WITT in g.cand and g.cand[g.pick] != merchants.DE_WITT else 'b'
                 g.key(k)
                 keys.append(k)
@@ -733,6 +773,8 @@ def main(keys):
             bad.append(f"units', tribes' or map's {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
     if num('visit', 1)[0] != ref.visit:
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
+    if num('rumor', 1)[0] != ref.rumor:
+        bad.append(f"lost city: game {num('rumor', 1)[0]}, reference {ref.rumor}")
     if num('barter', 1)[0] != ref.barter:
         bad.append(f"foreign trade: game {num('barter', 1)[0]}, reference {ref.barter}")
     if num('father_bits', 4)[0] != ref.fathers:
@@ -763,4 +805,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

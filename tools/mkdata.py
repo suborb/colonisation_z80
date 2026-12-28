@@ -20,6 +20,7 @@
   overlay.bin  58x72 bytes (what the scenario looks like drawn: the checker's expectation): 0 = nothing, else (sprite + 1) | flag << 5, flag 0 = none or 1 + nation (a flag in that power's colour)
   palette.pal  the Layer 2 palette (256 x 2 bytes, Next format)
 Reads build/next (tools/mknext.py's output)."""
+import cities
 import json, struct, sys, zlib
 from pathlib import Path
 import sav, mknext, terrain, pattern, movement, economy, europe, congress, natives, combat, pioneers, rivals
@@ -150,7 +151,7 @@ def make_atlas(out):
         (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
     (out / 'atlas.h').write_text(
         '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py) */\n'
-        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST', 'PIC_ROAD', 'PIC_PLOWED'))
+        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST', 'PIC_ROAD', 'PIC_PLOWED', 'PIC_LOST_CITY'))
         + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
         + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')
     (out / 'atlas.inc').write_text(f'; made by tools/mkdata.py\n        defc    PIC_COAST = {terrain.PIC_COAST}\n')
@@ -304,7 +305,7 @@ def make_econ_h(out, page):
         '/* by terrain row (8 open, 8 forested, arctic, ocean, sea lane, mountains, hills), then field job */\n'
         'static const uint8_t yield_tab[21 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.YIELD) + '};\n'
         '/* by prime resource, then field job: what it adds, -1 = doubles */\n'
-        'static const int8_t res_bonus[14 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.BONUS) + '};\n'
+        'static const int8_t res_bonus[15 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.BONUS) + '};\n'
         f'static const uint16_t item_hammers[{economy.NITEMS}] = {{{row(c[0] for c in costs)}}};\n'
         f'static const uint8_t item_tools[{economy.NITEMS}] = {{{row(c[1] // 10 for c in costs)}}};      /* tens */\n'
         f'static const uint8_t build_pop[42] = {{{row(economy.MIN_POP)}}};      /* colonists needed, 255 = cannot be built */\n'
@@ -383,6 +384,27 @@ def make_art(out, d, info):
     return len(sprites), len(pages), nbanks
 
 
+def make_cities_h(out, d, info):
+    """what src/cities.c shares with tools/cities.py"""
+    import cities as c
+    tribes = [v['tribe'] for v in sav.villages(d, info)]
+    names = [n for n, _ in sorted(((k, v) for k, v in vars(c).items() if k in ('NOTHING', 'VANISHED', 'SHRINES', 'MOUNDS', 'SURVIVORS', 'GIFT', 'RUINS', 'CIBOLA', 'FOUNTAIN', 'SACRED', 'EMPTY', 'TRINKETS', 'HOARD')), key=lambda t: t[1])]
+    text = [('Your people find nothing', 'but rumours.', ''), ('Your expedition has vanished', 'without a trace!', ''), ('"You are trespassing near', 'our holy shrines!"', ''),
+            ('Your expedition happens upon', 'strange burial mounds.', ''), ('The desperate survivors of a', 'former colony join you, in', 'exchange for supplies.'),
+            ('A small, friendly tribe: the', 'chief offers you a gift.', ''), ('The ruins of a lost', 'civilization, with gold and', 'artifacts.'), ('One of the Seven Cities of', 'Cibola!  There is treasure', 'in the ruins.'),
+            ('A Fountain of Youth!  In', 'Europe immigrants line the', 'docks.'), ('"These are the burial grounds', 'of our fathers!  Now you must', 'die!"'), ('The mounds are cold and', 'empty.', ''),
+            ('Within, you find trinkets.', '', ''), ('Within, you find incredible', 'treasure!', '')]
+    assert len(text) == len(names) and all(len(l) < 31 for t in text for l in t) and all(len(n) < 10 for n in sav.TRIBES)
+    row = lambda v: ', '.join(map(str, v))
+    (out / 'city_tab.h').write_text('/* made by tools/mkdata.py from tools/cities.py */\n' + ''.join(f'#define {n} {i + 1}\n' for i, n in enumerate(names))
+        + ''.join(f'#define {n} {getattr(c, n)}\n' for n in ('NEAR', 'YOUTH', 'SHRINE_ANGER', 'GRAVE_ANGER')) + f'#define DIG_BAD {sum(c.DIG[:2])}\n'
+        + f'static const uint8_t city_chance[] = {{ {row(sum(c.CHANCE, []))} }}, city_bad[] = {{ {row(sum(k[:3]) for k in c.CHANCE)} }}, dig_chance[] = {{ {row(c.DIG)} }};\n'
+        + ''.join(f'static const uint8_t sum_{n}[] = {{ {row([0] + [c.SUM.get(i, (0, 0))[j] for i in range(1, len(names) + 1)])} }};\n' for j, n in enumerate(('least', 'most')))
+        + f'static const uint8_t city_tribe[] = {{ {row(tribes)} }};\n'
+        + 'static const char city_people[] = ' + ' '.join('"' + n + '\\0' * (10 - len(n)) + '"' for n in sav.TRIBES) + ';\n'
+        + 'static const char city_text[] =\n' + '\n'.join('    "' + l.replace('"', '\\"') + '\\0' * (32 - len(l)) + '"' for t in text for l in t) + ';\n')
+
+
 def main(save, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -414,6 +436,11 @@ def main(save, out):
     make_pioneer_h(out, d, info)
     trans = pattern.fit_translation(layers[0], layers[1])
     res = bytes(terrain.resource(layers[0], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) if trans else 0 for i in range(sav.LAYER))
+    taken = [(c['x'], c['y']) for c in sav.colonies(d, info['colonies'])] + [(v['x'], v['y']) for v in sav.villages(d, info)] + [(u['x'], u['y']) for u in sav.units(d, info) if u['on_map']]
+    lost = cities.place(layers[0], res, taken)
+    res = bytearray(res)
+    for x, y in lost: res[y * sav.W + x] = cities.CITY
+    make_cities_h(out, d, info)
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))
     cleared = [r if not trans or not 8 <= layers[0][i] & 31 < 16 else       # what would be there without the forest
                terrain.resource(layers[0][:i] + bytes([layers[0][i] - 8]) + layers[0][i + 1:], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) for i, r in enumerate(res)]

@@ -28,7 +28,7 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has seven code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c) in IN_CODE_G(). None may call another. */
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -233,6 +233,16 @@ extern uint8_t barter;                   /* the screen, 0 when there is none */
 uint8_t enter_market(uint8_t i, uint8_t d);
 void barter_key(uint16_t keys);
 void draw_barter(void);
+
+/* ---- cities.c (code bank G).  The rules are in tools/cities.py. ---- */
+#define LOST_CITY 14                     /* in resource_map */
+extern uint8_t rumor;                    /* the screen of what was found, 0 when there is none */
+extern uint8_t fountain;                 /* so many more are to be chosen on the docks */
+void explore(uint8_t i);
+void rumor_key(uint16_t keys);
+void draw_rumor(void);
+uint8_t raze_city(uint16_t at);          /* a lost city there?  It is gone: 1.  (main code) */
+void enrage(uint8_t tribe, int16_t delta);       /* offend(), from bank G */
 
 /* ---- voyages.c (code bank G).  The rules are in tools/voyages.py. ---- */
 void voyages_turn(void);

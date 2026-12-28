@@ -64,7 +64,7 @@ def cell(x, y):
                 if v != TRANSPARENT:
                     img[((q >> 1) * 8 + i // 8) * 16 + (q & 1) * 8 + i % 8] = PAL[v]
         if res:
-            draw(terrain.PIC_RESOURCE + res - 1)
+            draw(terrain.PIC_LOST_CITY if res == 14 else terrain.PIC_RESOURCE + res - 1)
         if over:
             draw(terrain.PIC_UNITS + (over & 31) - 1)
             if over >> 5:                               # the flag: 5x5, edge palette entry 1, fill FLAG_COLOUR_0 + nation

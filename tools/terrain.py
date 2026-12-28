@@ -18,10 +18,11 @@ PIC_FOREST_INTERIOR = 132                               # 8 lighter pictures for
 PIC_COAST = 140                                         # 7 pictures, each holding four 8x8 coast pieces (64 bytes each, row by row): see coast_pieces
 PIC_ROAD = 147                                          # 9: a road on its own, then one towards each neighbour that has one (N NE E SE S SW W NW)
 PIC_PLOWED = 156
+PIC_LOST_CITY = 157                                     # Phys0.ss 103, the picture after the resources (number 14 in the resource map: tools/cities.py)
 NPICS = 192
 # Phys0.ss pictures the atlas overlays come from: (first atlas picture, first Phys0 picture, count)
 ATLAS_FROM_PHYS0 = [(PIC_MOUNTAIN, 32, 16), (PIC_HILLS, 48, 16), (PIC_FOREST, 64, 15), (PIC_RIVER_MAJOR, 0, 16), (PIC_RIVER_MINOR, 16, 16),
-                    (PIC_ROAD, 80, 9), (PIC_PLOWED, 149, 1)]
+                    (PIC_ROAD, 80, 9), (PIC_PLOWED, 149, 1), (PIC_LOST_CITY, 103, 1)]
 # Forest picture 79 (all four neighbours) is not a forest but a texture template the game recolours (Remap.dat), and every other forest picture leaves
 # at least one edge open, which shows as a seam inside a forest.  A forest square whose four neighbours are all forest therefore uses one of these
 # eight lighter pictures, by position: the two-tree picture (Phys0 64) and its mirror images, and three gentle edge pictures.  (The user chose this

@@ -103,6 +103,9 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 
 - With Jan de Witt in your Congress, a ship or wagon train can trade with a power you have peace with: move it into one of their towns and choose a cargo (W, X, then B). They offer goods, gold or both;
   take one, or neither. They pay the price in Europe without the King's tax, and half as much again for what they are short of, but never more gold than their power has. A bargain ends the trader's turn.
+- The gold masks on the map are lost cities. Move somebody on foot (or a wagon train) onto one: there may be gold, treasure to take to a port, people who join you, a gift, the Fountain of Youth
+  (choose five emigrants, who wait on the docks), or nothing; or an angry tribe, or your people are never seen again. Scouts fare better, seasoned scouts best; with Hernando de Soto in the Congress it is
+  always good. Burial mounds: W, X to choose whether to dig, then B. Games saved before this was added have no lost cities.
 
 Not in it yet: the computer's other ships and its wagons only wander.
 
