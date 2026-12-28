@@ -6,6 +6,10 @@ WINDOWS: strengths, terrain, the odds, who is hurt and how, raids, loot, promoti
 PORT: the player is always asked first (the original only when it breaks a peace), and sees the two strengths; braves at war walk to the nearest town within REACH of home, and home again
 (the original weighs every square); a damaged ship is in Europe for its repairs or at once in a town with a drydock, a foreign one is gone; the King always fetches treasure from a port;
 the other European powers do not fight back.
+MANUAL ("Naval Patrol Radius", "Blockading Harbors"): a warship slows enemy ships that pass beside her, unless they slip past (@SHIPSLOW, @SHIPRUN), and attacks those that come and go.  PORT: those that carry
+fewer guns than she; the chance is by their speeds, as in evading; she loses a square's movement.  The computer's warships chase what they see within HUNT squares.
+PORT: a privateer can be attacked without breaking a peace, as she flies no flag.
+MANUAL: in the War of Independence the King's troops attack towns with 50% more, and so do ours once help has come; and the attacker of a town has as many per cent more as people there are on his side.
 MANUAL ("Forts and Fortresses"): those of a coastal town open fire on enemy ships that pass beside it and slow them, harder with artillery in the town and when it is a fortress.  PORT: 8 for a fort, 16 for a fortress and
 7 for each gun there, against the ship's defence; a hit sinks or damages her as a warship's would; each passing costs a point of movement."""
 import economy as ec
@@ -24,6 +28,7 @@ VETERAN, JESUIT, FREE = 21, 24, 28
 FORT, HURT = 1, 2                                               # flag: dug in; a damaged gun
 LACKS_BRAVE = 1                                                 # a village's flag (natives.py has the others)
 MARCH = 12
+HUNT = 6                                                        # how far a warship sees a ship to chase
 REACH = 5
 MISSED, HIT, SUNK = range(3)                                    # a fort's fire
 ASK, RESULT = 1, 2                                              # the screens
@@ -136,6 +141,10 @@ class Combat:
             towns = [c for c in self.cols if c[2] == self.cols[k][2]]
             if u[3] not in (0, KING) and len(towns) == 1: att = 0              # (the last town cannot fall)
             if mine and self.cols[k][3] >= sum(c[3] for c in towns) >> 1: dfn += (4 - self.hard) * 4
+            if self.rebellion:                                  # MANUAL: bombardment, and whoever in the town is on his side
+                with_us = self.colony(k).sons()
+                if u[3] == KING: att += att * (150 - with_us) // 100
+                elif u[3] == 0: att += att * ((0 if self.next_father == 100 else 50) + with_us) // 100          # (100: no help has come yet, tools/revolution.py)
         return att, dfn, d
 
     # --- casualties
@@ -179,6 +188,7 @@ class Combat:
         u = self.units[i]
         if not self.is_ship(i) or self.town_at(u[0], u[1]) is not None:
             return False
+        self.patrol(i)
         for k, c in enumerate(self.cols):
             if max(abs(c[0] - u[0]), abs(c[1] - u[1])) > 1 or not self.at_war(u[3], c[2]) or self.forts(k) < 2:
                 continue
@@ -196,6 +206,56 @@ class Combat:
             elif said != MISSED and c[2] == 0: self.events.append((k, 'guns', 0))
             if said != MISSED: return True
         return False
+
+    # --- warships
+    def hunts(self, i, j):
+        """would warship i attack ship j?  (a privateer flies no flag: he needs no war)"""
+        a, b = self.units[i][3], self.units[j][3]
+        return self.at_war(a, b) or a != b and a < 4 and b < 4 and self.units[i][2] == PRIVATEER
+
+    def patrol(self, i):
+        """ship i has just moved: the first stronger warship beside her that would attack her slows her, unless she slips past"""
+        u = self.units[i]
+        for j, w in enumerate(self.units):
+            if self.is_ship(j) and max(abs(w[0] - u[0]), abs(w[1] - u[1])) <= 1 and ATT[w[2]] > ATT[u[2]] and self.hunts(j, i) and self.town_at(w[0], w[1]) is None:
+                a = self.ship_speed(i)
+                if self.range(1, a + self.ship_speed(j)) > a:
+                    self.moves[i] = max(0, self.moves[i] - 3)
+                    if u[3] == 0: self.events = [(None, 'slowed', w[2])]
+                return
+
+    def prey(self, i):
+        """(how far, which): the nearest ship at sea for warship i, the first of equals; or None"""
+        u, best = self.units[i], (HUNT + 1, None)
+        for j, w in enumerate(self.units):
+            n = max(abs(w[0] - u[0]), abs(w[1] - u[1]))
+            if n < best[0] and self.is_ship(j) and w[0] < 240 and self.hunts(i, j) and self.town_at(w[0], w[1]) is None: best = n, j
+        return best if best[1] is not None else None
+
+    def lies_off(self, i):
+        """beside an enemy's port she waits there for his ships"""
+        u = self.units[i]
+        return any(max(abs(c[0] - u[0]), abs(c[1] - u[1])) <= 1 and (self.at_war(u[3], c[2]) or u[2] == PRIVATEER and c[2] < 4 and c[2] != u[3]) for c in self.cols)
+
+    def sea_turn(self, i):
+        """a warship of the computer's chases and attacks, when the odds are not worse than 1 to 2: True when that decided her turn"""
+        u, acted = self.units[i], False
+        if ATT[u[2]] < 2: return False
+        while self.moves[i] >= 3:
+            found = self.prey(i)
+            if found is None: return acted or self.lies_off(i)
+            x, y = self.units[found[1]][:2]
+            if found[0] <= 1:
+                att, dfn, d = self.odds(i, x, y)
+                if att * 2 < dfn: return acted
+                self.storm(i, x, y, att, dfn, d)
+                return True
+            acted = True
+            d = mv.DIRS.index(((x > u[0]) - (x < u[0]), (y > u[1]) - (y < u[1])))
+            if not any(self.try_move(i, d + s & 7) for s in (0, 1, -1)):
+                self.moves[i] = 0
+            elif self.fort_fire(i): return True
+        return acted
 
     def casualty(self, i, by, spent=False):
         """unit i has lost to unit `by`: what becomes of it"""
@@ -266,7 +326,7 @@ class Combat:
         x, y = u[0] + mv.DIRS[d][0], u[1] + mv.DIRS[d][1]
         att, dfn, who = self.odds(i, x, y)
         self.fight = ASK
-        self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) == powers.PEACE and u[2] != PRIVATEER
+        self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) == powers.PEACE and u[2] != PRIVATEER and not (who is not None and self.units[who][2] == PRIVATEER)
         self.bat.update(n=3 if u[2] in na.ARMED and self.village_at(x, y) is not None else 2, unit=i, x=x, y=y, pick=0, att=att, dfn=dfn, who=self.units[who][2] if who is not None else VILLAGERS if self.village_at(x, y) is not None else TOWNSMEN)
 
     def fight_key(self, k):
@@ -299,7 +359,7 @@ class Combat:
             self.offend(tribe, (5 + self.hard) * (1 if n is None else 6 if v['flags'] & na.CAPITAL else 2))
         won = self.range(1, max(1, att + dfn)) <= att
         foe = self.units[d][3] if d is not None else self.cols[k][2] if k is not None else 4
-        if foe < 4 and (u[2] != PRIVATEER or self.rnd() & 7 == 0): self.settle_pact(0, foe, powers.WAR)       # MANUAL: privateers fly no flag, but rumors travel (PORT: 1 time in 8)
+        if foe < 4 and not (d is not None and self.units[d][2] == PRIVATEER) and (u[2] != PRIVATEER or self.rnd() & 7 == 0): self.settle_pact(0, foe, powers.WAR)       # MANUAL: privateers fly no flag, but rumors travel (PORT: 1 time in 8)
         self.moves[i] = 0
         if d is not None and self.is_ship(i) and ATT[u[2]] > ATT[self.units[d][2]]:
             a, e = self.ship_speed(i), self.ship_speed(d)
@@ -504,7 +564,8 @@ class Combat:
         """PORT: a soldier or gun of a power at war: True when that decided his turn.  He attacks beside him when the odds are not worse than 1 to 2, or marches on the nearest town of an enemy within MARCH of
         his home; in peace he goes home"""
         u, home, me = self.units[i], self.home[i], self.units[i][3]
-        if self.is_ship(i) or ATT[u[2]] < 2:
+        if self.is_ship(i): return self.sea_turn(i)
+        if ATT[u[2]] < 2:
             return False
         goal = None
         if self.embattled(me):
@@ -540,6 +601,11 @@ class Combat:
         kind = self.units[d][2] if d is not None else TOWNSMEN
         won = self.range(1, max(1, att + dfn)) <= att
         self.moves[i] = 0
+        if self.is_ship(i) and ATT[u[2]] > ATT[kind]:
+            a, e = self.ship_speed(i), self.ship_speed(d)
+            if self.range(1, a + e) <= e:
+                if foe == 0: self.events.append((None, 'evaded', kind))
+                return
         if not won:
             if d is not None: self.improve(d, dfn, att)
             if foe == 0: self.events.append((k, 'beaten', kind))
@@ -547,9 +613,9 @@ class Combat:
             else: self.beaten(i)
             return
         if d is not None:
-            self.casualty(d, i)
+            fate = self.casualty(d, i)
             self.improve(i, att, dfn)
-            if foe == 0: self.events.append((None, 'lost', kind))
+            if foe == 0: self.events.append((None, 'shiphit' if self.is_ship(i) and fate == DAMAGED else 'lost', kind))
             return
         u[0], u[1] = x, y                                       # nobody left to fight: the town is theirs
         self.home[i] = x, y

@@ -18,6 +18,7 @@ TOWNS, TRIES, PATIENCE, EVERY, UNITS_LEFT = 48, 40, 30, 16, 20
 VETERAN = 21
 FIRST = 50                              # a power without a town sends no ship after that
 CHARTER = 8
+COMMISSION = 700                        # what a warship costs them
 EASY = 30                               # more than any land is worth: rate_site is 24 at most
 FARE = {SETTLERS: 600, TROOPS: 800}
 
@@ -26,6 +27,22 @@ def apart(ax, ay, bx, by): return max(abs(ax - bx), abs(ay - by))
 
 
 class Voyages:
+    def send_warship(self, n):
+        """PORT: a power with the money, and none at sea, sometimes sends a warship to one of the player's ports: a frigate in a war with him, else a privateer.  True when it does"""
+        if self.turn < 60 or self.purse[n] < COMMISSION or self.slot() >= 160 - UNITS_LEFT or any(u[3] == n and self.is_ship(i) and combat.ATT[u[2]] for i, u in enumerate(self.units)) or self.rnd() & 3:
+            return False
+        k = self.rnd() % len(self.cols)
+        for _ in self.cols:
+            c = self.cols[k]
+            if c[2] == 0 and self.land.coastal(c[0], c[1]):
+                at = self.find_lane(c[0], c[1])
+                if at is None or self.blocked_for(n, *at): return False
+                self.purse[n] -= COMMISSION
+                self.units[self.new_unit(combat.FRIGATE if self.at_war(n, 0) else combat.PRIVATEER, *at) - 1][3] = n
+                return True
+            k = (k + 1) % len(self.cols)
+        return False
+
     def is_site(self, nation, x, y):
         v = self.land.t[y * mv.W + x]
         return not (mv.is_water(v) or v >> 5 == 5 or v & 31 == 24) and self.land.coastal(x, y) and not self.blocked_for(nation, x, y) \
@@ -138,4 +155,4 @@ class Voyages:
                 self.sail(i)
         n = self.turn % EVERY
         if 0 < n < 4 or 0 < n % 4 and self.turn < FIRST and not any(c[2] == n % 4 for c in self.cols):
-            self.send_ship(n % 4)
+            if not self.send_warship(n % 4): self.send_ship(n % 4)

@@ -93,7 +93,7 @@ void ai_turn(void)
 
 static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
 static const char *const fort_word[3] = { "fires, misses", "ship damaged!", "our ship sunk!" };
-static const char *const war_word[14] = { "raid beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "" };
+static const char *const war_word[19] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " for the King" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 void draw_status(void)
@@ -143,7 +143,9 @@ void draw_status(void)
         else if (ev_kind == EV_LAND)
             p = put_str(line, p, land_word[ev_arg]);
         else if (ev_kind >= EV_BEATEN) {
-            if (ev_kind == EV_LOST)
+            if (ev_kind == EV_MUSTERED)
+                p = put_num(line, p, ev_arg);
+            else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind != EV_TORIES))
                 p = put_str(line, p, unit_name[ev_arg]);
             else if (ev_kind == EV_STOLEN)
                 p = put_str(line, p, good_name[ev_arg]);

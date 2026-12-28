@@ -220,11 +220,13 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.voyages_turn()
             self.rival_missions()
             self.smite()
+        self.rally()
         self.revolution_turn()
         self.ai_turn()
         self.natives_ask()
         self.tide()
-        if not self.rebellion: self.powers_turn()
+        if self.rebellion: self.hirelings()
+        else: self.powers_turn()
         self.pioneers_turn()
         self.turn += 1
         self.sel = 255

@@ -137,6 +137,12 @@ static uint8_t grievance(uint8_t b)
     return 1;
 }
 
+static void hirelings(void)                             /* which, and what they cost */
+{
+    t_third = rnd() & 3;
+    t_gold = 200 * (DIFFICULTY + 1) * (3 + (t_third & 1) + (t_third >> 1));
+}
+
 static void friendly(uint8_t b)
 {
     static uint8_t v, t;
@@ -154,8 +160,7 @@ static void friendly(uint8_t b)
     }
     if (gold >= 5000 && rnd() & 1) {
         talk = MERCS;
-        t_third = rnd() & 3;
-        t_gold = 200 * (DIFFICULTY + 1) * (3 + (t_third & 1) + (t_third >> 1));
+        hirelings();
     }
 }
 
@@ -258,6 +263,17 @@ void powers_turn(void)
 {
     uint8_t p = turn % 6;
 
+    if (rebellion) {                                    /* the power that may join us in the war offers mercenaries */
+        if (rebellion == 1 && next_father == HELP && (turn & 7) == 4) {
+            hirelings();
+            if (gold >= t_gold) {
+                talk = MERCS;
+                t_them = 1;
+                t_say = 0;
+            }
+        }
+        return;
+    }
     if (turn >= pact_until[p] && close(pair_a[p], pair_b[p]))
         negotiate(p);
 }

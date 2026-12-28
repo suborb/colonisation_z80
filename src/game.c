@@ -436,12 +436,12 @@ static void end_turn(void)
         if (p_lost != 255)
             IN_CODE_E(lose_village(p_lost, 0));
     }
+    IN_CODE_I(rally());
     IN_CODE_G(revolution_turn());
     IN_CODE_B(ai_turn());
     IN_CODE_H(natives_ask());
     IN_CODE_G(tide());
-    if (!rebellion)
-        IN_CODE_I(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
+    IN_CODE_I(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     IN_CODE_F(pioneers_turn());
     turn++;
     news = ev_kind != EV_NONE;
@@ -897,13 +897,13 @@ static void act(uint16_t keys)
     } else if (keys & KEY_SELECT)
         select_next();
     else if (keys & KEY_UNLOAD) {                   /* U: dig in */
-        IN_CODE_E(dig_in());
+        IN_CODE_F(dig_in());
         if (sel != 255 && uflag[sel] & FORT)
             select_next();
     } else if (keys & KEY_GOOD) {                   /* G: a pioneer's ground, or gear */
         IN_CODE_F(k = order_work(sel, PLOWING));
         if (!k)
-            IN_CODE_E(gear());
+            IN_CODE_F(gear());
         else if (!claim)
             select_next();
     }
@@ -958,7 +958,7 @@ static void act(uint16_t keys)
                     draw_map();
                     return;
                 }
-                IN_CODE_E(k = treasure_home(sel));
+                IN_CODE_F(k = treasure_home(sel));
                 IN_CODE_G(explore(sel));
                 if (!k && !rumor && umoves[sel] == 0)
                     select_next();

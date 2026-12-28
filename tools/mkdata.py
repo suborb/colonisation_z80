@@ -397,6 +397,8 @@ def make_war_h(out, d):
     row = lambda v: ', '.join(map(str, v))
     (out / 'war_tab.h').write_text('/* made by tools/mkdata.py from tools/revolution.py */\n'
         f'static const uint8_t war_force[] = {{ {row(r.FORCE)} }}, war_wave[] = {{ {row(r.WAVE)} }}, war_friends[] = {{ {row(r.FRIENDS)} }};\n')
+    (out / 'rally_tab.h').write_text('/* made by tools/mkdata.py from tools/revolution.py */\n'
+        f'static const uint8_t rally_force[] = {{ {row(r.FORCE)} }};\n#define MILITIA {r.MILITIA}\n')
 
 
 def make_score_h(out):

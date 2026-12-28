@@ -4,6 +4,7 @@
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
 #include "game.h"
+#include "combat.h"
 #include "pioneer_tab.h"
 
 #define NONE 255
@@ -329,4 +330,87 @@ void pioneers_turn(void)
                 ev_arg = done;
             }
         }
+}
+
+/* ---- orders on the map ---- */
+uint8_t treasure_home(uint8_t i)                        /* treasure in a port: the King's galleon takes it to Europe, for his share */
+{
+    static uint16_t n, pct;
+
+    if (utype[i] != 10 || rebellion || colony_at(ux[i], uy[i]) == NONE || !coastal(ux[i], uy[i]))
+        return 0;
+    pct = tax;
+    if (!has_father(CORTES)) {
+        pct += pct;
+        if (pct < 60)
+            pct = 60;
+    }
+    if (pct > 90)
+        pct = 90;
+    n = uspec[i] * (100 - pct);                         /* (hundreds of gold, and hundredths) */
+    gold += n;
+    call_in(4, (uint8_t (*)(uint8_t))lose_unit, i, 5);
+    fight = RESULT;
+    f_end = CASHED;
+    f_sum = n;
+    f_who = pct;
+    return 1;
+}
+
+void dig_in(void)                                       /* U: the chosen soldier digs in, and is passed over until he is woken: U again with the cursor on him */
+{
+    uint8_t i;
+
+    if (sel != NONE) {
+        if (!is_ship(utype[sel]) && !uboard[sel])
+            uflag[sel] |= FORT;
+        return;
+    }
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & (PASSED | PLOWING | ROADWORK)) {
+            uflag[i] &= ~(PASSED | PLOWING | ROADWORK);
+            sel = i;
+            return;
+        }
+}
+
+static const uint8_t gear_order[6] = { 0, 1, 4, 5, 2, MISSIONARY };
+static const uint8_t gear_good[3] = { G_MUSKETS, G_HORSES, G_TOOLS };
+static const uint8_t gear_kit[18] = { 0, 0, 0,  50, 0, 0,  0, 0, 100,  0, 0, 0,  50, 50, 0,  0, 50, 0 };        /* muskets, horses, tools of unit types 0-5 */
+
+void gear(void)                                         /* G: the chosen person in one of the player's towns takes up the next trade there is gear for */
+{
+    static uint8_t i, k, at, g, ok;
+    static const uint8_t *p;
+
+    i = sel;
+    if (i == NONE || utype[i] > 5 || uboard[i])
+        return;
+    k = colony_at(ux[i], uy[i]);
+    if (k == NONE || cnation[k] != PLAYER)
+        return;
+    load_colony(k);
+    p = gear_kit + 3 * utype[i];
+    for (g = 0; g < 3; g++)
+        add_stock(gear_good[g], p[g]);
+    add_stock(G_TOOLS, -20 * (int16_t)(uwork[i] >> 4));  /* (what a pioneer has used) */
+    uwork[i] = 0;
+    for (at = 0; gear_order[at] != utype[i]; at++)
+        ;
+    do {
+        if (++at == 6)
+            at = 0;
+        k = gear_order[at];
+        p = gear_kit + 3 * k;
+        ok = k != MISSIONARY || has_building(37);
+        for (g = 0; g < 3; g++)
+            if (stock(gear_good[g]) < p[g])
+                ok = 0;
+    } while (!ok);                                      /* (a colonist needs nothing) */
+    for (g = 0; g < 3; g++)
+        add_stock(gear_good[g], -(int16_t)p[g]);
+    save_colony();
+    utype[i] = k;
+    if (umoves[i] > full_moves(i))
+        umoves[i] = full_moves(i);
 }

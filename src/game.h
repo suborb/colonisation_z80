@@ -207,6 +207,14 @@ void ask_fight(uint8_t i, uint8_t d);
 void fight_key(uint16_t keys);
 uint8_t treasure_home(uint8_t i);
 void dig_in(void);
+uint8_t call_in(uint8_t bank, uint8_t (*f)(uint8_t), uint8_t i, uint8_t back);
+uint8_t rebels_in(uint8_t k);
+void rally(void);                       /* rally.c */
+#define HUNT 6                          /* how far a warship sees */
+#define LIES_OFF 255                    /* look_out: nobody, but she is beside an enemy's port */
+extern uint8_t p_x, p_y;
+uint8_t hunts(uint8_t i, uint8_t j);    /* warship.c */
+uint8_t look_out(uint8_t i);
 void gear(void);
 void raise_braves(void);
 uint8_t brave_turn(uint8_t i);
@@ -359,6 +367,11 @@ extern uint8_t burned;                   /* the villages the player has destroye
 extern uint8_t scoring;                  /* the score is on the screen */
 void draw_score(void);
 
+#define EV_SLOWED 29                     /* a warship of type ev_arg has slowed the player's ship */
+#define EV_EVADED 30                     /* the player's ship of type ev_arg slipped away from a warship */
+#define EV_TORIES 31                     /* loyalists take up arms near the town */
+#define EV_MUSTERED 32                   /* ev_arg of the town's men have joined the Continental Army */
+#define EV_REINFORCED 33                 /* the King's army has one more unit of type ev_arg */
 #define EV_FORT 28                       /* a fort has fired on the player's ship: */
 enum { FORT_MISSED, FORT_HIT, FORT_SUNK };
 #define OUR_GUNS 255                     /* EV_SHIP_HIT: an enemy's, by the guns of the town */

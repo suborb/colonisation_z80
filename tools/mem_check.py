@@ -31,6 +31,10 @@ for f in sorted((MAP.parent.parent.parent / 'src').glob('*.c')):          # z88d
     assert not inside, f'{f.name}: a constant table inside a function would be run as code: {inside[0].strip()}'
     arms = re.findall(r'\b(?:if|while) \([^;{\n?]*\?[^;{\n:]*(?:==|!=|<=|>=|(?<![<-])<(?!<)|(?<![>-])>(?!>))[^;{\n:]*:[^;{\n]*', f.read_text())        # one arm's answer ends up in the carry flag, the other's in HL
     assert not arms, f'{f.name}: sccz80 gets a condition wrong that is a ?: with comparisons in its arms: {arms[0]}'
+named = '|'.join(re.findall(r'^#define (\w+) \w+\[\w+\]', (MAP.parent.parent.parent / 'src/game.h').read_text(), re.M))
+for f in sorted((MAP.parent.parent.parent / 'src').glob('*.c')):          # docs/z88dk-bugs/array_condition.c
+    plain = re.findall(rf'(?:\breturn|[(,:?]|(?<![=!<>])=) ?\*?(?:\w+\[[A-Z0-9_ +*]+\]|(?:{named})) \?.*', f.read_text())
+    assert not plain, f'{f.name}: 80cc tests the address of an array\'s element, not the element, before a ?: write != 0: {plain[0]}'
 for name, left in rows:
     print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))
 sys.exit(any(left < 0 for _, left in rows))

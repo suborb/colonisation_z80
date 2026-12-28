@@ -132,7 +132,10 @@ void earn(uint8_t g, uint16_t n)
 
     drift[g] += market(n, g);
     sold[g] += n;
-    gold += gross - (uint16_t)((uint32_t)gross * tax / 100);
+    gross -= (uint16_t)((uint32_t)gross * tax / 100);
+    if (rebellion)                                      /* (smugglers pay half) */
+        gross >>= 1;
+    gold += gross;
 }
 
 #pragma codeseg BANK_24

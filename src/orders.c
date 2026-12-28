@@ -6,11 +6,11 @@
 uint8_t orders, aim = 255, at_order = 255, end_order;
 uint16_t r_out, r_load;
 
-static uint8_t in_bank(uint8_t bank, uint8_t (*f)(uint8_t), uint8_t i)
+uint8_t call_in(uint8_t bank, uint8_t (*f)(uint8_t), uint8_t i, uint8_t back)           /* f(i) in another code bank, for the one with number `back` */
 {
     plat_code(bank);
     i = f(i);
-    plat_code(9);
+    plat_code(back);
     return i;
 }
 
@@ -203,7 +203,7 @@ static uint8_t walk(uint8_t i, uint8_t gx, uint8_t gy)  /* towards (gx, gy) as f
         j_look();
         if (ship && under_fire(i, 9))
             return 0;
-        if (in_bank(4, treasure_home, i))
+        if (call_in(5, treasure_home, i, 9))
             return 0;
         if (!ship) {
             j_explore(i);

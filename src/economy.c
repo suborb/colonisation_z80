@@ -94,6 +94,12 @@ uint8_t sons(void)
     return n > 100 ? 100 : (uint8_t)n;
 }
 
+uint8_t rebels_in(uint8_t k)                            /* town k's Sons of Liberty: per cent (for call_in) */
+{
+    load_colony(k);
+    return sons();
+}
+
 static void find_morale(void)
 {
     uint8_t st = rec[R_STATUS];

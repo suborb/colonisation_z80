@@ -130,7 +130,10 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   building or damage a ship; walls help. One that wins kills a colonist, or destroys a town of one; your last town cannot fall. Each raid calms the tribe. A village raises a new brave for each it lost.
 - Differences on purpose (PORT): the question before every attack; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
   drydock, and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
-- Not in: other powers fighting back or making peace, attacks from a ship.
+- MANUAL: a warship slows enemy ships that pass beside her, unless they slip past, and attacks those that come and go; the computer's warships chase and attack, and lie off an enemy's port. PORT: she slows ships
+  with fewer guns than she has, by a square's movement, by chance from the two speeds; the computer sees ships within 6 squares and fights at 1 to 2 or better. A rival with 700 gold and no warship at sea sometimes
+  sends one from turn 60 on: a frigate in a war with the player, else a privateer, which attacks in peace too and can be attacked without breaking the peace.
+- Troops aboard cannot attack straight from the ship: neither the manual nor the game's messages has a rule for it, only landing first.
 - MANUAL: the forts and fortresses of coastal towns fire on enemy ships that pass beside them and slow them; guns in the town help. PORT: strength 8 or 16 and 7 a gun, against the ship's defence; sunk or damaged as by a warship.
 
 ## Implemented: tools/pioneers.py = src/pioneer.c (clearing, plowing, roads)
@@ -199,8 +202,13 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT, the original's figures are not known: the army grows by one every 16 turns; waves of 6, every second turn, within 2 squares of a port taken at random; odds of 1 to 2 or better make them attack (tools/combat.py rival_turn), and
   they march on any town; surrender below half; six times the bells of a first father for France's help, always France; anger of 50 for a tribe to side with the King; turn 250 as the end.
 - PORT: the other powers' units go home and their towns stand still, to make room in the table of units.
-- Simulated wars from turn 160, 6 towns near each other with 1 to 3 veterans, three guns and a dragoon each: who attacks what lands won 8 of 12, who sat still lost all 3.
-- Not in: mobilizing where there are 50 muskets, men-o-war that attack ships and towns, the King's reinforcements during the war, other powers' independence.
+- Simulated wars from turn 160, 6 towns near each other with 1 to 5 veterans, guns and dragoons each: who attacks what lands won 67 of 288 (51 of 96 before the rules below were added), who sat still lost all 24.
+- MANUAL: on the first turn each town where at least half are for us musters veterans into the Continental Army, more where more are for us (PORT: of its people, (percent - 40) / 60, at least one): first soldiers in
+  the town, then veterans at work, who take 50 muskets each (TABLE: @CANTMOBILIZE; src/rally.c).
+- MANUAL: in the war the King's troops attack towns with 50% more, ours too once help has come, and the attacker of a town has as many per cent more as people there are on his side.
+- TABLE: Parliament votes more troops (@KINGMOBILIZE; PORT: one unit every 8 turns); loyalists take up arms (@TORYUPRISING; PORT: one man, one turn in four, near a town taken at random, if most there are Tories).
+- MANUAL: men-o-war attack ships and blockade ports (PORT: up to four stay for it); smugglers pay custom houses half; the power that may join us offers mercenaries (PORT: every 8 turns, if there is the gold).
+- Not in: other powers' independence.
 
 ## Implemented: tools/score.py = src/score.c (the Colonization score)
 - MANUAL (the 1994 manual, "Scoring"): the points for citizens, fathers, gold, rebels, burned villages and bells after foreign intervention; the score doubled for independence. TABLE (@SCORE, @EXPLOITS): what is named after you.

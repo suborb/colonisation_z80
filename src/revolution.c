@@ -20,12 +20,8 @@ void cause_start(void)                                  /* also for a saved game
 #pragma bssseg BANK_35
 #include "war_tab.h"
 
-#define SOLDIER 1
-#define DRAGOON 4
-#define CONT_CAVALRY 7
-#define CONT_ARMY 9
 #define MAN_O_WAR 18
-#define VETERAN 21
+#define PATROL 4                        /* so many men-o-war stay here */
 #define NONE 255
 
 uint8_t w_pick;
@@ -56,7 +52,7 @@ static void declare(void)
 
     rebellion = AT_WAR;
     last_turn = WAR_ENDS;
-    levy = to_land();
+    levy = 0;                                           /* (rally.c sets it on the first turn) */
     tax = 0;
     boycott = 0;
     liberty = 0;
@@ -68,16 +64,8 @@ static void declare(void)
     for (i = 0; i < nu; i++)
         if (unation[i] && unation[i] < 4)               /* the other powers' people go home: they stay out of it */
             sink(i);
-        else if (unation[i] == PLAYER) {
-            if (ux[i] >= OFF_MAP)
-                sink(i);
-            else if (uspec[i] == VETERAN && colony_at(ux[i], uy[i]) != NONE) {
-                if (utype[i] == SOLDIER)
-                    utype[i] = CONT_ARMY;
-                else if (utype[i] == DRAGOON)
-                    utype[i] = CONT_CAVALRY;
-            }
-        }
+        else if (unation[i] == PLAYER && ux[i] >= OFF_MAP)
+            sink(i);
 }
 
 uint8_t declare_key(uint16_t keys)                      /* 1: it is war, and the turn ends */
@@ -159,7 +147,7 @@ static uint8_t invade(uint8_t k)                        /* a wave near town k: 0
 
 void revolution_turn(void)                              /* after the rivals' ships */
 {
-    static uint8_t i, k;
+    static uint8_t i, k, here;
 
     if (!rebellion) {
         if ((turn & 15) == 0)
@@ -175,8 +163,9 @@ void revolution_turn(void)                              /* after the rivals' shi
             word_of(EV_FRIENDS, k);
         }
     }
-    for (i = 0; i < nu; i++)                            /* the men-o-war go back for more */
-        if (unation[i] == KING && utype[i] == MAN_O_WAR) {
+    here = 0;                                           /* men-o-war go back: those not needed here, and one when all are here and there are more men to bring */
+    for (i = 0; i < nu; i++)
+        if (unation[i] == KING && utype[i] == MAN_O_WAR && (++here > PATROL || (!force[3] && to_land()))) {
             sink(i);
             force[3]++;
         }

@@ -123,6 +123,13 @@ class Powers:
             self.talk, self.matter['third'] = MERCS, self.rnd() & 3
             self.demand = (3 + (self.matter['third'] & 1) + (self.matter['third'] >> 1)) * 200 * (self.hard + 1)
 
+    def hirelings(self):
+        """MANUAL: in the war, the power that may join us offers mercenaries.  PORT: every 8 turns, if we could pay"""
+        if self.rebellion != 1 or self.next_father != 100 or self.turn & 7 != 4: return
+        n = self.rnd() & 3
+        cost = (3 + (n & 1) + (n >> 1)) * 200 * (self.hard + 1)
+        if self.gold >= cost: self.talk, self.them, self.reply, self.demand, self.matter['third'] = MERCS, 1, 0, cost, n
+
     def wants_stuff(self):
         most = 39
         for k, c in enumerate(self.cols):

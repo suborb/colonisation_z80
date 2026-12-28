@@ -2,15 +2,18 @@
 """The War of Independence.  The reference for src/revolution.c (tools/play_check.py, tools/game_check.py).  Tags as in tools/economy.py.
   * TABLE (the game's messages): half the colonists must support it (TOOTORY); declaring it ends the turn (DECLARE); whoever is in Europe or on the ocean is seized (SEIZURE), and nobody sails there again (EUROPENOTLEAVE);
     foreign colonies cannot be attacked (NOWARSDURINGREV) nor new ones founded (NOCOLONIESEITHER); angry tribes get muskets and horses from the King (INDIANGRUDGE); veterans become the Continental Army, those in
-    towns at once and others when they win (MOBILIZE, CONTINENTAL); enough liberty bells bring help from another power (CONSIDER, INTERVENTION); our troops have the land's help when they attack the King's outside a
+    towns on the first turn and others when they win (MOBILIZE, CONTINENTAL); enough liberty bells bring help from another power (CONSIDER, INTERVENTION); our troops have the land's help when they attack the King's outside a
     town (AMBUSHHINT); the war is won when the King holds no town and has lost most of his ground forces (HOWTOWIN), lost when he holds every port or nine tenths of the people (LOSING1, LOSING3).
+  * MANUAL ("Continental Army Muster"): only where most are for us, and more the more they are.  TABLE (CANTMOBILIZE): a man taken from his work needs 50 muskets.  PORT: how many: of the people, (percent - 40) / 60.
+  * TABLE (KINGMOBILIZE, TORYUPRISING): the King's army grows in the war too, and loyalists take up arms.  PORT: by one every 8 turns; and one man one turn in four, near a town where most are against us.
+  * MANUAL ("Blockading Harbors"): his men-o-war attack our ships (tools/combat.py sea_turn).  PORT: up to PATROL stay for that.
   * SAVE: the King's army at the start of a game, by difficulty: here 31 regulars, 15 cavalry, 14 guns and 8 men-o-war (0x6A in the file).
   * PORT, the original's figures are not known: his army grows by one every 16 turns (KINGBUY); every second turn of the war up to 6 of his units land within 2 squares of one of the player's ports, taken at random, as
-    long as a man-o-war is left to bring them; it lies beside the port for a turn, where it can be sunk.  He gives up when less than half of his ground forces are left.  They march and attack as the rivals' soldiers do
+    long as a man-o-war is left to bring them.  He gives up when less than half of his ground forces are left.  They march and attack as the rivals' soldiers do
     (tools/combat.py rival_turn), but on any town.  The other powers
     stay out of it: their units go home and their towns stand still, which also makes room for the King's in the table of units.  France helps, after six times the bells of a first father, with FRIENDS; there are no more fathers.  The war must be won in 50 turns after the game's last ordinary one.
 """
-import combat, europe, movement as mv, powers
+import combat, economy as ec, europe, movement as mv, powers
 
 KING = 5                                        # the nation of his units, and of the towns he takes
 REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY, MAN_O_WAR = 6, 7, 8, 9, 18
@@ -25,6 +28,8 @@ GRUDGE = 50                                     # the anger of a tribe that side
 PEACE_ENDS, WAR_ENDS = 200, 250                 # the last turn
 NOT_YET, WAR, WON, LOST = range(4)              # self.rebellion
 ROOM = 152
+PATROL = 4                                      # so many men-o-war stay in American waters
+MILITIA = 50                                    # Tories rise where fewer are for us
 
 
 class Revolution:
@@ -45,20 +50,62 @@ class Revolution:
                 self.end_turn()
 
     def declare(self):
-        self.rebellion, self.last_turn, self.levy = WAR, WAR_ENDS, sum(self.force[:3])
+        self.rebellion, self.last_turn, self.levy = WAR, WAR_ENDS, 0           # (levy: rally(), on the first turn)
         self.tax = self.boycott = self.liberty = 0
         self.next_father = HELP
         for n in range(3):                              # (the pairs of powers with the player: tools/powers.py)
             self.pact[n], self.until[n] = powers.PEACE, 255
         for i, u in enumerate(self.units):
             if 0 < u[3] < 4: self.lose_unit(i)
-            elif u[3] == 0:
-                if u[0] >= 240: self.lose_unit(i)
-                elif self.town_at(u[0], u[1]) is not None: self.harden(i)
+            elif u[3] == 0 and u[0] >= 240: self.lose_unit(i)
         for t in self.tribe:
             if t['met'] and t['anger'] >= GRUDGE:
                 t['muskets'] += 2
                 t['horses'] += 50
+
+    def rally(self):
+        """before the King's ships, in the war: who takes up arms (src/rally.c)"""
+        if not self.rebellion: return
+        if not self.levy:                               # the first turn
+            self.levy = sum(self.force[:3])
+            self.mobilise()
+        if self.turn & 7 == 0:                          # KINGMOBILIZE
+            n = self.turn >> 3 & 3
+            self.force[n] += 1
+            self.events.append((None, 'reinforced', FORCE[n]))
+        self.uprising()
+
+    def mobilise(self):
+        """the Continental Army: in towns with a rebel majority veterans join, more where more are for us; first the soldiers there, then townsmen who are veterans, for 50 muskets each"""
+        for k, c in enumerate(self.cols):
+            if c[2] != 0: continue
+            town = self.colony(k)
+            if town.sons() < MAJORITY: continue
+            most = left = max(1, c[3] * (town.sons() - 40) // 60)
+            for i, u in enumerate(self.units):
+                if left and u[3] == 0 and u[:2] == c[:2] and self.harden(i): left -= 1
+            i = 0
+            while left and i < town.pop() and town.pop() > 1 and town.stock(ec.MUSKETS) >= 50 and self.slot() < ROOM:
+                if town.spec(i) != combat.VETERAN:
+                    i += 1
+                    continue
+                town.remove(i)
+                c[3] = town.pop()
+                ec.put16(town.r, ec.R_GOODS + 2 * ec.MUSKETS, town.stock(ec.MUSKETS) - 50)
+                self.new_unit(CONT_ARMY, *c[:2], combat.VETERAN)
+                left -= 1
+            if most > left: self.events.append((k, 'mustered', most - left))
+
+    def uprising(self):
+        """TORYUPRISING, one turn in four, near a town taken at random where most are against us: one man"""
+        k = self.rnd() % len(self.cols)
+        if self.rnd() & 3 or self.cols[k][2] != 0 or self.slot() >= ROOM or self.colony(k).sons() >= MILITIA: return
+        for dx, dy in mv.DIRS:
+            x, y = self.cols[k][0] + dx, self.cols[k][1] + dy
+            if 1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2 and not self.land.is_water(x, y) and not self.blocked_for(KING, x, y):
+                self.come(combat.SOLDIER, x, y)
+                self.events.append((k, 'tories', 0))
+                return
 
     def harden(self, i):
         """a veteran joins the Continental Army: True if he was one"""
@@ -76,10 +123,13 @@ class Revolution:
         if self.joined == HELP:
             self.joined = 255
             self.friends()
-        for i, u in enumerate(self.units):              # the men-o-war go back for more
+        here = 0                                        # men-o-war go back: those that are not needed here, and one when all are here and there are more men to bring
+        for i, u in enumerate(self.units):
             if u[3] == KING and u[2] == MAN_O_WAR:
-                self.lose_unit(i)
-                self.force[3] += 1
+                here += 1
+                if here > PATROL or not self.force[3] and any(self.force[:3]):
+                    self.lose_unit(i)
+                    self.force[3] += 1
         if self.turn & 1 and self.force[3] and sum(self.force[:3]):
             k = self.rnd() % len(self.cols)
             for _ in self.cols:

@@ -115,7 +115,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   program unless its notes say otherwise.
 - Peace and war: when your people and another power's come near each other's towns, they offer you peace (W, X choose, B answers). From turn 80 the stronger ones demand gold: pay, or it is war, and
   if you cannot pay it is war at once. An agreement holds for 16 turns. Their soldiers then march on towns within 12 squares of their own and take any that nobody defends, though never your last one.
-  Attacking somebody you have peace with breaks it, except with a privateer, which flies no flag: they seldom find out. Benjamin Franklin keeps them all friendly. The rivals make peace and war with each other too.
+  Attacking somebody you have peace with breaks it, except with a privateer, which flies no flag: they seldom find out. Benjamin Franklin keeps them all friendly. From about turn 60 they may send warships: frigates in a war, privateers even in peace. A warship beside yours can slow her, and one with more guns may chase and sink her; you can attack a privateer without breaking a peace. The rivals make peace and war with each other too.
 - The other powers may also want your soldiers away from their towns, your privateers off the sea, an end to your treaty with their enemy, or goods; to refuse a demand is war (a request you may refuse). Whoever you withdraw is
   sent to Europe, and you must fetch them. Weaker ones may pay to be spared, and with 5000 gold in your purse their Kings offer you trained soldiers, who come to your biggest town.
 - Ships come from Europe for the rivals, at most one every 16 turns for each. In peace one may bring settlers, who found a new town on a free piece of coast. In war it brings two veteran soldiers, who land
@@ -137,8 +137,10 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   T there asks whether to declare it: X, then B. Prepare first. Your ships and people at sea or in Europe are lost, nobody sails to Europe again, taxes and boycotts end, custom houses go on selling, and no new
   towns can be founded. The other powers stay out of it and cannot be attacked. Angry tribes get muskets and horses from the King. Veterans in your towns become the Continental Army, others when they win a fight.
 - Every second turn some 6 of the King's men land within 2 squares of one of your ports ("the King lands!"), and attack from the next turn on. Attack them first, from outside your towns: the land then helps you as it helps
-  braves. The man-o-war that brought them lies beside the port for that turn. The Congress screen now shows what he has left. You win when he holds no town and has lost more than half of his men; so take back what he
-  takes. You lose when he has all your ports or nine tenths of your people, or when turn 250 ends. Liberty bells bring France in: cavalry, guns, regulars and a man-o-war, to your biggest port.
+  braves. Up to four men-o-war stay to blockade your ports and attack your ships, and Parliament sends him more men every 8 turns. The Congress screen now shows what he has left. You win when he holds no town and has lost more than half of his men; so take back what he
+  takes. You lose when he has all your ports or nine tenths of your people, or when turn 250 ends. On the first turn your veterans join the Continental Army in towns where at least half the people are for independence: soldiers there first, then veterans at work if the town has 50 muskets for each. The more
+  rebels in a town, the harder you hit when you retake it and the less the King does when he attacks; where most are Tories, some take up arms for him. Custom houses get half price from smugglers, and France may offer you mercenaries.
+  Liberty bells bring France in: cavalry, guns, regulars and a man-o-war, to your biggest port.
 
 - With Jan de Witt in your Congress, a ship or wagon train can trade with a power you have peace with: move it into one of their towns and choose a cargo (W, X, then B). They offer goods, gold or both;
   take one, or neither. They pay the price in Europe without the King's tax, and half as much again for what they are short of, but never more gold than their power has. A bargain ends the trader's turn.
@@ -146,7 +148,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   (choose five emigrants, who wait on the docks), or nothing; or an angry tribe, or your people are never seen again. Scouts fare better, seasoned scouts best; with Hernando de Soto in the Congress it is
   always good. Burial mounds: W, X to choose whether to dig, then B. Games saved before this was added have no lost cities.
 
-Not in it yet: the computer's other ships and its wagons only wander.
+Not in it yet: the computer's merchant ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and

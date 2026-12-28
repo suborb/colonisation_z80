@@ -36,7 +36,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I')         # the code bank each file is in
+BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I', rally='I', warship='I')         # the code bank each file is in
 
 
 def build(tmp):
@@ -44,7 +44,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -1953,6 +1953,149 @@ def check_talks(lib, seed, count=4000):
     return True
 
 
+def check_war(lib, seed, count=700):
+    """warships, the towns' men who take up arms, storms of towns and the hire of mercenaries, on random states"""
+    b, R, seen = Both(lib, seed), revolution, Counter()
+    g, r, u16 = b.g, b.rnd, ctypes.c_uint16
+    news = dict(slowed=29, evaded=30, tories=31, mustered=32, reinforced=33, shiphit=16, lost=21, beaten=15)
+    page, val, arr = b.arr('page', 8192), b.val, b.arr
+    ocean = [(x, y) for y in range(2, 70) for x in range(2, 56) if g.land.bit(g.land.ocean, x, y)]
+
+    def town(k, bells, folk=None, muskets=None):
+        t = g.colony(k)
+        if folk is not None:
+            t.r[ec.R_POP] = g.cols[k][3] = arr('cpop', 64)[k] = r.choice((1, 2, 3, 6, 10))
+            for i in range(8): t.r[ec.R_FIELD + i] = 255
+            for i in range(t.pop()): t.r[ec.R_FOLK + 2 * i], t.r[ec.R_FOLK + 2 * i + 1] = ec.STATESMAN, r.choice(folk)
+        ec.put16(t.r, ec.R_BELLS_CAP, 200)
+        ec.put16(t.r, ec.R_BELLS, bells * 2)
+        if folk is not None:
+            ec.put16(t.r, ec.R_GOODS + 2 * ec.MUSKETS, muskets)
+        page[k * ec.SIZE:(k + 1) * ec.SIZE] = bytes(g.recs[k])
+
+    for n in range(count):
+        what = ('sea', 'sea', 'rally', 'storm', 'fleet', 'hire', 'landing')[n % 7]
+        g.rebellion = arr('cause', 7)[0] = r.choice((0, 1)) if what in ('sea',) else what not in ('fleet',)
+        g.last_turn = arr('cause', 7)[1] = R.WAR_ENDS
+        g.pact = [r.randrange(3) for _ in range(6)]
+        arr('pact', 6)[:] = g.pact
+        g.next_father = val('next_father').value = r.choice((R.HELP, 255))
+        g.turn = val('turn').value = r.choice((12, 48, 60, 64, 65, 72, 76, 84, 88, 100, 204, 220))
+        g.events, g.talk, g.fight = [], 0, 0
+        val('ev_kind').value = val('ev_count').value = val('talk').value = val('fight').value = 0
+        for i in range(140, min(len(g.units), 160)): b.put_unit(i, 255, 255, 0, 28, 7, 0)
+        ports = [k for k, c in enumerate(g.cols) if c[2] == 0 and g.land.coastal(*c[:2])]
+        if not ports: break
+        k = r.choice(ports)
+        if what == 'sea':
+            k = r.choice([j for j, c in enumerate(g.cols) if g.land.coastal(*c[:2])] + ports)
+            for i, u in enumerate(g.units):             # the ships that were here, away
+                if g.is_ship(i) and u[0] < 240: b.put_unit(i, 255, 255, 0, 28, 7, 0)
+            near = [p for p in ocean if max(abs(p[0] - g.cols[k][0]), abs(p[1] - g.cols[k][1])) <= r.choice((3, 6, 9))]
+            ships = [i for i, u in enumerate(g.units) if u[3] == 7][:r.randint(2, 7)]
+            for i in ships:
+                x, y = r.choice(near + [g.cols[k][:2]] * (len(near) // 4))
+                nation = r.choice((0, 0, 1, 2, 3, R.KING)) if [x, y] != g.cols[k][:2] else g.cols[k][2]
+                if g.blocked_for(nation, x, y) or any(u[:2] == [x, y] for u in g.units): continue
+                b.put_unit(i, x, y, r.choice((13, 14, 15, 16, 16, 17, 17, 18)), 28, nation, r.choice((3, 9, 12, 18)))
+                for _ in range(r.randrange(3)):
+                    if len(g.holds) < 60: g.holds.append([i, r.randrange(16), r.choice((100, 40))])
+            b.put_holds()
+            for i in ships:
+                if g.units[i][3] == 7: continue
+                if g.units[i][3] and r.random() < .8:
+                    done = bool(g.rival_turn(i))
+                    if bool(b.c.rival_turn(i) & 255) != done:
+                        print(f'war {seed}, state {n}: only one of the two has moved warship {i}')
+                        return False
+                else: g.fort_fire(i); b.c.fort_fire(i)
+                val('code_bank').value = 0
+            beside = [p for p in ocean if max(abs(p[0] - g.cols[k][0]), abs(p[1] - g.cols[k][1])) == 1 and not g.blocked_for(5, *p)]
+            free = [i for i, u in enumerate(g.units) if u[3] == 7]
+            if beside and len(free) > 1 and g.cols[k][2] < 4:       # a warship in port, who lets an enemy pass
+                b.put_unit(free[0], *g.cols[k][:2], 17, 28, g.cols[k][2], 6)
+                b.put_unit(free[1], *r.choice(beside), 14, 28, R.KING if g.cols[k][2] == 0 else 0, 9)
+                g.fort_fire(free[1]); b.c.fort_fire(free[1])
+                val('code_bank').value = 0
+        elif what == 'rally':
+            g.levy = arr('cause', 7)[2] = r.choice((0, 0, 40))
+            g.force = [r.randrange(9) for _ in range(4)]
+            arr('cause', 7)[3:] = g.force
+            for j, c in enumerate(g.cols):
+                if c[2] == 0: town(j, r.choice((0, 30, 49, 50, 51, 60, 90, 100)), (21, 28, 28), r.choice((0, 49, 50, 99, 100, 199)))
+            for i in [i for i, u in enumerate(g.units) if u[3] == 0 and u[2] in (0, 1, 4) and not g.board[i]]:
+                b.put_unit(i, *(g.cols[k][:2] if r.random() < .5 else g.units[i][:2]), r.choice((0, 1, 4)), r.choice((21, 21, 28)), 0, 3)
+            g.rally(); b.c.rally()
+            val('code_bank').value = 0
+        elif what == 'storm':
+            town(k, r.choice((0, 33, 50, 77, 100)))
+            i = next((i for i, u in enumerate(g.units) if u[3] == 7), None)
+            x, y = g.cols[k][:2]
+            at = [(d, x - dx, y - dy) for d, (dx, dy) in enumerate(game_ref.mv.DIRS) if not g.land.is_water(x - dx, y - dy) and not g.blocked_for(R.KING, x - dx, y - dy)]
+            if i is None or not at: continue
+            d, x, y = r.choice(at)
+            if r.random() < .5:                         # the King's man, or one of ours against a town of his
+                b.put_unit(i, x, y, r.choice((6, 8, 11, 1)), 28, R.KING, 3)
+                g.rival_turn(i); b.c.rival_turn(i)
+            else:
+                b.put_unit(i, x, y, r.choice((9, 7, 11, 1)), 28, 0, 3)
+                for j, u in enumerate(g.units):
+                    if j != i and u[:2] == g.cols[k][:2]: b.put_unit(j, 255, 255, 0, 28, 7, 0)
+                g.cols[k][2] = arr('cnation', 64)[k] = R.KING
+                if g.can_attack(i, d):
+                    g.ask_fight(i, d); b.c.ask_fight(i, d)
+                    got, want = (val('f_att', ctypes.c_int16).value, val('f_def', ctypes.c_int16).value), (g.bat['att'], g.bat['dfn'])
+                    seen['our odds'] += 1
+                    if got != want:
+                        print(f'war {seed}, state {n}: the odds: C {got}, reference {want}')
+                        return False
+                    g.fight = val('fight').value = 0
+                g.cols[k][2] = arr('cnation', 64)[k] = 0
+            val('code_bank').value = 0
+        elif what == 'fleet':
+            for j in (1, 2, 3): g.purse[j] = arr('purse', 4, u16)[j] = r.choice((699, 700, 2000))
+            nation = r.randint(1, 3)
+            for i, u in enumerate(g.units):
+                if u[3] == nation and g.is_ship(i) and r.random() < .8: b.put_unit(i, 255, 255, 0, 28, 7, 0)
+            val('g_nation').value = nation
+            had = g.send_warship(nation)
+            if bool(b.c.send_warship() & 255) != had:
+                print(f'war {seed}, state {n}: only one of the two sends a warship')
+                return False
+            seen['warship sent' if had else 'none sent'] += 1
+        elif what == 'landing':
+            g.force = [r.choice((0, 0, 1, 9)) for _ in range(4)]
+            arr('cause', 7)[3:] = g.force
+            g.joined = val('joined').value = 255
+            for i in [i for i, u in enumerate(g.units) if u[3] == 7][:r.randrange(7)]:
+                x, y = r.choice(ocean)
+                if not g.blocked_for(R.KING, x, y): b.put_unit(i, x, y, r.choice((18, 18, 18, 17)), 28, R.KING, 6)
+            g.revolution_turn(); b.c.revolution_turn()
+            val('code_bank').value = 0
+        else:
+            good, tons = r.randrange(1, 16), r.choice((1, 7, 50))
+            g.earn(good, tons); b.c.earn(good, tons)    # (to smugglers)
+            g.earn(good, 0); b.c.earn(good, 0)
+            if b.differs(f'war {seed}, state {n}, smugglers'): return False
+            g.gold = val('gold', ctypes.c_uint32).value = r.randint(3, 5) * 200 * (g.hard + 1) + r.choice((-1, 0, 0, 4000))
+            g.hirelings(); b.c.powers_turn()
+            seen['hired out' if g.talk else 'nobody to hire'] += 1
+            if g.talk and (val('t_gold', u16).value, val('t_them').value) != (g.demand, g.them):
+                print(f'war {seed}, state {n}: the price: C {val("t_gold", u16).value}, reference {g.demand}')
+                return False
+            g.talk = val('talk').value = 0
+        for e in g.events: seen[e[1]] += 1
+        if what in ('sea', 'rally') and all(e[1] in news for e in g.events):
+            top = max((news[e[1]] for e in g.events), default=0)
+            if (val('ev_kind').value, val('ev_count').value) != (top, len(g.events)):
+                print(f'war {seed}, state {n}, {what}: news: C {val("ev_kind").value} of {val("ev_count").value}, reference {g.events}')
+                return False
+        val('news').value = 0
+        if b.differs(f'war {seed}, state {n}, {what}'): return False
+    print(f'{n + 1} random states of the sea and the war agree: {dict(sorted(seen.items()))}')
+    return True
+
+
 def main(games=12, nkeys=2500, first=1):
     seen = Counter()
     with tempfile.TemporaryDirectory(prefix='colon_play_') as tmp:
@@ -1965,6 +2108,11 @@ def main(games=12, nkeys=2500, first=1):
         copy.write_bytes(lib.read_bytes())
         if not check_tide(copy, first):
             return 1
+        for n in range(4):                              # (new games: the towns are used up)
+            copy = Path(tmp) / f'war{n}.so'
+            copy.write_bytes(lib.read_bytes())
+            if not check_war(copy, 10 * first + n):
+                return 1
         copy = Path(tmp) / 'score.so'
         copy.write_bytes(lib.read_bytes())
         if not check_score(copy, first):

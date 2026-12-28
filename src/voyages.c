@@ -9,6 +9,10 @@
 #define TROOPS 101
 #define MERCHANTMAN 14
 #define GALLEON 15
+#define PRIVATEER 16
+#define FRIGATE 17
+#define MAN_O_WAR 18
+#define COMMISSION 700                  /* what a warship costs */
 #define TOWNS 48
 #define TRIES 40
 #define PATIENCE 30
@@ -107,6 +111,35 @@ static uint8_t clear_way(void)                          /* is it all sea, the st
             return 0;
     }
     return 1;
+}
+
+static uint8_t send_warship(void)                       /* a power with the money sometimes sends one to a port of the player's: 1 when it does */
+{
+    static uint8_t i, k;
+
+    if (turn < 60 || purse[g_nation] < COMMISSION || free_slot() >= ROOM)
+        return 0;
+    for (i = 0; i < nu; i++)
+        if (unation[i] == g_nation && utype[i] >= PRIVATEER && utype[i] <= MAN_O_WAR)
+            return 0;
+    if (rnd() & 3)
+        return 0;
+    k = rnd() % nc;
+    for (i = 0; i < nc; i++) {
+        if (cnation[k] == PLAYER && coastal(cx[k], cy[k])) {
+            g_x = cx[k];
+            g_y = cy[k];
+            if (!find_lane() || blocked_for(g_nation, l_x, l_y))
+                return 0;
+            purse[g_nation] -= COMMISSION;
+            i = new_unit(pact_of(g_nation, PLAYER) == WAR ? FRIGATE : PRIVATEER, l_x, l_y, NO_SPECIALTY) - 1;
+            unation[i] = g_nation;
+            return 1;
+        }
+        if (++k == nc)
+            k = 0;
+    }
+    return 0;
 }
 
 static void send_ship(void)                             /* for g_nation */
@@ -271,5 +304,6 @@ void voyages_turn(void)
         if (turn >= FIRST)
             return;
     }
-    send_ship();
+    if (!send_warship())
+        send_ship();
 }

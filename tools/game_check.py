@@ -187,6 +187,7 @@ def natives_session():
                 return
             if not g.moves[ship]:
                 press('t')
+                if g.units[ship][3] != 0: raise LookupError
                 continue
             while g.sel != ship:
                 press('space')
@@ -200,6 +201,7 @@ def natives_session():
         """unit i into village n, which it is beside"""
         while not g.moves[i]:
             press('t')
+            if g.units[i][3] != 0: raise LookupError
         while g.sel != i:
             press('space')
         press(name[mv.DIRS.index((g.village[n]['x'] - g.units[i][0], g.village[n]['y'] - g.units[i][1]))])
@@ -238,8 +240,11 @@ def natives_session():
     for n in [n for n, v in enumerate(g.village) if v['tribe'] == tribe and any(g.land.bit(g.land.ocean, v['x'] + dx, v['y'] + dy) for dx, dy in mv.DIRS)]:
         if not g.ships_holds_of(ship):
             break
-        sail(beside(n))
-        enter(ship, n)
+        try:
+            sail(beside(n))
+            enter(ship, n)
+        except LookupError:                             # (a rival's warship has sunk her)
+            break
         tried += 1
         while g.visit:
             press(*(('x', 'b') if g.visit == natives.SELL and not g.nat['round'] else ('b',)))      # ask for more once

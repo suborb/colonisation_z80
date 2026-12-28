@@ -186,7 +186,8 @@ class Europe:
         gross = self.bid(g) * n
         self.drift[g] += (n << SHIFT[g]) >> (self.realm == 3)
         self.sold[g] += n
-        self.gold += gross - gross * self.tax // 100
+        gross -= gross * self.tax // 100
+        self.gold += gross >> 1 if self.rebellion else gross            # (MANUAL: smugglers pay half)
 
     def sell_hold(self, ship):                                   # WINDOWS
         g, n = self.take_hold(ship, self.boycott)
