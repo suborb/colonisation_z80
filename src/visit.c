@@ -90,7 +90,7 @@ void draw_village(void)
     plat_fill(0, 0, 0, 192, BG_HEAD);
     two_words(0, tribe_name[n_tribe], " ", place_word[n_tribe]);
     if (n_mission)
-        line_of(1, "with an English mission", 1, BG_HEAD);
+        two_words(1, "with a mission of ", nation_name[n_mission - 1], "");
     if (visit == GREET) {
         line_of(3, mood_word[n_feel], 1, BG_HEAD);
         if (n_arg)

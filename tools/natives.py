@@ -6,10 +6,11 @@ SAVE: a village is 18 bytes: x, y, 4 + tribe, flags (2 has taught, 4 capital, 8 
 refused, sold, bought (255 none), and what it holds against each power (4 i16).  A tribe is 78 bytes: level 2, muskets 7, herds 8, horses i16 10, silver i16 12, 16 goods' drift 14,
 calm 54 (i8 each power), treaty 58 (0x20 met, 0x40 peace), anger 70 (i16 each power).  tools/save_pair_check.py: village_anger() gives the Amiga's own numbers for a turn.
 
-`Natives` is a part of game_ref.Game.  Not in it: fighting, whose land it is, begging and demands, the computer's missions; nor Sepulveda,
+`Natives` is a part of game_ref.Game.  Not in it: fighting, whose land it is, what the natives ask for and the other powers' missions (tools/tribes.py); nor Sepulveda,
 who makes missions less welcome and conquered natives join: the second needs fighting."""
 import sight
 import struct
+import tribes
 import economy as ec
 import europe
 import movement as mv
@@ -56,6 +57,9 @@ def base_size(tribe, flags):
     return (LEVEL[tribe] * 2 + 3) + (LEVEL[tribe] + 1 if flags & CAPITAL else 0)
 
 
+def ours(v): return v['mission'] & 15 == 0                      # has the player a mission there?  (none is 255)
+
+
 def factor(tension): return min(3, tension // 25)                # WINDOWS
 
 
@@ -79,7 +83,7 @@ def read_natives(d, info):
     i16 = lambda r, at: struct.unpack_from('<h', r, at)[0]
     _, layers = sav.layers(d, info)
     return dict(
-        village=[dict(x=v[0], y=v[1], tribe=v[2] - 4, flags=v[3] & (TAUGHT | CAPITAL | SPOKE), size=v[4], mission=v[5] if v[5] & 15 == 0 else NONE, growth=v[6], refused=v[7], sold=v[8],
+        village=[dict(x=v[0], y=v[1], tribe=v[2] - 4, flags=v[3] & (TAUGHT | CAPITAL | SPOKE), size=v[4], mission=v[5] if v[5] & 15 < 4 else NONE, growth=v[6], refused=v[7], sold=v[8],
                       bought=v[9], anger=i16(v, 10)) for v in vil],
         tribe=[dict(muskets=t[7], herds=t[8], horses=i16(t, 10), silver=i16(t, 12), drift=list(struct.unpack_from('<16h', t, 14)), calm=struct.unpack_from('b', t, 54)[0],
                     met=int(t[58] & 0x40 != 0), anger=i16(t, 70)) for t in tribe],
@@ -256,7 +260,7 @@ class Natives:
             if score > best:
                 best, by = score, c[2]
         if by is not None and v['mission'] != NONE:
-            if by != 0: best = best * 2 if v['mission'] & EXPERT else best + (best >> 1)
+            if by != v['mission'] & 15: best = best * 2 if v['mission'] & EXPERT else best + (best >> 1)
             else: best = best >> 1 if v['mission'] & EXPERT else best - (best >> 2)
         return by, best
 
@@ -270,7 +274,7 @@ class Natives:
         if t['anger'] == 100 and t['met']:
             if self.range(0, 10) <= europe.DIFFICULTY + 1:
                 for v in mine:
-                    v['mission'] = NONE
+                    if ours(v): v['mission'] = NONE
         elif delta < 0 and was // 5 != min(99, t['anger']) // 5:
             for v in mine:
                 v['anger'] = min(v['anger'], 32 if t['anger'] < 50 else 96)
@@ -301,7 +305,7 @@ class Natives:
                 t['calm'] += self.range(0, 12 - q) == 0
         by, strength = self.anger_by(n)
         shift = int(v['flags'] & CAPITAL != 0)
-        if v['mission'] != NONE:
+        if ours(v):
             c = (4 if v['mission'] & EXPERT else 1) << shift
             if self.has_father(FATHERS['las_casas']): c <<= 1
             t['calm'] += c
@@ -309,7 +313,7 @@ class Natives:
         if by == 0:
             sub = strength << shift
             t['calm'] -= sub
-            if v['mission'] != NONE: sub >>= 1
+            if ours(v): sub >>= 1
             v['anger'] += sub + t['anger'] // 5
         while t['calm'] >= 8:
             t['calm'] -= 8
@@ -327,7 +331,7 @@ class Natives:
 
     # --- a brave comes to one of the player's towns
     def brave_meets(self, i, k):
-        """WINDOWS, but for begging and demands (PORT: then he says nothing).  He may bring a convert from a mission, food or a present"""
+        """WINDOWS.  He may ask for something (tools/tribes.py), or bring a convert from a mission, food or a present"""
         n = self.spec[i]
         v = self.village[n]
         t, level = self.tribe[v['tribe']], LEVEL[v['tribe']]
@@ -341,16 +345,18 @@ class Natives:
         if angry and v['anger'] - 128 > self.range(1, 128):
             return
         if max(t['anger'] - 25, 0) * 4 + v['anger'] > self.range(1, 328) or angry or t['anger'] >= 50:
-            return
+            return self.asks(tribes.ASKS, i, k)
         v['anger'] = 0
         r, c = self.recs[k], self.cols[k]
         self.moves[i] = 0
-        if v['mission'] != NONE and self.range(0, 15) < (level + 2) * (2 if v['mission'] & EXPERT else 1):
+        if ours(v) and self.range(0, 15) < (level + 2) * (2 if v['mission'] & EXPERT else 1):
             if self.new_unit(0, c[0], c[1], ec.CONVERT):
                 self.events.append((k, 'convert', 0))
             return
         sell, buy = self.supply(v)
         stock = lambda g: ec.u16(r, ec.R_GOODS + 2 * g)
+        if not self.plea and sell[0] < buy[0] and stock(0) >= 100 and self.rnd() & 3 == 0:
+            return self.asks(tribes.BEGS, i, k)
         if sell[0] > buy[0] and stock(0) <= 25:
             ec.put16(r, ec.R_GOODS, 75)
             self.events.append((k, 'gift', 0))
@@ -388,6 +394,7 @@ class Natives:
             if t['anger'] >= 75 or v['anger'] >= 64:
                 return self.say(MAD_AT_SHIPS)
         self.nat['arg'] = int(bool(self.meet(v['tribe'])))      # (they welcome you)
+        if kind == 3: return self.missionary(n, self.nat['arg'])
         self.show(GREET, 3 if kind == 5 else 2 if kind in WHAT else 1)      # (a scout may also demand tribute)
 
     def native_key(self, k):
@@ -407,8 +414,7 @@ class Natives:
             if pick == 1: self.extort(v)
             elif what == TRADE: self.trade(v)
             elif what == LIVE: self.live(v)
-            elif what == CHIEF: self.chief(v)
-            else: self.mission(v)
+            else: self.chief(v)
         elif self.visit == HOLD:
             a['hold'] = pick
             self.offer_hold(v)
@@ -630,7 +636,7 @@ class Natives:
     def mission(self, v):
         """WINDOWS: the missionary stays"""
         a, tribe = self.nat, v['tribe']
-        n = sum(w['tribe'] == tribe and w['mission'] != NONE for w in self.village)
+        n = sum(w['tribe'] == tribe and ours(w) for w in self.village)
         if self.has_father(FATHERS['las_casas']): n >>= 1
         if self.has_father(FATHERS['pocahontas']): n >>= 1
         mood = factor(self.tribe[tribe]['anger'])
@@ -654,5 +660,5 @@ class Natives:
                 v['anger'] = 0
         if f == FATHERS['brebeuf']:
             for v in self.village:
-                if v['mission'] != NONE:
+                if ours(v):
                     v['mission'] = EXPERT

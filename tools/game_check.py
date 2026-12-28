@@ -81,7 +81,7 @@ def answered(keys):
     for k in keys:
         g.key(k)
         out.append(k)
-        while g.asked or g.choosing or g.talk or g.claim or g.rumor:
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
             g.key('b')
             out.append('b')
     return out
@@ -99,7 +99,7 @@ def economy_session(turns=70, colonies=3):
             if g.asked:                                 # the King's tax: pay
                 g.key('enter')
                 keys.append('enter')
-            while g.choosing or g.talk or g.claim or g.rumor:                           # a founding father, or an emigrant: the first on the list
+            while g.choosing or g.talk or g.claim or g.rumor or g.plea:                           # a founding father, or an emigrant: the first on the list
                 g.key('b')
                 keys.append('b')
 
@@ -153,7 +153,7 @@ def natives_session():
             g.key(k)
             keys.append(k)
             assert len(keys) < 600 and g.turn < 190, 'the session is stuck: ' + ' '.join(keys[-20:])
-            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
                 g.key('b')
                 keys.append('b')
 
@@ -257,7 +257,7 @@ def disk_session():
                 g = switch_off(g)
                 continue
             g.key(k)
-            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
                 g.key('b')
                 keys.append('b')
     save, load = (lambda n: ('l', 's', *['x'] * n, 'b', 'b')), (lambda n: ('l', 's', *['x'] * (3 + n), 'b'))
@@ -278,7 +278,7 @@ def powers_session(turns=60):
         press('t')
         brought += [e[1] for e in g.events]
         n = 0
-        while g.asked or g.choosing or g.talk or g.claim or g.rumor:
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
             if g.talk and g.turn > 6 and g.talk != 3 and not g.reply:
                 press('x')
             press('b')
@@ -297,7 +297,7 @@ def war_session(turns=45, most=420):
         for k in ks:
             g.key(k)
             keys.append(k)
-            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
                 g.key('b')
                 keys.append('b')
         if g.fight == combat.RESULT:
@@ -364,7 +364,7 @@ def pioneers_session(most=330, minuit=True):
             g.key(k)
             keys.append(k)
             done.extend(e[2] for e in g.worked)
-            while g.asked or g.choosing or g.talk or g.claim or g.rumor:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
                 if not minuit and g.choosing & 1 and not g.asked and g.cand[g.pick] == 2:
                     g.key('x')
                     keys.append('x')
@@ -441,7 +441,7 @@ def europe_session(voyages=3, minuit=True, wanted=None):
             if g.asked:                                 # the King's tax: throw a party
                 g.key('b')
                 keys.append('b')
-            while g.choosing or g.talk or g.claim or g.rumor:
+            while g.choosing or g.talk or g.claim or g.rumor or g.plea:
                 while wanted in g.cand and g.choosing & 1 and not g.talk and g.cand[g.pick] != wanted:
                     g.key('x')
                     keys.append('x')
@@ -547,7 +547,7 @@ def cities_session(most=14, turns=45):
     def press(k):
         g.key(k)
         keys.append(k)
-        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight or g.visit:
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit:
             if g.rumor: found.append(g.rumor)
             k = 'x' if g.rumor == cities.MOUNDS and not g.found_there['pick'] and found.count(cities.MOUNDS) % 3 == 0 or g.choosing == 2 and g.fountain % 2 and not g.pick else 'b'
             g.key(k)
@@ -587,7 +587,7 @@ def revolution_session(most=640):
         for k in ks:
             g.key(k)
             keys.append(k)
-            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.visit or g.fight == 2:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.visit or g.fight == 2:
                 k = 'enter' if g.asked else 'b'
                 g.key(k)
                 keys.append(k)
@@ -643,7 +643,7 @@ def merchants_session():
             assert len(keys) < 900, 'the session is stuck: ' + ' '.join(keys[-20:])
             g.key(k)
             keys.append(k)
-            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight:
                 k = 'x' if g.choosing & 1 and not g.asked and not g.talk and merchants.DE_WITT in g.cand and g.cand[g.pick] != merchants.DE_WITT else 'b'
                 g.key(k)
                 keys.append(k)
@@ -768,7 +768,7 @@ def school_session(most=170):
             keys.append(k)
             assert len(keys) < 700, 'the session is stuck: ' + ' '.join(keys[-20:])
             if g.turn != was: news.extend((g.turn, e[1], e[2]) for e in g.events if e[1] in ('taught', 'no pupil', 'built'))
-            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight or g.visit:
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit:
                 k = 'enter' if g.asked else 'b'
                 g.key(k)
                 keys.append(k)
@@ -862,6 +862,145 @@ def school_session(most=170):
     return keys
 
 
+def missions_session():
+    """The keys of a game with missionaries: the soldiers of three towns settle in one and build a church; one after another leaves the town as a missionary, for the nearest villages, to found a mission, to
+    ask for a war, or to denounce the mission of another power.  Meanwhile the natives ask for things: they get them every other time.  How many turns it waits first is tried here"""
+    import tribes
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    ec, town = economy, 12
+
+    def play(wait):
+        g, keys, said, given = new_game(), [], [], [0]
+        c, home = g.colony(town), g.cols[town][:2]
+
+        def press(*ks, settle=True):
+            for k in ks:
+                g.key(k)
+                keys.append(k)
+                assert len(keys) < 1200, 'the session is stuck: ' + ' '.join(keys[-20:])
+                while settle and (g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight or g.visit or g.plea):
+                    if g.plea and not g.asked and not g.choosing:
+                        said.append((g.turn, g.plea) + ((g.wish['say'],) if g.plea in (tribes.SAID, tribes.HERESY, tribes.SPIES) else ()))
+                        given[0] ^= 1
+                        if g.plea in (tribes.GOODS, tribes.MONEY, tribes.BEG) and given[0]:
+                            g.key('x')
+                            keys.append('x')
+                    k = 'enter' if g.asked else 'b'
+                    g.key(k)
+                    keys.append(k)
+
+        def visit():
+            if g.sel != 255: press('enter')
+            while g.cur != home: press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(home, g.cur)))])
+            press('enter')
+
+        def set_to(i, job):
+            while g.csel != i: press('space')
+            for _ in range(12):
+                if c.job(i) == job: return
+                if job in (ec.FARMER, ec.LUMBERJACK):
+                    free = g.free(town)
+                    n, d = max((c.field_yield(d, job, c.spec(i)), d) for d in range(8) if c.r[ec.R_FIELD + d] in (ec.NOBODY, i) and free(d) and not (c.claimed(d) and c.r[ec.R_FIELD + d] != i))
+                    press(name[d])
+                else: press('t')
+
+        def walk(i, there):
+            """True when he stands where there() says"""
+            for _ in range(60):
+                if g.units[i][3] != 0: return False
+                x, y = g.units[i][:2]
+                if there(x, y): return True
+                seen, todo, way = {(x, y): None}, [(x, y)], None
+                for a in todo:
+                    if there(*a):
+                        way = seen[a]
+                        break
+                    for d, (dx, dy) in enumerate(mv.DIRS):
+                        to = a[0] + dx, a[1] + dy
+                        if to not in seen and not g.land.is_water(*to) and not g.blocked_for(0, *to) and 1 <= to[0] <= 56 and 1 <= to[1] <= 70:
+                            seen[to] = d if seen[a] is None else seen[a]
+                            todo.append(to)
+                if way is None: return False
+                for _ in range(40):
+                    if g.sel == i or not g.moves[i]: break
+                    press('space')
+                press(name[way] if g.moves[i] and g.sel == i else 't')
+            return False
+
+        for at in (12, 13, 14, 15, 11):
+            i = next((i for i, u in enumerate(g.units) if u[2] == 1 and u[3] == 0 and u[:2] == g.cols[at][:2]), None)
+            if i is None or not walk(i, lambda x, y: [x, y] == home): continue
+            for _ in range(40):
+                if g.sel == i: break
+                press('space' if g.moves[i] else 't')
+            press('b')
+            visit()
+            for j in range(c.pop()): set_to(j, ec.FARMER)
+            press('enter')
+        if c.pop() < 5: return
+        visit()
+        set_to(1, ec.LUMBERJACK)
+        set_to(2, ec.CARPENTER)
+        for _ in range(60):
+            if c.r[ec.R_ITEM] == ec.CHURCH: break
+            press('b')
+        press('enter')
+        for _ in range(90):
+            if c.has(ec.CHURCH) or g.cols[town][2] != 0: break
+            press('t')
+        if not c.has(ec.CHURCH) or g.cols[town][2] != 0: return
+        press(*['t'] * wait)
+        for call, line in enumerate((0, 1, 0, 0)):        # found, incite, denounce twice
+            if g.cols[town][2] != 0 or c.pop() < 2: break
+            visit()
+            while g.csel != c.pop() - 1: press('space')
+            press('o', 'enter')
+            i = next((i for i in range(len(g.units) - 1, -1, -1) if g.units[i][:4] == [*home, 0, 0]), None)
+            if i is None: return
+            if not g.moves[i]: press('t')
+            for _ in range(60):
+                if g.sel == i: break
+                press('space')
+            for _ in range(6):
+                if g.units[i][2] == 3: break
+                press('g')
+            if g.units[i][2] != 3: return
+            foreign = [v for v in g.village if v['mission'] & 15 in (1, 2, 3)]
+            goals = sorted((v for v in (foreign if call > 1 else g.village) if v['x'] != 255 and (call or v['mission'] == 255)), key=lambda v: max(abs(v['x'] - home[0]), abs(v['y'] - home[1])))
+            for v in goals[:4]:
+                if g.units[i][3] != 0: break
+                if not walk(i, lambda x, y: max(abs(x - v['x']), abs(y - v['y'])) == 1): continue
+                if not g.moves[i]: press('t')
+                if g.units[i][3] != 0 or not g.moves[i]: break
+                for _ in range(60):
+                    if g.sel == i: break
+                    press('space')
+                press(name[mv.DIRS.index((v['x'] - g.units[i][0], v['y'] - g.units[i][1]))], settle=False)
+                if g.plea != tribes.MISSIONS: break
+                said.append((g.turn, 'at', v['mission']))
+                press(*['x'] * line, 'b', settle=False)
+                for foe in range(3):
+                    if g.plea != tribes.WHOM: break
+                    press(*['x'] * foe, 'b', settle=False)
+                    if g.plea == tribes.SAID and foe < 2:
+                        said.append((g.turn, g.plea, g.wish['say']))
+                        break
+                while g.plea or g.visit:
+                    said.append((g.turn, g.plea, g.wish['say'] if g.plea == tribes.SAID else ''))
+                    press('b', settle=False)
+                break
+        press(*['t'] * 6)
+        return keys, said, g
+
+    best = None
+    for wait in range(0, 60, 6):
+        got = play(wait)
+        if got and (best is None or len({x[1:] for x in got[1]}) > len({x[1:] for x in best[1]})): best = got
+    keys, said, g = best
+    print(f'  the natives and missionaries: {said}; missions {[v["mission"] for v in g.village if v["mission"] != 255]}, at war {g.foe}, turn {g.turn}')
+    return keys
+
+
 def sight_session(mayors=False):
     """The keys of a game that explores: it starts as powers_session, which leaves a scout on the docks in Europe and the ship there too; it takes him along the coast, from village to village, till a chief tells of the lands around.
     How many turns it waits first is tried here, since what a chief says is chance.
@@ -880,7 +1019,7 @@ def sight_session(mayors=False):
             for k in ks:
                 g.key(k)
                 keys.append(k)
-                while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight:
+                while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight:
                     k = 'enter' if g.asked else 'b'
                     g.key(k)
                     keys.append(k)
@@ -1057,6 +1196,8 @@ def main(keys):
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
     if num('rumor', 1)[0] != ref.rumor:
         bad.append(f"lost city: game {num('rumor', 1)[0]}, reference {ref.rumor}")
+    if num('plea', 1)[0] != ref.plea or num('tribe_foe', 1, 9) != ref.foe + [ref.mad]:
+        bad.append(f"the natives ask: game {num('plea', 1)[0]} {num('tribe_foe', 1, 9)}, reference {ref.plea} {ref.foe} {ref.mad}")
     if num('envoy', 1)[0] != ref.envoy:
         bad.append(f"envoy: game {num('envoy', 1)[0]}, reference {ref.envoy}")
     if num('barter', 1)[0] != ref.barter:
@@ -1091,4 +1232,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

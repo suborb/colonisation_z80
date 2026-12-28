@@ -30,6 +30,7 @@ import revolution
 import score
 import sight
 import envoys
+import tribes
 import land as native_land
 
 PLAYER = 0
@@ -44,7 +45,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes):
     def __init__(self, scenario, terrain, mask, records, land, start, seen):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -92,6 +93,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.europe_start(start)                                                                        # tools/europe.py's state
         self.sight_start(seen)
         self.envoys_start()
+        self.tribes_start()
 
     # --- queries
     def blocked_for(self, nation, x, y):
@@ -205,8 +207,10 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         if not self.rebellion:                          # (the other powers stay out of the war: tools/revolution.py)
             self.rivals_turn()
             self.voyages_turn()
+            self.rival_missions()
         self.revolution_turn()
         self.ai_turn()
+        self.natives_ask()
         self.tide()
         if not self.rebellion: self.powers_turn()
         self.pioneers_turn()
@@ -386,6 +390,10 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.congress_key(k)
         elif self.declaring:
             self.declare_key(k)
+        elif self.plea:                                 # the natives ask for something, or a missionary speaks to them: tools/tribes.py
+            self.plea_key(k)
+            if not self.plea and not self.visit and (self.sel == 255 or not self.moves[self.sel]):
+                self.select_next()
         elif self.visit:
             self.native_key(k)
             if not self.visit:

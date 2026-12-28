@@ -12,6 +12,7 @@ import economy as ec
 import europe
 import movement as mv
 import natives as na
+import tribes
 
 DRAKE, WASHINGTON, REVERE, CORTES, SEPULVEDA, LAS_CASAS = 13, 11, 12, 10, 23, 24
 COLONIST, SOLDIER, MISSIONARY, DRAGOON, SCOUT, TREASURE, ARTILLERY, WAGON, CARAVEL, GALLEON, PRIVATEER, FRIGATE, BRAVE = 0, 1, 3, 4, 5, 10, 11, 12, 13, 15, 16, 17, 19
@@ -328,12 +329,12 @@ class Combat:
         if v['size'] > 1: v['size'] -= 1
         else: self.lose_village(n)
         if self.improve(i, att, dfn): b['extra'] |= PROMOTED
-        if mission != na.NONE:
+        if mission & 15 == 0:
             chance = 4 + (4 if mission & na.EXPERT else 0) + (4 if self.has_father(SEPULVEDA) else 0) - (4 if self.has_father(LAS_CASAS) else 0)
             if self.range(0, 12) < chance and self.new_unit(0, u[0], u[1], ec.CONVERT):
                 b['extra'] |= JOINED
         if b['town'] == BURNT:
-            if mission != na.NONE:
+            if mission & 15 == 0:
                 self.new_unit(MISSIONARY, x, y, JESUIT if mission & na.EXPERT else FREE)
             b['sum'] = self.loot(na.LEVEL[tribe], capital)
             if b['sum'] and not self.new_unit(TREASURE, x, y, b['sum']): b['sum'] = 0
@@ -470,8 +471,10 @@ class Combat:
         """a brave whose people are at war, or whose village is: True when that decided his turn"""
         u, v = self.units[i], self.village[self.spec[i]]
         t, home = self.tribe[v['tribe']], self.home[i]
-        goal = None
-        if t['met'] and (t['anger'] >= 75 or v['anger'] >= 128):
+        goal = foe = None
+        if t['met'] and (t['anger'] >= 75 or v['anger'] >= 128): foe, reach = 0, REACH
+        elif self.foe[v['tribe']]: foe, reach = self.foe[v['tribe']] & 3, tribes.REACH               # incited against another power: tools/tribes.py
+        if foe is not None:
             if self.moves[i] >= 3:
                 start = self.rnd()
                 for n in range(8):
@@ -479,12 +482,12 @@ class Combat:
                     if not (1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2) or self.land.is_water(x, y):
                         continue
                     k = self.town_at(x, y)
-                    if k is not None and self.cols[k][2] == 0 or any(w[0] == x and w[1] == y and w[3] == 0 for w in self.units):
+                    if k is not None and self.cols[k][2] == foe or any(w[0] == x and w[1] == y and w[3] == foe for w in self.units):
                         self.raid(i, x, y)
                         return True
             best = REACH + 1
             for c in self.cols:
-                if c[2] == 0 and max(abs(c[0] - home[0]), abs(c[1] - home[1])) <= REACH:
+                if c[2] == foe and max(abs(c[0] - home[0]), abs(c[1] - home[1])) <= reach:
                     n = max(abs(c[0] - u[0]), abs(c[1] - u[1]))
                     if goal is None or n < best:
                         best, goal = n, (c[0], c[1])
@@ -569,7 +572,7 @@ class Combat:
             self.try_move(i, d + (r == 1) - (r == 2) & 7)
 
     def raid(self, i, x, y):
-        """a brave attacks the player's people at (x, y)"""
+        """a brave attacks the people of a power at (x, y)"""
         v = self.village[self.spec[i]]
         tribe = v['tribe']
         t = self.tribe[tribe]
@@ -579,12 +582,14 @@ class Combat:
         u, forced = self.units[i], False
         if u[2] == BRAVE and d is not None and self.units[d][2] == ARTILLERY:
             won, forced = False, True
-        self.moves[i] = 0
-        v['anger'], anger = 0, 0
+        self.moves[i] = anger = 0
+        ours = (self.units[d][3] if d is not None else self.cols[k][2]) == 0        # the player's?
+        if ours: v['anger'] = 0
+        tell = self.events.append if ours else lambda e: None
         kind = self.units[d][2] if d is not None else TOWNSMEN
         if won and d is not None:
             self.casualty(d, i)
-            self.events.append((None, 'lost', kind))
+            tell((None, 'lost', kind))
             anger = europe.DIFFICULTY // 2 - 5
             if k is None:
                 if kind in (DRAGOON, SCOUT) and u[2] in (19, 20):
@@ -597,7 +602,8 @@ class Combat:
             if r[ec.R_POP] > 1:
                 self.colony(k).remove(self.range(0, r[ec.R_POP] - 1))
                 self.cols[k][3] = r[ec.R_POP]
-                self.events.append((k, 'killed', 0))
+                tell((k, 'killed', 0))
+                if not ours: self.spies(k, i, tribes.HAVOC)
                 anger = europe.DIFFICULTY - 10
             else:
                 for j in range(len(self.units)):
@@ -605,17 +611,23 @@ class Combat:
                 t['herds'] += ec.u16(r, ec.R_GOODS + 2 * ec.HORSES) > 0
                 t['muskets'] += ec.u16(r, ec.R_GOODS + 2 * ec.MUSKETS) > 0
                 self.lose_town(k)
-                self.events.append((k, 'destroyed', 0))
+                tell((k, 'destroyed', 0))
+                if not ours: self.spies(k, i, tribes.RAZED)
                 anger, k = -50, None
         if won and k is not None or not won:
             if not won:
                 if d is not None: self.improve(d, dfn, att)
-                if k is None: self.events.append((None, 'beaten', kind))
+                if k is None: tell((None, 'beaten', kind))
             self.casualty(i, d if d is not None else i, won)
-            if not won and k is not None:
+            if not won and k is not None and ours:
                 anger = self.sack(k, t, forced)
-        if anger:
+        if anger and ours:
             self.offend(tribe, anger)
+
+    def spies(self, k, i, what):
+        if not self.plea:
+            self.plea = tribes.SPIES
+            self.wish.update(town=k, v=self.spec[i], say=what, pick=0)
 
     def sack(self, k, t, forced):
         """WINDOWS: what a raid that was beaten off still does to the town: how much better the tribe feels"""

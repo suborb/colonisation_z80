@@ -262,6 +262,10 @@ def make_natives_h(out, d, info):
                   ('value_word', natives.VALUE), ('what_word', natives.ACT), ('said_word', natives.SAY))))
 
 
+def make_tribe_text(out):
+    (out / 'tribe_text.h').write_text('/* made by tools/mkdata.py: do not edit */\nstatic const char *const tribe_word[8] = {' + ', '.join(f'"{t}"' for t in sav.TRIBES) + '};\n')
+
+
 def make_combat_h(out, d, info):
     """combat_tab.h: the tables of src/combat.c, from tools/combat.py"""
     vil = natives.read_natives(d, info)['village']
@@ -457,6 +461,7 @@ def main(save, out):
     make_europe_h(out, d, info)
     make_natives_h(out, d, info)
     make_combat_h(out, d, info)
+    make_tribe_text(out)
     make_pioneer_h(out, d, info)
     trans = pattern.fit_translation(layers[0], layers[1])
     res = bytes(terrain.resource(layers[0], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) if trans else 0 for i in range(sav.LAYER))

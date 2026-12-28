@@ -273,7 +273,7 @@ static void words(uint8_t row, const char *a, const char *b, const char *c, uint
 
 /* (not inside the function: in a bank z88dk would put them between its name and its code) */
 static const char *const tribes[8] = { TRIBE_WORDS };
-static const char *const plea[3][3] = {
+static const char *const protest[3][3] = {
     { "\"You are trespassing on", " land. We ask", "that you leave at once.\"" },
     { "\"This forest sustains the", " way of life.", "Please do not destroy it.\"" },
     { "\"A road here would disrupt the", " way of life.", "Please stop.\"" } };
@@ -287,9 +287,9 @@ void draw_claim(void)
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
     words(0, "Word from the ", tribes[v_people[c_village]], "", BG_HEAD);
-    words(3, plea[k][0], "", "", BG_HEAD);
-    words(4, tribes[v_people[c_village]], plea[k][1], "", BG_HEAD);
-    words(5, plea[k][2], "", "", BG_HEAD);
+    words(3, protest[k][0], "", "", BG_HEAD);
+    words(4, tribes[v_people[c_village]], protest[k][1], "", BG_HEAD);
+    words(5, protest[k][2], "", "", BG_HEAD);
     number[put_num(number, 0, c_price)] = 0;
     have[put_num(have, 0, gold > 65000 ? 65000 : gold)] = 0;
     words(8, "You have ", have, " gold.", BG_HEAD);

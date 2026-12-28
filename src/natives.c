@@ -7,6 +7,7 @@
 #pragma bssseg BANK_31
 #include "game.h"
 #include "visit.h"
+#include "tribes.h"
 #include "natives.h"
 
 #define PAID 16                         /* v_flags: it has paid tribute lately */
@@ -293,6 +294,8 @@ static void colony_worths(void)                         /* what the towns weigh,
             c_army[c_narmy++] = k;
 }
 
+static uint8_t ours(uint8_t v) { return !(v_mission[v] & 15); }         /* has the player a mission there?  (NONE is 255) */
+
 static uint8_t anger_by(uint8_t v)                      /* which power most troubles the village (255 none), and how much: n_strength */
 {
     static uint8_t i, k, dx, dy, d, x, y, level, here, by, any = 1;
@@ -364,7 +367,7 @@ static uint8_t anger_by(uint8_t v)                      /* which power most trou
         }
     }
     if (by != NONE && v_mission[v] != NONE) {
-        if (by != PLAYER)
+        if (by != (v_mission[v] & 15))
             n_strength += v_mission[v] & EXPERT ? n_strength : n_strength >> 1;
         else
             n_strength -= v_mission[v] & EXPERT ? n_strength - (n_strength >> 1) : n_strength >> 2;
@@ -386,7 +389,7 @@ void offend(uint8_t tribe, int16_t delta)        /* the tribe is angrier (or, be
     if (now == 100 && t_met[tribe]) {
         if (range(0, 10) <= DIFFICULTY + 1)             /* they burn the missions */
             for (v = 0; v < nv; v++)
-                if (v_tribe[v] == tribe)
+                if (v_tribe[v] == tribe && ours(v))
                     v_mission[v] = NONE;
     } else if (delta < 0 && was / 5 != (now > 99 ? 99 : now) / 5) {
         top = now < 50 ? 32 : 96;
@@ -418,7 +421,7 @@ static void village_turn(uint8_t v, uint8_t t)
                 t_calm[t]++;
     }
     by = anger_by(v);
-    if (v_mission[v] != NONE) {
+    if (ours(v)) {
         c = v_mission[v] & EXPERT ? 4 : 1;
         c <<= capital;
         if (has_father(LAS_CASAS))
@@ -429,7 +432,7 @@ static void village_turn(uint8_t v, uint8_t t)
     if (by == PLAYER) {
         c = n_strength << capital;
         t_calm[t] -= c;
-        if (v_mission[v] != NONE)
+        if (ours(v))
             c >>= 1;
         v_anger[v] += c + t_anger[t] / 5;
     }
@@ -494,6 +497,22 @@ static void town_news(uint8_t kind, uint8_t k, uint8_t arg)
     }
 }
 
+static void asks(uint8_t what, uint8_t i, uint8_t k)    /* tribes.c finds out for what, when the turn ends */
+{
+    if (plea)
+        return;
+    plea = what;
+    p_town = k;
+    p_village = uspec[i];
+    umoves[i] = 0;
+}
+
+void temper(void)                                       /* how a tribe takes what tribes.c says has happened: p_delta */
+{
+    offend(v_tribe[p_village], p_delta);
+    v_anger[p_village] = p_delta < 0 ? 0 : v_anger[p_village] + 32;
+}
+
 void brave_in_town(uint8_t i, uint8_t k)
 {
     static uint8_t v, t, level, angry, at, g;
@@ -513,17 +532,23 @@ void brave_in_town(uint8_t i, uint8_t k)
     if (angry && v_anger[v] - 128 > range(1, 128))
         return;
     anger = at_least(t_anger[t] - 25, 0) * 4 + v_anger[v];
-    if (anger > range(1, 328) || angry || t_anger[t] >= 50)
+    if (anger > range(1, 328) || angry || t_anger[t] >= 50) {
+        asks(ASKS, i, k);
         return;
+    }
     v_anger[v] = 0;
     umoves[i] = 0;
-    if (v_mission[v] != NONE && range(0, 15) < (level + 2) * (v_mission[v] & EXPERT ? 2 : 1)) {
+    if (ours(v) && range(0, 15) < (level + 2) * (v_mission[v] & EXPERT ? 2 : 1)) {
         if (new_unit(0, cx[k], cy[k], CONVERT))
             town_news(EV_CONVERT, k, 0);
         return;
     }
     supply(v);
     load_colony(k);
+    if (!plea && n_sell[0] < n_buy[0] && stock(0) >= 100 && !(rnd() & 3)) {
+        asks(BEGS, i, k);
+        return;
+    }
     if (n_sell[0] > n_buy[0] && stock(0) <= 25) {
         put16(R_GOODS, 75);
         save_colony();
@@ -559,7 +584,7 @@ static void screen(uint8_t what, uint8_t lines)
     visit = what;
     n_pick = 0;
     n_tribe = t;
-    n_mission = v_mission[n_vil] != NONE;
+    n_mission = v_mission[n_vil] == NONE ? 0 : (v_mission[n_vil] & 15) + 1;
     n_feel = factor(t);
     if (!n_feel && v_anger[n_vil] >= 128)
         n_feel = 1;
@@ -597,6 +622,13 @@ void enter_village(uint8_t i, uint8_t v)
     }
     n_can = what_can(utype[i]);
     n_arg = meet(t);                                    /* (they welcome you) */
+    if (n_can == FOUND) {                               /* a missionary: tribes.c */
+        plea = MISSIONS;
+        p_unit = i;
+        p_village = v;
+        p_first = n_arg;
+        return;
+    }
     screen(GREET, n_can == CHIEF ? 3 : n_can ? 2 : 1);  /* (a scout may also demand tribute) */
 }
 
@@ -941,13 +973,13 @@ void demand_of(uint8_t i, uint8_t x, uint8_t y)         /* a soldier asks for tr
     extort();
 }
 
-static void found_mission(void)                         /* the missionary stays */
+void found_mission(void)                                /* the missionary stays */
 {
     uint8_t v, t = v_tribe[n_vil], mood = factor(t), n = 0;
     int16_t alarm;
 
     for (v = 0; v < nv; v++)
-        if (v_tribe[v] == t && v_mission[v] != NONE)
+        if (v_tribe[v] == t && ours(v))
             n++;
     if (has_father(LAS_CASAS))
         n >>= 1;
@@ -987,10 +1019,8 @@ void native_key(uint16_t keys)                          /* the last line is alwa
                 trade();
             else if (what == LIVE)
                 live();
-            else if (what == CHIEF)
-                see_chief();
             else
-                found_mission();
+                see_chief();
         } else if (visit == HOLD) {
             n_hold = n_pick;
             offer_hold();
@@ -1027,6 +1057,6 @@ void natives_father(uint8_t f)                          /* what a father who joi
     }
     if (f == BREBEUF)
         for (i = 0; i < nv; i++)
-            if (v_mission[i] != NONE)
+            if (ours(i))
                 v_mission[i] = EXPERT;
 }

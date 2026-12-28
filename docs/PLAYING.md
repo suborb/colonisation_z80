@@ -86,6 +86,10 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   squares, and the smaller the village, the better the chance. Every demand angers the tribe, a capital's three times as much; a village that has paid will not pay again for up to 16 turns.
 - Braves who come to your towns bring gifts, food when you are short, and converts if their village has a mission of yours. Big towns and soldiers near a village make it angry; trade, gifts
   and missions calm it.
+- Braves whose people are uneasy ask instead: for goods from the town, or gold, as reparations; a friendly tribe that is short of food begs for some. W and X choose, B answers. Giving calms them, refusing makes
+  them angrier. A tribe that has had enough declares war, and its braves raid your towns.
+- A missionary in a village can also **incite the tribe** against another power, for gold: its braves then raid that power's towns within 8 squares of their villages for 20 turns (not if they are angry with you).
+  Where another power has a mission he can **denounce** it: its converts burn it and erect yours, or they burn him. Jesuits do better, and pay half. The other powers' missionaries do all this too, also against you.
 - Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and are asked first: X, then B attacks.
   An attack ends the unit's turn. Units must be ashore to attack. Beaten dragoons lose their horses, soldiers their muskets (G gives them new ones). A burnt village may leave treasure: walk it to one
   of your ports, where the King takes his share (60% or more). A foreign town falls when nobody is left to defend it.
@@ -132,5 +136,5 @@ Not in it yet: the computer's other ships and its wagons only wander.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `envoy` one of a scout who calls on a mayor, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

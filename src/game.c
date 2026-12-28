@@ -468,9 +468,13 @@ static void end_turn(void)
     if (!rebellion) {                               /* (the other powers stay out of the war of independence) */
         rivals_turn();
         IN_CODE_G(voyages_turn());
+        IN_CODE_H(rival_missions());
+        if (p_delta)
+            IN_CODE_D(temper());
     }
     IN_CODE_G(revolution_turn());
     IN_CODE_B(ai_turn());
+    IN_CODE_H(natives_ask());
     IN_CODE_G(tide());
     if (!rebellion)
         IN_CODE_F(powers_turn());                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
@@ -668,6 +672,8 @@ static void draw_map(void)
         IN_CODE_C(draw_congress());
     else if (declaring)
         IN_CODE_G(draw_declare());
+    else if (plea)
+        IN_CODE_H(draw_plea());
     else if (visit)
         IN_CODE_C(draw_village());
     else if (fight)
@@ -737,6 +743,17 @@ static void act(uint16_t keys)
             IN_CODE_D(grudges());
             end_turn();
         }
+        draw_map();
+        return;
+    }
+    if (plea) {                                     /* the natives ask for something, or a missionary speaks to them */
+        IN_CODE_H(d = plea_key(keys));
+        if (d)
+            IN_CODE_D(found_mission());
+        else if (p_delta)
+            IN_CODE_D(temper());
+        if (!plea && !visit && (sel == 255 || !umoves[sel]))
+            select_next();
         draw_map();
         return;
     }

@@ -114,7 +114,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   random, and what they bring happens when they walk into a town.
 - TABLE (@EXTORTSTUFF, POOR, LAUGH, NO): tribute is goods, delivered to a town; or they have none, laugh, or will not be fooled. MANUAL: soldiers, dragoons and scouts demand it, and it angers the tribe, a capital more.
   PORT, as the files give no numbers: the chance (armed units within 2 squares against the village's size and the tribe's level), the anger (3, a capital 9), what (most plentiful good, at most 50 tons), once in up to 16 turns.
-- Not in: begging and demands, inciting, the computer's missions, exploring (the chief's tales change nothing).
+- What the natives ask for, inciting, and the other powers' missions: tools/tribes.py below.
 - Not tested: the Arawak chief's temper (no Arawak village on this map).
 
 ## Implemented: tools/combat.py = src/combat.c, src/battle.c (combat)
@@ -203,8 +203,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Not in: more points for declaring early (the manual gives no figure), other powers' independence, the hall of fame.
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
-- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; 21738 bytes. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
-  the War of Independence. Version 4 the villages burned. Older games can still be loaded: the rivals start with no gold, the King with his first army.
+- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; about 22 KB. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
+  the War of Independence. Version 4 the villages burned, 5 the squares seen (an older game shows the whole map), 6 the tribes' wars with other powers. Older games can still be loaded: the rivals start with no gold, the King with his first army.
 - A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
 - `tools/game_check.py disk` does it on the emulated Next under the real NextZXOS, with a power cut, on a copy of the SD card image.
 
@@ -230,3 +230,12 @@ never mentions it, so it was probably dropped from the original, and the saves c
   lasts at least 16 turns. A scout is caught 5 times in 16, a seasoned one 2.
 - Foreign towns opened with Enter before; the game's own way in is the scout.
 - Not in: alliances against a tribe; the rivals' own scouts; mercenaries (@MERCS).
+
+## Implemented: tools/tribes.py = src/tribes.c (what the natives ask for; missionaries; tribes against other powers)
+- TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
+  mission (its converts burn it and erect yours, or burn your missionary); the other powers' missionaries do the same; spies report raids on other powers' towns.
+- MANUAL: a foreign mission makes a village more alarmed at everybody else, an own one less; Jesuits are better at all of it. SAVE: a village keeps the power whose mission it has.
+- PORT, since the files give no figures: how much is asked (half of what the town has most of, at most 50 tons; else gold; food a quarter), what refusing and giving do to the tribe, the price of a war, its 20
+  turns, the chances of a denunciation, and how often rival missionaries come (1 turn in 8, to villages within 8 squares of their towns). All of it is at the top of tools/tribes.py.
+- One question or report a turn; a tribe that declares war while another matter is up says so the next turn. Missions of other powers are founded without a missionary walking there.
+- Not in: alliances with a rival against a tribe (@SMITEINDIANS); converts that flock to a mission (@INDIANSLAVES); a rival who learns that you incited a tribe against him does nothing about it.

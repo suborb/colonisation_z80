@@ -238,6 +238,16 @@ void draw_talk(void);
 #define EV_TAKEN 24                      /* another power has taken the town */
 
 /* ---- merchant.c (code bank G).  The rules are in tools/merchants.py. ---- */
+/* ---- tribes.c (code bank H): what the natives ask for, missionaries, the tribes' quarrels with the other powers ---- */
+extern uint8_t plea, p_unit, p_town, p_village, p_say, p_first, tribe_foe[9];         /* the screen (tribes.h), 0 when there is none; the missionary, the town, the village it is about */
+extern int8_t p_delta;
+uint8_t plea_key(uint16_t keys);
+void draw_plea(void);
+void rival_missions(void);
+void natives_ask(void);
+void temper(void);                      /* natives.c: p_delta */
+void found_mission(void);
+
 /* ---- envoy.c (code bank H): scouts at foreign towns, and the Foreign Affairs report. ---- */
 extern uint8_t envoy, e_unit, e_town, e_dir;            /* the screen, 0 when there is none; the scout, the town and the way to it */
 enum { GATES = 1, CAUGHT, MAYOR, WHOM, PRICE, COST, REPLY, REPORT };
@@ -323,7 +333,7 @@ uint8_t fort_fire(uint8_t i);            /* combat.c */
 uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code or any bank but E, whose number is given */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 5                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 6                   /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

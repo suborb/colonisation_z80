@@ -6,6 +6,7 @@
 #pragma bssseg BANK_33
 #include "game.h"
 #include "combat.h"
+#include "tribes.h"
 #include "combat_tab.h"
 
 #define NONE 255
@@ -35,6 +36,7 @@
 #define CAPITAL 4
 #define DRYDOCK 7
 #define REACH 5
+#define FAR_REACH 8                     /* for a quarrel with another power */
 #define MARCH 12
 #define EASE (4 - DIFFICULTY)
 #define JOB_NONE 19
@@ -659,7 +661,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
     }
     if (improve(i, f_att, f_def))
         f_extra |= PROMOTED;
-    if (mission != NONE) {
+    if (!(mission & 15)) {                              /* (ours) */
         t = 4;
         if (mission & EXPERT)
             t += 4;
@@ -672,7 +674,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
     }
     if (f_town != BURNT)
         return;
-    if (mission != NONE)
+    if (!(mission & 15))
         new_unit(MISSIONARY, x, y, mission & EXPERT ? JESUIT : FREE);
     f_sum = loot(tribe_level[tribe], flags & CAPITAL);
     if (f_sum && !new_unit(TREASURE, x, y, f_sum))
@@ -922,9 +924,22 @@ static int8_t sack(uint8_t k, uint8_t t, uint8_t forced)                /* what 
     return 0;
 }
 
-static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the player's people at (x, y) */
+static void tell_raid(uint8_t foe, uint8_t v, uint8_t k, uint8_t what)           /* a town has lost people, or is gone: the player's, or spies report it */
 {
-    static uint8_t v, tribe, k, d, won, forced, kind, j, over;
+    if (!foe)
+        news_of(what == RAZED ? EV_DESTROYED : EV_KILLED, k, 0);
+    else if (!plea) {
+        plea = SPIES;
+        p_village = v;
+        p_town = k;
+        p_say = what;
+        p_first = foe;                                  /* (whose it was) */
+    }
+}
+
+static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the people of a power at (x, y) */
+{
+    static uint8_t v, tribe, k, d, won, forced, kind, j, over, foe;
     static int8_t less;
 
     v = uspec[i];
@@ -938,12 +953,15 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
     if (forced)
         won = 0;
     umoves[i] = 0;
-    d_put16(v_anger + v, 0);
+    foe = d != NONE ? unation[d] : cnation[k];
+    if (!foe)
+        d_put16(v_anger + v, 0);
     less = 0;
     over = k == NONE;                                   /* a brave who fights his way into a town does not come back */
     if (won && d != NONE) {
         casualty(d, i, 0);
-        news_of(EV_LOST, 255, kind);
+        if (!foe)
+            news_of(EV_LOST, 255, kind);
         less = DIFFICULTY / 2 - 5;
         if (over) {
             if ((kind == DRAGOON || kind == SCOUT) && utype[i] <= 20) {
@@ -956,7 +974,7 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
         if (rec[R_POP] > 1) {
             kill_colonist(range(0, rec[R_POP] - 1));
             save_colony();
-            news_of(EV_KILLED, k, 0);
+            tell_raid(foe, v, k, HAVOC);
             less = DIFFICULTY - 10;
         } else {
             for (j = 0; j < nu; j++)
@@ -969,7 +987,7 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
                 d_add(t_muskets + tribe, 1);
             cx[k] = cy[k] = 255;
             cnation[k] = DEAD;
-            news_of(EV_DESTROYED, k, 0);
+            tell_raid(foe, v, k, RAZED);
             less = -50;
             over = 1;
         }
@@ -978,14 +996,14 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
         if (!won) {
             if (d != NONE)
                 improve(d, f_def, f_att);
-            if (k == NONE)
+            if (k == NONE && !foe)
                 news_of(EV_BEATEN, 255, kind);
         }
         casualty(i, d != NONE ? d : i, won);
-        if (!won && k != NONE)
+        if (!won && k != NONE && !foe)
             less = sack(k, tribe, forced);
     }
-    if (less)
+    if (less && !foe)
         anger_tribe(tribe, less);
 }
 
@@ -1028,12 +1046,20 @@ static void march(uint8_t i)
 
 uint8_t brave_turn(uint8_t i)                           /* a brave whose people are at war, or whose village is: 1 when that decided his turn */
 {
-    static uint8_t v, t, n, d, x, y, k, start;
+    static uint8_t v, t, n, d, x, y, k, start, foe, reach;
 
     v = uspec[i];
     t = v_tribe[v];
     goal = 0;
+    foe = NONE;
     if (d_get(t_met + t) && (d_get16(t_anger + t) >= 75 || d_get16(v_anger + v) >= 128)) {
+        foe = PLAYER;
+        reach = REACH;
+    } else if (tribe_foe[t]) {                          /* incited against another power: tribes.c */
+        foe = tribe_foe[t] & 3;
+        reach = FAR_REACH;
+    }
+    if (foe != NONE) {
         if (umoves[i] >= 3) {
             start = rnd();
             for (n = 0; n < 8; n++) {
@@ -1042,11 +1068,11 @@ uint8_t brave_turn(uint8_t i)                           /* a brave whose people 
                 y = uy[i] + DY[d];
                 if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || water_at(x, y))
                     continue;
-                for (k = 0; k < nu && !(ux[k] == x && uy[k] == y && unation[k] == PLAYER); k++)
+                for (k = 0; k < nu && !(ux[k] == x && uy[k] == y && unation[k] == foe); k++)
                     ;
                 if (k == nu) {
                     k = colony_at(x, y);
-                    if (k == NONE || cnation[k] != PLAYER)
+                    if (k == NONE || cnation[k] != foe)
                         continue;
                 }
                 raid(i, x, y);
@@ -1054,7 +1080,7 @@ uint8_t brave_turn(uint8_t i)                           /* a brave whose people 
             }
         }
         for (k = 0; k < nc; k++)
-            if (cnation[k] == PLAYER && gap(cx[k], uhx[i]) <= REACH && gap(cy[k], uhy[i]) <= REACH)
+            if (cnation[k] == foe && gap(cx[k], uhx[i]) <= reach && gap(cy[k], uhy[i]) <= reach)
                 towards(i, k);
     } else if (gap(ux[i], uhx[i]) > 2 || gap(uy[i], uhy[i]) > 2) {
         goal = 1;
