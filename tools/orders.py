@@ -253,7 +253,7 @@ class Orders:
         elif screen == TOWNS:
             u = self.units[i]
             self.flood(u[0], u[1], self.is_ship(i), None)
-            m['list'] = [k for k, c in enumerate(self.cols) if c[2] == 0 and 0 < self.dist[c[1] * mv.W + c[0]] < HARBOUR] + [NONE]
+            m['list'] = [k for k, c in enumerate(self.cols) if c[2] == 0 and 0 < self.dist[c[1] * mv.W + c[0]] < HARBOUR] + [EUROPE] * (self.is_ship(i) and not self.rebellion) + [NONE]
         elif screen == ROUTES:
             if m['edit']: m['list'] = [r for r in range(NROUTES) if self.routes[r]['kind']] + [NEW] * any(not r['kind'] for r in self.routes) + [NONE]
             else: m['list'] = [r for r in range(NROUTES) if self.routes[r]['kind'] == (SEA if self.is_ship(i) else LAND) and sum(self.is_stop(r, s) for s in range(STOPS)) > 1] + [NONE]
@@ -315,6 +315,7 @@ class Orders:
         elif self.orders == SURE:
             self.disband(i)
             self.orders = 0
+        elif self.orders == TOWNS and what == EUROPE: self.give(i, GO_EUROPE)
         elif self.orders == TOWNS:
             self.home[i] = tuple(self.cols[what][:2])
             self.give(i, GO)

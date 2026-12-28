@@ -85,15 +85,20 @@ void ai_turn(void)
                     }
                 }
             }
-            if (try_move(i, d) && ship && under_fire(i, 1))
-                break;
+            if (!try_move(i, d))
+                continue;
+            if (ship) {
+                if (under_fire(i, 1))
+                    break;
+            } else if (unation[i] < 4 && raze_city((uint16_t)uy[i] * MAP_W + ux[i]))
+                pay_in(unation[i], 100 + 100 * (uint16_t)(rnd() & 7));          /* (a lost city of theirs, for gold) */
         }
     }
 }
 
 static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
 static const char *const fort_word[3] = { "fires, misses", "ship damaged!", "our ship sunk!" };
-static const char *const war_word[19] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " for the King" };
+static const char *const war_word[21] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " for the King", "a mine is worked out", "a convert goes home" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 void draw_status(void)
@@ -143,9 +148,13 @@ void draw_status(void)
         else if (ev_kind == EV_LAND)
             p = put_str(line, p, land_word[ev_arg]);
         else if (ev_kind >= EV_BEATEN) {
-            if (ev_kind == EV_MUSTERED)
+            if (ev_kind >= EV_RIVAL_WAR) {
+                p = put_str(line, p, nation_name[ev_arg >> 2]);
+                p = put_str(line, p, " and ");
+                p = put_str(line, p, nation_name[ev_arg & 3]);
+            } else if (ev_kind == EV_MUSTERED)
                 p = put_num(line, p, ev_arg);
-            else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind != EV_TORIES))
+            else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind < EV_DEPLETED && ev_kind != EV_TORIES))
                 p = put_str(line, p, unit_name[ev_arg]);
             else if (ev_kind == EV_STOLEN)
                 p = put_str(line, p, good_name[ev_arg]);
@@ -153,7 +162,7 @@ void draw_status(void)
                 p = put_str(line, p, build_name[ev_arg]);
             else if (ev_kind == EV_FORT)
                 p = put_str(line, p, fort_word[ev_arg]);
-            p = put_str(line, p, ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : war_word[ev_kind - EV_BEATEN]);
+            p = put_str(line, p, ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : ev_kind == EV_RIVAL_WAR ? ": war" : ev_kind == EV_RIVAL_PEACE ? ": peace" : war_word[ev_kind - EV_BEATEN]);
         } else if (ev_kind == EV_TAUGHT) {
             if (ev_arg == NO_SPECIALTY)
                 p = put_str(line, p, "servant freed");

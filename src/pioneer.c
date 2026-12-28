@@ -323,12 +323,10 @@ void pioneers_turn(void)
             done = toil(i);
             if (done == NONE)
                 continue;
-            ev_count++;
-            if (ev_kind == EV_NONE) {                   /* (the least important of the news) */
-                ev_kind = EV_LAND;
-                ev_col = w_town;
-                ev_arg = done;
-            }
+            minor_news(EV_LAND, w_town, done);
+        } else if (unation[i] == PLAYER && !utype[i] && uspec[i] == 27 && ++uwork[i] >= 8) {    /* a convert without work goes back to his tribe */
+            remove_unit(i);
+            minor_news(EV_FAITH, 255, 0);
         }
 }
 

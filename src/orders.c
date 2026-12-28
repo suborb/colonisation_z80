@@ -484,6 +484,8 @@ static void list_of(uint8_t screen)
             if (k && k < HARBOUR)
                 add(n);
         }
+        if (is_ship(utype[i]) && !rebellion)
+            add(EUROPE);
     } else if (screen == ROUTES_S) {
         kind = i != NONE && is_ship(utype[i]) ? SEA : LAND;
         for (n = 0; n < NROUTES; n++) {
@@ -521,6 +523,12 @@ void open_orders(void)
 {
     o_edit = sel == NONE;
     list_of(sel == NONE ? ROUTES_S : MENU_S);
+}
+
+void go_to(void)                                        /* G with a ship or wagon train */
+{
+    o_edit = 0;
+    list_of(TOWNS_S);
 }
 
 static void give(uint8_t i, uint8_t what)
@@ -635,7 +643,9 @@ static void choose(void)
     } else if (orders == SURE_S) {
         disband(i);
         orders = 0;
-    } else if (orders == TOWNS_S) {
+    } else if (orders == TOWNS_S && what == EUROPE)
+        give(i, GO_EUROPE);
+    else if (orders == TOWNS_S) {
         uhx[i] = cx[what];
         uhy[i] = cy[what];
         give(i, GO);
@@ -839,6 +849,8 @@ static void draw_list(void)
                 put_route(what);
         } else if (orders == FIRST_S)
             put_town(r_town[o_route * STOPS + what]);
+        else if (what == EUROPE && orders == TOWNS_S)
+            put(home_port);
         else
             put_town(what == EUROPE ? EUROPE : what + 1);
         show(3 + i - top, i == o_pick);

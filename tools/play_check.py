@@ -902,6 +902,7 @@ class Both:
         u = lambda f: [x[f] for x in g.units]
         yield 'turn', v('turn'), g.turn
         yield 'units', v('nu'), n
+        yield 'where the towns are', a('cx', k) + a('cy', k), [c[0] for c in g.cols] + [c[1] for c in g.cols]
         yield 'colonies', v('nc'), k
         yield 'villages', v('nv'), len(g.village)
         yield 'tribes', a('wtribe', len(g.village)), [x['tribe'] for x in g.village]
@@ -1756,6 +1757,11 @@ def check_orders(lib, seed, count=700):
                 g.flag[passenger] = b.arr('uflag', 160)[passenger] = 0
                 g.sel = b.val('sel').value = passenger
                 keys = ['o', 'x', 'b']
+            elif g.units[i][2] > 11 and g.units[i][0] < 58 and r.random() < .5:        # G
+                g.flag[i] = b.arr('uflag', 160)[i] = 0
+                g.sel = b.val('sel').value = i
+                keys = ['g'] + r.choice((['w', 'w', 'b'], ['w', 'b'], ['b'], ['x', 'b']))
+                seen['G'] += 1
             if r.random() < .5:                         # pillage, cargo overboard, disbanding
                 i = r.choice(mine + [passenger] * 3 if passenger is not None else mine)
                 if r.random() < .4:                     # somebody ashore, by a road or a field, perhaps beside a town
@@ -2202,6 +2208,104 @@ def check_king(lib, seed, count=1200):
     return all(any(k.startswith(str(w)) for k in seen) for w in range(11, 18))
 
 
+def check_leftovers(lib, seed, count=250):
+    """the last colonist of a town leaves (or cannot, with a ship in port); idle converts; rivals' wagons, ships and people on lost cities; mines; no town left from 1600 on"""
+    b, seen, u16 = Both(lib, seed), Counter(), ctypes.c_uint16
+    g, r, arr, val = b.g, b.rnd, b.arr, b.val
+    b.key('space')
+    size, was = len(g.units), ([u[:] for u in g.units], [c[:] for c in g.cols], [bytes(x) for x in g.recs], bytes(g.land.res), bytes(g.land.road), bytes(g.land.plow))
+    homes = [(u[0], u[1]) for u in was[0]]
+    land = [(x, y) for x in range(2, 56) for y in range(2, 70) if not g.land.is_water(x, y) and not g.blocked_for(9, x, y) and g.town_at(x, y) is None]
+    for n in range(count):
+        for a in (g.units, g.spec, g.moves, g.board, g.flag, g.work, g.home): del a[size:]
+        val('nu').value = size
+        for i, u in enumerate(was[0]):
+            if u[3] == 4: b.put_unit(i, *u[:3], g.spec[i], 4, 0)
+            elif r.random() < .5: b.put_unit(i, *u[:3], 28, u[3], r.choice((0, 0, 1)) if u[3] and u[2] < 12 else 0)
+            else: b.put_unit(i, 255, 255, 0, 28, 7, 0)
+            g.board[i] = arr('uboard', 160)[i] = 0
+        g.cols[:], g.recs[:] = [c[:] for c in was[1]], [bytearray(x) for x in was[2]]
+        g.holds = []; b.put_holds()
+        for name, m, old in (('road_bits', g.land.road, was[4]), ('plow_bits', g.land.plow, was[5])): m[:] = old; arr(name, 522)[:] = old
+        res = bytearray(was[3])
+        for x, y in r.sample(land, 250):                # lost cities and mines all about
+            at = y * 58 + x
+            res[at >> 1] = res[at >> 1] & 0xF0 >> 4 * (at & 1) | r.choice((14, 14, 7, 10, 11)) << 4 * (at & 1)
+        for k, c in enumerate(g.cols):
+            for d in range(8):
+                x, y = c[0] + ec.DIRS[d][0], c[1] + ec.DIRS[d][1]
+                if not g.land.is_water(x, y) and r.random() < .8:
+                    at = y * 58 + x
+                    res[at >> 1] = res[at >> 1] & 0xF0 >> 4 * (at & 1) | r.choice((7, 10, 11)) << 4 * (at & 1)
+        g.land.res[:] = res; arr('resource_map', 2088)[:] = res
+        for i in range(58 * 72): g.world.m[i] = g.world.m[i] & ~8 | (g.land.road[i >> 3] >> (i & 7) & 1) << 3
+        none = r.random() < .15
+        for k, c in enumerate(g.cols):
+            if none and c[2] == 0: c[2] = 1
+            rec = g.recs[k]
+            for a in range(16): ec.put16(rec, ec.R_GOODS + 2 * a, r.choice((0, 19, 20, 60, 100)))
+            if c[2] == 0:
+                if r.random() < .5: rec[0] &= ~1
+                for i in range(c[3]): rec[ec.R_FOLK + 1 + 2 * i] = r.choice((28, 7, 5, 26))
+            elif c[2] < 4 and r.random() < .5:            # planters in the woods
+                for d in range(8):
+                    if rec[ec.R_FIELD + d] == ec.NOBODY and d < c[3] and not g.land.is_water(c[0] + ec.DIRS[d][0], c[1] + ec.DIRS[d][1]): rec[ec.R_FIELD + d], rec[ec.R_FOLK + 2 * d] = d, r.choice((0, 1, 2, 3))
+            for d in range(8):                          # miners
+                if rec[ec.R_FIELD + d] != ec.NOBODY and r.random() < .6: rec[ec.R_FOLK + 2 * rec[ec.R_FIELD + d]] = r.choice((6, 7))
+        g.world.colonies = {(c[0], c[1]) for c in g.cols}
+        arr('page', 8192)[:len(g.recs) * ec.SIZE] = b''.join(map(bytes, g.recs))
+        for q, name in enumerate(('cx', 'cy', 'cnation', 'cpop')):
+            for k, c in enumerate(g.cols): arr(name, 64)[k] = c[q]
+        free = [i for i in range(size) if g.units[i][3] == 7]
+        r.shuffle(free)
+        for i in free[:24]:
+            what = r.choice(('convert', 'convert', 'wagon', 'ship', 'walker'))
+            if what == 'convert':
+                b.put_unit(i, *r.choice(land), r.choice((0, 0, 0, 1)), r.choice((27, 27, 28)), 0, 0)
+                g.work[i] = arr('uwork', 160)[i] = r.choice((0, 5, 6, 7))
+            elif what == 'ship': b.put_unit(i, *r.choice([c[:2] for c in g.cols if g.land.coastal(*c[:2])]), r.choice((13, 14, 15, 16)), r.choice((28, 28, 101)), 0, 0)
+            else: b.put_unit(i, *r.choice(land), 12 if what == 'wagon' else r.choice((0, 5)), 28, r.choice((1, 2, 3)), 0)
+            if what == 'ship':
+                k = g.town_at(*g.units[i][:2]); g.units[i][3] = arr('unation', 160)[i] = g.cols[k][2]
+            elif g.units[i][3] and g.blocked_for(g.units[i][3], *g.units[i][:2]): b.put_unit(i, 255, 255, 0, 28, 7, 0)
+            g.home[i] = tuple(g.units[i][:2]); arr('uhx', 160)[i], arr('uhy', 160)[i] = g.home[i]
+        for i in range(size): g.moves[i] = arr('umoves', 160)[i] = g.full_moves(i)
+        for p in range(6): g.pact[p] = arr('pact', 6)[p] = r.choice((0, 1, 2)); g.until[p] = arr('pact_until', 6, u16)[p] = 0
+        g.turn = val('turn').value = r.choice((3, 39, 40, 64, 107, 108, 109, 110, 150))
+        g.last_turn = arr('cause', 7)[1] = 200
+        g.rng = val('rng', u16).value = r.randrange(1, 65536)
+        g.sel = val('sel').value = 255
+        for name in ('talk', 'rumor', 'fight', 'plea', 'claim', 'visit', 'choosing', 'orders', 'scoring'): setattr(g, name, 0); val(name).value = 0
+        g.asked = None; val('tax_rise').value = 0
+        g.at_order = val('at_order').value = 255
+        g.look(); b.c.look(); val('code_bank').value = 0
+        mine = [k for k, c in enumerate(g.cols) if c[2] == 0]
+        if mine and r.random() < .7:
+            k = r.choice(mine)
+            pop = g.cols[k][3]
+            at = g.cols[k][:2]
+            g.cur = list(at); val('curx').value, val('cury').value = at
+            keys = ['enter'] + r.choice((['o', 'o'], ['o', 'o'], ['o', 'p', 'o', 'o'], ['o', 'space', 'o'], ['o', 'o', 'o'], ['p', 'o', 'p']))
+        else: keys = ['t']
+        for q, k in enumerate(keys):
+            towns = sum(c[2] == 7 for c in g.cols)
+            b.key(k)
+            if b.differs(f'leftovers {seed}, state {n}, keys {keys[:q + 1]}'): return False
+            if sum(c[2] == 7 for c in g.cols) > towns: seen['abandoned'] += 1
+            elif g.sure == 2: seen['asked'] += 1
+        if keys == ['t']: seen.update(e[1] for e in g.events if e[1] in ('depleted', 'faith', 'rivals at war', 'rivals at peace')); seen['over'] += g.last_turn == 0
+        if g.open is not None: b.key('enter')
+        if keys != ['t']:                               # and a turn after it
+            for name in ('talk', 'fight', 'plea', 'claim', 'visit'): setattr(g, name, 0); val(name).value = 0
+            b.key('t')
+            if b.differs(f'leftovers {seed}, state {n}, the turn after'): return False
+        seen['cities taken'] += sum(1 for x, y in land if (res[(y * 58 + x) >> 1] >> 4 * (x & 1) & 15) == 14 and g.land.resource(x, y) != 14)
+        if g.last_turn == 0 or g.disk or g.title: g.last_turn = arr('cause', 7)[1] = 200
+        for name in ('talk', 'rumor', 'fight', 'plea', 'claim', 'visit', 'choosing', 'scoring'): setattr(g, name, 0); val(name).value = 0
+    print(f'{count} states with last colonists, converts, mines and wagons agree: {dict(sorted(seen.items()))}')
+    return True
+
+
 def main(games=12, nkeys=2500, first=1):
     seen = Counter()
     with tempfile.TemporaryDirectory(prefix='colon_play_') as tmp:
@@ -2219,6 +2323,10 @@ def main(games=12, nkeys=2500, first=1):
             copy.write_bytes(lib.read_bytes())
             if not check_war(copy, 10 * first + n):
                 return 1
+        copy = Path(tmp) / 'left.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_leftovers(copy, first):
+            return 1
         copy = Path(tmp) / 'king.so'
         copy.write_bytes(lib.read_bytes())
         if not check_king(copy, first):

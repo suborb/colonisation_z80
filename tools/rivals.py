@@ -23,7 +23,7 @@ SHOPS = (9, 10, 11, 12, 14, 15)
 BUILD = [6, 0, 36, 15, 3, 1, 37, 19, 40, 16, 12, 7, 20, 2, 4, 13, 17]                      # docks, stockade, mill, warehouse, armory, fort, church, press, smith, expansion, school, drydock, newspaper, fortress ...
 SOLDIER, FORT = 1, 1
 TRADE = (1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 15)              # what they sell
-RICH, HIRE, FULL = 1000, 600, 60000
+RICH, HIRE, FULL, PIONEERS = 1000, 600, 60000, 1000
 
 
 class Town(ec.Colony):
@@ -141,6 +141,20 @@ class Rivals:
         self.town(k).join(who, self.free(k))
         return True
 
+    def improve_land(self, t, n):
+        """PORT: their pioneers are not shown: every 8 turns a town with 20 tools, or whose power has 1000 gold and pays 100 of it, plows one of the fields that it works (sugar, tobacco, cotton, food), or builds a road there (the rest)"""
+        for d in range(8):
+            i = t.r[ec.R_FIELD + d]
+            if i == ec.NOBODY or t.job(i) == ec.FISHERMAN: continue
+            x, y = t.x + ec.DIRS[d][0], t.y + ec.DIRS[d][1]
+            at, plow = y * self.land.w + x, t.job(i) < 4
+            if plow and 8 <= ec.terrain_row(self.land.at(x, y)) < 16 or self.land.bit(self.land.plow if plow else self.land.road, x, y): continue
+            (self.land.plow if plow else self.land.road)[at >> 3] |= 1 << (at & 7)
+            if not plow: self.world.m[at] |= 8
+            if t.stock(ec.TOOLS) >= 20: ec.put16(t.r, ec.R_GOODS + 2 * ec.TOOLS, t.stock(ec.TOOLS) - 20)
+            else: self.purse[n] -= 100
+            return
+
     def rivals_turn(self):
         gain = [2] * 4
         for k, c in enumerate(self.cols):
@@ -151,6 +165,7 @@ class Rivals:
                 t.next_building()
             if (self.turn + k) & 7 == 0:
                 t.plan(self.free(k))
+                if t.stock(ec.TOOLS) >= 20 or self.purse[c[2]] >= PIONEERS: self.improve_land(t, c[2])
             t.turn(lambda kind: t.pop() < LIMIT and self.settle(k, ec.NO_SPECIALTY), self.rnd)
             gain[c[2]] += t.net(ec.CROSSES)
             if (self.turn + k) & 15 == 8:

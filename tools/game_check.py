@@ -363,12 +363,45 @@ def leave_session():
         press(*answer)
         did['ashore'] += g.units[i][3] == 7
     aboard = next((i for i, b in enumerate(g.board) if b == 1), None)
+    for _ in range(12):                                 # nobody aboard is asked for orders at sea: west, to the land
+        if aboard is None or not g.at_sea(aboard): break
+        if select(0): press(next((k for k in 'aqzwx' if g.land.bit(g.land.ocean, g.units[0][0] + mv.DIRS[game_ref.KEY_DIR[k]][0], g.units[0][1] + mv.DIRS[game_ref.KEY_DIR[k]][1])), 'space'))
     if aboard is not None and select(aboard):
         choose(od.DO_DISBAND)
         press('x', 'b')
         did['aboard'] = g.units[aboard][3] == 7
     print(f'  sent away: {did}')
     assert all(did.values()), 'too little was sent away'
+    return keys
+
+
+def last_session():
+    """The keys that send the ship to London by G, abandon two towns, one of them the last colonist's after a change of mind, and play on for long enough that mines, wagons and the rivals' pioneers have had their turns"""
+    import orders as od
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    g, keys = new_game(), []
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+
+    while g.sel != 0: press('space')
+    press('g', *['w', 'w'], 'b')                        # (London stands last but one)
+    assert g.order[0] == od.GO_EUROPE or g.units[0][0] > 57, 'she did not sail'
+    if g.sel != 255: press('enter')
+    for n, k in enumerate(k for k, c in enumerate(g.cols) if c[2] == 0 and c[3] == 1 and not g.recs[k][0] & 1):
+        if n == 2: break
+        while g.cur != g.cols[k][:2]: press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.cols[k], g.cur)))])
+        press('enter', *(['o', 'space'] if n else []), 'o', 'o')
+        assert g.cols[k][2] == 7 and g.open is None, 'the town is still there'
+        if g.sel != 255: press('enter')
+    happened = []
+    while g.turn < 70:
+        press('t')
+        happened += [e[1] for e in g.events]
+        while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit: press('b')
+    print(f'  the last ones: towns {[sum(c[2] == n for c in g.cols) for n in range(4)]}, gone {sum(c[2] == 7 for c in g.cols)}; {({k: happened.count(k) for k in sorted(set(happened))})}; roads {sum(map(int.bit_count, g.land.road))}, plowed {sum(map(int.bit_count, g.land.plow))}')
     return keys
 
 
@@ -1000,7 +1033,7 @@ def missions_session():
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
     ec, town = economy, 12
 
-    def play(wait):
+    def play(wait, before=0):
         g, keys, said, given = new_game(), [], [], [0]
         c, home = g.colony(town), g.cols[town][:2]
 
@@ -1058,6 +1091,7 @@ def missions_session():
                 press(name[way] if g.moves[i] and g.sel == i else 't')
             return False
 
+        press(*['t'] * before)
         for at in (12, 13, 14, 15, 11):
             i = next((i for i, u in enumerate(g.units) if u[2] == 1 and u[3] == 0 and u[:2] == g.cols[at][:2]), None)
             if i is None or not walk(i, lambda x, y: [x, y] == home): continue
@@ -1124,8 +1158,9 @@ def missions_session():
         return keys, said, g
 
     best = None
-    for wait in range(0, 60, 6):
-        got = play(wait)
+    for before, wait in ((b, w) for b in range(8) for w in range(0, 60, 6)):
+        if best and not wait: break
+        got = play(wait, before)
         if got and (best is None or len({x[1:] for x in got[1]}) > len({x[1:] for x in best[1]})): best = got
     keys, said, g = best
     print(f'  the natives and missionaries: {said}; missions {[v["mission"] for v in g.village if v["mission"] != 255]}, at war {g.foe}, turn {g.turn}')
@@ -1322,15 +1357,31 @@ def demands_session():
 
 
 def sight_session(mayors=False):
-    """The keys of a game that explores: it starts as powers_session, which leaves a scout on the docks in Europe and the ship there too; it takes him along the coast, from village to village, till a chief tells of the lands around.
+    """The keys of a game that explores: its ship waits in Europe until a scout stands on the docks (chance: some games are tried here), and takes him along the coast, from village to village, till a chief tells of the lands around.
     How many turns it waits first is tried here, since what a chief says is chance.
     With `mayors` they go to the towns of the other powers instead, talk to a mayor about everything, look into the town and read the Foreign Affairs report"""
     import sight
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
 
-    first = powers_session()
+    def docks(seed):
+        """the ship goes to Europe at once; the answers to questions are chance"""
+        import random
+        r, g, keys = random.Random(seed), new_game(), []
 
-    def play(wait):
+        def press(k):
+            g.key(k)
+            keys.append(k)
+        while g.sel != 0: press('space')
+        press('b')
+        while g.turn < 90 and g.units[0][3] == 0:
+            press('t')
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
+                if r.random() < .5: press('x')
+                press('b')
+            if g.units[0][0] == game_ref.europe.IN_PORT and any(u[2] == 5 and u[3] == 0 and u[0] == game_ref.europe.IN_PORT for u in g.units): return keys
+
+
+    def play(wait, first):
         g, keys, told = new_game(), [], []
         see = g.see
         g.see = lambda x, y, r, what: (told.append((x, y)) if r == sight.TALES else None, see(x, y, r, what))[1]
@@ -1360,6 +1411,7 @@ def sight_session(mayors=False):
         def sail(goal):
             for _ in range(60):
                 here = tuple(g.units[ship][:2])
+                if here[0] > 57: return                 # (sunk, or in Europe)
                 if goal(*here): return True
                 seen, todo, way = {here: None}, [here], None
                 for a in todo:
@@ -1438,7 +1490,7 @@ def sight_session(mayors=False):
             press('t', 'enter', *['w'] * 3, *['a'] * 4)
             print(f'  {"the mayor and we" if mayors else "tales told at"} {told}, turn {g.turn}; {before} squares seen at first, {sum(map(int.bit_count, g.seen))} at the end; waited {wait} turns')
             return keys
-    return next(k for k in map(play, range(24)) if k)
+    return next(k for first in filter(None, map(docks, range(40))) for k in (play(wait, first) for wait in range(3)) if k)
 
 
 def main(keys):
@@ -1565,4 +1617,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else leave_session() if keys == ['leave'] else cargo_session() if keys == ['cargo'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else leave_session() if keys == ['leave'] else last_session() if keys == ['last'] else cargo_session() if keys == ['cargo'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

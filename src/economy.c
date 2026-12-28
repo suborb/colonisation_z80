@@ -871,6 +871,36 @@ static void learn(void)                                 /* the schools, and what
     }
 }
 
+static void dig_out(void)                               /* the deposits that are mined are used up in the end */
+{
+    static uint8_t d, i, job, res;
+    static uint16_t at;
+
+    for (d = 0; d < 8; d++) {
+        i = rec[R_FIELD + d];
+        if (i == NOBODY)
+            continue;
+        job = rec[R_FOLK + 2 * i];
+        if (job != 6 && job != 7)                       /* (ore, silver) */
+            continue;
+        at = (uint16_t)(uint8_t)(cy[rec_col] + diry[d]) * MAP_W + (uint8_t)(cx[rec_col] + dirx[d]);
+        res = resource_at(at);
+        if (res != RES_MINERALS && res != RES_SILVER && res != RES_ORE)
+            continue;
+        i = rec[R_FOLK + 1 + 2 * i];
+        if (rnd() >= field_yield(d, job, i) || rnd() & 1)
+            continue;
+        i = res == RES_SILVER ? RES_DEPLETED : 0;
+        res = resource_map[at >> 1];
+        if (at & 1)
+            res = (res & 15) | i << 4;
+        else
+            res = (res & 240) | i;
+        resource_map[at >> 1] = res;
+        event(EV_DEPLETED, 0);
+    }
+}
+
 static void one_turn(void)
 {
     uint8_t g, had_food, rival = cnation[rec_col] != PLAYER;
@@ -889,6 +919,7 @@ static void one_turn(void)
             put16(R_GOODS + 2 * g, 50);
         }
     }
+    dig_out();
     sentiment();
     if (stock(G_FOOD) >= GROWTH_FOOD && (rival ? settle() : new_unit(0, cx[rec_col], cy[rec_col], NO_SPECIALTY))) {
         put16(R_GOODS, stock(G_FOOD) - GROWTH_FOOD);
@@ -1110,6 +1141,40 @@ static void sell_surplus(uint8_t n)                     /* what town rec_col has
 
 int16_t pilgrims[4];                                    /* crosses towards each power's next immigrant */
 
+static void improve_land(uint8_t power)                 /* their pioneers: a field that is worked is plowed, or gets a road, for 20 tools or 100 gold */
+{
+    static uint8_t d, i, n;
+    static uint16_t at;
+    static uint8_t *map;
+
+    if (stock(G_TOOLS) < 20 && purse[power] < 1000)
+        return;
+    for (d = 0; d < 8; d++) {
+        i = rec[R_FIELD + d];
+        if (i == NOBODY)
+            continue;
+        i = rec[R_FOLK + 2 * i];
+        if (i == JOB_FISHERMAN)
+            continue;
+        at = (uint16_t)(uint8_t)(cy[rec_col] + diry[d]) * MAP_W + (uint8_t)(cx[rec_col] + dirx[d]);
+        map = road_bits;
+        if (i < 4) {
+            n = terrain_row(terrain_map[at]);
+            if (n >= 8 && n < 16)
+                continue;
+            map = plow_bits;
+        }
+        if (bit(map, at))
+            continue;
+        map[at >> 3] |= 1 << (at & 7);
+        if (stock(G_TOOLS) >= 20)
+            add_stock(G_TOOLS, -20);
+        else
+            purse[power] -= 100;
+        return;
+    }
+}
+
 void rivals_turn(void)
 {
     static uint8_t k, i, n, hired;
@@ -1127,8 +1192,10 @@ void rivals_turn(void)
                 ;
             rec[R_ITEM] = i < NBUILD ? build_order[i] : NOTHING;
         }
-        if (((turn + k) & 7) == 0)
+        if (((turn + k) & 7) == 0) {
             plan();
+            improve_land(n);
+        }
         one_turn();
         pilgrims[n] += colony_net(G_CROSSES);
         if (((turn + k) & 15) == 8)

@@ -305,7 +305,7 @@ def make_econ_h(out, page):
         f'/* the rivals\' towns: tools/rivals.py */\n#define TOWN_LIMIT {rivals.LIMIT}\n#define SPARE_FOOD {rivals.SPARE}\n#define LOW_LUMBER {rivals.LOW_LUMBER}\n#define RAW_ENOUGH {rivals.RAW}\n'
         f'#define UNITS_LEFT {rivals.UNITS_LEFT}\n#define BELL_VALUE {rivals.BELL_VALUE}\n#define NBUILD {len(rivals.BUILD)}\n'
         f'static const uint8_t build_order[NBUILD] = {{{row(rivals.BUILD)}}};\nstatic const uint8_t ton_value[16] = {{{row(rivals.VALUE)}}};\n'
-        f'#define RES_OASIS {terrain.RES_OASIS}\n#define RES_WHEAT {terrain.RES_WHEAT}\n#define RES_GAME {terrain.RES_GAME}\n'
+        f'#define RES_OASIS {terrain.RES_OASIS}\n#define RES_WHEAT {terrain.RES_WHEAT}\n#define RES_GAME {terrain.RES_GAME}\n#define RES_MINERALS {terrain.RES_MINERALS}\n#define RES_SILVER {terrain.RES_SILVER}\n#define RES_ORE {terrain.RES_ORE}\n#define RES_DEPLETED {terrain.RES_DEPLETED}\n'
         '/* by terrain row (8 open, 8 forested, arctic, ocean, sea lane, mountains, hills), then field job */\n'
         'static const uint8_t yield_tab[21 * 9] = {\n' + ''.join(f'    {row(r)},\n' for r in economy.YIELD) + '};\n'
         '/* by prime resource, then field job: what it adds, -1 = doubles */\n'

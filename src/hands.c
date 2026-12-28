@@ -18,6 +18,21 @@ void center_on(uint8_t x, uint8_t y)
         vy = MAP_H - VIEW_H;
 }
 
+static uint8_t at_sea(uint8_t i)                        /* aboard a ship with no land beside her: he has nowhere to go, and is not asked */
+{
+    static uint8_t d, x, y;
+
+    if (!uboard[i])
+        return 0;
+    for (d = 0; d < 8; d++) {
+        x = ux[i] + DX[d];
+        y = uy[i] + DY[d];
+        if (x < MAP_W && y < MAP_H && !is_water_sq(terrain_map[(uint16_t)y * MAP_W + x]))
+            return 0;
+    }
+    return 1;
+}
+
 void select_next(void)                      /* the next of the player's units that still has movement, after the selected one */
 {
     uint8_t n, i = sel == 255 ? nu - 1 : sel;
@@ -25,7 +40,7 @@ void select_next(void)                      /* the next of the player's units th
     for (n = 0; n < nu; n++) {
         if (++i >= nu)
             i = 0;
-        if (unation[i] == PLAYER && umoves[i] > 0 && !(uflag[i] & PASSED)) {
+        if (unation[i] == PLAYER && umoves[i] > 0 && !(uflag[i] & PASSED) && !at_sea(i)) {
             sel = i;
             center_on(ux[i], uy[i]);
             curx = ux[i];
@@ -141,14 +156,32 @@ void move_cursor(uint8_t d)
 
 void town_key(uint8_t keys)                     /* O and P on the colony screen */
 {
+    static uint8_t was, i;
+
     if (keys & KEY_OUT) {
+        was = sure;
         sure = 0;
-        if (rec[R_POP] > (has_building(0) ? 3 : 1) && new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel])) {
+        if (rec[R_POP] == 1 && !has_building(0)) {      /* the last colonist: is the town abandoned? */
+            if (was != 2) {
+                sure = 2;
+                return;
+            }
+            for (i = 0; i < nu; i++)
+                if (unation[i] == PLAYER && is_ship(utype[i]) && ux[i] == cx[open_col] && uy[i] == cy[open_col])
+                    return;
+            if (!new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1]))
+                return;
+            remove_colonist(0);
+            cx[open_col] = 255;                         /* (not where the dead units are) */
+            cy[open_col] = 254;
+            cnation[open_col] = DEAD;
+            open_col = 255;
+        } else if (rec[R_POP] > (has_building(0) ? 3 : 1) && new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel])) {
             remove_colonist(csel);
             if (csel >= rec[R_POP])
                 csel = 0;
         }
-    } else if (sure) {
+    } else if (sure == 1) {
         clear_trade(csel);
         sure = 0;
     } else

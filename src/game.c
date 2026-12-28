@@ -409,6 +409,16 @@ void kill_colonist(uint8_t i)
     plat_code(4);
 }
 
+void minor_news(uint8_t kind, uint8_t k, uint8_t arg)    /* shown only if there is no other */
+{
+    ev_count++;
+    if (ev_kind == EV_NONE) {
+        ev_kind = kind;
+        ev_col = k;
+        ev_arg = arg;
+    }
+}
+
 static void end_turn(void)
 {
     uint8_t i;
@@ -902,7 +912,9 @@ static void act(uint16_t keys)
             select_next();
     } else if (keys & KEY_GOOD) {                   /* G: a pioneer's ground, or gear */
         IN_CODE_F(k = order_work(sel, PLOWING));
-        if (!k)
+        if (!k && sel != 255 && utype[sel] >= 12 && utype[sel] <= 18)
+            IN_CODE_J(go_to());                     /* G: a ship or wagon train goes to a town, or to Europe */
+        else if (!k)
             IN_CODE_F(gear());
         else if (!claim)
             select_next();
@@ -1007,7 +1019,10 @@ void more_key(uint8_t keys)                             /* on the colony screen:
         return;
     town_key(keys);
     save_colony();
-    show_colony();
+    if (open_col != 255)
+        show_colony();
+    else                                                /* (nobody lives there any more) */
+        draw_map();
     IN_CODE_C(look());
 }
 

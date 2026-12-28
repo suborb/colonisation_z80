@@ -169,12 +169,17 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     PASSED = combat.FORT | orders.SENTRY | orders.ROUTED
 
+    def at_sea(self, i):
+        """aboard a ship with no land beside her: he has nowhere to go, and is not asked"""
+        x, y = self.units[i][:2]
+        return self.board[i] and all(self.land.is_water(x + dx, y + dy) for dx, dy in mv.DIRS if 0 <= x + dx < mv.W and 0 <= y + dy < mv.H)
+
     def select_next(self):
         n = len(self.units)
         i = n - 1 if self.sel == 255 else self.sel
         for _ in range(n):
             i = (i + 1) % n
-            if self.units[i][3] == PLAYER and self.moves[i] > 0 and not self.flag[i] & self.PASSED:
+            if self.units[i][3] == PLAYER and self.moves[i] > 0 and not self.flag[i] & self.PASSED and not self.at_sea(i):
                 self.sel = i
                 self.cur = self.units[i][:2]
                 return
@@ -202,7 +207,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                     if u[3] == NATIVE and town is not None:
                         self.brave_meets(i, town)
                         continue
-                if self.try_move(i, d) and ship and self.fort_fire(i): break
+                if self.try_move(i, d):
+                    if ship and self.fort_fire(i): break
+                    if not ship and u[3] in (1, 2, 3) and self.raze_city(*u[:2]): self.pay_in(u[3], 100 + 100 * (self.rnd() & 7))        # PORT: a lost city of theirs, for gold
 
     def full_moves(self, i):
         u = self.units[i]
@@ -269,16 +276,28 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         if self.open is None or self.claim or self.cols[self.open][2] != PLAYER or self.turn > self.last_turn: return
         c = self.colony(self.open)
         if k == 'o':
-            self.sure = 0
-            if c.may_leave() and self.new_unit(0, c.x, c.y, c.spec(self.csel)):
+            was, self.sure = self.sure, 0
+            if c.pop() == 1 and not c.level(0):
+                if was != 2: self.sure = 2
+                elif not any(u[3] == PLAYER and u[:2] == [c.x, c.y] and self.is_ship(i) for i, u in enumerate(self.units)): self.abandon(c)
+            elif c.may_leave() and self.new_unit(0, c.x, c.y, c.spec(self.csel)):
                 c.remove(self.csel)
                 self.cols[self.open][3] = c.pop()
                 if self.csel >= c.pop(): self.csel = 0
-        elif self.sure:
+        elif self.sure == 1:
             c.clear_trade(self.csel)
             self.sure = 0
         else:
             self.sure = int(c.spec(self.csel) < economy.SERVANT and c.spec(self.csel) != economy.IDLE)
+
+    def abandon(self, c):
+        """TABLE (@ABANDON): the last colonist leaves, and there is no town any more.  PORT: 'o' twice; not while a ship is in port"""
+        k = self.open
+        if not self.new_unit(0, c.x, c.y, c.spec(0)): return
+        c.remove(0)
+        self.cols[k][:] = [255, 254, DEAD, 0]           # (its number is not used again; (255, 255) is where the dead units are)
+        self.world.colonies.discard((c.x, c.y))
+        self.open = None
 
     def free(self, k):
         """a function saying whether colony k may work the square in direction d: on the map, not a town or village, not worked by another colony"""
@@ -502,6 +521,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         elif k == 'g':
             if self.order_work(self.sel, pioneers.PLOW):
                 if not self.claim: self.select_next()
+            elif self.sel != 255 and europe.WAGON <= self.units[self.sel][2] <= 18:      # MANUAL: G, go to: here for ships and wagons
+                self.menu['edit'] = 0
+                self.list_of(orders.TOWNS)
             else:
                 self.gear()
         elif k == 't':

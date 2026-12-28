@@ -245,7 +245,7 @@ void offend(uint8_t tribe, int16_t delta);                       /* natives.c */
 void kill_colonist(uint8_t i);           /* of the loaded colony */
 void remove_colonist(uint8_t i);
 void clear_trade(uint8_t i);              /* he forgets his trade */
-extern uint8_t sure;                     /* P has been pressed once */
+extern uint8_t sure;                     /* 1: P has been pressed once; 2: O, for the last colonist */
 
 /* ---- powers.c (code bank I).  The rules, with their sources, are in tools/powers.py. ---- */
 #define FRANKLIN 19                      /* a father */
@@ -308,6 +308,7 @@ void parley(uint8_t b);                                 /* powers.c */
 extern uint8_t orders, aim, at_order, end_order;                 /* the screen; who waits for a place from the cursor; whose orders are to be carried out: NONE nobody's */
 extern uint16_t r_out, r_load;           /* for port_call(): the goods to sell and to buy */
 void open_orders(void);
+void go_to(void);
 uint8_t orders_key(uint16_t keys);                       /* 1: the chosen unit founds a town */
 void draw_orders(void);
 void aim_here(void);
@@ -388,6 +389,11 @@ void draw_score(void);
 #define EV_TORIES 31                     /* loyalists take up arms near the town */
 #define EV_MUSTERED 32                   /* ev_arg of the town's men have joined the Continental Army */
 #define EV_REINFORCED 33                 /* the King's army has one more unit of type ev_arg */
+#define EV_DEPLETED 34                   /* a mine near the town is worked out */
+#define EV_FAITH 35                      /* a convert has gone back to his tribe */
+#define EV_RIVAL_WAR 36                  /* the powers ev_arg >> 2 and ev_arg & 3 are at war, */
+#define EV_RIVAL_PEACE 37                /* have made peace */
+void minor_news(uint8_t kind, uint8_t k, uint8_t arg);
 #define EV_FORT 28                       /* a fort has fired on the player's ship: */
 enum { FORT_MISSED, FORT_HIT, FORT_SUNK };
 #define OUR_GUNS 255                     /* EV_SHIP_HIT: an enemy's, by the guns of the town */

@@ -216,7 +216,10 @@ static void negotiate(uint8_t p)
             less = power[a];
         }
         war = turn >= 40 && (people[a] >= 8 || people[b] >= 8) && more * 2 > less * 3 && rnd() & 1;
-        set_pact(a, b, war ? WAR : PEACE);
+        war = war ? WAR : PEACE;
+        if (pact[p] != war)
+            minor_news(war == WAR ? EV_RIVAL_WAR : EV_RIVAL_PEACE, 255, a << 2 | b);
+        set_pact(a, b, war);
         return;
     }
     war = pact[p] == WAR;

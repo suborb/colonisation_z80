@@ -77,7 +77,7 @@ void draw_colony(uint8_t k)
         st = cs_good[csel];
         if (sure) {
             blank(line, 32);
-            put_str(line, 1, "P: he forgets his trade?");
+            put_str(line, 1, sure == 2 ? "O: abandon this colony?" : "P: he forgets his trade?");
         } else if (job == 18) {
             p = put_str(line, p, ": ");
             p = put_num(line, p, i);

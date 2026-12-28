@@ -106,4 +106,9 @@ class Pioneers:
         for i, u in enumerate(self.units):
             if u[3] == 0 and self.flag[i] & (PLOW | ROAD):
                 self.toil(i)
+            elif u[3] == 0 and u[2] == 0 and self.spec[i] == ec.CONVERT:        # MANUAL: converts without work go back to their tribe after 8 turns
+                self.work[i] += 1
+                if self.work[i] >= 8:
+                    self.remove_unit(i)
+                    self.worked.append((None, 'faith', 0))
         self.events += self.worked

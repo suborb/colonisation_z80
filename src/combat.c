@@ -1156,11 +1156,35 @@ static uint8_t sea_turn(uint8_t i)                      /* a warship of the comp
     return acted;
 }
 
+static uint8_t ply(uint8_t i)                           /* a wagon train or merchant ship goes from town to town, another every 16 turns */
+{
+    static uint8_t k, n;
+
+    if (!nc)
+        return 0;
+    k = ((uint8_t)(turn >> 4) + i) % nc;
+    for (n = 0; n < nc; n++) {
+        if (cnation[k] == unation[i] && (!is_ship(utype[i]) || coastal(cx[k], cy[k]))) {
+            gx = cx[k];
+            gy = cy[k];
+            march(i);
+            if (is_ship(utype[i]))
+                fort_fire(i);
+            return 1;
+        }
+        if (++k == nc)
+            k = 0;
+    }
+    return 0;
+}
+
 uint8_t rival_turn(uint8_t i)                           /* a soldier or gun of a power at war attacks or marches, in peace he goes home: 1 when that decided his turn */
 {
     static uint8_t me, n, d, x, y, k, start;
 
     me = unation[i];
+    if (utype[i] >= WAGON && utype[i] < PRIVATEER && uspec[i] != 100 && uspec[i] != 101)        /* (nor on an errand: voyages.c) */
+        return ply(i);
     if (is_ship(utype[i]))
         return sea_turn(i);
     if (attack_of[utype[i]] < 2)

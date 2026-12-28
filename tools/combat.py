@@ -564,6 +564,7 @@ class Combat:
         """PORT: a soldier or gun of a power at war: True when that decided his turn.  He attacks beside him when the odds are not worse than 1 to 2, or marches on the nearest town of an enemy within MARCH of
         his home; in peace he goes home"""
         u, home, me = self.units[i], self.home[i], self.units[i][3]
+        if WAGON <= u[2] < PRIVATEER and self.spec[i] not in (100, 101): return self.ply(i)          # (nor on an errand: tools/voyages.py)
         if self.is_ship(i): return self.sea_turn(i)
         if ATT[u[2]] < 2:
             return False
@@ -627,6 +628,17 @@ class Combat:
         self.cols[k][2] = u[3]
         ec.put16(r, ec.R_BELLS, ec.u16(r, ec.R_BELLS) * 2 // 3)
         if foe == 0: self.events.append((k, 'taken', 0))
+
+    def ply(self, i):
+        """PORT: a wagon train or merchant ship of theirs goes from town to town: another every 16 turns"""
+        u, n = self.units[i], len(self.cols)
+        for k in range(n):
+            c = self.cols[((self.turn >> 4) + i + k) % n]
+            if c[2] == u[3] and (not self.is_ship(i) or self.land.coastal(*c[:2])):
+                self.march(i, c)
+                if self.is_ship(i): self.fort_fire(i)
+                return True
+        return False
 
     def march(self, i, goal):
         u = self.units[i]

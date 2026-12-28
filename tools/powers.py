@@ -68,7 +68,9 @@ class Powers:
         if a:
             strong, weak = max(power[a], power[b]), min(power[a], power[b])
             war = self.turn >= 40 and max(people[a], people[b]) >= 8 and strong * 2 > weak * 3 and self.rnd() & 1
-            self.settle_pact(a, b, WAR if war else PEACE)
+            war = WAR if war else PEACE
+            if self.pact[p] != war: self.events.append((None, 'rivals at war' if war == WAR else 'rivals at peace', a * 4 + b))        # TABLE (@DECLAREWAR, @SIGNTREATY)
+            self.settle_pact(a, b, war)
             return
         war, more = self.pact[p] == WAR, max(0, power[b] - power[0])
         leads = self.turn >= 80 and towns[0] > 3 and people[0] > max(people[1:])

@@ -32,6 +32,7 @@ def main():
         if ra == rb:                                    # (France: its first turn had not come when the second game was saved)
             waiting += 1
             continue
+        land.res = bytearray(read('resource_map.bin'))  # (a chance of 0 uses mines up: each town gets them whole)
         c.turn(lambda t: True, lambda: 0)
         diff = [(k, mine[k], want[k]) for k in range(ec.SIZE) if mine[k] != want[k]]
         (ok if not diff else bad if same else skipped).append((name, [(ec_name(k), m, w) for k, m, w in diff]))

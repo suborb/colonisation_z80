@@ -29,6 +29,7 @@ class King:
 
     def king_turn(self):
         """after the powers have talked, if none has"""
+        if self.turn >= UTRECHT and not self.rebellion and not self.folk_of(0): self.last_turn = 0          # MANUAL: without a town the game ends from 1600 on
         if self.talk or self.rebellion > 1: return
         if self.next_free(self.turn & 3) or self.rebellion: return
         self.lost_frigate() or self.offer_navy() or self.sends_to_war() or self.succession()

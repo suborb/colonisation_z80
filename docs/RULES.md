@@ -54,7 +54,8 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
 - Schools: TABLE (the JOB table's third column, @NOTEACHER ... @UNIV3, @TRAIN...): which school a trade needs, how many teachers, who becomes what. GUIDE (the official strategy guide, pp. 49-50, and players' tests, as told on
   https://civilization.fandom.com/wiki/Education_(Col)): 4, 6 or 8 turns; the first in the town's list is taught; rebels do not teach faster, though the game's text says so; only sugar, tobacco, cotton and furs are learned on the job.
   MANUAL: Clear Specialty; no leaving below 3 people with a stockade. PORT: the odds of learning on the job (about 1 in 50 a turn, 1 in 256 for criminals and servants, half that if there is such an expert anywhere); the last colonist stays.
-- Not in: upkeep; mines do not run out; the natives' land: see tools/land.py below; the computer's colonies: see rivals below.
+- MANUAL: silver, ore and mineral deposits are used up by mining. SAVE: a silver mine is left as a depleted one, of the others nothing. PORT: 1 chance in 512 a turn for each ton mined.
+- Not in: upkeep; the natives' land: see tools/land.py below; the computer's colonies: see rivals below.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.
@@ -144,7 +145,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Yields: plowed land 1 more food, sugar, tobacco or cotton (an expert planter 2), a road the same for furs, lumber (2), ore and silver; a town on plowed land 1 more food. A town counts as road.
 - On a village's land (within 1 square; 2 or 3 for the advanced tribes), unless bought: clearing angers the tribe by 5 and the difficulty, a road by 3 and the difficulty; twice at 2 squares, three times beside it.
 - Differences on purpose (PORT): the keys; no work inside a town; work that is interrupted starts again.
-- Not in: roads and plowing by the computer's pioneers.
+- PORT: their pioneers are not shown. Every 8 turns a town plows a field it works, or builds a road there, for 20 tools, or 100 gold when its power has 1000 (about 60 by turn 180; their growth stays much the same).
+- PORT: their wagon trains and merchant ships go from town to town, another every 16 turns; whoever of theirs steps on a lost city gets 100 to 800 gold.
 
 ## Implemented: tools/land.py = the second half of src/pioneer.c (the natives' land)
 - WINDOWS: a tribe that has met us objects to a field, a clearing or a road within its village's reach, unless the square is settled; leave it, pay, or take it. The price: (the tribe's level + twice the
@@ -162,7 +164,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: every 16 turns a town sells what it has over 20 tons (100 of muskets) at the player's prices, without moving them, less 25% and 1% more every 4 turns; SAVE: the rivals have 0 to 4000 gold in the
   saves, about what comes out here. They pay for 50 muskets (when under 50), a colonist (600, when they have 1000), a ship of settlers (600) or soldiers (800).
 - PORT: a captured town brings its people's share of the loser's gold, whoever wins or loses it.
-- Not in: prices of their own; their wagons, and the ships that were there at the start, still wander.
+- Not in: prices of their own.
 
 ## Implemented: tools/powers.py = src/powers.c, and rival_turn in tools/combat.py = src/combat.c (peace, war and the rivals' attacks)
 - WINDOWS (negotiate_europe): peace offered to strangers; no hostility before turn 100 less 10 a difficulty level, with Franklin, or when the player is three times as strong; gold demanded by the stronger, or from
@@ -173,7 +175,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   gold to be spared; soldiers for hire. MANUAL: privateers attack without breaking a treaty, though rumors travel; mercenaries are offered from about 5000 gold on, and are veterans.
 - PORT, since the files give no figures (all at the top of tools/powers.py): which demand comes first, half the biggest store and at most 100 tons, a quarter of their purse and at most 1000, 200 gold a mercenary times the
   difficulty level and one, war half the time when we deny our privateers, and 1 attack in 8 by a privateer found out. What is withdrawn is in Europe at once. Mercenaries come to the biggest town.
-- Not in: news of treaties and wars among the rivals (@SIGNTREATY, @DECLAREWAR); a treaty that divides the land (@WORTHY); anything of theirs after independence. What the
+- TABLE (@SIGNTREATY, @DECLAREWAR): the status line tells of their treaties and wars with each other.
+- Not in: a treaty that divides the land (@WORTHY): the files have its text, and nothing says what it does; anything of theirs after independence. What the
   player can ask of them: tools/envoys.py below.
 
 ## Implemented: tools/voyages.py = src/voyages.c (the rivals' ships from Europe)
@@ -242,7 +245,6 @@ never mentions it, so it was probably dropped from the original, and the saves c
   lasts at least 16 turns. A scout is caught 5 times in 16, a seasoned one 2.
 - Foreign towns opened with Enter before; the game's own way in is the scout.
 - TABLE (@SMITEINDIANS): they can be paid to attack a tribe. PORT: one with a village within 8 squares of a town of theirs, for 100 gold times its level and one, times the difficulty level and one; for 20 turns.
-- Not in: the rivals' own scouts.
 
 ## Implemented: tools/newland.py = src/newland.c (new worlds)
 - TABLE (GameENG @CLAND, @CCONT, @CTEMP, @CCLIM): land mass, land form, temperature, climate, three answers each; "a New World" is the middle answer to all.
@@ -271,7 +273,9 @@ never mentions it, so it was probably dropped from the original, and the saves c
   carries is lost; the King's frigate, disbanded, lowers no tax.
 - TABLE (@ORDERS) only names pillage, and the manual does not mention it. PORT, all of it: whoever can attack, ashore and outside a town, destroys the plowed field on his square, or else the road; it ends his turn; not beside
   a town of a power we have peace with. The others do not pillage.
-- Not in: abandoning a town (@ABANDON, @ABANDON2: the last colonist stays), going to a foreign town or village by order.
+- TABLE (@ABANDON, @ABANDON2): a town whose last colonist leaves is gone, with all it has. MANUAL: from 1600 on the game ends when you have none. PORT: O twice; not with a ship in port; not with a stockade (it needs three).
+- MANUAL: G with a ship lists the ports she can go to, and home in Europe. PORT: nobody aboard is asked for orders unless there is land beside the ship.
+- Not in: going to a foreign town or village by order.
 
 ## Implemented: tools/tribes.py = src/tribes.c (what the natives ask for; missionaries; tribes against other powers)
 - TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
@@ -282,7 +286,8 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - One question or report a turn; a tribe that declares war while another matter is up says so the next turn. Missions of other powers are founded without a missionary walking there.
 - PORT: a power at war with a tribe strikes back every 8 turns, without a march: its soldiers' attack (at most 60) against the size of the village and the level of the tribe; the village loses a size, or burns (which is not
   counted against the player's score).
-- Not in: converts that flock to a mission (@INDIANSLAVES); a rival who learns that you incited a tribe against him does nothing about it.
+- MANUAL: a convert who is not put to work in a town goes back to his tribe after 8 turns. (@INDIANSLAVES, frightened people who flock to a mission, is the convert that a won attack may bring.)
+- Not in: a rival who learns that you incited a tribe against him does nothing about it.
 
 ## Implemented: tools/king.py = src/king.c (what the King does besides taxes; the other powers' independence)
 - TABLE: he declares war on a power and sends us gold and veterans (@KINGNEWWAR); offers a frigate when warships prey on us and we have none (@KINGFRIGATE); lowers the tax when it is lost (@KINGMERCY); a power ravaged by war

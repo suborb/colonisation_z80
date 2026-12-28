@@ -314,6 +314,7 @@ class Colony:
             if self.human and self.has(CUSTOM_HOUSE) and u16(r, R_CUSTOM) >> g & 1 and self.stock(g) >= 100:          # WINDOWS: down to 50
                 sell(g, self.stock(g) - 50)
                 put16(r, R_GOODS + 2 * g, 50)
+        self.dig_out(rnd, events)
         # liberty (WINDOWS): both counts fade by a 64th
         bells, cap, sons = u16(r, R_BELLS), u16(r, R_BELLS_CAP), self.sons()
         made = self.prod[BELLS]
@@ -361,6 +362,19 @@ class Colony:
         if not self.human:
             put16(r, R_GOODS, min(self.stock(FOOD), GROWTH_FOOD))                   # PORT
         return events
+
+    def dig_out(self, rnd, events):
+        """MANUAL: silver, ore and mineral deposits are used up by mining.  SAVE: a silver mine is left as a depleted one, of the others nothing.  PORT: each turn 1 chance in 512 for each ton mined"""
+        for d in range(8):
+            i = self.r[R_FIELD + d]
+            if i == NOBODY or self.job(i) not in (ORE, SILVER): continue
+            x, y = self.x + DIRS[d][0], self.y + DIRS[d][1]
+            res = self.land.resource(x, y)
+            if res not in (_t.RES_MINERALS, _t.RES_SILVER, _t.RES_ORE) or rnd() >= self.field_yield(d, self.job(i), self.spec(i)) or rnd() & 1: continue
+            at = y * self.land.w + x
+            shift = 4 * (at & 1)
+            self.land.res[at >> 1] = self.land.res[at >> 1] & 0xF0 >> shift | (_t.RES_DEPLETED if res == _t.RES_SILVER else 0) << shift
+            events.append(('depleted', 0))
 
     # --- schools
     def school(self): return self.level(SCHOOL)
@@ -413,7 +427,7 @@ class Colony:
             self.r[R_FOLK + 2 * i + 1] = NO_SPECIALTY
 
     def may_leave(self):
-        """MANUAL: with a stockade no town may fall below 3.  PORT: the last colonist stays"""
+        """MANUAL: with a stockade no town may fall below 3.  The last colonist: tools/game_ref.py abandon"""
         return self.pop() > (3 if self.level(0) else 1)
 
     # --- people

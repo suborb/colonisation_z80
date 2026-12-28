@@ -20,6 +20,7 @@ At the title (W, X choose, B does it, Enter goes back):
 | S | the Europe screen (below) |
 | L | the Continental Congress: the bells so far, who comes next, who has joined (Enter or L closes it) |
 | G outside a town | the selected pioneer clears the forest off his square, or plows it when it is open |
+| G with a ship or wagon train | go to: the towns she can reach, and for a ship your port in Europe |
 | G in a town | the selected colonist, soldier, dragoon, scout, pioneer or missionary, in one of your towns: takes up the next of these there is gear for (soldiers 50 muskets, dragoons 50 horses too, scouts 50 horses, pioneers 100 tools, missionaries a church) and hands in what he had |
 | U | the selected unit digs in: harder to beat, and passed over by Space. To wake him: Enter, the cursor on him, U (this also stops a pioneer's work) |
 | O | orders for the selected unit: go to a town or a place, Europe, sentry, a trade route. With nobody selected: the trade routes. On a town's screen it still sends a colonist out |
@@ -34,7 +35,7 @@ On the colony screen (your own colonies; others can only be looked at):
 | Space | select the next colonist (gold frame or gold line; the top line says his job and what he makes) |
 | a direction | send him to work that square; again: on to the next thing that grows there |
 | T | send him indoors, to the next workshop that has a place (three to a building), or to teach in the school |
-| O | send him out of the town: he stands there as a unit (G then gives him gear). One must stay, three with a stockade |
+| O | send him out of the town: he stands there as a unit (G then gives him gear). With a stockade three must stay. O twice for the last one abandons the town, unless a ship is in port |
 | P, twice | he forgets his trade and is a free colonist again, who can learn another |
 | B | the next thing to build |
 | S | with ships or wagons in port: the next one (bottom right, with its cargo) |
@@ -152,9 +153,9 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   (choose five emigrants, who wait on the docks), or nothing; or an angry tribe, or your people are never seen again. Scouts fare better, seasoned scouts best; with Hernando de Soto in the Congress it is
   always good. Burial mounds: W, X to choose whether to dig, then B. Games saved before this was added have no lost cities.
 
-Not in it yet: the computer's merchant ships and its wagons only wander.
+Mines run out in the end, sooner the more is dug. A convert left outside a town for 8 turns goes home. With no town at all the game ends from 1600 on.
 
 ## Checking it
 `python3 tools/zxn_check.py` (the map's pixels in JNext), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
-colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `leave` one of pillage and disbanding, `cargo` one of goods thrown overboard, `king` one of the King's wars and gifts, `start` a new game from the title on, `world` one in a customised world, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
+colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `leave` one of pillage and disbanding, `cargo` one of goods thrown overboard, `last` one of towns abandoned and a ship sent to London, `king` one of the King's wars and gifts, `start` a new game from the title on, `world` one in a customised world, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
 computer, and the Python side by side, compared after every key), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.

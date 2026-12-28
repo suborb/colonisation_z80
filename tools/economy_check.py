@@ -95,6 +95,9 @@ def main(count, seed):
     terrain, resource, ocean = read('terrain.bin'), read('resource_map.bin'), read('ocean.bin')
     road = bytes(rnd.randrange(256) & rnd.randrange(256) for _ in range(522))       # (the save has no roads)
     plow = bytes(rnd.randrange(256) & rnd.randrange(256) for _ in range(522))
+    resource = bytearray(resource)                      # (mines are used up; here are more of them)
+    for q in range(2088):
+        if rnd.random() < .5: resource[q] = resource[q] & 0xF0 | rnd.choice((7, 10, 11))
     land = ec.Land(terrain, resource, road, ocean, plow)
     spots = [(x, y) for y in range(2, 70) for x in range(2, 56) if not land.is_water(x, y)]
     with tempfile.TemporaryDirectory(prefix='colon_econ_') as tmp:
@@ -167,6 +170,7 @@ def main(count, seed):
                 for k, _ in ev or [(op, 0)]:
                     seen[k] = seen.get(k, 0) + 1
                 same_ev = op != 'turn' or val('ev_count').value == len(ev)
+                if bytes(arr('resource_map', 2088)) != bytes(resource): print('the mines differ'); return 1
                 if bytes(page[0:128]) != bytes(r) or nets[0] != nets[1] or work[0] != work[1] or list(made[:val('nmade').value]) != units or not same_ev:
                     print(f'colony {n} at {x},{y} differs after {op} {i} {d}\n  before {before.hex()}\n  C      {bytes(page[0:128]).hex()}\n  Python {bytes(r).hex()}')
                     print('  bytes', [(k, page[k], r[k]) for k in range(128) if page[k] != r[k]], '\n  net   ', nets, '\n  yields', work, '\n  units ', list(made[:val('nmade').value]), units, 'events', val('ev_count').value, ev)

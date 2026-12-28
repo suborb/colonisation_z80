@@ -186,6 +186,8 @@ static uint8_t next_free(uint8_t n)                     /* does power n become i
 
 void king_turn(void)                                    /* after the powers have talked, if none has */
 {
+    if (turn >= UTRECHT && !rebellion && !folk_of(PLAYER))
+        last_turn = 0;                                  /* (without a town the game ends from 1600 on) */
     if (talk || rebellion > 1 || next_free(turn & 3) || rebellion)
         return;
     if (!lost_frigate() && !offer_navy() && !sends_to_war())
