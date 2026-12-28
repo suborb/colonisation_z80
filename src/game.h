@@ -30,13 +30,14 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has seven code banks for the same addresses.  Bank A (economy.c, the colony screen) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(). None may call another. */
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, powers.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c) in IN_CODE_H(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
 #define IN_CODE_E(call) do { plat_code(4); call; plat_code(0); } while (0)
 #define IN_CODE_F(call) do { plat_code(5); call; plat_code(0); } while (0)
 #define IN_CODE_G(call) do { plat_code(6); call; plat_code(0); } while (0)
+#define IN_CODE_H(call) do { plat_code(7); call; plat_code(0); } while (0)
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -237,6 +238,19 @@ void draw_talk(void);
 #define EV_TAKEN 24                      /* another power has taken the town */
 
 /* ---- merchant.c (code bank G).  The rules are in tools/merchants.py. ---- */
+/* ---- envoy.c (code bank H): scouts at foreign towns, and the Foreign Affairs report. ---- */
+extern uint8_t envoy, e_unit, e_town, e_dir;            /* the screen, 0 when there is none; the scout, the town and the way to it */
+enum { GATES = 1, CAUGHT, MAYOR, WHOM, PRICE, COST, REPLY, REPORT };
+enum { WITHDRAWN, NOT_WITHDRAWN, NOTHING_THERE, LAUGHED, GIFT, ALREADY, NO_CONTACT, TOO_POOR, PROVOKED, SMITTEN, BE_GONE };        /* what a mayor replies */
+#define GO_MEET 1                                       /* envoy_key(): what the main code must do */
+#define GO_LOOK 2
+#define GO_FIGHT 3
+uint8_t at_gates(uint8_t i, uint8_t d);
+uint8_t envoy_key(uint16_t keys);
+void received(void);
+void draw_envoy(void);
+void parley(uint8_t b);                                 /* powers.c */
+
 extern uint8_t barter;                   /* the screen, 0 when there is none */
 uint8_t enter_market(uint8_t i, uint8_t d);
 void barter_key(uint16_t keys);

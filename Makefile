@@ -17,7 +17,7 @@ build/next/palette.pal:
 # appmake packs build/zxn/<name>.bin, so the link output is removed first: a stale one would be packed silently
 ZXN = build/zxn/colonisation.nex
 # data.asm comes first: where its part of bank 5 starts matters
-ZXN_SRC = target/zxn/data.asm src/game.c src/colony.c src/powers.c src/disk.c src/voyages.c src/merchant.c src/cities.c src/revolution.c src/score.c src/economy.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/pioneer.c src/battle.c src/names.c target/zxn/plat_zxn.asm
+ZXN_SRC = target/zxn/data.asm src/game.c src/colony.c src/powers.c src/disk.c src/voyages.c src/merchant.c src/cities.c src/revolution.c src/score.c src/economy.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/pioneer.c src/battle.c src/envoy.c src/names.c target/zxn/plat_zxn.asm
 
 zxn: $(ZXN)
 build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py tools/natives.py tools/combat.py tools/pioneers.py tools/rivals.py tools/powers.py tools/land.py tools/cities.py tools/revolution.py tools/score.py tools/sight.py

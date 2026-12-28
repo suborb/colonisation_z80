@@ -41,7 +41,7 @@ void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel
 void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len);  /* copy len bytes from 8 KB page `page`, offset off, to dest (which must be below $C000) */
 void plat_poke(uint8_t page, uint16_t off, const uint8_t *src, uint16_t len);   /* and back: len bytes from src (below $C000) to the page */
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) __smallc;     /* the first of p[from] ... p[n - 1] that is v: its index, or 255 */
-void plat_code(uint8_t b);                               /* show code bank A (0), B (1), C (2), D (3), E (4), F (5) or G (6) at $C000: only from the main code */
+void plat_code(uint8_t b);                               /* show code bank A (0), B (1), C (2), D (3), E (4), F (5), G (6) or H (7) at $C000: only from the main code */
 /* saved games: one file open at a time; all of these return 0 when it did not work; the memory must be below $C000 */
 uint8_t plat_file_open(uint8_t slot, uint8_t write);     /* saved game 0-2, to read; or to write, which leaves the old one alone ... */
 uint8_t plat_file_read(uint8_t *to, uint8_t len);

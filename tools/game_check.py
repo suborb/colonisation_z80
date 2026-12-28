@@ -862,9 +862,10 @@ def school_session(most=170):
     return keys
 
 
-def sight_session():
+def sight_session(mayors=False):
     """The keys of a game that explores: it starts as powers_session, which leaves a scout on the docks in Europe and the ship there too; it takes him along the coast, from village to village, till a chief tells of the lands around.
-    How many turns it waits first is tried here, since what a chief says is chance"""
+    How many turns it waits first is tried here, since what a chief says is chance.
+    With `mayors` they go to the towns of the other powers instead, talk to a mayor about everything, look into the town and read the Foreign Affairs report"""
     import sight
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
 
@@ -931,20 +932,50 @@ def sight_session():
             press('b')
             if not turn_until(lambda: g.units[ship][0] == game_ref.europe.IN_PORT, 8): return
         else: return
-        for v in sorted(g.village, key=lambda v: max(abs(v['x'] - g.units[ship][0]), abs(v['y'] - g.units[ship][1])))[:8]:
+        def call_on(them):
+            """a visit a turn: (line at the gates, line with the mayor); True when the town has been looked into"""
+            said, looked = [], False
+            for gates, line in ((0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 0), (1, 0)):
+                if g.units[scout][3] != 0 or looked: break
+                if not g.moves[scout]: press('t')
+                if g.units[scout][3] != 0 or not select(scout): break
+                press(them)
+                if g.envoy != 1: break
+                press(*['x'] * gates, 'b')
+                if g.open is not None:
+                    looked = True
+                    press('enter')
+                    break
+                while g.talk: press('b')
+                if g.envoy == 3: press(*['x'] * line, 'b')
+                while g.envoy:
+                    said.append((g.envoy, g.env['say']) if g.envoy == 7 else g.envoy)
+                    press('b')
+            if looked and len(said) > 3:
+                press('l', 'g')
+                told.append(said)
+                press('b')
+            return looked
+
+        towns = [dict(x=c[0], y=c[1]) for c in g.cols if 0 < c[2] < 4 and g.land.coastal(*c[:2])]
+        for v in sorted(towns if mayors else g.village, key=lambda v: max(abs(v['x'] - g.units[ship][0]), abs(v['y'] - g.units[ship][1])))[:8]:
             goal = lambda x, y: max(abs(x - v['x']), abs(y - v['y'])) == 1
             if sail(goal) is None: return
             if not goal(*g.units[ship][:2]): continue
             if not g.moves[scout]: press('t')
             if not select(scout): return
-            press(name[mv.DIRS.index((v['x'] - g.units[scout][0], v['y'] - g.units[scout][1]))])
+            step = name[mv.DIRS.index((v['x'] - g.units[scout][0], v['y'] - g.units[scout][1]))]
+            if mayors:
+                if call_on(step) or g.units[scout][3] != 0: break
+                continue
+            press(step)
             if not g.visit: return
             press('b')
             while g.visit: press('b')
             if told or g.units[scout][3] != 0: break
         if told:
             press('t', 'enter', *['w'] * 3, *['a'] * 4)
-            print(f'  tales told at {told}, turn {g.turn}; {before} squares seen at first, {sum(map(int.bit_count, g.seen))} at the end; waited {wait} turns')
+            print(f'  {"the mayor and we" if mayors else "tales told at"} {told}, turn {g.turn}; {before} squares seen at first, {sum(map(int.bit_count, g.seen))} at the end; waited {wait} turns')
             return keys
     return next(k for k in map(play, range(24)) if k)
 
@@ -1026,6 +1057,8 @@ def main(keys):
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")
     if num('rumor', 1)[0] != ref.rumor:
         bad.append(f"lost city: game {num('rumor', 1)[0]}, reference {ref.rumor}")
+    if num('envoy', 1)[0] != ref.envoy:
+        bad.append(f"envoy: game {num('envoy', 1)[0]}, reference {ref.envoy}")
     if num('barter', 1)[0] != ref.barter:
         bad.append(f"foreign trade: game {num('barter', 1)[0]}, reference {ref.barter}")
     if num('cause', 1, 7) != [ref.rebellion, ref.last_turn, ref.levy] + ref.force or num('burned', 1) != [ref.burned] or num('scoring', 1) != [ref.scoring]:
@@ -1058,4 +1091,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

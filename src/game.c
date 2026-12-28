@@ -674,6 +674,8 @@ static void draw_map(void)
         IN_CODE_C(draw_fight());
     else if (talk)
         IN_CODE_F(draw_talk());
+    else if (envoy)
+        IN_CODE_H(draw_envoy());
     else if (claim)
         IN_CODE_F(draw_claim());
     else if (barter)
@@ -682,6 +684,16 @@ static void draw_map(void)
         IN_CODE_G(draw_rumor());
     else
         draw_all();
+}
+
+static void show_town(uint8_t k)
+{
+    open_col = k;
+    csel = 0;
+    cur_ship = 255;
+    next_ship(cx[k], cy[k]);
+    load_colony(k);
+    show_colony();
 }
 
 /* act on the keys that have just gone down */
@@ -747,6 +759,29 @@ static void act(uint16_t keys)
     }
     if (talk) {
         IN_CODE_F(talk_key(keys));
+        if (!talk && envoy && pact_of(PLAYER, cnation[e_town]) != PEACE) {      /* (it was a mayor's word) */
+            envoy = 0;
+            select_next();
+        }
+        draw_map();
+        return;
+    }
+    if (envoy) {                                    /* a scout at a foreign town, or the Foreign Affairs report */
+        IN_CODE_H(d = envoy_key(keys));
+        if (d == GO_MEET) {
+            IN_CODE_F(parley(cnation[e_town]));
+            IN_CODE_H(received());
+        } else if (d == GO_LOOK) {
+            select_next();
+            show_town(e_town);
+            return;
+        } else if (d == GO_FIGHT) {
+            IN_CODE_E(d = can_attack(e_unit, e_dir));
+            if (d)
+                IN_CODE_E(ask_fight(e_unit, e_dir));
+        }
+        if (!envoy && !fight && (sel == 255 || !umoves[sel]))
+            select_next();
         draw_map();
         return;
     }
@@ -788,6 +823,12 @@ static void act(uint16_t keys)
         if (keys & KEY_BUILD) {
             in_congress = 0;
             scoring = 1;
+            draw_map();
+            return;
+        }
+        if (keys & KEY_GOOD && !rebellion) {            /* G: Foreign Affairs */
+            in_congress = 0;
+            envoy = REPORT;
             draw_map();
             return;
         }
@@ -889,13 +930,8 @@ static void act(uint16_t keys)
             sel = 255;
         } else {
             k = colony_at(curx, cury);
-            if (k != 255 && bit(seen_bits, (uint16_t)cury * MAP_W + curx)) {
-                open_col = k;
-                csel = 0;
-                cur_ship = 255;
-                next_ship(curx, cury);
-                load_colony(k);
-                show_colony();
+            if (k != 255 && cnation[k] == PLAYER) {     /* (a foreign one opens only to a scout: envoy.c) */
+                show_town(k);
                 return;
             }
         }
@@ -906,6 +942,11 @@ static void act(uint16_t keys)
         if (d == 8)
             return;
         if (sel != 255) {
+            IN_CODE_H(k = at_gates(sel, d));
+            if (k) {
+                draw_map();
+                return;
+            }
             IN_CODE_E(k = can_attack(sel, d));
             if (k) {
                 IN_CODE_E(ask_fight(sel, d));

@@ -43,6 +43,13 @@ class Powers:
         a, b = PAIRS[p]
         if self.turn < self.until[p] or not self.close(a, b):
             return
+        self.negotiate(p, a, b)
+
+    def parley(self, b):
+        """a scout of the player's has gone to one of their mayors (tools/envoys.py): the same, but that a peace that still holds is not talked about"""
+        if self.turn >= self.until[b - 1] or self.pact[b - 1] != PEACE: self.negotiate(b - 1, 0, b)
+
+    def negotiate(self, p, a, b):
         power, people, towns = [0] * 4, [0] * 4, [0] * 4
         for u in self.units:
             if u[3] < 4 and u[2] < 13 and combat.ATT[u[2]] > 1: power[u[3]] += combat.ATT[u[2]]

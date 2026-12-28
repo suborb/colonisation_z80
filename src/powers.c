@@ -63,16 +63,13 @@ static uint8_t close(uint8_t a, uint8_t b)              /* is a unit of one near
     return 0;
 }
 
-void powers_turn(void)
+static void negotiate(uint8_t p)
 {
-    static uint8_t p, a, b, i, n, war, leads, towns;
+    static uint8_t a, b, i, n, war, leads, towns;
     static int16_t power[4], people[4], more, less;
 
-    p = turn % 6;
     a = pair_a[p];
     b = pair_b[p];
-    if (turn < pact_until[p] || !close(a, b))
-        return;
     towns = 0;
     for (n = 0; n < 4; n++)
         power[n] = people[n] = 0;
@@ -121,6 +118,20 @@ void powers_turn(void)
     if (!war)
         talk = DECLARED;
     set_pact(0, b, WAR);
+}
+
+void powers_turn(void)
+{
+    uint8_t p = turn % 6;
+
+    if (turn >= pact_until[p] && close(pair_a[p], pair_b[p]))
+        negotiate(p);
+}
+
+void parley(uint8_t b)                                  /* a scout has gone to one of their mayors: a peace that still holds is not talked about */
+{
+    if (turn >= pact_until[b - 1] || pact[b - 1] != PEACE)
+        negotiate(b - 1);
 }
 
 void talk_key(uint16_t keys)

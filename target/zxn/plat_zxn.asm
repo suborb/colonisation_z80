@@ -136,7 +136,7 @@ find_none:
         ld      hl,255
         ret
 
-; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5) or G (6) in slots 6 and 7 from now on
+; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5), G (6) or H (7) in slots 6 and 7 from now on
         PUBLIC  _plat_code
 _plat_code:
         ld      hl,2
@@ -144,12 +144,12 @@ _plat_code:
         ld      a,(hl)
         cp      3
         jr      z,code_d
-        jr      nc,code_efg
+        jr      nc,code_efg             ; (and H, bank 36, after G)
         add     a,a
         neg
         add     a,CODE_PAGE
         jr      code_set
-code_efg:                               ; (E, F and G are one after the other)
+code_efg:                               ; (E, F, G and H are one after the other)
         add     a,a
         add     a,CODE_PAGE_E - 8
         jr      code_set

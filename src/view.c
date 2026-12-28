@@ -390,7 +390,8 @@ void draw_where(void)
             p = put_str(line, p, nation_name[cnation[c]]);
             p = put_str(line, p, ") pop ");
             p = put_num(line, p, cpop[c]);
-            put_str(line, p + 1, "Enter");
+            if (cnation[c] == PLAYER)
+                put_str(line, p + 1, "Enter");
         } else {
             for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
                 ;

@@ -97,7 +97,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Among the natives: Coronado (no chief kills a scout), Pocahontas (all anger forgotten, later anger halved), Brebeuf (every missionary an expert), las Casas (missions calm twice as much).
 - In a fight: Drake (privateers half as strong again), Washington (every winning soldier without a trade is promoted), Revere (a town's people defend it with muskets when 50 are stored), Cortes (always treasure, and
   half as much again or more; the King takes only the tax rate), Sepulveda (more converts from a beaten village; that he makes missions less welcome is not in).
-- Every father now has an effect. (Of de Witt, the more revealing Foreign Affairs report is missing: there is no such report.)
+- Every father now has an effect.
 - The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
   cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
 - Differences on purpose: who is elected joins after all the colonies have had their turn, not between two of them, and the question comes then too; a boycotted good is still sold by the
@@ -166,7 +166,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   a leading player from turn 80; 16 turns' truce. (is_enemy): no war among the rivals before turn 40 or while both are small.
 - PORT: who meets (a unit within 2 squares of a town, one pair of powers a turn), the measure of strength, the coin tossed among rivals; soldiers attack at odds of 1 to 2 or better and march on enemy towns
   within 12 squares of home; no power loses its last town to a computer's soldiers; a dead unit's slot is used again.
-- Not in: asking them to withdraw, gifts, paying them to fight others, tribute in goods, privateers.
+- Not in: tribute in goods, privateers; what they ask of the player besides gold (his soldiers or privateers withdrawn, a treaty cancelled, a tribe attacked). What the player can ask of them: tools/envoys.py below.
 
 ## Implemented: tools/voyages.py = src/voyages.c (the rivals' ships from Europe)
 - PORT, all of it: the original plans real passengers between Europe, towns and beaches. Here every 16 turns a power that has a town, no ship on an errand and room in the unit table sends one. At war it
@@ -220,3 +220,13 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (Pedia): de Soto and Coronado. PORT: de Soto adds one square, of the unit's own element.
 - MANUAL: a chief's tales reveal "vast areas". PORT: 6 squares round his village.
 - PORT: the edge of the map, never marked in the saves, is seen like the rest. A town that has been seen shows its state of today, not of the day it was seen. The computer's powers do not need to explore.
+
+## Implemented: tools/envoys.py = src/envoy.c (scouts at foreign towns, and the Foreign Affairs report)
+- TABLE (@SCOUTCOLONY, @PEACE..., @WITHDRAW ..., @GIFTS, @THREATS, @PROVOKE, @SMITEEUROPE ...): what a scout can do at a foreign town, what can be asked of a mayor and what he may answer; a scout who is caught leaves his 50 horses there;
+  none of it in the War of Independence.
+- MANUAL: the answers depend on how strong the two powers are; the report has who is at war with whom, and with de Witt the towns, people, average town and military, naval and merchant strength of each power.
+- PORT, as the files give no figures: strength is the attack of soldiers and guns ashore. Forces beside our towns go home for nothing when we are more than twice as strong, for 150 gold each when more than half as strong. A gift is a
+  quarter of their gold, 50 to 1000, once in 16 turns, from a power less than half as strong. A weaker player who threatens risks war (1 in 4). War on another power costs 750 gold and 50 for each point that power is the stronger, and
+  lasts at least 16 turns. A scout is caught 5 times in 16, a seasoned one 2.
+- Foreign towns opened with Enter before; the game's own way in is the scout.
+- Not in: alliances against a tribe; the rivals' own scouts; mercenaries (@MERCS).
