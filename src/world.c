@@ -147,7 +147,16 @@ void draw_status(void)
             else if (ev_kind == EV_FORT)
                 p = put_str(line, p, fort_word[ev_arg]);
             p = put_str(line, p, ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : war_word[ev_kind - EV_BEATEN]);
-        } else if (ev_kind == EV_CONVERT)
+        } else if (ev_kind == EV_TAUGHT) {
+            if (ev_arg == NO_SPECIALTY)
+                p = put_str(line, p, "servant freed");
+            else {
+                p = put_str(line, p, "new ");
+                p = put_str(line, p, job_name[ev_arg]);
+            }
+        } else if (ev_kind == EV_NO_PUPIL)
+            p = put_str(line, p, "no pupils");
+        else if (ev_kind == EV_CONVERT)
             p = put_str(line, p, "a convert");
         else if (ev_kind == EV_STARVED)
             p = put_str(line, p, "famine!");

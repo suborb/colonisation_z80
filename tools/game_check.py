@@ -754,6 +754,114 @@ def land_session():
     return keys
 
 
+def school_session(most=170):
+    """The keys of a game with a school: the soldiers of three towns settle in one, where they farm, fell, build and trap; whoever becomes a trapper by that teaches the others when the schoolhouse stands.
+    Then one forgets his trade, one leaves the town, and the teacher goes back to work"""
+    g, keys = new_game(), []
+    mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
+    ec, news = economy, []
+
+    def press(*ks):
+        for k in ks:
+            was = g.turn
+            g.key(k)
+            keys.append(k)
+            assert len(keys) < 700, 'the session is stuck: ' + ' '.join(keys[-20:])
+            if g.turn != was: news.extend((g.turn, e[1], e[2]) for e in g.events if e[1] in ('taught', 'no pupil', 'built'))
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.fight or g.visit:
+                k = 'enter' if g.asked else 'b'
+                g.key(k)
+                keys.append(k)
+
+    town = 12
+    home = g.cols[town][:2]
+    c = g.colony(town)
+
+    def visit():
+        if g.sel != 255: press('enter')
+        while g.cur != home:
+            dx, dy = ((a > b) - (a < b) for a, b in zip(home, g.cur))
+            press(name[mv.DIRS.index((dx, dy))])
+        press('enter')
+
+    def choose(i):
+        while g.csel != i: press('space')
+
+    def field(i, job):
+        choose(i)
+        free = g.free(town)
+        n, d = max((c.field_yield(d, job, c.spec(i)), d) for d in range(8) if c.r[ec.R_FIELD + d] in (ec.NOBODY, i) and free(d) and not (c.claimed(d) and c.r[ec.R_FIELD + d] != i))
+        for _ in range(10):
+            if c.r[ec.R_FIELD + d] == i and c.job(i) == job: return
+            press(name[d])
+
+    def indoors(i, job):
+        choose(i)
+        for _ in range(12):
+            if c.job(i) == job: return
+            press('t')
+
+    for at in (12, 13, 14):
+        i = next(i for i, u in enumerate(g.units) if u[2] == 1 and u[3] == 0 and u[:2] == g.cols[at][:2])
+        for _ in range(40):
+            if g.units[i][3] != 0: break
+            for _ in range(40):
+                if g.sel == i or not g.moves[i]: break
+                press('space')
+            if not g.moves[i]:
+                press('t')
+                continue
+            if g.units[i][:2] == home:
+                press('b')
+                visit()
+                for j in range(c.pop()): field(j, ec.FARMER)            # (or they starve)
+                press('enter')
+                break
+            x, y = g.units[i][:2]
+            seen, todo = {(x, y): None}, [(x, y)]       # the way there over land
+            for a in todo:
+                for d, (dx, dy) in enumerate(mv.DIRS):
+                    to = a[0] + dx, a[1] + dy
+                    if to not in seen and not g.land.is_water(*to) and not g.blocked_for(0, *to) and 1 <= to[0] <= 56 and 1 <= to[1] <= 70:
+                        seen[to] = d if seen[a] is None else seen[a]
+                        todo.append(to)
+            press(name[seen[tuple(home)]])
+    visit()
+    field(3, ec.FURS)
+    field(1, ec.LUMBERJACK)
+    press('enter', *['t'] * 14)
+    visit()
+    indoors(1, ec.CARPENTER)
+    for _ in range(60):
+        if c.r[ec.R_ITEM] == ec.SCHOOL: break
+        press('b')
+    press('enter')
+    lessons = 0
+    while g.turn < most and lessons < 2:
+        press('t')
+        expert = next((i for i in range(c.pop()) if c.spec(i) == ec.FURS), None)
+        if c.has(ec.SCHOOL) and expert is not None and c.count(ec.TEACHER) == 0:
+            visit()
+            indoors(expert, ec.TEACHER)
+            press('enter')
+        if c.stock(ec.LUMBER) < 6 and not c.has(ec.SCHOOL) and c.job(1) == ec.CARPENTER or c.stock(ec.LUMBER) > 60 and c.job(1) == ec.LUMBERJACK:
+            visit()
+            indoors(1, ec.CARPENTER) if c.job(1) == ec.LUMBERJACK else field(1, ec.LUMBERJACK)
+            press('enter')
+        if c.has(ec.SCHOOL): lessons = sum(e[1] == 'taught' for e in news if e[0] > next(e[0] for e in news if e[1] == 'built'))
+    visit()
+    pupil = next(i for i in range(c.pop()) if c.spec(i) == ec.FURS and c.job(i) != ec.TEACHER)
+    choose(pupil)
+    press('p', 'p')
+    forgot = c.spec(pupil)
+    press('o')
+    left = c.pop()
+    indoors(next(i for i in range(c.pop()) if c.job(i) == ec.TEACHER), ec.DISTILLER)
+    press('enter', 't')
+    print(f'  the school: {news}; he forgot his trade: {forgot == ec.NO_SPECIALTY}; left in the town: {left}; {[(c.job(i), c.spec(i)) for i in range(c.pop())]}, turn {g.turn}')
+    return keys
+
+
 def main(keys):
     ref, log = new_game(), []
     for k in keys:
@@ -863,4 +971,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

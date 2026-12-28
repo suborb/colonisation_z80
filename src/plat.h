@@ -50,6 +50,9 @@ extern uint8_t file_error;                               /* why one of these fai
 uint8_t plat_file_close(uint8_t keep);                   /* ... until now: `keep` puts what was written in its place */
 void plat_clear(uint8_t colour);                         /* fill the whole screen (all 256x192) with palette entry `colour` */
 uint16_t plat_keys(void);                                /* the keys held now: DIR_* and KEY_* bits */
+extern uint8_t more_keys;                                /* and, set at the same time, those there was no bit left for: */
+#define KEY_TRADE 1             /* P */
+#define KEY_OUT 2               /* O */
 void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */
 
 #endif

@@ -313,6 +313,7 @@ def make_econ_h(out, page):
         f'static const uint8_t build_pop[42] = {{{row(economy.MIN_POP)}}};      /* colonists needed, 255 = cannot be built */\n'
         f'static const uint8_t build_prev[42] = {{{row(economy.PREV)}}};      /* the building it replaces, 255 none */\n'
         f'#define NJOIN {len(economy.KIT)}\nstatic const uint8_t kit[NJOIN * 3] = {{{row(n for k in economy.KIT for n in k)}}};      /* muskets, horses, tools handed in by unit types 0-5 */\n'
+        f'static const uint8_t teach_level[29] = {{{row(economy.TEACH_LEVEL)}}};      /* the school each trade needs, 4 none */\n'
         f'static const uint8_t start_bld[6] = {{{row(start[:6])}}};\n')
 
 

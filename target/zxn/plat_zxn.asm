@@ -620,6 +620,7 @@ pcl_page:
 ; uint16_t plat_keys(void): the keys held now.  Low byte the eight directions as DIR_*: W north, E north-east, D east, C south-east, X south, Z south-west, A west, Q north-west
 ; (the letters round S make a compass).  High byte: Space select, T end turn, B build a colony, Enter open / look, S ships, G good, L load, U unload.
         PUBLIC  _plat_keys
+        EXTERN  _more_keys
 _plat_keys:
         ld      d,0                     ; directions
         ld      e,0                     ; actions
@@ -684,7 +685,10 @@ pk13:   ld      b,$DF                   ; Y U I O P
         bit     3,a
         jr      nz,pk14
         set     7,e                     ; U: unload
-pk14:   ld      h,e
+pk14:   cpl
+        and     3                       ; P, O
+        ld      (_more_keys),a
+        ld      h,e
         ld      l,d
         ret
 

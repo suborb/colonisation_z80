@@ -75,7 +75,14 @@ void draw_colony(uint8_t k)
         p = put_str(line, p + 1, job_name[job < JOB_IDLE ? job : JOB_IDLE]);
         i = cs_yield[csel];
         st = cs_good[csel];
-        if (job < JOB_IDLE) {
+        if (sure) {
+            blank(line, 32);
+            put_str(line, 1, "P: he forgets his trade?");
+        } else if (job == 18) {
+            p = put_str(line, p, ": ");
+            p = put_num(line, p, i);
+            put_str(line, p, " turns to go");
+        } else if (job < JOB_IDLE) {
             p = put_str(line, p, ": ");
             hy = cs_short;
             if (hy != 255) {                                        /* (a workshop with too little raw material) */

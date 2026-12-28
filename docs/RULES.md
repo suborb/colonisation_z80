@@ -51,8 +51,10 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
 - Settled by the reference: unit col7 x32 = hammers (at least 39), col8 x10 = tools; building tools x10. Save record: 149 warehouse level, 194 and 198 (u32) the bells and
   what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
 - Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer from the save is taken to have 100 tools (all of them do).
-- Not in: no upkeep; no
-  teaching or learning on the job; mines do not run out; the natives' land: see tools/land.py below; the computer's colonies: see rivals below.
+- Schools: TABLE (the JOB table's third column, @NOTEACHER ... @UNIV3, @TRAIN...): which school a trade needs, how many teachers, who becomes what. GUIDE (the official strategy guide, pp. 49-50, and players' tests, as told on
+  https://civilization.fandom.com/wiki/Education_(Col)): 4, 6 or 8 turns; the first in the town's list is taught; rebels do not teach faster, though the game's text says so; only sugar, tobacco, cotton and furs are learned on the job.
+  MANUAL: Clear Specialty; no leaving below 3 people with a stockade. PORT: the odds of learning on the job (about 1 in 50 a turn, 1 in 256 for criminals and servants, half that if there is such an expert anywhere); the last colonist stays.
+- Not in: upkeep; mines do not run out; the natives' land: see tools/land.py below; the computer's colonies: see rivals below.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.

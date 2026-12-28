@@ -58,6 +58,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.land = land                                                                                # economy.Land
         self.recs = [bytearray(records[economy.SIZE * i:economy.SIZE * (i + 1)]) for i in range(nc)]        # tools/economy.py's records
         self.cur = [28, 13]                                                                             # the map cursor
+        self.sure = 0                                   # 'p' has been pressed once
         self.open, self.csel = None, 0                                                                  # the colony screen: which, and the colonist selected
         self.terrain = terrain
         self.world = mv.World(terrain, mask, [dict(x=c[0], y=c[1]) for c in self.cols])
@@ -228,8 +229,29 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         c = self.cols[k]
         col = economy.Colony(self.land, c[0], c[1], self.recs[k], c[2] == PLAYER, self.fathers, self.tax)
         if c[2] == PLAYER:
+            col.expert = self.expert
             col.claimed = lambda d: self.claimed(c[0] + mv.DIRS[d][0], c[1] + mv.DIRS[d][1]) is not None
         return col
+
+    def expert(self, job):
+        """is there one anywhere, among any of the four powers' people?"""
+        return any(u[3] < 4 and u[2] <= 5 and self.spec[i] == job for i, u in enumerate(self.units)) or any(r[economy.R_FOLK + 1 + 2 * i] == job for r in self.recs for i in range(r[economy.R_POP]))
+
+    def more_key(self, k):
+        """PORT: on the colony screen 'o' sends the chosen colonist out of the town (as dragging him out does), 'p' twice makes him forget his trade"""
+        if self.open is None or self.claim or self.cols[self.open][2] != PLAYER or self.turn > self.last_turn: return
+        c = self.colony(self.open)
+        if k == 'o':
+            self.sure = 0
+            if c.may_leave() and self.new_unit(0, c.x, c.y, c.spec(self.csel)):
+                c.remove(self.csel)
+                self.cols[self.open][3] = c.pop()
+                if self.csel >= c.pop(): self.csel = 0
+        elif self.sure:
+            c.clear_trade(self.csel)
+            self.sure = 0
+        else:
+            self.sure = int(c.spec(self.csel) < economy.SERVANT and c.spec(self.csel) != economy.IDLE)
 
     def free(self, k):
         """a function saying whether colony k may work the square in direction d: on the map, not a town or village, not worked by another colony"""
@@ -312,6 +334,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.cur = [x, y]
 
     def colony_key(self, k):
+        self.sure = 0
         c = self.colony(self.open)
         if k == 'enter':
             self.open = None
@@ -345,6 +368,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             economy.put16(c.r, economy.R_GOODS + 2 * g, c.stock(g) + n)
 
     def key(self, k):
+        if k in ('o', 'p'): return self.more_key(k)
         if self.turn > self.last_turn or self.scoring:
             if k in ('b', 'enter') and (self.rebellion or self.scoring): self.scoring ^= 1
             return

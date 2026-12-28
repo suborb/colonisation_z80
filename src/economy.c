@@ -3,6 +3,7 @@
 #pragma constseg BANK_25
 #include "game.h"
 #include "econ.h"
+#include <string.h>
 
 #define NOBODY 255
 #define NOTHING 255
@@ -70,7 +71,12 @@ static int8_t morale;                           /* what the Sons of Liberty and 
 
 static const int8_t dirx[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };      /* N NE E SE S SW W NW */
 static const int8_t diry[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-static const uint8_t job_building[9] = { 27, 24, 21, 32, 35, 39, 3, 37, 9 };                      /* jobs 9-17 */
+static const uint8_t job_building[10] = { 27, 24, 21, 32, 35, 39, 3, 37, 9, 12 };                 /* jobs 9-18 */
+#define JOB_TEACHER 18
+#define B_SCHOOL 12
+#define SERVANT 25
+#define CRIMINAL 26
+uint8_t sure;
 static const uint8_t input[19] = { 255, 255, 255, 255, 255, 255, 255, 255, 8, 1, 2, 3, 4, 255, 6, 14, 5, 255, 255 };      /* what is short when a good is not made */
 
 static uint16_t warehouse(void) { return 100 + 100 * (uint16_t)rec[R_WAREHOUSES]; }
@@ -370,13 +376,19 @@ uint8_t short_of(uint8_t good)
 }
 
 /* what the colony screen (another bank) shows of the loaded colony; `who` is the selected colonist */
+static uint8_t teaching(uint8_t i);
+
 void colony_facts(uint8_t who)
 {
     uint8_t i;
 
     compute_colony();
     for (i = 0; i < rec[R_POP]; i++)
+    {
         cs_yield[i] = worker_yield(i, cs_good + i);
+        if (rec[R_FOLK + 2 * i] == JOB_TEACHER)         /* the turns until his next pupil is ready */
+            cs_yield[i] = 2 + 2 * teach_level[rec[R_FOLK + 1 + 2 * i]] - rec[R_TEACH + teaching(i)];
+    }
     for (i = 0; i < 19; i++)
         cs_net[i] = colony_net(i);
     cs_sons = sons();
@@ -414,9 +426,25 @@ static uint8_t eligible(uint8_t item)                  /* may the colony start o
 }
 
 /* ---- people ---- */
+static uint8_t teaching(uint8_t i)                      /* which of the teachers he is */
+{
+    uint8_t j, n = 0;
+
+    for (j = 0; j < i; j++)
+        if (rec[R_FOLK + 2 * j] == JOB_TEACHER)
+            n++;
+    return n;
+}
+
 static void leave_field(uint8_t i)
 {
     uint8_t d;
+
+    if (rec[R_FOLK + 2 * i] == JOB_TEACHER) {           /* his turns are lost, and those of the teachers after him move up */
+        for (d = teaching(i); d < 3; d++)
+            rec[R_TEACH + d] = d == 2 ? 0 : rec[R_TEACH + 1 + d];
+        rec[R_FOLK + 2 * i] = JOB_IDLE;
+    }
 
     for (d = 0; d < 8; d++)
         if (rec[R_FIELD + d] == i)
@@ -501,6 +529,7 @@ void remove_colonist(uint8_t i)
     uint8_t j, d, at, last = rec[R_POP] - 1;
     uint16_t cap = get16(R_BELLS_CAP);
 
+    leave_field(i);
     for (j = i; j < last; j++) {
         at = R_FOLK + 2 * j;
         rec[at] = rec[at + 2];
@@ -609,14 +638,41 @@ void order_field(uint8_t i, uint8_t d, uint8_t sure)                 /* to the s
     rec[R_FOLK + 2 * i] = job;
 }
 
+void clear_trade(uint8_t i)                             /* he is a free colonist again */
+{
+    uint8_t *spec = rec + R_FOLK + 1 + 2 * i;
+
+    if (*spec < SERVANT && *spec != JOB_IDLE) {
+        if (rec[R_FOLK + 2 * i] == JOB_TEACHER)
+            leave_field(i);
+        *spec = NO_SPECIALTY;
+    }
+}
+
+static uint8_t may_work(uint8_t i, uint8_t job)         /* is there room for him at this indoor job?  For a teacher the school decides who, and how many */
+{
+    uint8_t n;
+
+    if (job != JOB_TEACHER)
+        return has_building(job_building[job - 9]) && count(job) < MAX_IN_BUILDING;
+    n = level(B_SCHOOL);
+    return teach_level[rec[R_FOLK + 1 + 2 * i]] <= n && count(JOB_TEACHER) < n;
+}
+
 void order_indoors(uint8_t i)                          /* to the next indoor job that has its building and a place */
 {
     uint8_t was = rec[R_FOLK + 2 * i], job = was < JOB_FISHERMAN ? JOB_FISHERMAN : was, n;
 
-    for (n = 9; n <= JOB_STATESMAN; n++) {
-        job = job < JOB_STATESMAN ? job + 1 : 9;
-        if (job != was && has_building(job_building[job - 9]) && count(job) < MAX_IN_BUILDING) {
+    for (n = 9; n <= JOB_TEACHER; n++) {
+        job = job < JOB_TEACHER ? job + 1 : 9;
+        if (job != was && may_work(i, job)) {
             leave_field(i);
+            if (job == JOB_TEACHER) {                   /* (he begins; the teachers after him move down) */
+                n = teaching(i);
+                for (was = 2; was > n; was--)
+                    rec[R_TEACH + was] = rec[R_TEACH - 1 + was];
+                rec[R_TEACH + n] = 0;
+            }
             rec[R_FOLK + 2 * i] = job;
             return;
         }
@@ -731,6 +787,79 @@ static uint8_t settle(void)                            /* somebody comes to live
     return 1;
 }
 
+static uint8_t is_free(uint8_t spec) { return spec == NO_SPECIALTY || spec == JOB_IDLE; }
+
+static uint8_t expert(uint8_t job)                      /* is there anywhere, among any of the four powers' people? */
+{
+    uint8_t k, i, n;
+    uint8_t folk[16];
+
+    for (i = 0; i < nu; i++)
+        if (unation[i] < 4 && utype[i] <= 5 && uspec[i] == job)
+            return 1;
+    for (k = 0; k < nc; k++)
+        for (i = 0; i < (k == rec_col ? rec[R_POP] : cpop[k]); i += 8) {
+            if (k == rec_col)
+                memcpy(folk, rec + R_FOLK + 2 * i, 16);
+            else
+                plat_peek(REC_PAGE, (uint16_t)k * REC_SIZE + R_FOLK + 2 * i, folk, 16);
+            for (n = 0; n < 8 && i + n < (k == rec_col ? rec[R_POP] : cpop[k]); n++)
+                if (folk[2 * n + 1] == job)
+                    return 1;
+        }
+    return 0;
+}
+
+static void learn(void)                                 /* the schools, and what planters and trappers teach themselves */
+{
+    static uint8_t i, j, n, lv, school, spec, job, *p;
+
+    n = 0;
+    school = level(B_SCHOOL);
+    for (i = 0; i < rec[R_POP]; i++) {
+        if (rec[R_FOLK + 2 * i] != JOB_TEACHER)
+            continue;
+        spec = rec[R_FOLK + 1 + 2 * i];
+        lv = teach_level[spec];
+        if (n < school && lv <= school) {
+            p = rec + R_TEACH + n;
+            if (++*p >= 2 + 2 * lv) {
+                *p = 0;
+                p = rec + R_FOLK + 1;
+                for (j = 0; j < rec[R_POP]; j++, p += 2)
+                    if (*p == CRIMINAL || *p == SERVANT || is_free(*p))
+                        break;
+                if (j == rec[R_POP])
+                    event(EV_NO_PUPIL, 0);
+                else {
+                    if (*p == CRIMINAL)
+                        spec = SERVANT;
+                    else if (*p == SERVANT)
+                        spec = NO_SPECIALTY;
+                    *p = spec;
+                    event(EV_TAUGHT, spec);
+                }
+            }
+        }
+        n++;
+    }
+    for (i = 0; i < rec[R_POP]; i++) {
+        job = rec[R_FOLK + 2 * i];
+        spec = rec[R_FOLK + 1 + 2 * i];
+        if (job < 1 || job > 4)                         /* (sugar, tobacco, cotton, furs) */
+            continue;
+        if (is_free(spec)) {
+            if (rnd() % 50 != 49)
+                continue;
+        } else if ((spec != CRIMINAL && spec != SERVANT) || rnd() != 255)
+            continue;
+        if (expert(job) && (rnd() & 1))
+            continue;
+        rec[R_FOLK + 1 + 2 * i] = job;
+        event(EV_TAUGHT, job);
+    }
+}
+
 static void one_turn(void)
 {
     uint8_t g, had_food, rival = cnation[rec_col] != PLAYER;
@@ -758,6 +887,8 @@ static void one_turn(void)
         remove_colonist(rnd() % rec[R_POP]);
         event(EV_STARVED, 0);
     }
+    if (!rival)
+        learn();
     construct();
     cap = warehouse();                                  /* what does not fit is thrown away; food is not limited */
     for (g = 1; g < 16; g++)

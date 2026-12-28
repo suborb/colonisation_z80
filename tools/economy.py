@@ -6,6 +6,7 @@ Sources, by tag:
   SAVE     verified on the saved games
   WINDOWS  the rules of the Windows version, read (not copied) from the OpenCol decompilation, https://github.com/OpenCol/win-port.  The Amiga program itself has not been
            read, so where the two versions differ these may be wrong for the Amiga.
+  GUIDE    "Colonization: The Official Strategy Guide", pp. 49-50, and tests by players, as told at https://civilization.fandom.com/wiki/Education_(Col)
   PORT     this port's own choice
 
 A colony is a 128 byte record (RECORD below), the same bytes the game keeps, so the two can be compared exactly."""
@@ -17,9 +18,10 @@ RULES = json.loads((ROOT / 'build/rules.json').read_text())
 
 # --- the record.  tools/mkdata.py makes the first ones from the save
 SIZE = 128
-R_BLD, R_ITEM, R_WAREHOUSES, R_HAMMERS, R_BELLS, R_GOODS, R_FOLK, R_POP, R_STATUS, R_FIELD, R_BELLS_CAP, R_CUSTOM = 0, 6, 7, 8, 10, 12, 44, 108, 109, 110, 118, 120
+R_BLD, R_ITEM, R_WAREHOUSES, R_HAMMERS, R_BELLS, R_GOODS, R_FOLK, R_POP, R_STATUS, R_FIELD, R_BELLS_CAP, R_CUSTOM, R_TEACH = 0, 6, 7, 8, 10, 12, 44, 108, 109, 110, 118, 120, 122
 # R_BLD 6 bytes, bit n = building n; R_ITEM what is being built: 0-41 a building, 42-48 unit types 11-17, 255 nothing; R_HAMMERS, R_BELLS, R_BELLS_CAP u16;
-# R_GOODS 16 u16; R_FOLK 32 pairs (job, specialty); R_FIELD the colonist on each of the 8 squares in the order of DIRS, 255 none; R_CUSTOM u16, a bit for each good the custom house sells
+# R_GOODS 16 u16; R_FOLK 32 pairs (job, specialty); R_FIELD the colonist on each of the 8 squares in the order of DIRS, 255 none; R_CUSTOM u16, a bit for each good the custom house sells;
+# R_TEACH the turns each of up to three teachers has taught, in the order of the colonists
 ST_MAJORITY, ST_UNANIMOUS = 1, 2        # Sons of Liberty have reached 50%, 100%
 NOBODY = NOTHING = 255
 
@@ -68,7 +70,10 @@ for _f in FAMILY:
     for _a, _b in zip(_f, _f[1:]):
         PREV[_b] = _a
 DOCKS, DRYDOCK, SHIPYARD, WAREHOUSE, EXPANSION, STABLE, PRESS, NEWSPAPER, MILL, CHURCH, CATHEDRAL, ARMORY = 6, 7, 8, 15, 16, 17, 19, 20, 36, 37, 38, 3
-JOB_BUILDING = {9: 27, 10: 24, 11: 21, 12: 32, 13: 35, 14: 39, 15: 3, 16: 37, 17: 9}
+JOB_BUILDING = {9: 27, 10: 24, 11: 21, 12: 32, 13: 35, 14: 39, 15: 3, 16: 37, 17: 9, 18: 12}
+SCHOOL, FREE = 12, (NO_SPECIALTY, IDLE)                        # (both numbers mean a free colonist)
+TEACH_LEVEL = [j['col2'] for j in RULES['JOB'][:28]] + [4]      # TABLE: the school a trade needs: 1 schoolhouse, 2 college, 3 university, 4 none
+ON_THE_JOB = range(SUGAR, FURS + 1)                             # GUIDE: only these are learned in the fields
 NEVER = 255
 # WINDOWS: the later town halls and the capitol cannot be built; the factories, the arsenal and the iron works need Adam Smith and the custom house Peter Stuyvesant
 SMITH, STUYVESANT, HUDSON, LA_SALLE, JEFFERSON, PAINE, BOLIVAR, PENN = 0, 3, 8, 9, 15, 17, 18, 21                  # (the fathers are in tools/congress.py)
@@ -328,6 +333,7 @@ class Colony:
         if self.short[FOOD] > (0 if self.human else 2) and not had_food and self.pop() > 1:           # (PORT: the last colonist holds on; in the original the colony is abandoned)
             self.remove(rnd() % self.pop())
             events.append(('starved', 0))
+        if self.human: self.learn(rnd, events)
         # construction (WINDOWS)
         put16(r, R_HAMMERS, u16(r, R_HAMMERS) + max(0, self.net(HAMMERS)))
         item = r[R_ITEM]
@@ -355,8 +361,63 @@ class Colony:
             put16(r, R_GOODS, min(self.stock(FOOD), GROWTH_FOOD))                   # PORT
         return events
 
+    # --- schools
+    def school(self): return self.level(SCHOOL)
+
+    def learn(self, rnd, events):
+        """GUIDE: a teacher needs 4, 6 or 8 turns on end, by the level of his trade; then the first criminal, servant or free colonist of the town becomes a servant, free, or learns the trade (TABLE: @TRAIN...).
+        PORT: when there is nobody he starts again.  GUIDE: planters and trappers may pick up their trade in the fields, criminals and servants under 1 time in 100 a turn, and all less often when there is
+        already such an expert somewhere; PORT: 1 in 50 or so for the others, and half as often"""
+        r, n = self.r, 0
+        for i in range(self.pop()):
+            if self.job(i) != TEACHER: continue
+            level = TEACH_LEVEL[self.spec(i)]
+            if n < self.school() and level <= self.school():
+                r[R_TEACH + n] += 1
+                if r[R_TEACH + n] >= 2 + 2 * level:
+                    r[R_TEACH + n] = 0
+                    j = next((j for j in range(self.pop()) if self.spec(j) in (CRIMINAL, SERVANT, *FREE)), None)
+                    if j is None: events.append(('no pupil', 0))
+                    else:
+                        now = SERVANT if self.spec(j) == CRIMINAL else NO_SPECIALTY if self.spec(j) == SERVANT else self.spec(i)
+                        r[R_FOLK + 2 * j + 1] = now
+                        events.append(('taught', now))
+            n += 1
+        for i in range(self.pop()):
+            job, spec = self.job(i), self.spec(i)
+            if job not in ON_THE_JOB or spec not in (CRIMINAL, SERVANT, *FREE): continue
+            if (rnd() % 50 != 49) if spec in FREE else rnd() != 255: continue
+            if self.expert(job) and rnd() & 1: continue
+            r[R_FOLK + 2 * i + 1] = job
+            events.append(('taught', job))
+
+    def expert(self, job): return any(self.spec(i) == job for i in range(self.pop()))       # (tools/game_ref.py: anywhere)
+
+    def teaching(self, i):
+        """which of the teachers he is"""
+        return sum(self.job(j) == TEACHER for j in range(i))
+
+    def turns_left(self, i): return 2 + 2 * TEACH_LEVEL[self.spec(i)] - self.r[R_TEACH + self.teaching(i)]
+
+    def may_teach(self, i):
+        """TABLE (@NOTEACHER, @NEEDCOLLEGE, @NEEDUNIVERSITY, @SCHOOL1, @COLLEGE2, @UNIV3)"""
+        return TEACH_LEVEL[self.spec(i)] <= self.school() and self.count(TEACHER) < self.school()
+
+    def clear_trade(self, i):
+        """MANUAL ("Clear Specialty"): he is a free colonist again"""
+        if self.spec(i) < SERVANT and self.spec(i) != IDLE:
+            if self.job(i) == TEACHER:
+                self.leave_field(i)
+                self.r[R_FOLK + 2 * i] = IDLE
+            self.r[R_FOLK + 2 * i + 1] = NO_SPECIALTY
+
+    def may_leave(self):
+        """MANUAL: with a stockade no town may fall below 3.  PORT: the last colonist stays"""
+        return self.pop() > (3 if self.level(0) else 1)
+
     # --- people
     def remove(self, i):
+        self.leave_field(i)
         r, pop = self.r, self.pop()
         for j in range(i, pop - 1):
             r[R_FOLK + 2 * j:R_FOLK + 2 * j + 2] = r[R_FOLK + 2 * j + 2:R_FOLK + 2 * j + 4]
@@ -369,6 +430,10 @@ class Colony:
         put16(r, R_BELLS_CAP, max(0, u16(r, R_BELLS_CAP) - 100))
 
     def leave_field(self, i):
+        if self.job(i) == TEACHER:                              # his turns are lost, and those of the teachers after him move up
+            n = self.teaching(i)
+            if n < 3: self.r[R_TEACH + n:R_TEACH + 3] = self.r[R_TEACH + n + 1:R_TEACH + 3] + bytes(1)
+            self.r[R_FOLK + 2 * i] = IDLE
         for d in range(R_FIELD, R_FIELD + 8):
             if self.r[d] == i:
                 self.r[d] = NOBODY
@@ -435,10 +500,13 @@ class Colony:
     def order_indoors(self, i):
         """colonist i to the next indoor job that has its building and a place"""
         job = max(self.job(i), FISHERMAN)
-        for _ in range(DISTILLER, TEACHER):
-            job = job + 1 if job < STATESMAN else DISTILLER
-            if job != self.job(i) and self.has(JOB_BUILDING[job]) and self.count(job) < MAX_IN_BUILDING:
+        for _ in range(DISTILLER, IDLE):
+            job = job + 1 if job < TEACHER else DISTILLER
+            if job != self.job(i) and (self.may_teach(i) if job == TEACHER else self.has(JOB_BUILDING[job]) and self.count(job) < MAX_IN_BUILDING):
                 self.leave_field(i)
+                if job == TEACHER:
+                    n = self.teaching(i)
+                    self.r[R_TEACH + n:R_TEACH + 3] = bytes(1) + self.r[R_TEACH + n:R_TEACH + 2]
                 self.r[R_FOLK + 2 * i] = job
                 return
 

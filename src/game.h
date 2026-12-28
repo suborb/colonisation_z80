@@ -208,6 +208,8 @@ void anger_owners(uint8_t tribe, int16_t delta);                 /* for bank F *
 void offend(uint8_t tribe, int16_t delta);                       /* natives.c */
 void kill_colonist(uint8_t i);           /* of the loaded colony */
 void remove_colonist(uint8_t i);
+void clear_trade(uint8_t i);              /* he forgets his trade */
+extern uint8_t sure;                     /* P has been pressed once */
 
 /* ---- powers.c (code bank F).  The rules, with their sources, are in tools/powers.py. ---- */
 #define FRANKLIN 19                      /* a father */
@@ -227,7 +229,7 @@ void set_pact(uint8_t a, uint8_t b, uint8_t what);
 void powers_turn(void);
 void talk_key(uint16_t keys);
 void draw_talk(void);
-#define EV_TAKEN 22                      /* another power has taken the town */
+#define EV_TAKEN 24                      /* another power has taken the town */
 
 /* ---- merchant.c (code bank G).  The rules are in tools/merchants.py. ---- */
 extern uint8_t barter;                   /* the screen, 0 when there is none */
@@ -250,7 +252,7 @@ void voyages_turn(void);
 void lose_unit(uint8_t i);               /* combat.c */
 void sink(uint8_t i);                    /* the same, from bank G */
 void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);             /* from bank G */
-#define EV_LANDED 23                     /* enemies have come ashore near the town */
+#define EV_LANDED 25                     /* enemies have come ashore near the town */
 
 /* ---- revolution.c (code bank G).  The rules are in tools/revolution.py. ---- */
 #define CAUSE 7
@@ -274,8 +276,8 @@ extern uint8_t cause[CAUSE];             /* saved as it is: */
 #define MAJORITY 50
 #define GRUDGE 50
 #define WAR_ROOM 152
-#define EV_FRIENDS 24                    /* help has come to the town */
-#define EV_INVASION 25                   /* the King's men have landed near it */
+#define EV_FRIENDS 26                    /* help has come to the town */
+#define EV_INVASION 27                   /* the King's men have landed near it */
 extern uint8_t declaring;                /* the question is on the screen */
 void cause_start(void);                  /* (main code) */
 uint8_t ready(void);                     /* may we declare our independence? */
@@ -295,7 +297,7 @@ extern uint8_t burned;                   /* the villages the player has destroye
 extern uint8_t scoring;                  /* the score is on the screen */
 void draw_score(void);
 
-#define EV_FORT 26                       /* a fort has fired on the player's ship: */
+#define EV_FORT 28                       /* a fort has fired on the player's ship: */
 enum { FORT_MISSED, FORT_HIT, FORT_SUNK };
 #define OUR_GUNS 255                     /* EV_SHIP_HIT: an enemy's, by the guns of the town */
 uint8_t fort_fire(uint8_t i);            /* combat.c */
@@ -321,7 +323,7 @@ extern int32_t sold[16];
 #define PIONEER 2                        /* a unit type */
 #define PLOWING 4                        /* uflag: at work */
 #define ROADWORK 8
-#define EV_LAND 21                       /* pioneers finished ev_arg: */
+#define EV_LAND 23                       /* pioneers finished ev_arg: */
 #define LAND_CLEARED 0
 #define LAND_PLOWED 1
 #define LAND_ROAD 2
@@ -365,6 +367,7 @@ uint8_t field_objection(uint8_t x, uint8_t y, uint8_t d);
 #define R_FIELD 110                      /* the colonist on each of the 8 squares (N NE E SE S SW W NW), 255 none */
 #define R_BELLS_CAP 118                  /* u16: ... and what they are measured against */
 
+#define R_TEACH 122                      /* the turns each of up to three teachers has taught, in the order of the colonists */
 #define R_CUSTOM 120                     /* u16: a bit for each good the custom house sells */
 #define B_CUSTOM_HOUSE 18
 
@@ -436,22 +439,24 @@ void pay_in(uint8_t n, uint16_t money);  /* powers.c, in the main code */
 #define EV_COLONIST 2                    /* a new colonist */
 #define EV_BUILT 3                       /* ev_arg is finished */
 #define EV_GIFT 4                        /* braves brought some of good ev_arg */
-#define EV_PORT 5                        /* a ship of type ev_arg is in Europe */
-#define EV_EMIGRANT 6                    /* ev_arg (a specialty) waits on the docks */
-#define EV_TAX 7                         /* it is ev_arg percent now */
-#define EV_STARVED 8
-#define EV_CONVERT 9                     /* a convert came from a mission */
-#define EV_MET 10                        /* braves of a tribe we had not met */
-#define EV_FATHER 11                     /* founding father ev_arg joined the Congress */
-#define EV_BEATEN 13                     /* braves were beaten off, by unit type ev_arg, or 255: the town */
-#define EV_SHIP_HIT 14                   /* raiders: a ship of type ev_arg is damaged, */
-#define EV_STOLEN 15                     /* good ev_arg stolen, */
-#define EV_LOOTED 16                     /* gold, */
-#define EV_BURNT 17                      /* building ev_arg burnt, */
-#define EV_KILLED 18                     /* a colonist killed, */
-#define EV_LOST 19                       /* a unit of type ev_arg lost, */
-#define EV_DESTROYED 20                  /* the town destroyed */
-#define EV_PARTY 12                      /* good ev_arg went into the sea */
+#define EV_TAUGHT 5                      /* somebody has learned trade ev_arg; or is a servant, or free, now */
+#define EV_NO_PUPIL 6                    /* a teacher has nobody to teach */
+#define EV_PORT 7                        /* a ship of type ev_arg is in Europe */
+#define EV_EMIGRANT 8                    /* ev_arg (a specialty) waits on the docks */
+#define EV_TAX 9                         /* it is ev_arg percent now */
+#define EV_STARVED 10
+#define EV_CONVERT 11                    /* a convert came from a mission */
+#define EV_MET 12                        /* braves of a tribe we had not met */
+#define EV_FATHER 13                     /* founding father ev_arg joined the Congress */
+#define EV_BEATEN 15                     /* braves were beaten off, by unit type ev_arg, or 255: the town */
+#define EV_SHIP_HIT 16                   /* raiders: a ship of type ev_arg is damaged, */
+#define EV_STOLEN 17                     /* good ev_arg stolen, */
+#define EV_LOOTED 18                     /* gold, */
+#define EV_BURNT 19                      /* building ev_arg burnt, */
+#define EV_KILLED 20                     /* a colonist killed, */
+#define EV_LOST 21                       /* a unit of type ev_arg lost, */
+#define EV_DESTROYED 22                  /* the town destroyed */
+#define EV_PARTY 14                      /* good ev_arg went into the sea */
 extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255: not in a colony; ev_count: how many things happened in all) */
 
 #endif

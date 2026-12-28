@@ -89,7 +89,11 @@ class Both:
 
     def key(self, k):
         self.g.key(k)
-        self.c.game_key(ctypes.c_uint16(KEYS[k]))
+        self.c_key(k)
+
+    def c_key(self, k):
+        if k in 'op': self.c.more_key(1 if k == 'p' else 2)
+        else: self.c.game_key(ctypes.c_uint16(KEYS[k]))
 
     def gift(self):
         """change something in both"""
@@ -259,7 +263,7 @@ class Both:
 
     def go(self, keys, only_c=False):
         for k in keys:
-            if only_c: self.c.game_key(ctypes.c_uint16(KEYS[k]))
+            if only_c: self.c_key(k)
             else: self.key(k)
 
     def disks(self, lib, seen):
@@ -313,6 +317,33 @@ class Both:
             self.val('ev_count').value = len(g.events)
             self.go(keys(4 + s), True)
             self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
+
+    def school(self):
+        """into a town with a school of some kind, and people with and without trades, some of them teaching or planting"""
+        g, r = self.g, self.rnd
+        k = r.choice([k for k, c in enumerate(g.cols) if c[2] == 0] or [None])
+        if k is None: return
+        rec, n = g.recs[k], r.choice((1, 2, 4, 4, 6, 10))
+        rec[1] = rec[1] & 0x8F | r.choice((0, 1, 3, 3, 7, 7)) << 4
+        rec[0] = rec[0] & 0xF8 | r.choice((0, 0, 1))
+        rec[ec.R_FOLK:ec.R_FOLK + 64] = bytes(64)
+        rec[ec.R_FIELD:ec.R_FIELD + 8] = bytes([255] * 8)
+        rec[ec.R_POP] = n
+        c = g.colony(k)
+        for i in range(n):
+            rec[ec.R_FOLK + 2 * i], rec[ec.R_FOLK + 2 * i + 1] = ec.IDLE, r.choice((28, 28, 25, 26, 27, 19, r.randrange(29), r.randrange(29))) if r.random() < .6 else r.randrange(25)
+            if c.may_teach(i) and r.random() < .6: rec[ec.R_FOLK + 2 * i] = ec.TEACHER
+            elif i < 8 and r.random() < .4 and g.free(k)(i): rec[ec.R_FOLK + 2 * i], rec[ec.R_FIELD + i] = r.randrange(1, 5), i
+        rec[ec.R_TEACH:ec.R_TEACH + 3] = bytes(r.randrange(8) if i < c.count(ec.TEACHER) else 0 for i in range(3))
+        ec.put16(rec, ec.R_GOODS, 100)
+        g.cols[k][3] = self.arr('cpop', 64)[k] = n
+        self.arr('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = rec
+        if r.random() < .5:
+            g.sel = self.val('sel').value = 255
+            g.cur = list(g.cols[k][:2])
+            self.val('curx').value, self.val('cury').value = g.cur
+            self.plan = ['enter'] + ['space'] * r.randrange(n + 1) + [r.choice(('t', 'o', 'p'))] + r.choice((['p'], ['t'], []))
+        else: self.plan = ['t', 't']
 
     def forts(self):
         """a fort or fortress, with guns or without, and a ship of an enemy that is about to pass it"""
@@ -752,6 +783,7 @@ class Both:
         yield 'colony pop', a('cpop', k), [c[3] for c in g.cols]
         yield 'records', bytes(self.arr('page', 8192)[:k * ec.SIZE]), b''.join(map(bytes, g.recs))
         yield 'open', v('open_col'), 255 if g.open is None else g.open
+        yield 'sure', v('sure'), g.sure
         yield 'in Europe', v('in_europe'), int(g.in_europe)
         yield 'cursor', [v('curx'), v('cury')], g.cur
         if g.open is not None or g.in_europe:
@@ -867,6 +899,8 @@ def play(lib, seed, nkeys, seen):
             b.city()
         elif quiet and not b.plan and r.random() < .06:
             b.forts()
+        elif quiet and not b.plan and r.random() < .06:
+            b.school()
         elif quiet and not b.plan and r.random() < (.2 if g.rebellion else .01):
             b.uprising()
         elif r.random() < .05 and not over and not g.fight and not g.asked and not g.choosing and not g.visit and not g.talk and not g.claim and not g.barter and not g.rumor and not g.declaring and not g.scoring and not g.disk:
@@ -906,7 +940,7 @@ def play(lib, seed, nkeys, seen):
         elif g.in_europe:
             k = r.choice('lluubbttgwxxxdaaxs') if r.random() < .93 else r.choice(('space', 'enter'))
         elif g.open is not None:
-            k = r.choice(('space', 'enter', 's', 'g', 'g', 'l', 'l', 'l', 'u', 't', 'b', r.choice('wedcxzaq')))
+            k = r.choice(('space', 'enter', 's', 'g', 'g', 'l', 'l', 'l', 'u', 't', 't', 'b', r.choice('oppp'), r.choice('wedcxzaq')))
         elif b.bound and g.sel != 255:
             d = tuple(p - q for p, q in zip(b.bound, g.units[g.sel]))
             b.bound = None

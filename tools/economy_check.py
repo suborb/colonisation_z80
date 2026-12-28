@@ -15,7 +15,7 @@ HARNESS = r'''
 #include "economy.c"
 uint8_t terrain_map[4176], resource_map[2088], road_bits[522], plow_bits[522], ocean_bits[522];
 uint8_t bit(const uint8_t *map, uint16_t at) { return (map[at >> 3] >> (at & 7)) & 1; }
-uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV], turn, ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uflag[MAXU];
+uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV], turn, ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uflag[MAXU], uspec[MAXU];
 int16_t crosses, liberty; uint16_t freedom = 30000; uint8_t rebels, tax, next_father = 255, joined;
 uint32_t fathers, soldsum;
 uint8_t has_father(uint8_t f) { return fathers >> f & 1; }
@@ -77,6 +77,14 @@ def random_record(rnd, coastal):
     ec.put16(r, ec.R_BELLS, rnd.choice((0, cap // 3, cap // 2, cap * 96 // 100, cap)))
     ec.put16(r, ec.R_CUSTOM, rnd.randrange(65536))
     r[ec.R_STATUS] = rnd.choice((0, 0, 1, 3))
+    r[ec.R_TEACH:ec.R_TEACH + 3] = bytes(rnd.choice((0, 0, 3, 5, 7)) for _ in range(3))
+    if rnd.random() < .3:                                               # a town of teachers (perhaps too many, for a school that has burnt), pupils and planters
+        r[1] = r[1] & 0x8F | rnd.choice((0, 1, 3, 7, 7)) << 4
+        for i in range(pop):
+            if i not in r[ec.R_FIELD:ec.R_FIELD + 8] and rnd.random() < .6:
+                r[ec.R_FOLK + 2 * i], r[ec.R_FOLK + 2 * i + 1] = rnd.choice((ec.TEACHER, ec.TEACHER, ec.IDLE)), rnd.choice((rnd.randrange(25), rnd.randrange(25), 25, 26, 28))
+            elif i in r[ec.R_FIELD:ec.R_FIELD + 8] and rnd.random() < .6:
+                r[ec.R_FOLK + 2 * i], r[ec.R_FOLK + 2 * i + 1] = rnd.choice((1, 2, 3, 4)), rnd.choice((28, 19, 28, 25, 26))
     return r
 
 
@@ -110,6 +118,10 @@ def main(count, seed):
             cx[0], cy[0], cn[0] = x, y, 0 if human else 1
             val('nc').value, val('nv').value, val('nmade').value = 1, 0, 0
             page[0:128] = r
+            abroad = [(rnd.randrange(8), rnd.randrange(8), rnd.randrange(1, 5)) for _ in range(rnd.choice((0, 0, 1, 2)))]         # units that may be experts: nation, type, trade
+            val('nu').value = len(abroad)
+            for q, (m_, t_, w_) in enumerate(abroad): arr('unation', 160)[q], arr('utype', 160)[q], arr('uspec', 160)[q] = m_, t_, w_
+            col.expert = lambda job, col=col, abroad=abroad: any(col.spec(q) == job for q in range(col.pop())) or any(m_ < 4 and t_ <= 5 and w_ == job for m_, t_, w_ in abroad)
             s = rnd.randrange(1, 65536)
             c.seed(ctypes.c_uint16(s)); prng = Rng(s)
             units = []
@@ -120,7 +132,7 @@ def main(count, seed):
             for _ in range(8):
                 val_room = [rnd.choice((0, 5, 5, 5))]
                 val('room').value = val_room[0]
-                op = rnd.choice(('turn', 'turn', 'turn', 'field', 'field', 'indoors', 'build', 'join')) if human else rnd.choice(('rival turn', 'rival turn', 'plan', 'field'))
+                op = rnd.choice(('turn', 'turn', 'turn', 'field', 'field', 'indoors', 'indoors', 'clear', 'leave', 'build', 'join')) if human else rnd.choice(('rival turn', 'rival turn', 'plan', 'field'))
                 i, d = rnd.randrange(r[ec.R_POP]), rnd.randrange(8)
                 before, ev = bytes(r), []
                 c.load_colony(0)
@@ -145,6 +157,9 @@ def main(count, seed):
                         print(f'colony {n}: crosses or rebels differ'); return 1
                 elif op == 'field': c.order_field(i, d, 0); c.save_colony(); col.order_field(i, d, free)
                 elif op == 'indoors': c.order_indoors(i); c.save_colony(); col.order_indoors(i)
+                elif op == 'clear': c.clear_trade(i); c.save_colony(); col.clear_trade(i)
+                elif op == 'leave':
+                    if col.pop() > 1: c.remove_colonist(i); c.save_colony(); col.remove(i)
                 elif op == 'build': c.order_build(); c.save_colony(); col.order_build()
                 elif r[ec.R_POP] < 32: t, who = rnd.randrange(6), rnd.randrange(29); c.join_colony(0, t, who); col.join(who, free, t)
                 steps += 1

@@ -803,6 +803,7 @@ void game_key(uint16_t keys)
         return;
     }
     if (open_col != 255) {                          /* a colony screen is open: Enter closes it, the rest are orders */
+        sure = 0;
         if (keys & KEY_OPEN) {
             open_col = 255;
             draw_all();
@@ -933,9 +934,32 @@ void game_key(uint16_t keys)
     draw_map();
 }
 
+uint8_t more_keys;
+
+void more_key(uint8_t keys)                             /* on the colony screen: O sends the chosen colonist out of the town, P twice makes him forget his trade */
+{
+    if (open_col == 255 || claim || cnation[open_col] != PLAYER || turn > last_turn)
+        return;
+    if (keys & KEY_OUT) {
+        sure = 0;
+        if (rec[R_POP] > (has_building(0) ? 3 : 1) && new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel])) {
+            remove_colonist(csel);
+            if (csel >= rec[R_POP])
+                csel = 0;
+        }
+    } else if (sure) {
+        clear_trade(csel);
+        sure = 0;
+    } else
+        sure = rec[R_FOLK + 1 + 2 * csel] < 25 && rec[R_FOLK + 1 + 2 * csel] != 19;
+    save_colony();
+    show_colony();
+}
+
 void main(void)
 {
     uint16_t keys, last = 0;
+    uint8_t last_more = 0;
 
     plat_init();
     IN_CODE_C(congress_start());
@@ -948,5 +972,8 @@ void main(void)
         if (keys != last && keys)                   /* act once when a key goes down */
             game_key(keys);
         last = keys;
+        if (more_keys != last_more && more_keys)
+            more_key(more_keys);
+        last_more = more_keys;
     }
 }
