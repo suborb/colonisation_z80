@@ -1,0 +1,10 @@
+/* made by tools/mkdata.py: the names both code banks use (src/names.c) */
+const char *const open_name[8] = {"Tundra", "Desert", "Plains", "Prairie", "Grassland", "Savannah", "Marsh", "Swamp"};
+const char *const forest_name[8] = {"Boreal", "Scrub", "Mixed", "Broadleaf", "Conifer", "Tropical", "Wetland", "Rain"};
+const char *const other_name[5] = {"Arctic", "Ocean", "Sea Lane", "Mountains", "Hills"};
+const char *const unit_name[23] = {"Colonists", "Soldiers", "Pioneers", "Missionaries", "Dragoons", "Scouts", "Regulars", "Cont. Cav.", "Cavalry", "Cont. Army", "Treasure", "Artillery", "Wagon Train", "Caravel", "Merchantman", "Galleon", "Privateer", "Frigate", "Man-O-War", "Braves", "Armed Braves", "Mtd. Braves", "Mtd. Warriors"};
+/* the 42 buildings (NamesENG @BUILDING) */
+const char *const build_name[42] = {"Stockade", "Fort", "Fortress", "Armory", "Magazine", "Arsenal", "Docks", "Drydock", "Shipyard", "Town Hall", "Town Hall", "Town Hall", "Schoolhouse", "College", "University", "Warehouse", "Warehouse Expansion", "Stable", "Custom House", "Printing Press", "Newspaper", "Weaver's House", "Weaver's Shop", "Textile Mill", "Tobacconist's House", "Tobacconist's Shop", "Cigar Factory", "Rum Distiller's House", "Rum Distillery", "Rum Factory", "Capitol", "Capitol Expansion", "Fur Trader's House", "Fur Trading Post", "Fur Factory", "Carpenter's Shop", "Lumber Mill", "Church", "Cathedral", "Blacksmith's House", "Blacksmith's Shop", "Iron Works"};
+/* jobs, and what people are trained as; 19 is a colonist without work */
+const char *const job_name[29] = {"Farmer", "Sugar Planter", "Tobacco Planter", "Cotton Planter", "Fur Trapper", "Lumberjack", "Ore Miner", "Silver Miner", "Fisherman", "Distiller", "Tobacconist", "Weaver", "Fur Trader", "Carpenter", "Blacksmith", "Gunsmith", "Preacher", "Statesman", "Teacher", "Idle", "Pioneer", "Soldier", "Scout", "Dragoon", "Missionary", "Ind. Servant", "Criminal", "Convert"};
+const char *const good_name[19] = {"Food", "Sugar", "Tobacco", "Cotton", "Furs", "Lumber", "Ore", "Silver", "Horses", "Rum", "Cigars", "Cloth", "Coats", "Trade Goods", "Tools", "Muskets", "Hammers", "Crosses", "Bells"};

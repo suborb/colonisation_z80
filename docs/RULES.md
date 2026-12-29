@@ -226,7 +226,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 ## Implemented: tools/score.py = src/score.c (the Colonization score)
 - MANUAL (the 1994 manual, "Scoring"): the points for citizens, fathers, gold, rebels, burned villages and bells after foreign intervention; the score doubled for independence before any other power's, half as much again after one, a quarter after two. TABLE (@SCORE, @EXPLOITS): what is named after you.
 - PORT: a convert counts 1; people outside towns count as those in them; never below 0; the rating (score x (difficulty + 1) / 12 per cent) and an honour for each 5 per cent.
-- Not in: more points for declaring early (the manual gives no figure), the hall of fame.
+- Not in: more points for declaring early (the manual gives no figure).
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
 - Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; about 22 KB. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
@@ -273,7 +273,6 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - MANUAL: a ship with a soldier and a pioneer to begin with; any colonist but a convert founds a town. PORT: where the ship starts, 1000 gold for a Discoverer and 300 for an Explorer, the size of the King's army by
   level, the names of the towns (from the Amiga saves, by nation) and their order.
 - PORT: the others' first ship is free, and so are settlers while a power has fewer towns than one for every 16 turns gone by, up to 8 (13 to 15 towns between them at turn 195 in our trials).
-- Not in: the player's name, the hall of fame, starting again without switching off.
 
 ## Implemented: tools/orders.py = src/orders.c (go to, sentry, trade routes)
 - MANUAL, TABLE (@ORDERS, @TRADE, @UNITOPTIONS): go to a town or a place, or to Europe; sentries are passed over, board ships that leave their town, wake when a foreign unit comes next to them; trade routes for ships and
@@ -286,7 +285,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
   a town of a power we have peace with. The others do not pillage.
 - TABLE (@ABANDON, @ABANDON2): a town whose last colonist leaves is gone, with all it has. MANUAL: from 1600 on the game ends when you have none. PORT: O twice; not with a ship in port; not with a stockade (it needs three).
 - MANUAL: G with a ship lists the ports she can go to, and home in Europe. PORT: nobody aboard is asked for orders unless there is land beside the ship.
-- Not in: going to a foreign town or village by order.
+- Going to a foreign town or a village by order is "go to a place", with the place chosen on the map.
 
 ## Implemented: tools/tribes.py = src/tribes.c (what the natives ask for; missionaries; tribes against other powers)
 - TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
@@ -318,7 +317,6 @@ never mentions it, so it was probably dropped from the original, and the saves c
   to look at (Esc: back, a click: look there), and the two farthest levels leave out coasts, roads and resources. Towns, villages and the player's units are squares in their nation's colour.
 - MANUAL: on a town's screen muskets, horses and tools are carried to a colonist, who takes them up, and people to where they work, out of the town and in again. tools/combat.py by_hand() = the end of src/pioneer.c. PORT: what the
   screen looks like; to the warehouse hands everything back; to the church makes a missionary; to a ship is sentry; carrying gear to somebody in the town sends him out with it, if he may leave.
-- Not in: the player's name, the hall of fame, retiring; L and U on the map.
 
 - The menu of jobs (src/menu.c, job_yield() in src/economy.c; the Amiga's program, hunk 95 from $39A4): the jobs whose building stands, "here/best" for the fields, then the trades outside for which there is gear, and "(CLEAR
   SPECIALTY)" (@LOBOTOMIZE). PORT: a job indoors that has its three people is not listed; he goes to the best square too when nothing of the kind grows on his own (there he would make nothing); the gear is not named with its
@@ -340,7 +338,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
   Youth is found; a ship reaches Europe with cargo; another power is met; a colony is raided; a colony burns; and at the declaration of independence. The file has one more (COLONY DESTROYED) that nothing shows.
 - SAVE: the word at 0x9A has a bit for each that has been seen. The settled America begins with four seen, as in its save.
 - SAVE: the Pacific is the water with no land to the west of it in its row, but for the edge of the map (1309 of 1309 squares in Colony00, 01 and 04, and no others). PORT: it is sighted from a square beside it.
-- Saved games are of version 10; in an older one those four count as seen.
+- Since version 10 of the saved games; in an older one those four count as seen.
 
 ## Implemented: src/music.c, target/zxn/player.asm (made by tools/music.py and tools/modules.py; checked by tools/music_check.py)
 - The Amiga's tunes are Col3.mod to Col32.mod, four voices of samples packed by The Player 4.1A; its own player, Snd.bin, says what the effects do. tools/modules.py reads and plays them.
@@ -360,6 +358,14 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - PORT: a fight is told at once, so its two sounds follow each other, the second after 1.2 seconds. Of what a turn has brought only the most important thing, the one that is told, is heard. Not in: 68 and 69 (a unit enters
   the place it has taken), and the hammers when a ship has been repaired, which is not told here.
 - They are packed to 4 bits a sample at the end of the .nex, after what is loaded: its loader leaves it open for the game (a field of the header), which reads each when it is wanted; the longest have fewer samples a second (5600 at least) so that each fits in 16 KB.
+
+## Implemented: src/fame.c, target/zxn/restart.asm, assets/zxn
+- WINDOWS (@LANDHO, @COLONY, @RENAMECOLONY; NamesENG @LEADERNAME; HallFame.dat): the leader, the land and each new town get a name, with one offered; the leader's surname is in the honour of the final score.
+- WINDOWS (@RETIRE, LabelsENG): retiring; the hall of fame has five entries, by rating: the name, President (the war is won), General (it was declared) or Leader, nation, year, score, rating. After a won war there is a picture (Win.pik).
+- WINDOWS (@CARGOLOAD, @CARGOUNLOAD): L and U on the map.
+- PORT: names have at most 23 letters, a town's 15. They are saved since version 12 of the saved games. The game begins again by reading its own file once more, which is still open.
+- Not in: @REFIT, a ship that has completed its repairs: here she is repaired at once in a town with a drydock, or on her arrival in Europe.
+- assets/zxn is what tools/mkdata.py makes of the Amiga game. It is in git, so that `make zxn` needs nothing of the Amiga game; most of the checkers do (the save Colony04.sav, and the texts).
 
 ## The people's pictures
 - TABLE (the program's hunk 31): in a town, and wherever else somebody is without his gear, a hardy pioneer, a veteran soldier, a seasoned scout and a missionary are shown on foot (Icons.ss 58 to 61), and a convert is 66.

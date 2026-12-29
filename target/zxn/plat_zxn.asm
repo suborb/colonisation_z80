@@ -13,7 +13,7 @@
                                         ; (pages 48 and 49: Europe, the status line, the computer's units), C bank 23 (46 and 47: the Congress), D bank 31 (62 and 63: the natives).  code_page is the one there now.  The atlas, art and screen pages are mapped over it only inside the routines here, which are below $C000
         defc    TRANSPARENT = $E3       ; the pixel value of a sprite's transparent pixels (tools/mknext.py)
 
-        INCLUDE "build/zxn/data/atlas.inc"     ; PIC_COAST (tools/mkdata.py)
+        INCLUDE "assets/zxn/atlas.inc"     ; PIC_COAST (tools/mkdata.py)
         EXTERN  _quiet
         EXTERN  _palette                ; 256 palette entries, two bytes each (data.asm)
 
@@ -39,6 +39,8 @@ pi_loop:
         ld      bc,$123B                ; Layer 2 on (256x192 is the default mode), over the ULA screen
         ld      a,2
         out     (c),a
+        xor     a
+        out     ($FE),a                 ; a black border
         ld      bc,$243B                ; the Next's other AYs on (NextReg $08 bit 1), the first of them chosen, on both sides
         ld      a,$08
         out     (c),a
@@ -1133,6 +1135,9 @@ pk_digit:
         inc     l
         cp      '6'
         ret     z
+        ld      l,8
+        cp      '0'
+        ret     z                       ; Delete
         ld      l,a
         ret
 pk_symbol:

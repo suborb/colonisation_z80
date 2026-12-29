@@ -358,6 +358,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def found(self, i):
         self.cut(woodcuts.TOWN)
+        self.names += 1
         x, y = self.units[i][:2]
         who_founds, kind, used = self.spec[i], self.units[i][2], self.tools_used(i)
         self.remove_unit(i)

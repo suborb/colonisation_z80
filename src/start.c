@@ -42,7 +42,7 @@ void no_setup(void)
 #define SEA_LANE 26
 
 uint8_t t_level;                        /* the difficulty chosen, while he chooses his nation */
-static const uint8_t last_line[7] = { 4, 4, 3, 2, 2, 2, 2 };
+static const uint8_t last_line[7] = { 5, 4, 3, 2, 2, 2, 2 };
 
 void discover(void) __banked                     /* a new game: the natives are there already, and nobody else */
 {
@@ -112,12 +112,12 @@ uint8_t title_key(uint16_t keys) __banked
         } else if (title_pick == 3)
             title = 0;
         else
-            return DO_LOAD;
+            return title_pick == 4 ? DO_LOAD : DO_HALL;
     }
     return 0;
 }
 
-static const char *const menu_word[5] = { "Start a Game in AMERICA", "Start a Game in NEW WORLD", "CUSTOMIZE New World", "America already settled", "LOAD Game" };
+static const char *const menu_word[6] = { "Start a Game in AMERICA", "Start a Game in NEW WORLD", "CUSTOMIZE New World", "America already settled", "LOAD Game", "View Hall of Fame" };
 
 void draw_title(void) __banked                          /* beside the ship (tools/screens.py) */
 {

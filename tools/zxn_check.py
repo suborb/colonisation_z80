@@ -9,7 +9,7 @@ from PIL import Image
 import terrain
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / 'build/zxn/data'
+DATA = ROOT / 'assets/zxn'
 NEX = ROOT / 'build/zxn/colonisation.nex'
 JNEXT = os.environ.get('JNEXT', '/Applications/jnext.app/Contents/MacOS/jnext')
 MAP_W, MAP_H, VIEW_W, VIEW_H = 58, 72, 16, 11            # the map is the top 176 lines; the bottom two rows of characters are the status line

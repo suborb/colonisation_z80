@@ -479,7 +479,7 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 11                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 12                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
@@ -666,6 +666,30 @@ extern uint8_t title, title_pick;        /* the screens before the game: 0 none,
 #define TITLE_WORLD 4                    /* the first of four questions about a new world */
 #define DO_NEW 1                         /* title_key(): what the main code must do */
 #define DO_LOAD 2
+#define DO_HALL 3
+
+/* fame.c: what is asked for a name, and the pages at the end: bits, the lowest comes first */
+#define N_LEADER 1
+#define N_LAND 2
+#define N_TOWN 4                        /* colony name_col */
+#define N_WON 8                         /* the picture of a won war */
+#define N_RETIRES 16                    /* the score, then as N_OVER */
+#define N_OVER 32                       /* he goes into the hall of fame, which is shown, and the game begins again */
+#define N_HALL 64                       /* the hall alone */
+#define N_NAMES (N_LEADER | N_LAND | N_TOWN)
+#define A_CLICK 255                     /* for name_key(): a button of the mouse */
+extern uint8_t naming, name_col;
+uint8_t name_key(uint8_t key) __banked; /* 0: shows it; the key: 1 when that is done, 2 when the game is to begin again */
+void forget_names(void) __banked;
+enum { HALL_OPEN, HALL_CREATE, HALL_READ, HALL_WRITE, HALL_CLOSE, HALL_KEEP };
+#define HALL_ENTRY 32
+extern uint8_t picking;                 /* wood.c: the question on the screen is drawn again only because the choice has moved */
+uint8_t hall_file(uint8_t what) __banked;   /* disk.c: the file of the hall of fame, a line at a time, in rec */
+#define LEADER_AT NAMES_AT              /* in REGION_PAGE; no name (a 0): the one of names.c or of the table */
+#define COUNTRY_AT (NAMES_AT + 24)
+#define TOWN_NAMES (NAMES_AT + 48)
+#define TOWN_LONG 16
+#define NAMES_LEN (48 + TOWN_LONG * MAXC)
 uint8_t power_of(uint8_t n);             /* which nation power n is, and which power nation n */
 void name_nations(void);
 

@@ -37,7 +37,7 @@ TEXTS = {                                                       # name: what is 
     'CARGOLOAD': [], 'CARGOUNLOAD': [], 'OVERBOARD': [], 'SUREDISBAND': [], 'DISBANDSHIP': [],
     'LOSTCITY0': [], 'RECRUITCHOOSE': [('%COUNTRY', '%STRING1')],
     'SAILHOME': [], 'EUROPENOTLEAVE': [], 'FINDCITY': [],
-    'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
+    'LANDHO': [], 'COLONY': [], 'RENAMECOLONY': [], 'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
     'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to exile in %STRING2', 'You are stripped of titles, and escape to exile')],
 }
 

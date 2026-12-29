@@ -66,6 +66,7 @@ uint8_t plat_key(void);                                  /* the key held now, 0 
 #define K_UP 3
 #define K_DOWN 4
 #define K_BOTH 5                /* the two shifts */
+#define K_DELETE 8
 #define K_ENTER 13
 #define K_ESC 27                /* Break, or Edit */
 void plat_mouse(void);                                   /* a mouse's counters (8 bits, they wrap; up counts up) and buttons, into: */
@@ -81,6 +82,7 @@ extern uint8_t quiet;                                    /* 1: plat_small, plat_
 void plat_tune(uint8_t page, uint16_t off);              /* plays a tune (tools/music.py), packed at offset off of 8 KB page `page`, from its beginning, by itself from now on */
 void plat_sound(uint8_t n);                               /* a sound effect (SND_... of tools/sounds.py), instead of the last one; it plays by itself, once.  Nothing when its file is not there */
 extern uint8_t tune_on;                                  /* 0: no tune (it has ended); 1: it plays; set to 2, it fades away in a second */
+void plat_restart(void);                                 /* the whole program is read again from its file, and begins; in ui.c's code bank */
 void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */
 
 #endif

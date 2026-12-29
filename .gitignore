@@ -6,6 +6,6 @@ __pycache__/
 .DS_Store
 
 # The original Amiga game and captures of its art: copyrighted, so not kept in history.
-# The build needs them: poc/amiga/Colonization/Exe must be present locally.
+# What the build needs of them is in assets/zxn, converted; to make that again (make assets, and a change to the tools) poc/amiga/Colonization/Exe must be present locally.
 /poc/amiga/
 /poc/colon_pics/

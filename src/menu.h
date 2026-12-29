@@ -1,5 +1,5 @@
 /* menu.c, for ui.c: the menus that are pulled down, and those of the town and of Europe */
-enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, PEDIA_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU, DOCK_MENU, JOB_MENU, CLEAR_MENU,
+enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, PEDIA_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU, DOCK_MENU, JOB_MENU, CLEAR_MENU, QUIT_MENU, LOAD_MENU, UNLOAD_MENU,
     MORE_MENU, OTHER_MENU };
 /* (MORE_MENU: FIND_MENU, the towns after those; OTHER_MENU: the other page of JOB_MENU) */
 #define MORE_TOWNS 254                  /* keys of lines */

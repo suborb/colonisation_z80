@@ -296,7 +296,7 @@ def make(out):
     inc = '; made by tools/music.py\n'
     for n, b in zip(BANKS, banks):
         (out / f'music_{n}.bin').write_bytes(b)
-        inc += f'        SECTION BANK_{n}\n        BINARY "build/zxn/data/music_{n}.bin"\n\n'
+        inc += f'        SECTION BANK_{n}\n        BINARY "assets/zxn/music_{n}.bin"\n\n'
     (out / 'music.inc').write_text(inc)
     row = lambda x: ', '.join(map(str, x))
     names = {'SMOKY': 6, 'FIDDLERS': 22, 'JINE': 3, 'HORNPIPE': 24, 'BONNY': 4, 'VICTORY': 8, 'NATIVES': 5, 'TENOCHTITLAN': 12, 'INCAS': 17, 'SPANISH': 32, 'DUTCH': 30}

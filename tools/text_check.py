@@ -41,7 +41,7 @@ def main(show):
             ctypes.memset(small, 0, 24 * 65)
             val('off_screen', ctypes.c_int).value = val('faces', ctypes.c_int).value = 0
             val('para_width').value = 62
-            if not re.match('leaf|map|town|woodcut|europe', name):      # as draw_map() does
+            if not re.match('leaf|map|town|woodcut|europe|name|page|hall', name):      # as draw_map() does
                 c.box_begin(); f()
                 while c.box_again() & 255: f()
             ctypes.memset(row_end, 0, 96)
@@ -50,7 +50,7 @@ def main(show):
             if boxed: littles.extend([name] * val('small_letters').value)
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'name|page|hall|tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             if name.startswith('europe'):               # (the harbour is its picture, and the only one; words over it are meant)
                 if [f[1] for f in faces] != [104, 104] or rows[2].split() != ['Recruit', 'Train']: bad.append(f'{name}: {faces}, {rows[1:3]}')
                 faces = []
@@ -171,6 +171,10 @@ def main(show):
         for w in (0, 1): put(sailing=1, l_pick=w); draw(f'sail {w}', c.draw_sail, 13)
         put(sailing=2); draw('no way home', c.draw_sail, 24); put(sailing=0)
         for n in range(13): val('cuts_due', u16).value = 1 << n; draw(f'woodcut {n}', c.next_cut, 24)
+        for bit in (1, 2, 4): put(naming=bit, name_col=0); draw(f'name {bit}', lambda: c.name_key(0), 24)
+        for bit in (16, 64): put(naming=bit); draw(f'page {bit}', lambda: c.name_key(0), 24)
+        for n in range(5): put(naming=32); draw(f'hall {n}', lambda: c.name_key(0), 24)
+        put(naming=0)
         for w in (2, 3): cu('cause')[0] = w; draw(f'end {w}', c.draw_end, 22); draw(f'score {w}', c.draw_score, 24)
         cu('cause')[0] = 0; draw('score 0', c.draw_score, 24)
         for good in (0, 13):

@@ -2,6 +2,7 @@
    (colonies, native villages, units).  Platform independent: see plat.h.  The pictures are the atlas of tools/terrain.py, whose numbers
    atlas.h (made by tools/mkdata.py) gives. */
 #include "game.h"
+#include "saves.h"
 #include "sounds.h"
 #include "texts.h"
 #include "combat.h"
@@ -512,8 +513,14 @@ const char *item_name(uint8_t item)
 uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k)
 {
     const char *p = colony_names;
-    uint8_t n = town_name[k];
+    uint8_t n = town_name[k], had = pos;
+    static uint16_t at;
+    static char c;
 
+    for (at = TOWN_NAMES + TOWN_LONG * k; plat_peek(REGION_PAGE, at++, (uint8_t *)&c, 1), c && pos < 32; pos++)
+        line[pos] = c;                                                                  /* (the player's own) */
+    if (pos != had)
+        return pos;
     if (n == NO_NAME) {
         pos = put_str(line, pos, new_colony_name);
         return put_num(line, pos, k - nc0 + 1);
@@ -578,12 +585,15 @@ static uint8_t draw_question(void)            /* 0: there is none */
     return 1;
 }
 
+static uint8_t question_up;
+
 static void draw_map(void)                       /* the map, and the question over it: once unseen, for the size of its box (wood.c) */
 {
     box_begin();
     do
         if (!draw_question()) {
             box_done();
+            question_up = 0;
             draw_all();
             return;
         }
@@ -592,6 +602,7 @@ static void draw_map(void)                       /* the map, and the question ov
         draw_all();
     draw_question();
     box_done();
+    question_up = 1;
 }
 
 static void show_town(uint8_t k)
@@ -604,6 +615,7 @@ static void show_town(uint8_t k)
     show_colony();
 }
 
+uint8_t naming, name_col;
 uint16_t waited;                         /* frames at the title: no two games are the same */
 
 static void new_game(void)
@@ -617,6 +629,8 @@ static void new_game(void)
         make_world();
     }
     discover();
+    forget_names();
+    naming = N_LEADER;
     new_docks();
     select_next();
 }
@@ -630,6 +644,8 @@ static void act(uint16_t keys)
         d = title_key(keys);
         if (d == DO_NEW)
             new_game();
+        else if (d == DO_HALL)
+            naming = N_HALL;
         else if (d == DO_LOAD) {
             open_disk();
             draw_disk();
@@ -993,7 +1009,11 @@ void game_key(uint16_t keys)
 {
     uint8_t d;
 
+    picking = question_up && !(keys & ~(uint16_t)(DIR_N | DIR_S));
+    question_up = 0;
     act(keys);
+    picking = 0;
+    question_up |= disk;
     if (at_order != 255 && !busy()) {
         d = carry_on();
         if (d) {

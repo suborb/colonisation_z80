@@ -29,6 +29,7 @@ import portraits
 import letters
 import pedia
 import woodcuts
+import screens
 import score
 import json, struct, sys, zlib
 from pathlib import Path
@@ -401,7 +402,7 @@ def make_art(out, d, info):
         '#include "art_ids.h"\n'
         'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n')
     (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n#define ART_WOOD {ART_SKY + 1}\n')
-    (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "build/zxn/data/art_{b}.bin"\n\n' for b in range(nbanks)))
+    (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "assets/zxn/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 
 
@@ -419,10 +420,11 @@ def make_war_h(out, d):
 
 def make_score_h(out):
     """what src/score.c shares with tools/score.py"""
-    names = score.honours()
-    assert all(len(w) < 31 for n in names for w in n), names
+    names = [(w, *n.split('^')) for w, n in score.honours('^')]          # (what comes before his name, and after)
+    assert all(len(w) < 31 for n in names for w in n) and all(len(n) == 3 for n in names), names
     (out / 'score_tab.h').write_text('/* made by tools/mkdata.py from tools/score.py */\n'
         f'#define HONOURS {len(names)}\n#define HONOUR {score.HONOUR}\n#define RATE_BY {score.RATE_BY}\n'
+        'const char *const leader_name[4] = { ' + ', '.join(f'"{n}"' for n in score.leaders()) + ' };\n'
         'static const char honour_text[] =\n' + '\n'.join('    ' + ' '.join(f'"{w}\\0"' for w in n) for n in names) + ';\n')
 
 
@@ -481,7 +483,7 @@ def main(save, out):
     scenario = make_scenario(d, info)
     (out / 'scenario.bin').write_bytes(scenario)
     (out / 'saves.h').write_text('/* made by tools/mkdata.py: what src/disk.c saves of the map, and which map this is */\n'
-        f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n#define SCENARIO_CUTS {woodcuts.start_cuts(d)}\n')
+        f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define NAMES_AT {sav.LAYER * 3 // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n#define SCENARIO_CUTS {woodcuts.start_cuts(d)}\n')
     (out / 'sight.h').write_text(f'/* made by tools/mkdata.py from tools/sight.py */\n#define TALES {sight.TALES}\n')
     make_start_h(out, [c['name'] for c in sav.colonies(d, info['colonies'])])
     make_newland_h(out)
@@ -526,6 +528,7 @@ def main(save, out):
     (out / 'palette.pal').write_bytes((NEXT / 'palette.pal').read_bytes())
     music.make(out)
     sounds.make(out)
+    (out / 'pictures.bin').write_bytes(screens.make())
     letters.make(out)
     portraits.make(out)                                # (adds the founding fathers' colours to the palette)
     print('the Colonizopedia:', *pedia.make(out), '(bytes in code bank H; free after it in the pages it shares)')

@@ -1,6 +1,6 @@
 # Colonisation (ZX Spectrum Next prototype): how to play
 
-Build: `make zxn` (needs z88dk on the PATH with ZCCCFG set, and `make assets` once for the art) -> `build/zxn/colonisation.nex`.
+Build: `make zxn` (needs z88dk on the PATH with ZCCCFG set, and Python 3; the converted art, sounds and texts are in `assets/zxn`. Only to convert them again: the Amiga game in `poc/amiga`, Pillow, and `make assets` once) -> `build/zxn/colonisation.nex`.
 Run: `jnext build/zxn/colonisation.nex`, or copy the .nex to a Next.
 
 The game is played with the mouse (a Kempston mouse, or a PS/2 one on the Next); everything can also be done with keys, which are the Amiga game's where it had one.
@@ -39,6 +39,7 @@ On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same)
 | G / Shift G | go to a town, or for a ship London / to a place you choose with the cursor |
 | T | trade route |
 | O / Shift P / Shift D | throw cargo overboard / pillage / disband |
+| L / U | load / unload the ship or wagon train, in a town of yours |
 | E | Europe |
 | V / M / C | look round with the cursor / back to moving pieces / centre the view |
 | X | zoom out: three steps, the last with all of the map. There Z goes closer, the arrows move, a click looks at that place, Esc goes back |
@@ -103,7 +104,7 @@ the quay; at the bottom the goods in one row, with what Europe pays (black) and 
 - goods onto the ship or its holds: buys up to 100 tons; a hold onto the goods: sells it; the ship onto the goods: sells all she has;
 - muskets, tools or horses onto somebody on the quay: equips them, paid at once (50 muskets, 100 tools, 50 horses); somebody onto the goods: sells what they carry. The King takes no tax of that;
 - somebody onto the ship: goes aboard; from a hold to the quay: ashore again;
-- a second click on somebody: a menu, with staying on the docks, going to the front (who boards first when the holds are few) and becoming a missionary, which needs no church here;
+- a click on somebody (or O on the keyboard): a menu, with staying on the docks, going to the front (who boards first when the holds are few) and becoming a missionary, which needs no church here;
 - the ship onto the boxes of the ships at sea: she sails; whoever is to board does while there are holds free. A boycotted good (red) is not traded, nor the gear made of it.
 
 | Key | What it does |
@@ -177,6 +178,9 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - On the map you can see who is good at what: colonists are drawn by their trade, and experts (veteran soldiers, hardy pioneers, seasoned scouts, Jesuits) are dressed differently from ordinary people with the same gear. A damaged gun looks smaller.
 - Music: **Music** in the Game menu switches the background music and the event music (what plays when something happens) on and off, and plays any of the 19 tunes; **Sound effects** there switches the Amiga's sounds (shots, cannon, a burning town, hammers when something is built). Tunes follow what is going on: marches when war threatens,
   the tribes' own in their villages, independence tunes in the war.
+- Names: a new game asks for yours, the first land for the country's, each new town for its own. Type one, or press Enter for the one that is offered. **R** in a town, or a click on its name, gives it another.
+- Loading on the map: **L** and **U** for a ship or a wagon train that is in a town of yours list what can be loaded or unloaded, up to 100 tons at a time.
+- **Retire** in the Game menu ends the game: your score, the hall of fame (the five best, in the file colony4.sav beside the saved games; "View Hall of Fame" at the title), and the title again. So does the end of the game.
 - Saving: the Game menu (or the Congress). Three slots, each with the turn it was saved on. The files are colony1.sav to colony3.sav in the folder the game was started from. A new
   save replaces the old one only when it is complete, and a damaged file is refused. Loading throws away the game being played without asking again. Saved games keep working in later versions of the
   program unless its notes say otherwise.

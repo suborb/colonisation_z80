@@ -15,9 +15,10 @@ NAME = {v: k for k, v in play_check.game_ref.KEY_DIR.items()}
 NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN, AN_OUTSIDER, THE_GATE, THE_LINE, A_HOLD = range(12)
 PEOPLE, PORT, STORE = 128, 144, 163                       # where the strips of the town's screen begin (src/colony.c)
 BAR = 16
+AT = int(re.search(r'NAMES_AT (\d+)', (play_check.DATA / 'saves.h').read_text())[1])      # the player's names, in the page of the regions
 
 
-GOLD, PORTRAIT, GOODS = 4, *(int(re.search(rf'#define ART_{n} (\d+)', ''.join(f.read_text() for d in ('src', 'build/zxn/data') for f in (play_check.ROOT / d).glob('*.h')))[1]) for n in ('PORTRAIT', 'GOODS'))
+GOLD, PORTRAIT, GOODS = 4, *(int(re.search(rf'#define ART_{n} (\d+)', ''.join(f.read_text() for d in ('src', 'assets/zxn') for f in (play_check.ROOT / d).glob('*.h')))[1]) for n in ('PORTRAIT', 'GOODS'))
 
 
 class Player(play_check.Both):
@@ -36,6 +37,17 @@ class Player(play_check.Both):
         self.frame()
         self.val('the_key').value = 0
         self.frame()
+
+    def whole(self):
+        """a question of which only the lines that have changed were drawn again: it must look like the whole"""
+        if not self.val('question_up').value or self.val('naming').value or self.val('menu').value or self.val('title').value: return
+        small = self.arr('small', 24 * 65, ctypes.c_char)
+        look = lambda: ([bytes(small)[65 * r:65 * r + 64].rstrip(b'\0').replace(b'\0', b' ').rstrip() for r in range(24)], self.gold())
+        was = look()
+        if self.val('disk').value: self.c.draw_disk()
+        else: self.c.draw_map()
+        assert look() == was, [(r, a, b) for r, (a, b) in enumerate(zip(was[0], look()[0])) if a != b] or (was[1], self.gold())
+        self.seen['a list again'] += 1
 
     def button(self, b, *at):
         if at: self.val('px').value, self.val('py').value = at[0], at[1] + BAR
@@ -85,6 +97,7 @@ class Player(play_check.Both):
                 self.tap(CODE['DOWN'])
                 if self.gold() == first: break
                 rows.append(self.gold())
+                if self.rnd.random() < .3: self.whole()
             else: return                                # (a list that rolls)
             if len({a for a, _ in rows}) < len(rows): return
             if row is None: row = r.randint(*r.choice(rows))
@@ -146,6 +159,7 @@ class Player(play_check.Both):
         if what == A_PERSON: self.ref(*['space'] * ((who - g.csel) % pop))
         if what == A_GOOD: self.ref(*['g'] * ((who - g.good) % 16))
         if what == THE_SHIP: g.ship = who
+        if what == NO_SPOT and a[0] < 112 and a[1] < 8: g.sure = 0          # (the town's name)
         did = None
         if (what, who) == (to, there):
             if what == A_FIELD: did = 'field', self.ref(NAME[who])
@@ -393,7 +407,7 @@ def europe(p):
         return r.choice(((r.randrange(256), r.randrange(16, 104)), (r.randrange(256), r.randrange(163, 192)), (r.randrange(256), r.randrange(163, 192)), (r.randrange(160, 256), r.randrange(141, 163)),
                          (r.randrange(160, 200), r.randrange(141, 163)), (r.randrange(80, 160), r.randrange(110, 136)), (r.randrange(84, 156), r.randrange(136, 163)), (r.randrange(80), r.randrange(104, 163))))
     a = place()
-    if r.random() < .3:                                 # the one who is chosen: his options
+    if r.random() < .15:                                # the one who is chosen already
         a = next(((x, 150) for x in range(160, 256) if port_at(p, x, 150) == (AN_OUTSIDER, val('outsider').value)), a)
     b = place() if r.random() < .5 else a
     (what, who), (to, there) = port_at(p, *a), port_at(p, *b)
@@ -407,7 +421,7 @@ def europe(p):
         if who == g.entry: did = 'pays', p.ref('b')
         else: did = 'a line', p.ref(*['x'] * ((who - g.entry) % eu.NSHOP))
     elif (what, who) == (to, there):
-        if what == AN_OUTSIDER and who == had:
+        if what == AN_OUTSIDER:
             lines = [l for l in eu.DOCK if g.dock_can(who, l)] + ['nothing']
             shown = p.menu_text()[:len(lines)]
             words = dict(board='Board', stay='Stay', front='Go to the front', arm='Arm', sell_arms='Sell the muskets', tools='Equip: 100 tools', sell_tools='Sell the tools', horses='Equip: 50 horses',
@@ -637,6 +651,119 @@ def far_map(p):
     p.seen[f'far map {what}'] += 1
 
 
+def names(p):
+    """what is to be named: letters, the key that takes one back, Enter or not; or the pages at the end"""
+    g, r, val = p.g, p.rnd, p.val
+    bit = val('naming').value & -val('naming').value
+    p.button(0); p.frame(); p.frame()
+    if bit == 8:
+        p.tap(13) if r.random() < .5 else p.click(100, 100)
+        assert not val('naming').value & 8
+        p.seen['the picture of victory'] += 1
+        return
+    at, room = {1: (AT, 23), 2: (AT + 24, 23), 4: (AT + 48 + 16 * val('name_col').value, 15)}[bit]
+    page = p.arr('regions', 8192)
+    text = lambda: bytes(page[at:at + room + 1]).split(b'\0')[0].decode()
+    line = lambda: bytes(p.arr('name_line', 24)).split(b'\0')[0].decode()
+    was, now, typed = text(), line(), False
+    assert now and (not was or was == now), (was, now)
+    if r.random() < .6:
+        for n in range(r.randrange(1, 30)):
+            k = r.choice('abcdefghijklmnopqrstuvwxyz   AZ059') if r.random() < .85 else 8
+            if k == 8: now = now[:-1]
+            else:
+                if not typed: now = ''
+                if len(now) < room: now += k.upper() if not now or now[-1] == ' ' else k
+            typed = True
+            p.tap(k if k == 8 else ord(k))
+            assert line() == now, f'{line()!r}, not {now!r}'
+            if r.random() < .05: p.click(r.randrange(256), r.randrange(192))
+    esc = r.random() < .2
+    p.tap(27 if esc else 13)
+    assert not val('naming').value & bit
+    want = now.rstrip(' ') if typed and not esc and now.strip(' ') else was
+    assert text() == want, f'the name is {text()!r}, not {want!r}'
+    p.seen[f'named {bit}' + (': kept' if want == was else '')] += 1
+
+
+def cargo(p):
+    """a wagon or a ship in a town of the player's is loaded and unloaded from the map"""
+    g, r = p.g, p.rnd
+    ours = [k for k, c in enumerate(g.cols) if c[2] == 0]
+    if not ours: return
+    k = r.choice(ours)
+    x, y = g.cols[k][:2]
+    rec = g.recs[k]
+    n = g.new_unit(r.choice((12, 13, 14, 15)), x, y, 19)
+    assert n == (p.c.new_unit(g.units[n - 1][2], x, y, 19) & 255 if n else 0)
+    if not n: return
+    g.sel = p.val('sel').value = n - 1
+    for _ in range(r.randrange(4)):
+        q = r.randrange(16)
+        ec.put16(rec, ec.R_GOODS + 2 * q, r.choice((0, 30, 100, 170)))
+    p.arr('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = list(rec)
+    stock = lambda q: g.colony(k).stock(q)
+    for _ in range(r.randrange(1, 6)):
+        load = r.random() < .6
+        lines = [q for q in range(16) if stock(q) and g.room(g.sel, q)] if load else [i for i, h in enumerate(g.holds) if h[0] == g.sel]
+        p.tap(ord('l' if load else 'u'))
+        val = p.val('menu').value
+        assert bool(val) == bool(lines), f'the menu {val} for {lines}'
+        if not lines: continue
+        text = p.menu_text()
+        want = [stock(q) if load else g.holds[q][2] for q in lines]
+        assert text[0].startswith('Select a cargo') and [int(t.split()[-1]) for t in text[1:]] == want, (text, want)
+        for _ in range(r.randrange(1, 4)):
+            if not lines: break
+            n = r.randrange(len(lines))
+            p.click(p.val('menu_left').value + 30, 8 * n + 20)
+            q = lines[n]
+            if load:
+                tons = min(100, g.room(g.sel, q), stock(q))
+                g.stow(g.sel, q, tons)
+                ec.put16(rec, ec.R_GOODS + 2 * q, stock(q) - tons)
+                lines = [q for q in range(16) if stock(q) and g.room(g.sel, q)]
+            else:
+                _, good, tons = g.holds.pop(q)
+                ec.put16(rec, ec.R_GOODS + 2 * good, stock(good) + tons)
+                lines = [i for i, h in enumerate(g.holds) if h[0] == g.sel]
+            p.seen['cargo on the map: ' + ('loaded' if load else 'unloaded')] += 1
+        if p.val('menu').value: p.tap(27)
+
+
+def retire(p):
+    """No, and the game goes on; Yes: the score, the hall of fame with him in it, and the program begins again"""
+    val, r = p.val, p.rnd
+    files, lens = p.arr('files', 160000), p.arr('file_len', 4, ctypes.c_int)
+    lens[3] = 0
+    for yes in (False, True):
+        p.bar('Game')
+        p.click(40, 8 * next(n for n, l in enumerate(p.menu_text()) if l == 'Retire') + 12)
+        assert p.menu_text() == ['Do you really want to quit?', 'No', 'Yes'], p.menu_text()
+        p.click(p.val('menu_left').value + 30, 28 if yes else 20)
+        assert bool(val('naming').value) == yes
+    p.frame(); p.frame()
+    p.tap(13)
+    assert val('naming').value == 32
+    for n in range(r.randrange(1, 8)):                          # (others before him)
+        p.frame(); p.frame()
+        shown = bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1').replace('\0', ' ')
+        assert 'HALL OF FAME' in shown and not val('off_screen', ctypes.c_int).value
+        d = bytes(files[120000:120000 + lens[3]])
+        assert len(d) == 192 and d[:4] == b'HALL'
+        rates = [int.from_bytes(d[32 + 32 * i + 29:][:2], 'little') for i in range(5) if d[32 + 32 * i]]
+        assert rates == sorted(rates, reverse=True) and len(rates) == min(n + 1, 5), rates
+        assert p.g.score()[-1] in rates or len(rates) == 5
+        again = val('restarts', ctypes.c_int).value
+        p.tap(13)
+        assert val('restarts', ctypes.c_int).value == again + 1
+        val('gold', ctypes.c_uint32).value = p.g.gold = r.randrange(300000)
+        val('naming').value = 32
+    val('naming').value = 0                                     # (here it only counts: the game goes on)
+    p.c.draw_map(); p.frame()
+    p.seen['retired'] += 1
+
+
 def play(a):
     lib, seed, count = a
     copy = f'{lib}.{seed}.so'
@@ -644,6 +771,12 @@ def play(a):
     p = Player(copy, seed)
     g, r = p.g, p.rnd
     for n in range(count):
+        while p.val('naming').value:
+            try: names(p)
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                print(f'seed {seed}, event {n}, a name'); return False, p.seen
+        if g.turn > g.last_turn and (g.scoring or not g.rebellion): break       # (then comes the hall of fame)
         asks = g.asked or g.choosing or g.declaring or g.sailing or g.plea or g.visit or g.fight or g.talk or g.envoy or g.claim or g.barter or g.rumor or g.disk or g.orders
         calm = not asks and g.turn <= g.last_turn and not g.scoring and not g.in_congress and g.aim == 255
         what, before = '', Counter(p.seen)
@@ -678,6 +811,8 @@ def play(a):
             elif r.random() < .1: what = 'menus'; menus(p)
             elif r.random() < .1: what = 'leaves'; leaves(p)
             elif r.random() < .1: what = 'far map'; far_map(p)
+            elif r.random() < .06: what = 'cargo'; cargo(p)
+            elif r.random() < .02: what = 'retiring'; retire(p)
             else: what = 'map'; map_mouse(p)
         except Exception as e:
             import traceback; traceback.print_exc()

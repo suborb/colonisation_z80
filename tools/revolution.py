@@ -188,3 +188,4 @@ class Revolution:
             self.rebellion, self.last_turn = LOST, 0
         elif not his and 2 * left < self.levy:
             self.rebellion, self.last_turn = WON, 0
+            self.names += 1                             # (a picture)

@@ -243,4 +243,4 @@ channels:
 tune:                                   ; up to BUFFER bytes (tools/music.py)
         defs    15000
 
-        INCLUDE "build/zxn/data/music.inc"
+        INCLUDE "assets/zxn/music.inc"

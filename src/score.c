@@ -8,6 +8,9 @@ uint8_t burned, scoring;
 #pragma constseg BANK_41
 #pragma bssseg BANK_41
 #include "score_tab.h"
+#include "saves.h"
+#include <string.h>
+extern char name_line[24];
 
 uint16_t s_people, s_congress, s_gold, s_lost, s_bells, s_total, s_rating;
 
@@ -58,6 +61,13 @@ static void item(uint8_t row, const char *what, uint16_t n, const char *sign)
     para_end();
 }
 
+static void get_leader(void)                            /* into name_line: the name he gave, or his nation's */
+{
+    plat_peek(REGION_PAGE, LEADER_AT, (uint8_t *)name_line, 24);
+    if (!name_line[0])
+        strcpy(name_line, leader_name[REALM]);
+}
+
 void draw_score(void) __banked
 {
     static const char *p;
@@ -66,6 +76,15 @@ void draw_score(void) __banked
     count_score();
     planks();
     para_text(0, turn > last_turn ? "Your Colonization score" : "Your Colonization score so far");
+    get_leader();
+    para(1);
+    para_add(name_line);
+    para_add(",  ");
+    plat_peek(REGION_PAGE, COUNTRY_AT, (uint8_t *)name_line, 24);
+    if (!name_line[0])
+        strcpy(name_line, "America");
+    para_add(name_line);
+    para_end();
     item(3, "Citizens", s_people, " ");
     item(4, "Continental Congress", s_congress, " ");
     item(5, "Gold", s_gold, " ");
@@ -79,7 +98,9 @@ void draw_score(void) __banked
     item(11, "Total", s_total, " ");
     item(12, "Colonization rating, %", s_rating, " ");
     k = s_rating >= (HONOURS - 1) * HONOUR ? HONOURS - 1 : s_rating / HONOUR;
-    for (p = honour_text; k; k--) {                     /* (two texts for each) */
+    for (p = honour_text; k; k--) {                     /* (for each a text, and the two parts of its name, before his and after) */
+        while (*p++)
+            ;
         while (*p++)
             ;
         while (*p++)
@@ -92,7 +113,14 @@ void draw_score(void) __banked
     para_end();
     while (*p++)
         ;
+    get_leader();                                       /* (his surname: "Raleigh Ivy") */
+    for (k = strlen(name_line); k && name_line[k - 1] != ' '; k--)
+        ;
     small_line(18, p, GOLD);
+    para_add(name_line + k);
+    while (*p++)
+        ;
+    para_add(p);
     small_end();
-    para_text(23, turn > last_turn && !rebellion ? "The game is over." : go_hint);
+    para_text(23, turn > last_turn ? "Enter: the hall of fame" : go_hint);
 }

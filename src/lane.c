@@ -1,14 +1,14 @@
 /* The way home: a ship of the player's that goes on east along the sea lane, or off the map, is asked whether it sails for Europe (tools/lane.py: tools/play_check.py compares this with it).
-   In code bank G (bank 35); only `sailing` is in the main memory. */
+   In code bank H (bank 36); only `sailing` is in the main memory. */
 #include "plat.h"
 #include "game.h"
 #include "texts.h"
 
 uint8_t sailing;
 
-#pragma codeseg BANK_35
-#pragma constseg BANK_35
-#pragma bssseg BANK_35
+#pragma codeseg BANK_36
+#pragma constseg BANK_36
+#pragma bssseg BANK_36
 
 #define SEA_LANE 26
 

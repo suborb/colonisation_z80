@@ -8,7 +8,7 @@ import economy as ec, sav
 
 ROOT = Path(__file__).resolve().parent.parent
 EXE = ROOT / 'poc/amiga/Colonization/Exe'
-DATA = ROOT / 'build/zxn/data'
+DATA = ROOT / 'assets/zxn'
 
 
 def main():

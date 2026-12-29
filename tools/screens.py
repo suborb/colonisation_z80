@@ -32,7 +32,7 @@ def make(): return b''.join(screen(*p) for p in PICTURES)
 if __name__ == '__main__':
     import sys
     from PIL import Image
-    pal = (ROOT / 'build/zxn/data/palette.pal').read_bytes()
+    pal = (ROOT / 'assets/zxn/palette.pal').read_bytes()
     rgb = [((v >> 5) * 255 // 7, (v >> 2 & 7) * 255 // 7, ((v & 3) << 1 | l) * 255 // 7) for v, l in zip(pal[::2], pal[1::2])]
     d = make()
     im = Image.new('RGB', (W, H * len(PICTURES)))

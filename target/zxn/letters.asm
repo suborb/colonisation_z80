@@ -11,7 +11,7 @@
         defc    BLACK_INK = 1
         defc    ROWS = 9                ; tools/letters.py
 
-letter_rows:    BINARY "build/zxn/data/letters.bin"
+letter_rows:    BINARY "assets/zxn/letters.bin"
 
 ; void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc: one letter at pixel x of row `row` of characters, over what is there; a white one has a black shadow
         PUBLIC  _plat_letter

@@ -19,16 +19,17 @@ def start_cuts(d):
 
 
 class Woodcuts:
-    def woodcuts_start(self, seen): self.cuts, self.due = seen, 0
+    def woodcuts_start(self, seen): self.cuts, self.due, self.names = seen, 0, 0
 
     def cut(self, n):
         if not self.cuts >> n & 1:
             self.cuts |= 1 << n
             self.due |= 1 << n
+            self.names += n == LAND                 # (its name is asked for)
 
     def cuts_shown(self):
-        """how many the player is shown now, each until he presses a key"""
-        n, self.due = self.due.bit_count(), 0
+        """how many the player is shown now, each until he presses a key; and what he is asked to name (src/fame.c), where Enter keeps the name there is"""
+        n, self.due, self.names = self.due.bit_count() + self.names, 0, 0
         return n
 
     def sights(self, x, y, ship):

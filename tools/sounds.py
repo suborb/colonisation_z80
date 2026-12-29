@@ -5,7 +5,6 @@ Packed: each half byte (the high one first) is a sign (8) and a size (0 to 7) th
 same place of another table says which row is the next.  Usage: sounds.py [directory for .wav files]: all of them unpacked again, and how much was lost; sounds.py attach (the Makefile): the finished .nex gets them"""
 import math, re, struct, sys, wave
 from concurrent.futures import ProcessPoolExecutor
-import screens
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -88,9 +87,10 @@ def make(out):
 
 def attach(zxn):
     """The .nex's header has a field for an address to which the loader writes the handle of the file, which it then leaves open; what follows the banks it does not load"""
-    nex, sounds = bytearray((zxn / 'colonisation.nex').read_bytes()), (zxn / 'data/colony.snd').read_bytes()
+    nex, sounds = bytearray((zxn / 'colonisation.nex').read_bytes()), (ROOT / 'assets/zxn/colony.snd').read_bytes()
     size = 512 + 16384 * nex[9]
     assert nex[:4] == b'Next' and len(nex) == size and nex[10] == 0 and nex[18 + 0], 'not the .nex that was expected'
+    assert [n for n in (5, 2, 0, 1, 3, 4, *range(6, 112)) if nex[18 + n]] == [5, 2, 0, 1, 3, 4, 6, *range(12, 48)] and nex[14:16] == b'\0\x80', 'target/zxn/restart.asm reads other banks than these'
     at = int(re.search(r'^_nex_file\s+= \$(\w+)', (zxn / 'colonisation.map').read_text(), re.M)[1], 16)
     assert 0x8000 <= at < 0xC000                                # (bank 2, where it is loaded)
     base = nex.index(b'BASE', 512 + 2 * 16384, 512 + 3 * 16384)  # bank 0 is the third in the file, after 5 and 2
@@ -99,7 +99,7 @@ def attach(zxn):
     assert nex.count(b'TITL') == 1                              # (target/zxn/letters.asm)
     where = nex.index(b'TITL')
     nex[where:where + 4] = struct.pack('<I', size + len(sounds))
-    pictures = screens.make()
+    pictures = (ROOT / 'assets/zxn/pictures.bin').read_bytes()
     (zxn / 'colonisation.nex').write_bytes(nex + sounds + pictures)
     print(f'{len(sounds)} bytes of sounds and {len(pictures)} of pictures are at the end of the .nex, {size + len(sounds) + len(pictures)} bytes in all')
 

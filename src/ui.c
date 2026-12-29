@@ -15,7 +15,7 @@ static const char *const bar_text[] = {                             /* the bar: 
     "Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn",
     "Set the place|Cancel",
     "Exit|Build|Buy|Jobs",
-    "Exit|Buy|Options|Sail",
+    "Exit|Buy|Sail",
     "OK",
     "OK|Back",
     "Back|Save|Score|Powers|Independence",
@@ -31,7 +31,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
     { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), KEY_SYM('p'), 'e', 'w', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 'c', 'b', 'j', 0, 0, 0, 0, 0, 0 },
-    { K_ESC, K_ENTER, 'o', 's', 0, 0, 0, 0, 0, 0 },
+    { K_ESC, K_ENTER, 's', 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 's', 'b', 'g', 't', 0, 0, 0, 0, 0 },
@@ -48,6 +48,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 #define SAVE_LOAD   0x91                                            /* (lines without a key of their own) */
 #define LIBERTY     0x92
 #define MUSIC_LINE  0x95
+#define RETIRE_LINE 0x96
 #define CONGRESS_KEY KEY_SYM('3')                                   /* the Amiga's F3, F8 and F10 */
 #define POWERS_KEY  KEY_SYM('8')
 #define SCORE_KEY   KEY_SYM('0')
@@ -58,13 +59,15 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 
 static uint8_t context, shown_bar = NONE_YET, last_key;
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
-static uint8_t cut_up, peek, mid_x, mid_y, zoom_x, zoom_y;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
+static uint8_t won, cut_up, peek, mid_x, mid_y, zoom_x, zoom_y;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
 #define BARE (ZOOMS + 1)
 static uint8_t line_y;                                              /* the row of characters under the pointer */
 
 static uint8_t where(void)                                          /* in the order of game.c's act() */
 {
     if (cut_up)
+        return ON_OVER;
+    if (naming)
         return ON_OVER;
     if (peek)
         return peek == BARE ? ON_BARE : ON_ZOOM;
@@ -278,6 +281,7 @@ static void map_key(uint8_t key)
     case SCORE_KEY: in_the_congress(KEY_BUILD); return;
     case SAVE_LOAD: in_the_congress(KEY_SHIPS); return;
     case MUSIC_LINE: open_menu(MUSIC_MENU); return;
+    case RETIRE_LINE: open_menu(QUIT_MENU); return;
     case LIBERTY: in_the_congress(KEY_ENDTURN); return;
     case ROUTES_LINE:
         look_round();
@@ -369,6 +373,10 @@ static void map_key(uint8_t key)
     case 't': order(DO_ROUTE); return;
     case 'P': order(DO_PILLAGE); return;
     case 'o': order(DO_DUMP); return;
+    case 'l': case 'u':
+        if (trader() && !uboard[sel] && is_town(ux[sel], uy[sel]))
+            open_menu(key == 'l' ? LOAD_MENU : UNLOAD_MENU);
+        return;
     case 'D': order(DO_DISBAND); return;
     }
 }
@@ -383,6 +391,13 @@ static void send_to(uint8_t job)                                    /* the chose
     for (n = 0; n < 12 && rec[R_FOLK + 2 * csel] != job; n++)
         step(KEY_ENDTURN);
     redraw_town();
+}
+
+static void rename_town(void)
+{
+    sure = 0;
+    naming = N_TOWN;
+    name_col = open_col;
 }
 
 static void town_key_of(uint8_t key)
@@ -415,6 +430,7 @@ static void town_key_of(uint8_t key)
     case 'u': press(KEY_UNLOAD); return;
     case 'o': press_more(KEY_OUT); return;
     case 'p': press_more(KEY_TRADE); return;
+    case 'r': rename_town(); return;
     }
     if (direction(key))
         press(direction(key));
@@ -494,6 +510,8 @@ static void town_down(void)
         cur_ship = spot;
         break;
     default:
+        if (!line_y && px < 112)                                    /* the town's name */
+            rename_town();
         return;
     }
     redraw_town();
@@ -634,7 +652,6 @@ static void europe_down(void)
 {
     from_what = port_spot();
     from_spot = spot;
-    fresh = 0;
     switch (from_what) {
     case A_GOOD:
         if (spot == cur_good && outsider == A_GOODS_LINE)
@@ -645,7 +662,6 @@ static void europe_down(void)
     case AN_OUTSIDER:
         if (spot == outsider)
             return;
-        fresh = 1;                                                  /* (chosen only now: his options come with the next click) */
         outsider = spot;
         break;
     case THE_SHIP:
@@ -685,7 +701,7 @@ static void europe_up(void)
     what = port_spot();
     there = spot;
     if (what == from_what && there == from_spot) {                  /* a click */
-        if (what == AN_OUTSIDER && !fresh)
+        if (what == AN_OUTSIDER)                                    /* what can he do? */
             open_menu(DOCK_MENU);
         return;
     }
@@ -789,9 +805,12 @@ static void ui_key(uint8_t key)
             press(KEY_BUILD);
         return;
     }
-    if (key == K_ENTER)
-        press(KEY_BUILD);
-    else if (key == K_ESC) {
+    if (key == K_ENTER) {
+        if (context == ON_OVER && turn > last_turn && (scoring || !rebellion))
+            naming = N_OVER;                                        /* the end */
+        else
+            press(KEY_BUILD);
+    } else if (key == K_ESC) {
         if (context == ON_BACK || context == ON_AIM)
             press(KEY_OPEN);
     } else if (context == ON_AIM) {
@@ -823,7 +842,7 @@ static void close_menu(void)
 
 static void take_line(void)
 {
-    static uint8_t key;
+    static uint8_t key, tons;
 
     if (menu == MUSIC_MENU) {
         music_pick(menu_pick);
@@ -868,6 +887,30 @@ static void take_line(void)
         }
         take_job(key);
         close_menu();
+        return;
+    }
+    if (menu == QUIT_MENU) {
+        if (key)
+            naming = N_RETIRES;
+        close_menu();
+        return;
+    }
+    if (menu == LOAD_MENU || menu == UNLOAD_MENU) {                 /* one good after another, up to 100 tons each time */
+        if (menu == UNLOAD_MENU)
+            empty_hold(key);
+        else {
+            tons = hold_room(sel, key);
+            if (tons > 100)
+                tons = 100;
+            if (stock(key) < tons)
+                tons = stock(key);
+            stow(sel, key, tons);
+            add_stock(key, -(int16_t)tons);
+            save_colony();
+        }
+        key = menu;
+        close_menu();
+        open_menu(key);
         return;
     }
     if (menu == CLEAR_MENU) {
@@ -1045,6 +1088,33 @@ static void cut_frame(uint8_t key)                                  /* the woodc
     show_again();
 }
 
+static void naming_frame(uint8_t key)                               /* a name is asked for, or a page of fame.c is shown */
+{
+    static uint8_t asked;
+
+    if (!asked) {
+        asked = 1;
+        grab = NONE_YET;
+        name_key(0);
+        return;
+    }
+    if (down | right) {
+        key = down && py < BAR ? bar_key() : 0;
+        if (!key)
+            key = A_CLICK;
+    }
+    if (!key)
+        return;
+    key = name_key(key);
+    if (!key)
+        return;
+    asked = 0;
+    if (key == 2)
+        plat_restart();
+    if (!naming)
+        show_again();
+}
+
 static void peek_frame(uint8_t key)
 {
     static uint8_t x, y;
@@ -1177,6 +1247,12 @@ void ui_frame(void) __banked
     else
         last_key = key;
     read_mouse();
+    if (rebellion != VICTORY)
+        won = 0;
+    else if (!won && turn > last_turn) {
+        won = 1;
+        naming |= N_WON;
+    }
     line_y = (uint8_t)(py - BAR) >> 3;
     if (py < BAR)
         line_y = 255;
@@ -1188,6 +1264,10 @@ void ui_frame(void) __banked
     }
     if (cut_up || cuts_due) {
         cut_frame(key);
+        return;
+    }
+    if (naming) {
+        naming_frame(key);
         return;
     }
     if (peek) {

@@ -40,7 +40,7 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define CHUNK REC_SIZE                  /* pieces go by way of rec: no colony is open */
@@ -162,6 +162,7 @@ static uint8_t load_game(uint8_t slot)
     no_setup();                                         /* (nor of 7) */
     cuts_seen = SCENARIO_CUTS;                          /* (nor of 9) */
     memset(income, 0, 64);                              /* (nor of 10) */
+    forget_names();                                     /* (nor of 11) */
     sailing = 0;
     ok = pass(TAKE);
     plat_file_close(0);
@@ -210,47 +211,13 @@ void disk_key(uint16_t keys) __banked
     }
 }
 
-static void slot_line(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
+uint8_t hall_file(uint8_t what) __banked                /* for fame.c: the file's calls can only be made from this bank */
 {
-    small_line(row, a, paper);
-    para_num(slot);
-    if (slot_turn[slot - 1]) {
-        para_add(": turn ");
-        para_num(slot_turn[slot - 1]);
-    } else
-        para_add(": empty");
-    small_end();
-}
-
-void disk_hint(void) __banked { para_text(23, "S:save B:score G:powers Esc:back"); }
-
-static const char *const said_word[5] = { "The game is saved.", "The card cannot be written.", "Nothing is saved there.", "That saved game is damaged.", "The card failed: start again." };
-
-void draw_disk(void) __banked
-{
-    uint8_t i;
-
-    planks();
-    para_text(0, "Save and load");
-    if (disk == MESSAGE) {
-        para(4);
-        para_add(said_word[disk_said - 1]);
-        if (disk_said == FAILED) {
-            para_add("  (Error ");
-            para_num(file_error);
-            para_add(")");
-        }
-        para_end();
-        if (disk_said != BROKEN)
-            para_text(23, go_hint);
-        return;
-    }
-    small_line(3, title ? "Back" : "Back to the map", disk_pick ? BG_HEAD : GOLD);
-    small_end();
-    for (i = 1; i <= SLOTS; i++) {
-        if (!title)
-            slot_line(5 + 2 * i, "Save in ", i, disk_pick == i ? GOLD : BG_HEAD);
-        slot_line(6 + 2 * SLOTS + 2 * i, "Load ", i, disk_pick == i + SLOTS ? GOLD : BG_HEAD);
-    }
-    para_text(23, choose_hint);
+    if (what <= HALL_CREATE)
+        return plat_file_open(3, what);                 /* (the slot after the saved games) */
+    if (what == HALL_READ)
+        return plat_file_read(rec, HALL_ENTRY);
+    if (what == HALL_WRITE)
+        return plat_file_write(rec, HALL_ENTRY);
+    return plat_file_close(what == HALL_KEEP);
 }

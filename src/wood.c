@@ -8,7 +8,7 @@
 #include "game.h"
 #include "art_ids.h"
 
-uint8_t wooden, small_letters, boxed, box_bare, box_up, box_x, box_y, box_rows;
+uint8_t wooden, picking, small_letters, boxed, box_bare, box_up, box_x, box_y, box_rows;
 
 #pragma codeseg BANK_35
 #pragma constseg BANK_35
@@ -38,6 +38,8 @@ void planks(void) __banked                              /* a new screen, all woo
 
     wooden = 1;
     small_letters = box_up = 0;
+    if (picking)
+        return;
     for (y = 0; y < 192; y += 24)
         boards(y, art_size(ART_WOOD) - 3);
 }
@@ -50,29 +52,46 @@ void full_picture(uint8_t n) __banked
         planks();
 }
 
-static void board(uint8_t x, uint8_t row, uint8_t wide)         /* the wood of one row of characters, from pixel x on, which must be where a tile begins */
+static uint8_t tile[5];                 /* ART_WOOD's descriptor, for a part of it (plat_blit() reads it while this bank is there) */
+static uint16_t tile_at;
+
+static void piece(uint8_t x, uint8_t y, uint8_t from, uint8_t w)         /* w pixels of a row's wood, from pixel `from` of its tile on */
 {
-    uint8_t tile[5];
     static uint8_t i;
     static uint16_t at;
+
+    at = tile_at + from;
+    tile[3] = w;
+    tile[4] = w == TILE_W ? 8 : 1;                      /* (a narrower one is a line at a time) */
+    for (i = 0; i < 8; i += tile[4]) {
+        tile[1] = at;
+        tile[2] = at >> 8;
+        plat_blit(x, y + i, tile);
+        at += TILE_W;
+    }
+}
+
+static void board(uint8_t left, uint8_t x, uint8_t row, uint8_t wide)         /* the wood of one row of characters, `wide` pixels (0: 256) from x on; the tiles begin at `left` */
+{
+    static uint8_t i, w, from;
     static const uint8_t *p;
 
     p = art_size(ART_WOOD) - 3;
-    for (i = 0; i < 5; i++)
-        tile[i] = p[i];
-    at = tile[1] | (uint16_t)tile[2] << 8;
-    at += (uint16_t)(row % 3) << 8;                     /* (8 lines of 32) */
-    tile[1] = at;
-    tile[2] = at >> 8;
-    tile[4] = 8;
+    tile[0] = p[0];
+    tile_at = (p[1] | (uint16_t)p[2] << 8) + ((uint16_t)(row % 3) << 8);        /* (8 lines of 32) */
     i = 0;
     do {
-        if (wide - i < TILE_W)
-            tile[3] = wide - i;
-        plat_blit(x + i, row << 3, tile);
-        i += TILE_W;
-    } while (i && i < wide);
+        from = (uint8_t)(x + i - left) & (TILE_W - 1);
+        w = TILE_W - from;
+        if (wide && w > (uint8_t)(wide - i))
+            w = wide - i;
+        piece(x + i, row << 3, from, w);
+        i += w;
+    } while (i != wide);
 }
+
+/* ---- the same page again, when only the choice on it has moved (picking): the wood stays, and so does a line that is the same as before; without this the page flickers ---- */
+static uint16_t row_sum[24];            /* what each row says */
 
 /* ---- the boxes ---- */
 #define BOX_LEFT 16                     /* pixels: a square of the map on each side */
@@ -114,10 +133,10 @@ void box(void) __banked
     para_width = PARA_WIDTH;
     flow = 1;
     told = begun = face_end = 0;
-    if (unseen)
+    if (unseen || picking)
         return;
     for (row = 0; row < high; row++)
-        board(left_x, top + row, cols << 2);
+        board(left_x, left_x, top + row, cols << 2);
     y = top << 3;
     row = high << 3;
     plat_fill(left_x, y, cols << 2, 1, FRAME);
@@ -154,6 +173,8 @@ uint8_t box_again(void) __banked
         n = high;
     if (!box_up || (box_up == A_BOX_UP && !over_town && (n != high || little != was_little)))
         box_bare = 1;
+    if (n != high || little != was_little)
+        picking = 0;
     was_little = little;
     high = n;
     top = (BOX_MOST - n) >> 1;
@@ -208,16 +229,27 @@ static void measure(void)
 static void show(uint8_t n)
 {
     static uint8_t c, x, left, ink;
+    static uint16_t sum;
 
-    if (para_in && !unseen) {                           /* a line to choose: as wide as the text may be */
-        if (boxed) {
-            if (para_paper == GOLD)
-                plat_fill(left_x + 2, para_row << 3, (para_room() + 1) << 2, 8, GOLD);
-        } else if (para_paper == GOLD || !wooden)
-            plat_fill(0, para_row * 8, (para_width + 2) << 2, 8, para_paper);
-        else
-            board(0, para_row, (para_width + 2) << 2);
+    if (para_in && !unseen)
         mark_gold(para_row, para_paper);
+    if (!quiet) {
+        sum = para_paper + 1;
+        for (c = 0; c < n; c++)
+            sum = (sum << 5) + sum + (uint8_t)para_line[c];
+        if (picking && sum == row_sum[para_row]) {
+            para_row++;
+            return;
+        }
+        row_sum[para_row] = sum;
+    }
+    if (!unseen && (para_in || picking)) {              /* a line to choose, or one that says something else now: as wide as the text may be */
+        x = boxed && !hint ? left_x + 2 : 0;
+        c = (para_room() + (x ? 1 : 2)) << 2;
+        if (wooden && !hint && para_paper != GOLD)
+            board(boxed ? left_x : 0, x, para_row, c);
+        else if (para_paper == GOLD || !wooden || hint)
+            plat_fill(x, para_row << 3, c, 8, para_paper);
     }
     if (!on_wood())
         for (c = 0; c < n; c++)
@@ -255,8 +287,10 @@ void wood_line(uint8_t col, uint8_t row, uint8_t wide, uint8_t high, uint8_t pap
         plat_fill(col << 2, row << 3, wide << 2, high << 3, GOLD);
         return;
     }
-    while (high--)
-        board(col << 2, row++, wide << 2);
+    while (high--) {
+        row_sum[row] = 0;
+        board(0, col << 2, row++, wide << 2);
+    }
 }
 
 void para_char(char c) __banked
@@ -293,7 +327,7 @@ void para(uint8_t row) __banked
     para_at = 0;
     if (boxed && row == HINT_ROW) {
         hint = 1;
-        if (!unseen)
+        if (!unseen && !picking)
             plat_fill(0, HINT_ROW << 3, 0, 8, PAPER);
         para_ink = INK;
         para_paper = PAPER;

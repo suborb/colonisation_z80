@@ -16,15 +16,20 @@ RATE_BY, HONOUR = 12, 5
 def worth(spec): return 1 if spec in (ec.SERVANT, ec.CRIMINAL, ec.CONVERT) else 2 if spec in (ec.NO_SPECIALTY, 19) else 4
 
 
-def honours():
-    """(what, its name) from the least to the greatest"""
+def honours(leader='Raleigh'):
+    """(what, its name) from the least to the greatest; the name has the leader's surname in it"""
     text = (ENG / 'GameENG.txt').read_text('latin1').replace('\r', '')
-    leader = re.search(r'^@LEADERNAME\n([^,]*)', (ENG / 'NamesENG.txt').read_text('latin1').replace('\r', ''), re.M)[1].split()[-1]
     out = []
     for line in text.split('\n@SCORE\n')[1].split('\n\n')[0].split('\n'):
         what, name = re.match(r'(.*?),\s+(.*)', line).groups()
         out.append((what, name.replace('%STRING0', leader).strip()))
     return out
+
+
+def leaders():
+    """the four nations' (@LEADERNAME), who are called so unless the player says otherwise"""
+    block = re.search(r'^@LEADERNAME\n((?:[^,\n]+,.*\n){4})', (ENG / 'NamesENG.txt').read_text('latin1').replace('\r', ''), re.M)[1]
+    return [line.split(',')[0].strip() for line in block.splitlines()]
 
 
 class Score:

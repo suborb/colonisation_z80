@@ -25,11 +25,11 @@ enum { COLONIST, SOLDIER, DIGGER, PRIEST_TYPE, DRAGOON, SCOUT };    /* unit type
 #define LINE 40
 #define NOTHING 255                     /* the key of a line that only tells */
 static const char *const menu_line[] = {
-    "\x91" "Save or load a game", "\x95" "Music", "\x92" "Declare independence", "nEnd the turn        N", 0,
+    "\x91" "Save or load a game", "\x96" "Retire", "\x95" "Music", "\x92" "Declare independence", "nEnd the turn        N", 0,
     "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", "\x94" "Find a town", "xZoom out            X", "hHidden terrain      H", 0,
     "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
     "rBuild a road        R", "RSail to Europe      R", "gGo to a town        G", "GGo to a place  shift G", "tTrade route         T", "PPillage       shift P",
-    "oThrow overboard     O", "DDisband       shift D", " No orders       space", 0,
+    "lLoad cargo          L", "uUnload cargo        U", "oThrow overboard     O", "DDisband       shift D", " No orders       space", 0,
     "\xA1" "Terrain information", "\xB2" "Religious       sym 2", "\xB3" "The Congress    sym 3", "\xB4" "Labor           sym 4", "\xB5" "Economic        sym 5", "\xB6" "Colony          sym 6",
     "\xB7" "Naval           sym 7", "\xB8" "Foreign Affairs  sym 8", "\xB9" "Indian          sym 9", "\xB0" "The score       sym 0", 0,
     "tBegin a route       T", "\x93" "The trade routes", 0,
@@ -40,11 +40,11 @@ static const char *const dock_text[] = { "Board the next ship", "Stay on the doc
     "Bless as missionary", "No longer missionary", "No changes" };
 static const char *const kit_text[] = { "", "100 Tools", "50 Muskets", "50 Horses", "Muskets, Horses", "" };       /* what each trade outside takes with it */
 static const uint8_t type_of[] = { COLONIST, DIGGER, SOLDIER, SCOUT, DRAGOON, PRIEST_TYPE };                   /* the trades outside, as the Amiga lists them */
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, DOCK_COL, 5, 5 };     /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, DOCK_COL, 5, 5, 0, 10, 10 };     /* below its word in the bar */
 
 static uint8_t menu_n, menu_from, find_from, menu_page, menu_keys[MOST_LINES], menu_left, menu_wide, menu_tab;  /* (menu_from: where it begins in menu_line; left, wide and tab, where the second column is: pixels) */
 
-static uint8_t first_line(void) { return menu == BUY_MENU ? BUY_TEXT : menu == FIND_MENU || menu == JOB_MENU || menu == CLEAR_MENU ? 1 : 0; }      /* those above it only tell */
+static uint8_t first_line(void) { return menu == BUY_MENU ? BUY_TEXT : menu == FIND_MENU || menu == JOB_MENU || menu >= CLEAR_MENU ? 1 : 0; }      /* those above it only tell */
 
 static uint8_t in_town(void)                                        /* the chosen unit, in one of the player's */
 {
@@ -53,6 +53,8 @@ static uint8_t in_town(void)                                        /* the chose
     k = colony_at(ux[sel], uy[sel]);
     return k != 255 && cnation[k] == PLAYER;
 }
+
+static uint8_t trader_here(void) { return utype[sel] >= 12 && utype[sel] <= 18 && in_town(); }
 
 static uint8_t offered(uint8_t key)
 {
@@ -75,6 +77,7 @@ static uint8_t offered(uint8_t key)
     case 'g': case 'G': return !uboard[sel];
     case 't': return t >= 12 && t <= 18;
     case 'P': return t <= 11 && !uboard[sel];
+    case 'l': case 'u': return trader_here();
     case 'o':
         for (t = 0; t < nhold && hold_ship[t] != sel; t++)
             ;
@@ -240,8 +243,18 @@ static void menu_row(uint8_t i)
         else
             job_line(line, key);
         break;
+    case LOAD_MENU:
+    case UNLOAD_MENU:
+        if (!i) {
+            put_str(line, 1, menu == LOAD_MENU ? "Select a cargo to load" : "Select a cargo to unload");
+            break;
+        }
+        put_str(line, 1, good_name[menu == LOAD_MENU ? key : hold_good[key]]);
+        put_num(line, 20, menu == LOAD_MENU ? stock(key) : hold_tons[key]);
+        break;
+    case QUIT_MENU:
     case CLEAR_MENU:
-        put_str(line, 1, !i ? "Make him an ordinary free colonist?" : i == 1 ? "No" : "Yes");
+        put_str(line, 1, !i ? menu == QUIT_MENU ? "Do you really want to quit?" : "Make him an ordinary free colonist?" : i == 1 ? "No" : "Yes");
         break;
     default:
         for (p = menu_from; (uint8_t)menu_line[p][0] != key; p++)
@@ -307,7 +320,17 @@ void open_menu(uint8_t which) __banked
             menu_keys[i] = rec[i];
     } else if (which == MUSIC_MENU) {
         menu_n = 3 + NAMED_TUNES;
-    } else if (which == CLEAR_MENU) {
+    } else if (which == LOAD_MENU || which == UNLOAD_MENU) {
+        load_colony(colony_at(ux[sel], uy[sel]));
+        menu_keys[menu_n++] = NOTHING;
+        for (i = 0; which == LOAD_MENU ? i < 16 : i < nhold; i++)
+            if (which == LOAD_MENU ? stock(i) && hold_room(sel, i) : hold_ship[i] == sel)
+                menu_keys[menu_n++] = i;
+        if (menu_n == 1) {                                          /* (no room, or nothing there) */
+            menu = NO_MENU;
+            return;
+        }
+    } else if (which == CLEAR_MENU || which == QUIT_MENU) {
         menu_n = 3;
         menu_keys[1] = 0;
         menu_keys[2] = 1;

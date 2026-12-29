@@ -1,5 +1,5 @@
-# Colonisation.  Needs z88dk (~/z88dk) on the PATH with ZCCCFG set, and Python 3 with Pillow.
-#   make assets   decode the Amiga game's art (tools/) into build/next
+# Colonisation.  Needs z88dk (~/z88dk) on the PATH with ZCCCFG set, and Python 3.
+#   make assets   decode the Amiga game's art (tools/) into build/next: only to change what is in assets/zxn; needs the Amiga game in poc/amiga, and Pillow
 #   make zxn      build/zxn/colonisation.nex, the ZX Spectrum Next prototype (Layer 2, 256 colours)
 #   python3 tools/zxn_check.py   run it headless in JNext and check the screen (JNEXT=/Applications/jnext.app/Contents/MacOS/jnext)
 
@@ -17,16 +17,19 @@ build/next/palette.pal:
 # appmake packs build/zxn/<name>.bin, so the link output is removed first: a stale one would be packed silently
 ZXN = build/zxn/colonisation.nex
 # data.asm comes first: where its part of bank 5 starts matters
-ZXN_SRC = target/zxn/data.asm target/zxn/letters.asm src/game.c src/wood.c src/colony.c src/powers.c src/disk.c src/voyages.c src/merchant.c src/cities.c src/revolution.c src/rally.c src/king.c src/tax.c src/music.c src/pedia.c src/reports.c src/warship.c src/score.c src/economy.c src/hands.c src/portrait.c src/woodcut.c src/lane.c src/port.c src/newland.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/raid.c src/anger.c src/pioneer.c src/battle.c src/envoy.c src/tribes.c src/orders.c src/start.c src/names.c src/menu.c src/ui.c target/zxn/plat_zxn.asm target/zxn/player.asm target/zxn/sounds.asm
+ZXN_SRC = target/zxn/data.asm target/zxn/letters.asm src/game.c src/wood.c src/colony.c src/powers.c src/disk.c src/voyages.c src/merchant.c src/cities.c src/revolution.c src/rally.c src/king.c src/tax.c src/music.c src/pedia.c src/reports.c src/warship.c src/score.c src/economy.c src/hands.c src/portrait.c src/woodcut.c src/lane.c src/port.c src/newland.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/raid.c src/anger.c src/pioneer.c src/battle.c src/envoy.c src/tribes.c src/orders.c src/start.c src/names.c src/menu.c src/fame.c src/slots.c src/ui.c target/zxn/plat_zxn.asm target/zxn/player.asm target/zxn/sounds.asm target/zxn/restart.asm
 
 zxn: $(ZXN)
-build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py tools/natives.py tools/combat.py tools/pioneers.py tools/rivals.py tools/powers.py tools/land.py tools/cities.py tools/revolution.py tools/score.py tools/sight.py tools/tribes.py tools/start.py tools/newland.py tools/texts.py tools/portraits.py tools/letters.py tools/screens.py tools/woodcuts.py tools/music.py tools/sounds.py tools/modules.py tools/pedia.py
-	cd tools && python3 mkdata.py ../$(SAVE) ../build/zxn/data
+# assets/zxn is what the tools make of the Amiga game, and is kept in git, so that the game builds without it; where the Amiga game is there, a change to the tools makes it again
+ifneq ($(wildcard $(SAVE)),)
+assets/zxn/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py tools/natives.py tools/combat.py tools/pioneers.py tools/rivals.py tools/powers.py tools/land.py tools/cities.py tools/revolution.py tools/score.py tools/sight.py tools/tribes.py tools/start.py tools/newland.py tools/texts.py tools/portraits.py tools/letters.py tools/screens.py tools/woodcuts.py tools/music.py tools/sounds.py tools/modules.py tools/pedia.py
+	cd tools && python3 mkdata.py ../$(SAVE) ../assets/zxn
+endif
 # each source is compiled by itself, JOBS at a time, and again only when it, a header or the data have changed
 JOBS ?= 6
 ZXN_OBJ = $(addprefix build/zxn/obj/,$(addsuffix .o,$(notdir $(ZXN_SRC))))
-ZXN_FLAGS = +zxn -clib=classic -compiler=$(COMPILER) -Isrc -Ibuild/zxn/data -pragma-include:target/zxn/zpragma.inc
-ZXN_HEADERS = build/zxn/data/atlas_0.bin $(wildcard src/*.h) target/zxn/zpragma.inc Makefile
+ZXN_FLAGS = +zxn -clib=classic -compiler=$(COMPILER) -Isrc -Iassets/zxn -pragma-include:target/zxn/zpragma.inc
+ZXN_HEADERS = assets/zxn/atlas_0.bin $(wildcard src/*.h) target/zxn/zpragma.inc Makefile
 vpath %.c src
 vpath %.asm target/zxn
 build/zxn/obj/%.c.o: %.c $(ZXN_HEADERS)
@@ -36,7 +39,7 @@ build/zxn/obj/%.asm.o: %.asm $(ZXN_HEADERS) target/zxn/font_4x8.bin
 	@mkdir -p $(@D)
 	$(ZCC) $(ZXN_FLAGS) -c $< -o $@
 objects: $(ZXN_OBJ)
-$(ZXN): build/zxn/data/atlas_0.bin $(ZXN_SRC) $(ZXN_HEADERS) target/zxn/font_4x8.bin
+$(ZXN): assets/zxn/atlas_0.bin $(ZXN_SRC) $(ZXN_HEADERS) target/zxn/font_4x8.bin
 	rm -f build/zxn/colonisation.bin $@
 	@$(MAKE) --no-print-directory -j$(JOBS) objects
 	$(ZCC) $(ZXN_FLAGS) -subtype=nex $(ZXN_OBJ) -m -create-app -o build/zxn/colonisation.bin

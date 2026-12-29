@@ -8,6 +8,39 @@
 #pragma codeseg BANK_40
 #pragma constseg BANK_40
 
+/* a founding father in the place of another, when only the choice has moved: a row at a time, each on its wood, so that he is not seen to go */
+#define FATHER_LEFT 144
+static void next_father_here(uint8_t who)
+{
+    static uint8_t n, x, y, end, row, k, what[5];
+
+    n = face_tab[4 * who + 2];
+    x = 0 - face_tab[4 * who];
+    y = 192 - face_tab[4 * who + 1];
+    what[0] = SCRATCH_PAGE;
+    what[3] = face_tab[4 * who];
+    for (row = 0; row < y >> 3; row++)
+        wood_line(FATHER_LEFT / 4, row, (256 - FATHER_LEFT) / 4, 1, BG_HEAD);
+    end = y;                                            /* (of the strip that is unpacked) */
+    for (; row < 24; row++) {
+        wood_line(FATHER_LEFT / 4, row, (256 - FATHER_LEFT) / 4, 1, BG_HEAD);
+        do {
+            if (y == end) {
+                plat_unpack(strip_page[n], strip_at[n], SCRATCH_PAGE);
+                what[1] = what[2] = 0;
+                end += strip_rows[n++];
+            }
+            k = (row << 3) + 8 - y;
+            if ((uint8_t)(end - y) < k)
+                k = end - y;
+            what[4] = k;
+            plat_blit(x, y, what);
+            y += k;
+            *(uint16_t *)(what + 1) += (uint16_t)k * what[3];
+        } while (y & 7);
+    }
+}
+
 void draw_face(uint8_t who, uint8_t x, uint8_t y) __banked       /* one of the pictures, its corner at (x, y) */
 {
     static uint8_t n, left, what[5];
@@ -39,7 +72,7 @@ uint8_t face_seen = 255;                                /* for the music */
 
 void speaker(uint8_t who) __banked
 {
-    static uint8_t w, h;
+    static uint8_t w, h, up;                            /* up: the one who is on the screen */
 
     face_seen = who;
     w = face_tab[4 * who];
@@ -48,10 +81,14 @@ void speaker(uint8_t who) __banked
     if (boxed) {
         box_face(w, h);
         para_width--;                                   /* (the frame) */
-        draw_face(who, box_x, box_y);
-        return;
-    }
-    draw_face(who, 0 - w, who < MAYORS || who >= FATHERS ? 192 - h : h > 80 ? 8 : 16);
+        if (!picking || up != who)
+            draw_face(who, box_x, box_y);
+    } else if (!picking)
+        draw_face(who, 0 - w, who < MAYORS || who >= FATHERS ? 192 - h : h > 80 ? 8 : 16);
+    else if (up != who && !quiet)
+        next_father_here(who);
+    if (!quiet)
+        up = who;
 }
 
 void purse_note(uint8_t row) __banked

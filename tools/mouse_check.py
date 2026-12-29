@@ -100,7 +100,7 @@ CASES = {
     'a line in europe': (AMERICA + bar('Europe') + click(100, 60), dict(in_europe=1, entry=13)),
     'arm somebody in europe': (DOCKS + drag((245, 175), (168, 150)), {}, lambda m: m('utype', N) == 1 and money(m) < 1800),
     'and sell the muskets': (DOCKS + drag((245, 175), (168, 150)) + drag((168, 150), (20, 175)), {}, lambda m: m('utype', N) == 0 and money(m) < 1800),
-    'stay on the docks': (DOCKS + click(168, 150) + click(168, 150) + click(200, 12) + bar('Sail'), dict(menu=0, in_europe=1), lambda m: m('ux', N) == 241 and m('ux', N + 1) == 242),
+    'stay on the docks': (DOCKS + click(168, 150) + click(200, 12) + bar('Sail'), dict(menu=0, in_europe=1), lambda m: m('ux', N) == 241 and m('ux', N + 1) == 242),
     'buy and sail': (DOCKS + drag((232, 175), (90, 120)) + drag((90, 120), (60, 130)), dict(nhold=1), lambda m: m('ux', N) == 242 and m('ux', N + 1) == 242 and money(m) < 1800),
     'leave europe': (AMERICA + bar('Europe') + bar('Exit'), dict(in_europe=0)),
     'next turn': (AMERICA + bar('Next turn'), dict(turn=2)),

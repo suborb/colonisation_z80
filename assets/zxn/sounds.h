@@ -1,0 +1,22 @@
+/* made by tools/sounds.py */
+#define SND_MUSKETS 0
+#define SND_CANNON 1
+#define SND_CANNON_HIT 2
+#define SND_VILLAGE_HIT 3
+#define SND_STORMED 4
+#define SND_VILLAGE_GONE 5
+#define SND_TOWN_TAKEN 6
+#define SND_CAVALRY 7
+#define SND_SHIP_SUNK 8
+#define SND_RAID_GOLD 9
+#define SND_RAID_STORES 10
+#define SND_WAGON 11
+#define SND_FIRE 12
+#define SND_HAMMERS 13
+#define SND_SCOUT_KILLED 14
+#define SND_TEA_PARTY 15
+#define SND_SHIP_HIT 16
+#define SND_DIG_IN 17
+#define SND_RAID_FAILED 18
+#define SND_HORSES 19
+#define SND_VICTORY 20

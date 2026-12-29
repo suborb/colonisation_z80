@@ -12,7 +12,8 @@ from powers import pair
 import congress, economy as ec, europe as eu, natives as na, combat as cb, revolution, score, game_check, game_ref, terrain
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / 'build/zxn/data'
+DATA = ROOT / 'assets/zxn'
+score_names = int(re.search(r'NAMES_AT (\d+)', (DATA / 'saves.h').read_text())[1])        # the player's own name, if he gave one
 INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', seen_bits='seen.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin', texts='texts.bin', pedia='pedia.bin')
 STUBS = '''#include <stdint.h>
 #include <string.h>
@@ -22,7 +23,7 @@ uint8_t tune_on; int tunes[64], ntunes; void plat_tune(uint8_t p, uint16_t off) 
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
 static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
-void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) { if (x + 16 / step > 256 || y + 16 / step > 192) off_screen++; } extern uint8_t pedia[]; uint8_t scratch[4200]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) { for (int i = 0; i < 12; i++) if (pedia[4099 * i] == p && (pedia[4099 * i + 1] | pedia[4099 * i + 2] << 8) == off) { memcpy(scratch, pedia + 4099 * i + 3, 4096); return; } } int end[24]; extern char small[24][65]; void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (!quiet && d[3] <= 32 && d[4] == 8 && !(y & 7) && d[0] == (art_tab + 5 * ART_WOOD)[0]) for (int r = y / 8; r < (y + d[4]) / 8 && r < 24; r++) { memset(small[r] + x / 4, 0, d[3] / 4); end[r] = 0; } if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
+void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) { if (x + 16 / step > 256 || y + 16 / step > 192) off_screen++; } extern uint8_t pedia[]; uint8_t scratch[4200]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) { for (int i = 0; i < 12; i++) if (pedia[4099 * i] == p && (pedia[4099 * i + 1] | pedia[4099 * i + 2] << 8) == off) { memcpy(scratch, pedia + 4099 * i + 3, 4096); return; } } int end[24]; extern char small[24][65]; void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (!quiet && d[3] <= 32 && (d[4] == 8 || d[4] == 1) && !(y & 7) && d[0] == (art_tab + 5 * ART_WOOD)[0]) for (int r = y / 8; r < (y + 8) / 8 && r < 24; r++) { memset(small[r] + x / 4, 0, d[3] / 4); end[r] = 0; } if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
  char small[24][65]; int off_screen;
 /* a letter on the wood: small[] has the words as they are read (a gap of 12 pixels or more is as many columns), end[] where each row ends in pixels */
 #include "letters.h"
@@ -33,7 +34,7 @@ void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, 
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
-uint8_t file_error, files[3][40000], file_new[40000], card_full; int file_len[3], file_at, file_slot, file_writes, new_len;
+uint8_t file_error, files[4][40000], file_new[40000], card_full; int file_len[4], restarts; void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
 uint8_t plat_file_open(uint8_t s, uint8_t w) { file_slot = s; file_writes = w; file_at = 0; return w || file_len[s]; }
 uint8_t plat_file_read(uint8_t *to, uint8_t n) { if (file_writes || file_at + n > file_len[file_slot]) return 0; memcpy(to, files[file_slot] + file_at, n); file_at += n; return 1; }
 uint8_t plat_file_write(const uint8_t *p, uint8_t n) { if (card_full && file_at > 9000) return 0; memcpy(file_new + file_at, p, n); file_at += n; return 1; }
@@ -43,7 +44,27 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6)
-BANK = dict(menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='G', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='H', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='I', king='I', warship='H', ui='L')         # the code bank each file is in
+
+
+def check_asm(syms):
+    """a routine in assembler that is in a code bank can only be called by the C files of that bank"""
+    home, calls, at = {}, {}, None
+    for f in (ROOT / 'target/zxn').glob('*.asm'):
+        section = ''
+        for line in f.read_text().splitlines():
+            if m := re.match(r'\s+SECTION\s+(\w+)', line): section = m[1]
+            if m := re.match(r'(\w+):', line): at = m[1]; home[at] = section; calls[at] = set()
+            if (m := re.search(r'\b(?:call|jp|jr)\s+(?:\w+,\s*)?(\w+)', line.split(';')[0])) and at: calls[at].add(m[1])
+    for n in home:                                          # (one in the main code that calls such a routine is bound to the bank as well)
+        if home[n] == 'code_user': home[n] = next((home[m] for m in calls[n] if home.get(m, '').startswith('BANK')), 'code_user')
+    home = {n[1:]: b for n, b in home.items() if n[0] == '_'}
+    assert home['plat_file_open'] == 'BANK_34' and home['plat_restart'] == 'BANK_40'
+    banked = set(re.findall(r'(\w+)\([^()]*\) __banked;', (ROOT / 'src/plat.h').read_text()))
+    for f, (_, wants) in syms.items():
+        for n in {w.lstrip('_') for w in wants} & home.keys() - banked:
+            m = re.match(r'BANK_(\d+)$', home[n])
+            if m and int(m[1]) in BANK_NUMBER.values(): assert f in BANK and BANK_NUMBER[BANK[f]] == int(m[1]), f'{f}.c calls {n}, which is in {home[n]}'
 
 
 def check_banks():
@@ -81,10 +102,10 @@ def check_banks():
 
 def build(tmp):
     tmp = Path(tmp)
-    arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
+    arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -96,6 +117,7 @@ def build(tmp):
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
         syms[name] = {l[-1] for l in nm if l[-2] == 'T'}, {l[-1] for l in nm if l[-2] == 'U'}
     check_banks()
+    check_asm(syms)
     for b in BANK:                                          # and a bank's own variables are only there while it is (natives.c's are fetched with d_get and the like)
         parts = (ROOT / f'src/{b}.c').read_text().split('#pragma bssseg BANK_', 1)
         own = {v for l in re.findall(r'^u?int\d+_t ([^()=]*);', parts[-1] if len(parts) > 1 else '', re.M) for v in re.findall(r'(\w+)(?:\[[^]]*\])*(?:,|$)', l)} if b != 'natives' else set()
@@ -128,7 +150,7 @@ class Both:
                 g.land.road[at] = self.arr('road_bits', 522)[at] = r.randrange(256)
                 g.land.plow[at] = self.arr('plow_bits', 522)[at] = r.randrange(256)
             custom = ['x', 'x', 'b'] + [k for _ in range(4) for k in (r.choice((['b'], ['x', 'b'], ['w', 'b'])))]
-            self.go(r.choice((['b'], ['x', 'x', 'x', 'x', 'x', 'b'], ['b', 'b', 'enter', 'b'], ['x', 'b'], ['x', 'b'], ['w', 'w', 'w', 'b', 'x', 'b', 'enter', 'x', 'b'], custom, custom, custom, custom)) + [r.choice('wx')] * r.randrange(7) + ['b'] + [r.choice('wx')] * r.randrange(6) + ['b'])
+            self.go(r.choice((['b'], ['x', 'x', 'x', 'x', 'x', 'b', 'x', 'b'], ['x', 'x', 'x', 'x', 'x', 'x', 'b'], ['b', 'b', 'enter', 'b'], ['x', 'b'], ['x', 'b'], ['w', 'w', 'w', 'w', 'b', 'x', 'b', 'enter', 'x', 'b'], custom, custom, custom, custom)) + [r.choice('wx')] * r.randrange(7) + ['b'] + [r.choice('wx')] * r.randrange(6) + ['b'])
         else:                                           # (the scenario is a game of England's at Conquistador: here it may be anybody's)
             g.hard, g.realm = self.arr('setup', 66)[0], self.arr('setup', 66)[1] = self.rnd.randrange(5), self.rnd.randrange(4)
             c.name_nations()
@@ -372,11 +394,11 @@ class Both:
         elif what == 'load':
             self.go(keys(4 + s))
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
-            files, lens = self.arr('files', 120000), self.arr('file_len', 3, ctypes.c_int)
+            files, lens = self.arr('files', 160000), self.arr('file_len', 4, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 11:
-                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 11))         # (there was no war before version 3)
-                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68}[old]]
+            if data[4] == 12:
+                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 12))         # (there was no war before version 3)
+                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4}[old] - 1072]          # (the last are the names: 48 + 64 * 16)
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -392,14 +414,14 @@ class Both:
                 if old < 8: was.update(hard=2, realm=0, town_name=list(range(n)) + [255] * (len(was['cols']) - n))
                 if old < 9: was['crown'] = [0] * 5
                 if old < 10: was.update(cuts=int(re.search(r'SCENARIO_CUTS (\d+)', (DATA / 'saves.h').read_text())[1]), due=0)
-                was['income'] = [0] * 16
+                if old < 11: was['income'] = [0] * 16
                 if old < 7: was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
                 if old < 3: was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
-            n = self.arr('file_len', 3, ctypes.c_int)[s]
+            n = self.arr('file_len', 4, ctypes.c_int)[s]
             at = s * 40000 + r.randrange(8, n)
-            self.arr('files', 120000)[at] ^= 1 << r.randrange(8)
+            self.arr('files', 160000)[at] ^= 1 << r.randrange(8)
             g.slots[s] = g.slots[s][0], None
             self.go(keys(4 + s))
         seen['disk ' + what + f' {g.disk_said}'] += 1
@@ -409,12 +431,12 @@ class Both:
             self.go('b')
             other = Path(str(lib) + f'.{seen["disk new 1"]}.so')
             other.write_bytes(Path(lib).read_bytes())
-            files, lens = bytes(self.arr('files', 120000)), list(self.arr('file_len', 3, ctypes.c_int))
+            files, lens = bytes(self.arr('files', 160000)), list(self.arr('file_len', 4, ctypes.c_int))
             self.c = c = ctypes.CDLL(str(other))
             page = (DATA / 'colonies.bin').read_bytes()
             self.arr('page', 8192)[:len(page)] = page
             c.congress_start(); c.start_game(); c.natives_start()
-            self.arr('files', 120000)[:], self.arr('file_len', 3, ctypes.c_int)[:] = files, lens
+            self.arr('files', 160000)[:], self.arr('file_len', 4, ctypes.c_int)[:] = files, lens
             self.val('ev_count').value = len(g.events)
             if r.random() < .5:                         # (by way of the title)
                 self.val('title').value = 1
@@ -1069,7 +1091,7 @@ class Both:
         if g.scoring:
             u16 = ctypes.c_uint16
             yield 'points', (v('s_people', u16), v('s_congress', u16), v('s_gold', u16), v('rebels'), v('s_lost', u16), v('s_bells', u16), v('s_total', u16), v('s_rating', u16)), g.score()
-            yield 'named', self.small_row(18).strip(), score.honours()[g.honour()][1]
+            yield 'named', self.small_row(18).strip(), score.honours((bytes(a('regions', 8192)[score_names:score_names + 24]).split(b'\0')[0].decode() or score.leaders()[g.realm]).split()[-1])[g.honour()][1]
         yield 'war', self.arr('cause', 7)[:], [g.rebellion, g.last_turn, g.levy] + g.force
         if g.sel != 255 and g.units[g.sel][0] < 240: yield 'can sail, found', (self.c.can_sail(g.sel) & 255, self.c.can_found(g.sel) & 255), (int(g.can_sail(g.sel)), int(g.can_found(g.sel)))
         yield 'declaration', (v('declaring'),) + ((v('w_pick'),) if g.declaring else ()), (g.declaring,) + ((g.liberty_or_death,) if g.declaring else ())

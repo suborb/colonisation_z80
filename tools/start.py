@@ -20,7 +20,8 @@ ROW = [28, 20, 48, 36]                  # where the ship starts
 CARAVEL, MERCHANTMAN, SOLDIER, PIONEER = 13, 14, 1, 2
 MENU, LEVEL, NATION, QUESTION = 1, 2, 3, 4            # self.title: the screens; QUESTION to QUESTION + 3 those about a new world (tools/newland.py)
 AMERICA, NEW_WORLD, CUSTOM, SETTLED, LOAD = range(5)    # the menu
-LINES = {MENU: 5, LEVEL: 5, NATION: 4, **{QUESTION + i: 3 for i in range(4)}}
+HALL = 5                                                 # the hall of fame
+LINES = {MENU: 6, LEVEL: 5, NATION: 4, **{QUESTION + i: 3 for i in range(4)}}
 NO_NAME = 255
 TOWNS = [['Jamestown', 'Plymouth', 'Roanoke', 'Boston', 'Charleston', 'Providence', 'Georgetown', 'Halifax', 'Bridgetown', 'New Haven', 'Hartford', 'Baltimore', 'New York', 'Albany', 'Nassau', 'St. Johns', 'Penobscot', 'Barbados', 'Belize City', 'New Jersey'],
          ['Quebec', 'Montreal', 'Port Royal', 'Louisbourg', 'New Orleans', 'Fort Detroit', 'St. Louis', 'Guadeloupe', 'Martinique', 'Cayenne', 'Fort-de-France', 'Port-au-Prince', 'Trois Rivieres', 'Fort Caroline', 'Fort Frontenac'],
@@ -71,6 +72,7 @@ class Start:
                 self.world_kind, self.title, self.title_pick = newland.NORMAL[:] if at else None, LEVEL, europe.DIFFICULTY
             elif at == SETTLED:
                 self.title = 0
+            elif at == HALL: pass                       # (shown by src/fame.c)
             else:
                 self.open_disk()
                 self.disk_pick = 0
@@ -80,7 +82,7 @@ class Start:
         for i, u in enumerate(self.units):
             if u[3] != 4 or self.world_kind: self.remove_unit(i)
             if self.world_kind: u[2] = 0                # (no place is kept for the braves of the other world)
-        self.cuts = 0
+        self.cuts, self.names = 0, 1                    # (his own name)
         self.cols.clear(); self.recs.clear(); self.town_name.clear()
         self.world.colonies.clear()
         for bits in (self.land.road, self.land.plow, self.seen): bits[:] = bytes(len(bits))
