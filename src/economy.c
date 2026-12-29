@@ -670,6 +670,8 @@ static uint8_t may_work(uint8_t i, uint8_t job)         /* is there room for him
     return teach_level[rec[R_FOLK + 1 + 2 * i]] <= n && count(JOB_TEACHER) < n;
 }
 
+uint8_t can_do(uint8_t job) { return may_work(csel, job); }
+
 void order_indoors(uint8_t i)                          /* to the next indoor job that has its building and a place */
 {
     uint8_t was = rec[R_FOLK + 2 * i], job = was < JOB_FISHERMAN ? JOB_FISHERMAN : was, n;
@@ -704,6 +706,12 @@ void order_build(void)
             return;
         }
     }
+}
+
+uint8_t next_item(uint8_t i)
+{
+    order_build();
+    return rec[R_ITEM];
 }
 
 /* ---- a turn ---- */

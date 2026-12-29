@@ -31,7 +31,7 @@ extern const char *nation_name[6];        /* by power: the player's nation has c
 extern const char new_colony_name[], nothing_name[];
 
 /* The program has eleven code banks for the same addresses.  Bank A (economy.c, hands.c) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c, start.c) in IN_CODE_I(), or of bank J (orders.c) in IN_CODE_J(), or of bank K (newland.c) in IN_CODE_K(). None may call another. */
+   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c, start.c) in IN_CODE_I(), or of bank J (orders.c) in IN_CODE_J(), or of bank K (newland.c) in IN_CODE_K(), or of bank L (ui.c) in IN_CODE_L(). None may call another. */
 #define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
 #define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
 #define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
@@ -41,6 +41,7 @@ extern const char new_colony_name[], nothing_name[];
 #define IN_CODE_H(call) do { plat_code(7); call; plat_code(0); } while (0)
 #define IN_CODE_I(call) do { plat_code(8); call; plat_code(0); } while (0)
 #define IN_CODE_J(call) do { plat_code(9); call; plat_code(0); } while (0)
+#define IN_CODE_L(call) do { plat_code(11); call; plat_code(0); } while (0)
 #define IN_CODE_K(call) do { plat_code(10); call; plat_code(0); } while (0)
 
 /* palette entries */
@@ -601,5 +602,31 @@ void no_setup(void);                     /* what a saved game from before there 
 uint8_t title_key(uint16_t keys);
 void draw_title(void);
 void discover(void);
+
+/* ---- ui.c (code bank L): the keys and the mouse, turned into what game_key() and more_key() take ---- */
+extern uint8_t px, py;                   /* the pointer: py - BAR is the picture's line */
+extern uint8_t gold_top, gold_end;       /* the rows that were last written on GOLD (the choice in a list): the first, 255 none, and the last */
+extern uint8_t viewing;                  /* nobody is selected because the player looks round the map, and not because the turn is done */
+void ui_frame(void);
+extern const char choose_hint[], go_hint[];                      /* the last line of a screen with a list, and without */
+/* these are for ui.c only: they bring its bank back in */
+void press(uint16_t keys);
+void press_more(uint8_t keys);
+void redraw(void);
+void redraw_town(void);
+uint8_t order_now(uint8_t what);         /* orders.c, by way of call_in: the menu of orders with this chosen; 0 when it is not on it */
+uint8_t order_row(uint8_t row);          /* the line of the list that stands there; 0 when it is not a plain list, 2 when there is nothing */
+enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND, DO_PILLAGE, DO_DUMP, DO_DISBAND };
+uint8_t can_do(uint8_t job);             /* economy.c: may the chosen colonist work there? */
+uint8_t next_item(uint8_t i);            /* what order_build() goes on to */
+uint8_t wait_next(uint8_t i);            /* hands.c: select_next() */
+uint8_t look_at(uint8_t i);              /* the view on unit i, or 255: on the cursor */
+uint8_t town_spot(uint8_t i);            /* colony.c: what is under the pointer on a town's screen: */
+enum { NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN };
+extern uint8_t shop_top;                 /* the first line shown of the docks' list */
+#define LIST_ROWS 9                      /* the docks' list: how much of it is shown, */
+#define BUY_LINES 6                      /* and its guns and ships, after the three who wait, */
+#define SHOP_LINES 26                    /* and all of it */
+extern uint8_t spot;                     /* which colonist, direction, job or good */
 
 #endif

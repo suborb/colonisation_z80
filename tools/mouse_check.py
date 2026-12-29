@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""The mouse on the emulated Next: aimed games played with it alone, from the title screen on, and what must have come of them.
+JNext has no mouse when it runs without a window, so a script puts the readings into A straight after the game's IN instructions: all but the ports themselves is tried.
+Usage: mouse_check.py [names]"""
+import re, subprocess, sys, tempfile, zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import game_check as gc, economy
+
+BAR, START = 16, (128, 112)                             # px, py at first
+BOOT = 500                                              # a script counts frames from the machine's start, the other options from the program's
+FIRST, STEP = 100, 60                                   # the first event, and frames between them
+SYMS = {m[1]: int(m[2], 16) for m in re.finditer(r'^_(\w+)\s*= \$([0-9A-F]+)', gc.MAP.read_text(), re.M)}
+
+
+def script(events):
+    """events: ('move', x, y), ('down',), ('up',), ('right',); y 0 is the top of the picture below the bar"""
+    at = SYMS['plat_mouse']
+    page, at = (at >> 16) + (at >> 13 & 1), at & 0xFFFF
+    out = ['var mx = 0', 'var my = 0', 'var mb = 255']
+    out += [f'on execute {at + off:#x} when nextreg[{0x50 + (at >> 13):#x}] == {page} do set A = {v} end' for off, v in ((5, 'mx'), (12, 'my'), (19, 'mb'))]
+    f, cx, cy, (px, py) = BOOT + FIRST, 0, 0, START
+    for e, after in zip(events, events[1:] + [('end',)]):
+        g = f
+        if e[0] == 'move':
+            x, y = e[1], e[2] + BAR
+            while (px, py) != (x, y):                   # the counters are bytes: no more than half of one at a time
+                dx, dy = (max(-60, min(60, d)) for d in (x - px, y - py))
+                px, py, cx, cy = px + dx, py + dy, cx + dx & 255, cy - dy & 255
+                out.append(f'on frame {g} once do set mx = {cx} set my = {cy} end')
+                g += 8
+        else: out.append(f'on frame {f} once do set mb = {dict(down=253, up=255, right=254)[e[0]]} end')
+        f += 10 if after[0] == 'up' and e[0] != 'move' else STEP        # (longer is "go there")
+    return '\n'.join(out) + '\n', f - BOOT
+
+
+def run(events, tmp, name):
+    text, end = script(events)
+    js, snap = Path(tmp) / f'{name}.jds', Path(tmp) / f'{name}.jns'
+    js.write_text(text)
+    subprocess.run([gc.JNEXT, '--headless', '--speed', '1000', '--load', str(gc.NEX), '--script', str(js), '--delayed-snapshot', str(snap), '--delayed-snapshot-frames', str(end + 60),
+                    '--delayed-automatic-exit-frames', str(end + 80)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+    with zipfile.ZipFile(snap) as z: ram, b5 = z.read('mem/ram.bin'), z.read('mem/bank5-vram.bin')
+    def mem(name, i=0):
+        a = SYMS[name] + i
+        if a > 0xFFFF: return ram[gc.RAM_BASE + (a >> 16) * 8192 + (a & 0x3FFF)]
+        return b5[a - 0x4000] if a < 0x8000 else ram[gc.RAM_BASE + a]
+    mem.ram = ram
+    return mem
+
+
+def click(x, y): return [('move', x, y), ('down',), ('up',)]
+def drag(a, b): return [('move', *a), ('down',), ('move', *b), ('up',)]
+def right(x, y): return [('move', x, y), ('right',), ('up',)]
+
+
+AMERICA = click(100, 116)                               # "An America already settled": chosen by a click and begun
+SHIP = click(80, -4)                                    # WAIT: the first ship is selected
+TOWN = click(85, 73)
+RECORDS = gc.RAM_BASE + 8192 * int(re.search(r'REC_PAGE (\d+)', (gc.DATA / 'econ.h').read_text())[1])
+
+
+def field(m):
+    """the field where the town's first colonist works"""
+    rec = RECORDS + m('open_col') * economy.SIZE + economy.R_FIELD
+    return next((d for d in range(8) if m.ram[rec + d] == 0), None)
+
+
+HOME = gc.new_game().units[0][:2]
+CASES = {
+    'title': (AMERICA, dict(title=0, turn=1, px=100, py=132)),
+    'wait': (AMERICA + SHIP, dict(sel=0)),
+    'town': (AMERICA + SHIP + TOWN, dict(sel=255, in_europe=0), lambda m: m('open_col') != 255),
+    'leave a town': (AMERICA + SHIP + TOWN + click(5, -13), dict(open_col=255)),
+    'field': (AMERICA + SHIP + TOWN + drag((8, 56), (40, 40)), {}, lambda m: field(m) == 2),        # (he worked in the south west)
+    'to a building': (AMERICA + SHIP + TOWN + drag((8, 56), (100, 56)), {}, lambda m: m('open_col') != 255 and field(m) is None),
+    'europe': (AMERICA + click(10, -5), dict(in_europe=1)),
+    'a line in europe': (AMERICA + click(10, -5) + click(100, 60), dict(in_europe=1, entry=5)),
+    'leave europe': (AMERICA + click(10, -5) + click(5, -13), dict(in_europe=0)),
+    'next turn': (AMERICA + click(210, -4), dict(turn=2)),
+    'menu': (AMERICA + SHIP + click(130, -13), dict(sel=0), lambda m: m('menu') != 0),
+    'menu closed': (AMERICA + SHIP + click(130, -13) + click(20, 150), dict(sel=0, menu=0)),
+    'sentry by menu': (AMERICA + SHIP + click(130, -13) + click(100, 12), dict(menu=0), lambda m: m('sel') != 0 and m('uflag', 0) != 0),
+    'go there': (AMERICA + SHIP + drag((200, 60), (200, 62)), {}, lambda m: [m('ux'), m('uy')] != HOME),          # (held: the ship sets off)
+    'look round': (AMERICA + SHIP + right(100, 100), dict(sel=255, viewing=1)),
+}
+
+
+def one(name, tmp):
+    events, want, *more = CASES[name]
+    m = run(events, tmp, re.sub(r'\W', '_', name))
+    bad = {k: (m(k), v) for k, v in want.items() if m(k) != v}
+    if more and not more[0](m): bad['else'] = {k: m(k) for k in ('sel', 'open_col', 'turn', 'context', 'menu')}
+    return name, bad
+
+
+def main(names):
+    with tempfile.TemporaryDirectory(prefix='colon_mouse_') as tmp, ThreadPoolExecutor(3) as x:
+        got = list(x.map(lambda n: one(n, tmp), names or CASES))
+    for name, bad in got: print(f'{name}: ' + (f'(game, wanted) {bad}' if bad else 'as it ought to be'))
+    return int(any(b for _, b in got))
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

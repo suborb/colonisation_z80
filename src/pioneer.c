@@ -300,7 +300,7 @@ void draw_claim(void)
     else
         words(14, "We offer ", number, k ? " gold for it." : " gold for this land.", c_say == C_PAY ? GOLD : BG_HEAD);
     words(16, take[k], "", "", c_say == C_TAKE ? GOLD : BG_HEAD);
-    words(23, "W, X: choose    B: do it", "", "", BG_HEAD);
+    words(23, choose_hint, "", "", BG_HEAD);
 }
 
 /* ---- orders ---- */

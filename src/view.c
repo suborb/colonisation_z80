@@ -368,19 +368,21 @@ void draw_where(void)
             p = put_num(line, p, 100 - 20 * (uwork[sel] >> 4));
             i = terrain_map[at = (uint16_t)uy[sel] * MAP_W + ux[sel]];
             if ((i & 31) >= 8 && (i & 31) < 16 && terr_open(i))
-                p = put_str(line, p, " G:clear");
+                p = put_str(line, p, " P:clear");
             else if (!bit(plow_bits, at))
-                p = put_str(line, p, " G:plow");
+                p = put_str(line, p, " P:plow");
             if (!bit(road_bits, at))
-                put_str(line, p, " B:road");
+                put_str(line, p, " R:road");
         }
         else if (is_ship(utype[sel])) {
             p = put_num(line, p + 1, free_holds(sel));
             p = put_str(line, p, " free");
             if (can_sail(sel))
-                put_str(line, p + 1, "B: Europe");
+                put_str(line, p + 1, "R: Europe");
         }
-    } else if (turn <= last_turn) {                     /* nothing selected: say what is under the cursor */
+    } else if (!viewing)
+        put_str(line, 0, "End of turn. Space: the next");
+    else if (turn <= last_turn) {                       /* nothing selected: say what is under the cursor */
         c = colony_at(curx, cury);
         if (!bit(seen_bits, (uint16_t)cury * MAP_W + curx))
             put_str(line, 0, "Unexplored");
@@ -406,7 +408,7 @@ void draw_where(void)
                     p = put_str(line, p, nation_name[unation[i]]);
                     p = put_str(line, p, ")");
                     if (uflag[i] & (PLOWING | ROADWORK | SENTRY | ROUTED))
-                        put_str(line, p, " U: stop");
+                        put_str(line, p, " A: wake");
                 } else {
                     at = (uint16_t)cury * MAP_W + curx;
                     p = put_str(line, 0, terrain_name(terrain_map[at]));

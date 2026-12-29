@@ -18,6 +18,7 @@
         defc    TRANSPARENT = $E3       ; the pixel value of a sprite's transparent pixels (tools/mknext.py)
 
         INCLUDE "build/zxn/data/atlas.inc"     ; PIC_COAST (tools/mkdata.py)
+        EXTERN  _quiet
         EXTERN  _palette                ; 256 palette entries, two bytes each (data.asm)
 
 ; void plat_init(void): 28 MHz, the palette, Layer 2 shown
@@ -136,7 +137,7 @@ find_none:
         ld      hl,255
         ret
 
-; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5), G (6), H (7), I (8) or J (9) in slots 6 and 7 from now on
+; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5), G (6), H (7), I (8) or J (9), K (10) or L (11) in slots 6 and 7 from now on
         PUBLIC  _plat_code
 _plat_code:
         ld      hl,2
@@ -347,6 +348,9 @@ pc_bottom:
 ; Row r is line 8r: page ZXN_SCREEN_PAGE + r/4, line 8*(r&3) of the page.  Uses all registers.
         PUBLIC  _plat_char
 _plat_char:
+        ld      a,(_quiet)              ; (ui.c steps through a list without showing it)
+        or      a
+        ret     nz
         ld      hl,2
         add     hl,sp
         ld      a,(hl)                  ; paper
@@ -427,6 +431,9 @@ pch_byte:       defb    0
 ; void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour) __smallc: a rectangle of pixels, w = 0 meaning 256
         PUBLIC  _plat_fill
 _plat_fill:
+        ld      a,(_quiet)              ; (ui.c steps through a list without showing it)
+        or      a
+        ret     nz
         ld      hl,2
         add     hl,sp
         ld      c,(hl)                  ; colour
@@ -493,6 +500,9 @@ pb_line:
 ; in slot 6, which the sprite's page replaces, so it is read first.
         PUBLIC  _plat_blit
 _plat_blit:
+        ld      a,(_quiet)              ; (ui.c steps through a list without showing it)
+        or      a
+        ret     nz
         ld      hl,2
         add     hl,sp
         ld      e,(hl)
@@ -616,81 +626,6 @@ pcl_page:
         inc     a
         djnz    pcl_page
         jp      pages_back
-
-; uint16_t plat_keys(void): the keys held now.  Low byte the eight directions as DIR_*: W north, E north-east, D east, C south-east, X south, Z south-west, A west, Q north-west
-; (the letters round S make a compass).  High byte: Space select, T end turn, B build a colony, Enter open / look, S ships, G good, L load, U unload.
-        PUBLIC  _plat_keys
-        EXTERN  _more_keys
-_plat_keys:
-        ld      d,0                     ; directions
-        ld      e,0                     ; actions
-        ld      bc,$FBFE                ; Q W E R T
-        in      a,(c)
-        bit     1,a
-        jr      nz,pk1
-        set     0,d                     ; W: north
-pk1:    bit     2,a
-        jr      nz,pk2
-        set     1,d                     ; E: north-east
-pk2:    bit     0,a
-        jr      nz,pk3
-        set     7,d                     ; Q: north-west
-pk3:    bit     4,a
-        jr      nz,pk4
-        set     1,e                     ; T: end turn
-pk4:    ld      b,$FD                   ; A S D F G
-        in      a,(c)
-        bit     1,a
-        jr      nz,pk4s
-        set     4,e                     ; S: ships
-pk4s:   bit     4,a
-        jr      nz,pk4g
-        set     5,e                     ; G: the next good
-pk4g:
-        bit     2,a
-        jr      nz,pk5
-        set     2,d                     ; D: east
-pk5:    bit     0,a
-        jr      nz,pk6
-        set     6,d                     ; A: west
-pk6:    ld      b,$FE                   ; Caps Z X C V
-        in      a,(c)
-        bit     1,a
-        jr      nz,pk7
-        set     5,d                     ; Z: south-west
-pk7:    bit     2,a
-        jr      nz,pk8
-        set     4,d                     ; X: south
-pk8:    bit     3,a
-        jr      nz,pk9
-        set     3,d                     ; C: south-east
-pk9:    ld      b,$7F                   ; B N M Sym Space
-        in      a,(c)
-        bit     0,a
-        jr      nz,pk10
-        set     0,e                     ; Space: select
-pk10:   bit     4,a
-        jr      nz,pk11
-        set     2,e                     ; B: build
-pk11:   ld      b,$BF                   ; H J K L Enter
-        in      a,(c)
-        bit     0,a
-        jr      nz,pk12
-        set     3,e                     ; Enter
-pk12:   bit     1,a
-        jr      nz,pk13
-        set     6,e                     ; L: load
-pk13:   ld      b,$DF                   ; Y U I O P
-        in      a,(c)
-        bit     3,a
-        jr      nz,pk14
-        set     7,e                     ; U: unload
-pk14:   cpl
-        and     3                       ; P, O
-        ld      (_more_keys),a
-        ld      h,e
-        ld      l,d
-        ret
 
 ; void plat_frame(void): returns as raster line 192 (the first below the picture) starts.  Interrupts are off, so the line
 ; is polled: NextReg $1F is the low byte of the line being drawn (the Next has under 320 lines, so 192 is reached once a frame).
@@ -847,3 +782,314 @@ _plat_file_close:
         rst     8
         defb    F_RENAME
         jr      file_end
+
+; ---- The front end's part (src/ui.c), in its code bank L with it: the keyboard, the mouse, the pointer and the bar over the picture.
+        SECTION BANK_40
+
+; uint8_t plat_key(void): the key held now, as in plat.h; 0 for none
+        PUBLIC  _plat_key
+_plat_key:
+        ld      hl,key_table
+        ld      bc,$FEFE
+        ld      de,0                    ; e = the key, d = the shifts: 1 Caps, 2 Symbol
+pk_row: in      a,(c)
+        cpl
+        push    bc
+        ld      b,5
+pk_bit: rra
+        jr      nc,pk_next
+        ld      c,a
+        ld      a,(hl)
+        cp      3
+        jr      nc,pk_key
+        or      d
+        ld      d,a
+        jr      pk_had
+pk_key: ld      e,a
+pk_had: ld      a,c
+pk_next:
+        inc     hl
+        djnz    pk_bit
+        pop     bc
+        rlc     b
+        jr      c,pk_row                ; (the bit that is 0 comes round into carry after the last row)
+        ld      h,0
+        ld      a,e
+        or      a
+        jr      nz,pk_some
+        ld      l,a
+        ld      a,d
+        cp      3                       ; both shifts and nothing else
+        ret     nz
+        ld      l,5
+        ret
+pk_some:
+        ld      l,a
+        bit     1,d
+        jr      nz,pk_symbol
+        bit     0,d
+        ret     z
+        cp      'a'
+        jr      c,pk_digit
+        res     5,l                     ; a capital
+        ret
+pk_digit:
+        ld      l,27
+        cp      ' '
+        ret     z                       ; Caps and Space: Break
+        cp      '1'
+        ret     z                       ; Edit
+        ld      l,1
+        cp      '5'
+        ret     z                       ; the cursor keys
+        inc     l
+        cp      '8'
+        ret     z
+        inc     l
+        cp      '7'
+        ret     z
+        inc     l
+        cp      '6'
+        ret     z
+        ld      l,a
+        ret
+pk_symbol:
+        set     7,l
+        ret
+
+key_table:                              ; a half row each, bit 0 first
+        defb    1,"zxcv", "asdfg", "qwert", "12345", "09876", "poiuy", 13,"lkjh", ' ',2,"mnb"
+
+; void plat_mouse(void): the Kempston mouse's counters, as they are; and its buttons, 1 the left and 2 the right
+        PUBLIC  _plat_mouse
+        PUBLIC  _mouse_x
+        PUBLIC  _mouse_y
+        PUBLIC  _mouse_b
+_plat_mouse:
+        ld      bc,$FBDF
+        in      a,(c)
+        ld      (_mouse_x),a
+        ld      b,$FF
+        in      a,(c)
+        ld      (_mouse_y),a
+        ld      b,$FA
+        in      a,(c)
+        cpl
+        and     3
+        ld      c,a                     ; bit 0 the right button, bit 1 the left
+        rrca
+        and     1
+        ld      b,a
+        ld      a,c
+        and     1
+        rlca
+        or      b
+        ld      (_mouse_b),a
+        ret
+
+; void plat_pointer_start(void): the sprites' pens, the arrow (pattern 0), the bar's sprites (patterns and sprites 1 to 16) over the picture, the mouse's speed
+        defc    PEN_CLEAR = $E3
+        PUBLIC  _plat_pointer_start
+_plat_pointer_start:
+        ld      a,$0A                   ; peripheral 5: the mouse at its default speed
+        call    read_reg
+        and     $FC
+        or      1
+        nextreg $0A,a
+        ld      a,$43
+        call    read_reg
+        ld      e,a
+        and     $0F
+        or      $20                     ; the first sprite palette
+        nextreg $43,a
+        nextreg $40,1
+        nextreg $41,$00                 ; pen 1 black
+        nextreg $41,$FF                 ; pen 2 white
+        nextreg $41,$49                 ; pen 3 the bar: dark grey
+        ld      a,e
+        nextreg $43,a
+        ld      bc,$303B
+        xor     a
+        out     (c),a                   ; pattern 0
+        ld      hl,arrow_rows
+        ld      c,16
+ps2_row:
+        push    bc
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)                  ; the outline
+        inc     hl
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)                  ; the fill
+        inc     hl
+        push    hl
+        ld      h,b
+        ld      l,c
+        ld      b,16
+ps2_px: ld      a,PEN_CLEAR
+        add     hl,hl
+        jr      nc,ps2_line
+        ld      a,2
+ps2_line:
+        ex      de,hl
+        add     hl,hl
+        ex      de,hl
+        jr      nc,ps2_put
+        cp      2
+        jr      z,ps2_put
+        ld      a,1
+ps2_put:
+        out     ($5B),a
+        djnz    ps2_px
+        pop     hl
+        pop     bc
+        dec     c
+        jr      nz,ps2_row
+        ld      bc,$303B
+        ld      a,1
+        out     (c),a                   ; sprites from 1 on
+        ld      e,a
+        ld      hl,32
+ps2_bar:
+        ld      bc,$57
+        out     (c),l                   ; x
+        ld      a,16
+        out     (c),a                   ; y: just over the picture
+        out     (c),h                   ; x's top bit
+        ld      a,e
+        or      $80
+        out     (c),a                   ; shown, its pattern
+        ld      a,l
+        add     a,16
+        ld      l,a
+        jr      nc,ps2_same
+        inc     h
+ps2_same:
+        inc     e
+        ld      a,e
+        cp      17
+        jr      c,ps2_bar
+        ld      a,$15
+        call    read_reg
+        or      3                       ; sprites shown, over the border too
+        nextreg $15,a
+        ret
+
+read_reg:                               ; a = NextReg a
+        ld      bc,$243B
+        out     (c),a
+        inc     b
+        in      a,(c)
+        ret
+
+; void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc: the arrow's tip (sprite 17, over the bar's) at x, y - 16 of the picture
+        PUBLIC  _plat_pointer
+_plat_pointer:
+        ld      bc,$303B
+        ld      a,17
+        out     (c),a
+        ld      hl,2
+        add     hl,sp
+        ld      e,(hl)                  ; show
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        add     a,16
+        ld      d,a                     ; y
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        add     a,32
+        ld      bc,$57
+        out     (c),a
+        out     (c),d
+        ld      a,0
+        rla
+        out     (c),a                   ; x's top bit
+        ld      a,e
+        rrca
+        and     $80
+        out     (c),a                   ; pattern 0
+        ret
+
+; void plat_bar(const char *text): two rows of 32 characters over the picture, white on grey
+        PUBLIC  _plat_bar
+_plat_bar:
+        ld      hl,2
+        add     hl,sp
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)                  ; de = the text
+        ld      bc,$303B
+        ld      a,1
+        out     (c),a                   ; pattern 1 on
+        ld      c,16
+pb2_sprite:
+        push    bc
+        push    de
+        call    pb2_half
+        pop     de
+        push    de
+        ld      hl,32
+        add     hl,de
+        ex      de,hl
+        call    pb2_half
+        pop     de
+        inc     de
+        inc     de
+        pop     bc
+        dec     c
+        jr      nz,pb2_sprite
+        ret
+pb2_half:                               ; the two characters at de: eight lines of 16 pixels
+        ld      a,(de)
+        call    pb2_glyph
+        push    hl
+        inc     de
+        ld      a,(de)
+        call    pb2_glyph
+        pop     de                      ; de, hl = the glyphs
+        ld      c,8
+pb2_line:
+        ld      a,(de)
+        inc     de
+        call    pb2_eight
+        ld      a,(hl)
+        inc     hl
+        call    pb2_eight
+        dec     c
+        jr      nz,pb2_line
+        ret
+pb2_eight:
+        push    de
+        ld      e,a
+        ld      b,8
+pb2_px: ld      a,3
+        sla     e
+        jr      nc,pb2_put
+        dec     a
+pb2_put:
+        out     ($5B),a
+        djnz    pb2_px
+        pop     de
+        ret
+pb2_glyph:                              ; hl = the ROM's picture of character a
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      bc,$3C00
+        add     hl,bc
+        ret
+
+_mouse_x:       defb    0
+_mouse_y:       defb    0
+_mouse_b:       defb    0
+
+arrow_rows:                             ; outline, fill: a word each, the leftmost pixel the top bit
+        defw    $8000,$0000, $C000,$0000, $A000,$4000, $9000,$6000
+        defw    $8800,$7000, $8400,$7800, $8200,$7C00, $8100,$7E00
+        defw    $8080,$7F00, $8040,$7F80, $83E0,$7C00, $9200,$6C00
+        defw    $A900,$4600, $C900,$0600, $8480,$0300, $0700,$0000

@@ -93,5 +93,5 @@ void draw_score(void)
     while (*p++)
         ;
     words(19, p, 0, "", "", GOLD);
-    words(23, turn > last_turn && !rebellion ? "The game is over." : "B: go on", 0, "", "", BG_HEAD);
+    words(23, turn > last_turn && !rebellion ? "The game is over." : go_hint, 0, "", "", BG_HEAD);
 }

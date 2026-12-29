@@ -67,7 +67,6 @@ void no_orders(void)                                    /* from code bank F */
 #define FIRST_SHIP 13
 
 enum { MENU_S = 1, TOWNS_S, ROUTES_S, FIRST_S, EDIT_S, DEST_S, CARGO_S, DUMP_S, SURE_S };       /* the screens */
-enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND, DO_PILLAGE, DO_DUMP, DO_DISBAND };
 static uint8_t o_found;
 #define GO 0                            /* an order: to (uhx, uhy), */
 #define GO_EUROPE 1
@@ -531,6 +530,23 @@ void go_to(void)                                        /* G with a ship or wago
     list_of(TOWNS_S);
 }
 
+uint8_t order_now(uint8_t what)
+{
+    static uint8_t i;
+
+    if (sel == NONE)
+        return 0;
+    o_edit = 0;
+    list_of(MENU_S);
+    for (i = 0; i < o_n; i++)
+        if (o_list[i] == what) {
+            o_pick = i;
+            return 1;
+        }
+    orders = 0;
+    return 0;
+}
+
 static void give(uint8_t i, uint8_t what)
 {
     order[i] = what;
@@ -857,6 +873,19 @@ static void draw_list(void)
     }
 }
 
+uint8_t order_row(uint8_t row)
+{
+    if (orders == EDIT_S || orders == CARGO_S)
+        return 0;
+    if (row < 3 || row >= 3 + ROWS)
+        return 2;
+    row += (o_pick < ROWS ? 0 : o_pick - ROWS + 1) - 3;
+    if (row >= o_n)
+        return 2;
+    o_pick = row;
+    return 1;
+}
+
 void draw_orders(void)
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
@@ -868,6 +897,6 @@ void draw_orders(void)
         draw_cargo();
     else
         draw_list();
-    put("W,X choose  B do it  Enter back");
+    put(choose_hint);
     show(23, 0);
 }

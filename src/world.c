@@ -202,7 +202,7 @@ void draw_status(void)
     show_on(0, 22, line, 32, INK, PAPER);
     blank(line, 32);
     if (tax_rise && turn <= last_turn) {
-        p = put_str(line, 0, "B: ");
+        p = put_str(line, 0, "P: ");
         p = put_colony_name(line, p, party_col);
         p = put_str(line, p, " ");
         p = put_str(line, p, good_name[party_good]);

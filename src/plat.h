@@ -9,7 +9,7 @@
 #define VIEW_W 16
 #define VIEW_H 11
 
-/* plat_keys() word: the low byte the eight directions (a unit moves, or the view pans) ... */
+/* what game_key() is given, one of these at a time: the low byte the eight directions (a unit moves, or the view pans) ... */
 #define DIR_N  0x0001
 #define DIR_NE 0x0002
 #define DIR_E  0x0004
@@ -28,6 +28,10 @@
 #define KEY_GOOD    0x2000      /* G */
 #define KEY_LOAD    0x4000      /* L */
 #define KEY_UNLOAD  0x8000      /* U */
+#define KEY_IDLE    (KEY_SELECT | KEY_ENDTURN)      /* on the map: no orders this turn */
+/* ... and more_key(): */
+#define KEY_TRADE 1             /* P */
+#define KEY_OUT 2               /* O */
 
 void plat_init(void);                                    /* video, palette, CPU speed */
 void plat_tile(uint8_t tx, uint8_t ty, uint8_t tile) __smallc;   /* draw tile number `tile` at view cell (tx, ty) */
@@ -49,10 +53,25 @@ uint8_t plat_file_write(const uint8_t *from, uint8_t len);
 extern uint8_t file_error;                               /* why one of these failed: the machine's own number */
 uint8_t plat_file_close(uint8_t keep);                   /* ... until now: `keep` puts what was written in its place */
 void plat_clear(uint8_t colour);                         /* fill the whole screen (all 256x192) with palette entry `colour` */
-uint16_t plat_keys(void);                                /* the keys held now: DIR_* and KEY_* bits */
-extern uint8_t more_keys;                                /* and, set at the same time, those there was no bit left for: */
-#define KEY_TRADE 1             /* P */
-#define KEY_OUT 2               /* O */
+/* the front end (ui.c) asks for these, once a frame, with its code bank in place */
+uint8_t plat_key(void);                                  /* the key held now, 0 for none: a letter or digit as ASCII (a capital with Caps Shift), ... */
+#define SYM 0x80                /* ... with this added when Symbol Shift is held too, or one of */
+#define K_LEFT 1
+#define K_RIGHT 2
+#define K_UP 3
+#define K_DOWN 4
+#define K_BOTH 5                /* the two shifts */
+#define K_ENTER 13
+#define K_ESC 27                /* Break, or Edit */
+void plat_mouse(void);                                   /* a mouse's counters (8 bits, they wrap; up counts up) and buttons, into: */
+extern uint8_t mouse_x, mouse_y, mouse_b;                /* (without a mouse they never change; in ui.c's code bank) */
+#define LEFT_BUTTON 1
+#define RIGHT_BUTTON 2
+#define BAR 16                                           /* the bar's height in pixels: it stands over the picture, which begins this far down for the pointer */
+void plat_pointer_start(void);
+void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* the arrow; y counts from the top of the bar */
+void plat_bar(const char *text);                         /* two rows of 32 characters over the picture */
+extern uint8_t quiet;                                    /* 1: plat_char, plat_fill and plat_blit do nothing */
 void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */
 
 #endif

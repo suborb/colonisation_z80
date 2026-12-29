@@ -194,7 +194,7 @@ void draw_congress(void)
             show_on(0, row, line, 32, BLACK, paper);
             effect(row + 1, cand[i], paper);
         }
-        line_of(22, "W, X: choose    B: appoint", 1, BG_HEAD);
+        line_of(22, choose_hint, 1, BG_HEAD);
         return;
     }
     if (next_father != NO_FATHER) {

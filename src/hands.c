@@ -51,6 +51,21 @@ void select_next(void)                      /* the next of the player's units th
     sel = 255;
 }
 
+uint8_t wait_next(uint8_t i)
+{
+    select_next();
+    return sel;
+}
+
+uint8_t look_at(uint8_t i)
+{
+    if (i == 255)
+        center_on(curx, cury);
+    else
+        center_on(ux[i], uy[i]);
+    return 0;
+}
+
 static void name_town(uint8_t k)                        /* the next name on its nation's list that no town has had */
 {
     static uint8_t i, n;

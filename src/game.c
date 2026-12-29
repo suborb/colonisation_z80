@@ -496,6 +496,11 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
 {
     uint8_t c;
 
+    if (paper == GOLD) {
+        if (gold_top > row)
+            gold_top = row;
+        gold_end = row;
+    }
     for (c = 0; c < len; c++)
         plat_char(col + c, row, text[c], ink, paper);
 }
@@ -904,9 +909,11 @@ static void act(uint16_t keys)
             if (k && !claim)
                 select_next();
         }
-    } else if (keys & KEY_SELECT)
+    } else if (keys & KEY_SELECT) {
+        if (keys & KEY_ENDTURN && sel != 255)       /* no orders this turn */
+            umoves[sel] = 0;
         select_next();
-    else if (keys & KEY_UNLOAD) {                   /* U: dig in */
+    } else if (keys & KEY_UNLOAD) {                   /* U: dig in */
         IN_CODE_F(dig_in());
         if (sel != 255 && uflag[sel] & FORT)
             select_next();
@@ -1006,8 +1013,6 @@ void game_key(uint16_t keys)
         IN_CODE_C(look());
 }
 
-uint8_t more_keys;
-
 void more_key(uint8_t keys)                             /* on the colony screen: O sends the chosen colonist out of the town, P twice makes him forget his trade */
 {
     if (keys & KEY_OUT && aim == 255 && !busy()) {      /* on the map: orders */
@@ -1026,12 +1031,46 @@ void more_key(uint8_t keys)                             /* on the colony screen:
     IN_CODE_C(look());
 }
 
+/* ---- for the front end (ui.c), whose bank they bring back in (the game's functions count on bank A) ---- */
+#pragma constseg BANK_5
+const char choose_hint[] = "Arrows: choose     Enter: do it", go_hint[] = "Enter: go on";
+uint8_t quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot, shop_top;
+
+void press(uint16_t keys)
+{
+    gold_top = 255;
+    plat_code(0);
+    game_key(keys);
+    plat_code(11);
+}
+
+void press_more(uint8_t keys)
+{
+    plat_code(0);
+    more_key(keys);
+    plat_code(11);
+}
+
+void redraw(void)
+{
+    gold_top = 255;
+    plat_code(0);
+    draw_map();
+    plat_code(11);
+}
+
+void redraw_town(void)                                  /* (somebody or something else has been chosen) */
+{
+    sure = 0;
+    plat_code(0);
+    show_colony();
+    plat_code(11);
+}
+
 void main(void)
 {
-    uint16_t keys, last = 0;
-    uint8_t last_more = 0;
-
     plat_init();
+    IN_CODE_L(plat_pointer_start());
     IN_CODE_C(congress_start());
     IN_CODE_B(start_game());
     IN_CODE_K(natives_start());
@@ -1041,12 +1080,6 @@ void main(void)
         plat_frame();
         if (title)
             waited++;
-        keys = plat_keys();
-        if (keys != last && keys)                   /* act once when a key goes down */
-            game_key(keys);
-        last = keys;
-        if (more_keys != last_more && more_keys)
-            more_key(more_keys);
-        last_more = more_keys;
+        IN_CODE_L(ui_frame());
     }
 }

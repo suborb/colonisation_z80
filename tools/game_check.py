@@ -50,16 +50,19 @@ def make_card(tmp):
     return card
 
 
+def at_title(keys): return [dict(w='UP', x='DOWN', b='ENTER', enter='caps+1').get(k, k) for k in keys]
+
+
 def run_emulator(keys, tmp, card=None, new=False):
-    """the machine's memory after the keys, which begin at the title if `new` and else in the settled America; with a card, the game is started from it by NextZXOS"""
+    """the machine's memory after the keys (the Next's own, or None for a wait: game_ref.py's keyboard()), which begin at the title if `new` and else in the settled America; with a card, the game is started from it by NextZXOS"""
     snap = os.path.join(tmp, 'state.jns')
     start = 1000 if card else 100
-    if not new: keys = TITLE + keys
+    if not new: keys = at_title(TITLE) + keys
     last = start + GAP * len(keys) + PAUSE * keys.count('pause')
     cmd = [JNEXT, '--headless', *(('--sdcard', card) if card else ('--load', str(NEX))), '--delayed-snapshot', snap, '--delayed-snapshot-frames', str(last + 40),
            '--delayed-automatic-exit-frames', str(last + 60)]
     for i, k in enumerate(keys):
-        if k == 'pause': continue
+        if k in ('pause', None): continue
         cmd += ['--delayed-keypress-frames', str(start + GAP * i + PAUSE * keys[:i].count('pause')), k.upper() if k in ('space', 'enter') else k]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
     with zipfile.ZipFile(snap) as z:
@@ -1228,7 +1231,7 @@ def frames_at_title(sna, bank5):
 def fresh_game(first=None):
     """at the title, with the random numbers the machine will have once NEW has been pressed"""
     with tempfile.TemporaryDirectory(prefix='colon_start_') as tmp:
-        sna, bank5 = run_emulator(first or NEW, tmp, None, True)
+        sna, bank5 = run_emulator(at_title(first or NEW), tmp, None, True)
     g = new_game()
     g.waited = frames_at_title(sna, bank5)
     g.title, g.rng = 1, g.rng ^ g.waited or 1
@@ -1496,13 +1499,15 @@ def sight_session(mayors=False):
 def main(keys):
     new = keys[:1] == ['new']
     ref, log = fresh_game(keys[1:keys.index('pause') + 1] if 'pause' in keys else None) if new else new_game(), []
-    keys = keys[new:]
-    for k in keys:
+    keys, commands = [], keys[new:]                     # (the keys that give the commands)
+    for k in commands:
         before = ref.turn
+        if k in ('pause', 'off'): keys.append(k)
         if k == 'pause': continue
         if k == 'off':
             ref = switch_off(ref)
             continue
+        keys.append(ref.keyboard(k))
         ref.key(k)
         if ref.turn != before:
             log += [(before, *e) for e in ref.events]

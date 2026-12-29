@@ -139,5 +139,5 @@ void draw_village(void)
     }
     for (i = 0; i < n_lines; i++)
         draw_line(i);
-    line_of(23, "W, X: choose    B: do it", 1, BG_HEAD);
+    line_of(23, choose_hint, 1, BG_HEAD);
 }

@@ -17,12 +17,14 @@ INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bi
 STUBS = '''#include <stdint.h>
 #include <string.h>
 uint8_t page[8192], code_bank;
-void plat_init(void) {} void plat_frame(void) {} uint16_t plat_keys(void) { return 0; } void plat_clear(uint8_t c) {}
+void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} void plat_bar(const char *t) { memcpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
-void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} void plat_cursor(uint8_t x, uint8_t y, uint8_t c) {} void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) {}
-char screen[24][33]; int off_screen;
-void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
-void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) {}
+void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
+static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
+void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
+ char screen[24][33]; int off_screen;
+void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
+void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); }
 void plat_code(uint8_t b) { code_bank = b; }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[];
@@ -34,9 +36,9 @@ uint8_t plat_file_write(const uint8_t *p, uint8_t n) { if (card_full && file_at 
 uint8_t plat_file_close(uint8_t keep) { if (file_writes && keep) { memcpy(files[file_slot], file_new, file_at); file_len[file_slot] = file_at; } return 1; }
 void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memcpy((p == 64 ? regions : page) + off, src, len); }
 '''
-KEYS = dict(w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
+KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I')         # the code bank each file is in
+BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
 
 
 def build(tmp):
@@ -44,7 +46,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -66,12 +68,17 @@ def build(tmp):
     for f in (ROOT / 'src').glob('*.c'):
         for name, body in re.findall(r'^(?:\w+ )+\*?(\w+)\([^;{]*\)[^;\n]*\n\{(.*?)^\}', f.read_text().split('#pragma codeseg BANK_')[0], re.M | re.S):
             ends = re.findall(r'plat_code\((\w+)\)', body)
-            if ends and ends[-1].isdigit(): back[name] = 'ABCDEFGHIJK'[int(ends[-1])]
+            if ends and ends[-1].isdigit(): back[name] = 'ABCDEFGHIJKL'[int(ends[-1])]
     assert back.get('d_get') == 'E' and len(back) > 10, back
     for a in BANK:
         parts = (ROOT / f'src/{a}.c').read_text().split('#pragma codeseg BANK_', 1)
         wrong = {n for n in back if back[n] != BANK[a] and re.search(rf'(?<!\w ){n}\(', re.sub(r'/\*.*?\*/', '', parts[-1], flags=re.S))} if len(parts) > 1 else set()
         assert not wrong, f'{a}.c (bank {BANK[a]}) calls {({n: back[n] for n in wrong})}, which bring another bank back in'
+    for a in BANK:                                          # call_in(bank, function, argument, back): the function's bank, and the caller's
+        for args in re.findall(r'\bcall_in\((\d.*?)\)(?:;|\)| [=!<>*?&|+-])', re.sub(r'\(uint8_t \(\*\)\(uint8_t\)\)', '', (ROOT / f'src/{a}.c').read_text())):
+            to, f, *_, home = [x.strip() for x in args.split(',')]
+            there = [b for b in BANK if re.search(rf'^\w+ \*?{f}\(', (ROOT / f'src/{b}.c').read_text().split('#pragma codeseg BANK_', 1)[-1], re.M)]
+            assert home.isdigit() and 'ABCDEFGHIJKL'[int(home)] == BANK[a] and BANK[there[0]] == 'ABCDEFGHIJKL'[int(to)], f'{a}.c (bank {BANK[a]}): call_in({args}), and {f} is in {there}'
     for b in BANK:                                          # and a bank's own variables are only there while it is (natives.c's are fetched with d_get and the like)
         parts = (ROOT / f'src/{b}.c').read_text().split('#pragma bssseg BANK_', 1)
         own = {v for l in re.findall(r'^u?int\d+_t ([^()=]*);', parts[-1] if len(parts) > 1 else '', re.M) for v in re.findall(r'(\w+)(?:\[[^]]*\])*(?:,|$)', l)} if b != 'natives' else set()

@@ -209,5 +209,5 @@ void draw_barter(void)
         words(4, "trade with foreign merchants.\"", 0, "", "", BG_HEAD);
         words(6, "(Jan de Witt would change that.)", 0, "", "", BG_HEAD);
     }
-    words(23, barter <= DEAL ? "W, X: choose    B: do it" : "B: go on", 0, "", "", BG_HEAD);
+    words(23, barter <= DEAL ? choose_hint : go_hint, 0, "", "", BG_HEAD);
 }

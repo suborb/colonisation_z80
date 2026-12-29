@@ -127,5 +127,5 @@ void draw_rumor(void)
         words(10, " Let us search for treasure!", 0, "", "", r_pick ? BG_HEAD : GOLD);
         words(12, " Stay clear of those!", 0, "", "", r_pick ? GOLD : BG_HEAD);
     }
-    words(23, rumor == MOUNDS ? "W, X: choose    B: do it" : "B: go on", 0, "", "", BG_HEAD);
+    words(23, rumor == MOUNDS ? choose_hint : go_hint, 0, "", "", BG_HEAD);
 }

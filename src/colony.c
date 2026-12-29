@@ -28,6 +28,78 @@ static const uint8_t chain[] = {
     39, 3,  96, 127,  14        /* Blacksmith's House, Shop, Iron Works (Blacksmith) */
 };
 #define NCHAIN 16
+/* the building of chain i that stands: its picture, or 255 */
+static uint8_t standing(uint8_t i)
+{
+    static const uint8_t *c;
+    static uint8_t j, n;
+
+    c = chain + 5 * i;
+    n = 255;
+    for (j = 0; j < c[1]; j++)
+        if (has_building(c[0] + j))
+            n = c[0] + j;
+    if (n == 16)
+        return 47;                                                  /* (the Stable's and the Warehouse Expansion's pictures are out of order in Building.ss) */
+    return n == 17 ? 46 : n;
+}
+
+/* the same places as draw_colony() draws at */
+uint8_t town_spot(uint8_t i)
+{
+    static uint8_t x, y, d, j, p, w, h, top, left, shop;
+    static const uint8_t *c;
+
+    x = px;
+    y = py - BAR;
+    if (y >= 145) {
+        spot = (y >= 168 ? 8 : 0) + (x >> 5);
+        return A_GOOD;
+    }
+    if (x < 48 && y >= 16 && y < 64) {
+        for (d = 0; d < 8; d++)
+            if ((uint8_t)(1 + DX[d]) == x >> 4 && (uint8_t)(2 + DY[d]) == y >> 4) {
+                spot = rec[R_FIELD + d];
+                if (spot != 255)
+                    return A_PERSON;
+                spot = d;
+                return A_FIELD;
+            }
+        return THE_TOWN;
+    }
+    if (x < 64)
+        return y >= 104 ? THE_ITEM : NO_SPOT;
+    if (x >= 200 && y >= 126)
+        return THE_SHIP;
+    shop = 255;
+    for (i = 0; i < NCHAIN; i++) {
+        c = chain + 5 * i;
+        d = standing(i);
+        if (d == 255 || c[4] == 255)
+            continue;
+        w = art_size(d)[0];
+        h = art_size(d)[1];
+        left = 64 + c[2];
+        top = 16 + c[3] - h;
+        p = 0;
+        for (j = 0; j < rec[R_POP]; j++)                            /* who stands in front: the one drawn last is on top */
+            if (rec[R_FOLK + 2 * j] == c[4]) {
+                d = left + 3 + p * (w > 40 ? 15 : 4);
+                if (x >= d && x < d + 12 && y >= (uint8_t)(top + h - 16) && y < (uint8_t)(top + h + 1)) {
+                    spot = j;
+                    shop = 254;
+                }
+                p++;
+            }
+        if (shop == 254)
+            return A_PERSON;
+        if (x >= left && x < left + w && y >= top && y < (uint8_t)(top + h))
+            shop = c[4];
+    }
+    spot = shop;
+    return shop == 255 ? NO_SPOT : A_SHOP;
+}
+
 /* a line of the left panel: a label at the left and a number (signed if `sign`) ending at the right edge of its eight columns */
 static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
 {
@@ -125,16 +197,9 @@ void draw_colony(uint8_t k)
     /* the buildings, the highest of each chain standing on its row's baseline, with the colonists who work in them in front */
     for (i = 0; i < NCHAIN; i++) {
         c = chain + 5 * i;
-        spr = 255;
-        for (j = 0; j < c[1]; j++)
-            if (has_building(c[0] + j))
-                spr = c[0] + j;
+        spr = standing(i);
         if (spr == 255)
             continue;
-        if (spr == 16)
-            spr = 47;                                               /* (the Stable's and the Warehouse Expansion's pictures are out of order in Building.ss) */
-        else if (spr == 17)
-            spr = 46;
         w = art_size(spr)[0];
         h = art_size(spr)[1];
         ty = 16 + c[3] - h;

@@ -140,5 +140,5 @@ void draw_title(void)
         say(18, 1, boon[2 * title_pick], BG_HEAD);
         say(19, 1, boon[2 * title_pick + 1], BG_HEAD);
     }
-    say(23, 1, title == TITLE_MENU ? "W,X choose  B do it" : "W,X choose  B do it  Enter back", BG_HEAD);
+    say(23, 1, choose_hint, BG_HEAD);
 }

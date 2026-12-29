@@ -69,7 +69,7 @@ void draw_fight(void)
         line_of(14, "Attack!", 2, f_pick == 1 ? GOLD : BG_HEAD);
         if (f_lines > 2)
             line_of(16, "Demand tribute", 2, f_pick == 2 ? GOLD : BG_HEAD);
-        line_of(23, "W, X: choose    B: do it", 1, BG_HEAD);
+        line_of(23, choose_hint, 1, BG_HEAD);
     } else
-        line_of(23, "B: go on", 1, BG_HEAD);
+        line_of(23, go_hint, 1, BG_HEAD);
 }

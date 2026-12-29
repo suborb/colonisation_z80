@@ -267,5 +267,5 @@ void draw_king(void)
         count(8, "out of ", t_town, ".  It takes");
         count(9, "", t_good, ".");
     }
-    put(23, talk == NAVY ? "W, X: choose    B: do it" : "B: go on", "", "", BG_HEAD);
+    put(23, talk == NAVY ? choose_hint : go_hint, "", "", BG_HEAD);
 }

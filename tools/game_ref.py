@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A Python reference of the game's rules, to test the C game (src/game.c) against: the same state, the same keys, the same results.  The movement and cost rules are
 tools/movement.py's (checked against the saves); this adds what the game does on top: selecting units, boarding ships, blocked squares, the turn.  The colonies are tools/economy.py's.
+The keys here are the game's commands by their first letters, not what is pressed on the Next: src/ui.c turns the Next's keys and mouse into them, and keyboard() below says which key gives a command.
 Keys: 'space' select the next unit with moves, 't' end turn, 'b' found a colony (or join one) with the selected colonist, 'w e d c x z a q' move the selected unit (or the
 map cursor) N NE E SE S SW W NW, 'enter' let go of the unit, or open the colony under the cursor; there 'space' selects the next colonist, a direction sends him to that
 square, 't' to the next indoor job, 'b' changes what is being built and 'enter' leaves; 's' the next ship in port, 'g' the next good, 'l' load it, 'u' unload a hold (or: the custom house sells
@@ -415,6 +416,37 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 g, n = self.take_hold(self.ship)
             economy.put16(c.r, economy.R_GOODS + 2 * g, c.stock(g) + n)
 
+    def keyboard(self, k):
+        """the keys of the Next (the Amiga's: src/ui.c) that give the command k where the game is now, in JNext's names; none when k does nothing there"""
+        esc, up_down = 'caps+1', dict(w='UP', x='DOWN')
+        pad = dict(w='8', e='9', d='6', c='3', x='2', z='1', a='4', q='7')
+        u = self.units[self.sel] if self.sel != 255 else None
+        town = lambda x, y: any(c[:2] == [x, y] and c[2] == PLAYER for c in self.cols)
+        if self.title and not self.disk: return dict(up_down, b='ENTER', enter=esc).get(k)
+        if self.turn > self.last_turn or self.scoring: return dict(b='ENTER', enter='ENTER').get(k)
+        if self.asked: return dict(enter='ENTER', b='p').get(k)
+        if self.choosing or self.declaring or self.plea or self.visit or self.fight or self.talk or self.envoy or self.claim or self.barter or self.rumor or self.disk:
+            return dict(up_down, b='ENTER', enter='ENTER').get(k)
+        if self.in_congress: return dict(b='b', g='g', t='t', s='s', enter=esc, l=esc).get(k)
+        if self.open is not None:
+            if self.cols[self.open][2] != PLAYER: return dict(enter=esc).get(k)
+            return dict(pad, enter=esc, space='SPACE', t='j', b='n', s='s', g='g', l='l', u='u', o='o', p='p').get(k)
+        if self.in_europe: return dict(up_down, a='LEFT', d='RIGHT', g='RIGHT', b='ENTER', space='SPACE', l='l', u='u', t='s', s=esc, enter=esc).get(k)
+        if self.orders: return dict(up_down, b='ENTER', enter=esc).get(k)
+        if self.aim != 255: return dict(pad, b='ENTER', enter=esc).get(k)
+        if k == 'enter': return 'v' if u else 'ENTER' if town(*self.cur) else None
+        if k == 'n': return 'SPACE' if u else None
+        if k == 'b' and u:
+            if self.can_join(self.sel) is not None: return 'b'
+            if u[2] == orders.PIONEER: return None if town(*u[:2]) else 'r'
+            return 'b' if self.can_found(self.sel) else 'r' if self.can_sail(self.sel) else None
+        if k == 'g' and u:
+            if europe.WAGON <= u[2] <= 18: return 'g'
+            if u[2] <= 5 and town(*u[:2]): return 'q'
+            return 'p' if u[2] == orders.PIONEER else None
+        if k in ('b', 'g', 'p'): return None
+        return dict(pad, space='w', t='n', s='e', l='sym+3', u='f', o='caps+o').get(k)
+
     def key(self, k):
         self.act(k)
         if k == 'o' and self.orders: return             # (nobody has moved)
@@ -423,6 +455,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def act(self, k):
         if self.title and not self.disk: return self.title_key(k) if k not in ('o', 'p') else None
+        if k == 'n' and (self.aim != 255 or self.busy()): return
         if k == 'o' and self.aim == 255 and not self.busy(): return self.open_orders()
         if k in ('o', 'p'): return self.more_key(k)
         if self.turn > self.last_turn or self.scoring:
@@ -515,6 +548,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             elif self.order_work(self.sel, pioneers.ROAD) and not self.claim:
                 self.select_next()
         elif k == 'space':
+            self.select_next()
+        elif k == 'n':                                  # MANUAL: no orders this turn (the Amiga's Space; 'space' is its W)
+            if self.sel != 255: self.moves[self.sel] = 0
             self.select_next()
         elif k == 'u':
             self.dig_in()

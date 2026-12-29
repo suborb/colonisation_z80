@@ -435,7 +435,7 @@ void draw_talk(void)
     say(0, "Word from ", 0, nation_name[t_them], BG_HEAD);
     if (talk == DECLARED) {
         say(3, "\"We are at war with you!\"", 0, "", BG_HEAD);
-        say(23, "B: go on", 0, "", BG_HEAD);
+        say(23, go_hint, 0, "", BG_HEAD);
         return;
     }
     if (talk == OFFER) {
@@ -448,5 +448,5 @@ void draw_talk(void)
         draw_matter();
     say(12, yes_word[talk], 0, "", t_say ? BG_HEAD : GOLD);
     say(14, no_word[talk], 0, "", t_say ? GOLD : BG_HEAD);
-    say(23, "W, X: choose    B: do it", 0, "", BG_HEAD);
+    say(23, choose_hint, 0, "", BG_HEAD);
 }

@@ -273,7 +273,7 @@ void draw_declare(void)
     line(11, " God save the King!");
     words(13, " Yes!  Give me liberty or give", 0, "", "", w_pick ? GOLD : BG_HEAD);
     line(14, " me death!");
-    line(23, "W, X: choose    B: do it");
+    line(23, choose_hint);
 }
 
 void draw_end(void)
@@ -294,6 +294,6 @@ void draw_end(void)
         line(7, "occupies the colonies, and you");
         line(8, "escape into exile.");
     }
-    line(23, "B: your score");
+    line(23, "Enter: your score");
     count_line(14, "The year: ", turn <= 108 ? 1491 + turn : 1600 + (turn - 109) / 2, "");
 }

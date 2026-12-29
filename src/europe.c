@@ -323,6 +323,9 @@ void emigrate(uint8_t n)                                /* the one the player ch
 
 /* the docks' list: the three who wait, then what is for sale, then who can be trained */
 #define NSHOP (3 + NBUY + NTRAIN)
+#if NSHOP != SHOP_LINES || NBUY != BUY_LINES
+#error ui.c counts on them (game.h)
+#endif
 
 static uint16_t shop(uint8_t n, uint8_t *what)          /* entry n: its price, and the specialty or unit type */
 {
@@ -638,7 +641,6 @@ uint8_t put_gold(char *line, uint8_t pos)
     return put_num(line, pos, gold);
 }
 
-#define LIST_ROWS 9
 
 static void draw_europe(void)
 {
@@ -669,9 +671,11 @@ static void draw_europe(void)
     put_num(line, p, need);
     show_on(0, 1, line, 32, BLACK, BG_HEAD);
 
-    n = entry < LIST_ROWS / 2 ? 0 : entry - LIST_ROWS / 2;
-    if (n > NSHOP - LIST_ROWS)
-        n = NSHOP - LIST_ROWS;
+    if (entry < shop_top)                               /* (it rolls only when it must, so that the mouse finds a line where it was) */
+        shop_top = entry;
+    if (entry >= shop_top + LIST_ROWS)
+        shop_top = entry - LIST_ROWS + 1;
+    n = shop_top;
     for (row = 2; row < 2 + LIST_ROWS; row++, n++) {
         cost = shop(n, &what);
         blank(line, 32);

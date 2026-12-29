@@ -504,5 +504,5 @@ void draw_plea(void)
         text(nation_name[p_foe], "!", "");
     }
     row = 23;
-    text(lines_of[plea] > 1 ? "W, X: choose    B: do it" : "B: go on", "", "");
+    text(lines_of[plea] > 1 ? choose_hint : go_hint, "", "");
 }

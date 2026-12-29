@@ -384,7 +384,7 @@ void draw_envoy(void)
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (envoy == REPORT) {
         draw_report();
-        say(23, "B: go on", 0, "", BG_HEAD);
+        say(23, go_hint, 0, "", BG_HEAD);
         return;
     }
     blank(line, 32);
@@ -460,5 +460,5 @@ void draw_envoy(void)
         say(3, "\"No natives live near us.\"", 0, "", BG_HEAD);
     else
         say(3, "\"Leave, or be driven out!\"", 0, "", BG_HEAD);
-    say(23, envoy == TRIBE || lines_of[envoy] > 1 ? "W, X: choose    B: do it" : "B: go on", 0, "", BG_HEAD);
+    say(23, envoy == TRIBE || lines_of[envoy] > 1 ? choose_hint : go_hint, 0, "", BG_HEAD);
 }

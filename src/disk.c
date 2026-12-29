@@ -227,7 +227,7 @@ static void text(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
     show_on(0, row, line, 32, BLACK, paper);
 }
 
-void disk_hint(void) { text(23, "S:save B:score G:powers L:back", 0, BG_HEAD); }
+void disk_hint(void) { text(23, "S:save B:score G:powers Esc:back", 0, BG_HEAD); }
 
 static const char *const said_word[5] = { "The game is saved.", "The card cannot be written.", "Nothing is saved there.", "That saved game is damaged.", "The card failed: start again." };
 
@@ -251,7 +251,7 @@ void draw_disk(void)
         if (disk_said == FAILED)
             say_error();
         if (disk_said != BROKEN)
-            text(23, "B: go on", 0, BG_HEAD);
+            text(23, go_hint, 0, BG_HEAD);
         return;
     }
     text(3, title ? "Back" : "Back to the map", 0, disk_pick ? BG_HEAD : GOLD);
@@ -260,5 +260,5 @@ void draw_disk(void)
             text(5 + 2 * i, "Save in ", i, disk_pick == i ? GOLD : BG_HEAD);
         text(6 + 2 * SLOTS + 2 * i, "Load ", i, disk_pick == i + SLOTS ? GOLD : BG_HEAD);
     }
-    text(23, "W, X: choose    B: do it", 0, BG_HEAD);
+    text(23, choose_hint, 0, BG_HEAD);
 }
