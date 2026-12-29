@@ -540,6 +540,9 @@ void ask_fight(uint8_t i, uint8_t d) __banked
     f_y = uy[i] + DY[d];
     f_pick = 0;
     odds(i, f_x, f_y);
+    f_foe = foe();
+    if (f_foe == NATIVE)
+        f_foe = 8 + wtribe[o_village != NONE ? o_village : uspec[o_who]];
     f_who = o_who != NONE ? utype[o_who] : o_village != NONE ? VILLAGERS : TOWNSMEN;
     f_breaks = f_kind != PRIVATEER && f_who != PRIVATEER && pact_of(PLAYER, foe()) == PEACE;
     f_lines = 2;
@@ -632,8 +635,10 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         if (o_who != NONE) {
             improve(o_who, f_def, f_att);
             f_fate = casualty(i, o_who, 0);
+            f_now = utype[i];
         } else {                                        /* by the people of the place, who capture nobody */
             f_fate = hurt(i);
+            f_now = utype[i];
             if (f_fate == NONE) {
                 gone(i);
                 f_fate = GONE;
@@ -644,6 +649,7 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
     f_end = WON;
     if (o_who != NONE) {
         f_fate = casualty(o_who, i, 0);
+        f_now = f_fate == CAPTURED ? uspec[o_who] : utype[o_who];
         if (improve(i, f_att, f_def))
             f_extra = PROMOTED;
         return;

@@ -8,6 +8,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent / 'poc/amiga/Colonization/Exe/GameENG.txt'
 BANK = 42
 KING = [('%STRING0 %STRING1.  ', 'Your Excellency.  ')]         # (no player's name yet)
+DEFEAT = [('%STRING4', 'defeat')]
 TEXTS = {                                                       # name: what is said differently, and why
     'KINGWIFE': KING, 'KINGWAR': KING, 'KINGNAVACT': KING, 'KINGSTAMPACT': KING, 'KINGFRIGATE': KING, 'KINGMERCY': KING, 'KINGNEWWAR': KING,
     'SUCCESSION': [], 'OTHERMIGHT': [], 'OTHERLESS': [],
@@ -26,6 +27,12 @@ TEXTS = {                                                       # name: what is 
     'EXTORTSTUFF': [], 'EXTORTPOOR': [], 'EXTORTLAUGH': [], 'EXTORTNO': [('indeed, %STRING0 %STRING1.', 'indeed.')],
     'INDIANCITY': [('The %STRING0 settlers', '"The %STRING0 settlers')], 'INDIANGOLD': [], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
     'INDIANWARFARE': [], 'INDIANBURNCOLONY2': [], 'RAIDWREAK': [], 'HERESY0': [], 'HERESY1': [],
+    'INDIANLAND': [], 'INDIANFOREST': [('errrrrrrrrrrr!', 'errrrrrrrrr!')],      # (it must fit beside the widest chief)
+    'INDIANROAD': [],
+    **{f'LOSTCITY{n}': [] for n in range(1, 10)}, 'SCREWED': [], 'BURIAL1': [], 'BURIAL2': [], 'BURIAL3': [],
+    'WHACKINDIANS': [], 'HAVETREATY': [], 'EUROPEWIN': DEFEAT, 'EUROPELOSE': DEFEAT, 'INDIANLOSE': DEFEAT, 'INDIANWIN0': [], 'EVASIVE': [], 'SHIPSUNK': [], 'SHIPDAMAGE': [], 'DEMOTE': [],
+    'ARTILLERY': [], 'ARTILLERY2': [], 'COLONISTCAPTURE': [], 'WAGONCAPTURE': [], 'LOOTCAPTURE': [], 'LOOT': [], 'LOOT2': [], 'CAPTURED3': [], 'VETERAN': [], 'CONTINENTAL': [], 'VALOR': [],
+    'INDIANSLAVES': [], 'LOOTCASH': [],
 }
 
 
@@ -39,8 +46,8 @@ def encode(text, differ):
     body, _, answers = text.partition('\n\n')
     body = re.sub(r'\s*\n\s*', lambda m: '  ' if body[m.start() - 1] in '.!?' else ' ', body)
     for a, b in differ:
-        assert a in body, (a, body)
-        body = body.replace(a, b)
+        assert a in body + answers, (a, body)
+        body, answers = body.replace(a, b), answers.replace(a, b)
     s = '\t'.join([body] + [l.strip() for l in answers.split('\n') if l.strip()])
     s = re.sub(r'%(STRING|NUMBER)(\d)(\$?)', lambda m: chr(1 + int(m[2]) + 4 * (m[1] == 'NUMBER')) + ' gold' * bool(m[3]), s).replace('%%', '%')
     assert all(c == '\t' or 0 < ord(c) < 9 or 32 <= ord(c) < 127 for c in s) and not re.search(r'%[A-Z]|_', s), s

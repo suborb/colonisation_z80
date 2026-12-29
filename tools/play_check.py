@@ -86,7 +86,7 @@ def build(tmp):
             src = tmp / 'natives.c'
             src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M))
         # `static` is taken away so that the state can be read; __smallc is z88dk's
-        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'hands', 'europe', 'congress', 'voyages', 'view') else []
+        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'hands', 'europe', 'congress', 'voyages', 'view', 'pioneer') else []
         subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', '-D__banked=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
         objs.append(str(o))
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
@@ -1035,6 +1035,7 @@ class Both:
                 yield 'fight: end', (v('f_end'), v('f_sum', ctypes.c_uint16)), (w['end'], w['sum'])
                 if w['end'] != cb.CASHED:
                     yield 'fight: result', (v('f_fate'), v('f_town'), v('f_extra')), (w['fate'], w['town'], w['extra'])
+                    if w['fate'] == cb.DEMOTED and w['end'] == cb.LOST: yield 'fight: demoted to', v('f_now'), g.units[w['unit']][2]
         yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 3)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 3)) if g.disk else ())
         if g.envoy == 9: yield 'tribes to choose from', a('e_list', 8)[:v('e_n')], g.env['list']
         yield 'crown', a('crown', 5), g.crown
@@ -1042,6 +1043,10 @@ class Both:
         yield 'pacts', (a('pact', 6), a('pact_until', 6, ctypes.c_uint16), v('talk')), (g.pact, g.until, g.talk)
         if g.fight == cb.ASK:
             yield 'fight: breaks the peace', v('f_breaks'), int(g.breaks)
+            at, n = (g.bat['x'], g.bat['y']), g.village_at(g.bat['x'], g.bat['y'])
+            k = g.town_at(*at)
+            who = [(u[3], g.spec[i]) for i, u in enumerate(g.units) if (u[0], u[1]) == at and u[3] < 7]
+            yield 'fight: the enemy', v('f_foe'), 8 + g.village[n]['tribe'] if n is not None else 8 + g.village[who[0][1]]['tribe'] if who and who[0][0] == 4 else who[0][0] if who else g.cols[k][2]
         if g.talk:
             yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ()), (g.them, g.reply) + ((g.demand,) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ())
             m = g.matter

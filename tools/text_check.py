@@ -102,6 +102,41 @@ def main(show):
                     if name in ('ASKS', 'BEGS'): continue
                     for say in says.values() if name == 'ANSWER' else (0, 1) if name == 'HERESY' else (0, 1, 2, 3, 4) if name == 'SPIES' else (0,):
                         put(plea=n, p_say=say); draw(f'plea {name} {say}', c.draw_plea, {'MISSIONS': 16, 'WHOM_TO': 14}.get(name, 18))
+        put(plea=0, f_unit=man, f_x=20, f_y=20, f_pick=1, f_att=12, f_def=8, f_lines=3, f_now=0)
+        val('f_att', ctypes.c_int16).value, val('f_def', ctypes.c_int16).value = 12, 8
+        cu = lambda n: (u8 * 160).in_dll(c, n)
+        ends, fates, towns = enum('src/combat.h', 'LOST'), enum('src/combat.h', 'GONE'), enum('src/combat.h', 'NO_TOWN')
+        NAVAL, LAND = (17, 18), (4, 11)
+        for sea in (0, 1):
+            for foe in ([3, 5] if sea else [3, 5, 8 + 3, 8 + 6]):
+                for kind, who in ((NAVAL[0], NAVAL[1]),) if sea else ((4, 1), (11, 11), (4, 10), (4, 0), (4, 12)) if foe < 8 else ((4, 19), (4, 254)):
+                    put(f_foe=foe, f_kind=kind, f_who=who, f_sum=0)
+                    for b in (0, 1) if foe < 5 else (0,): put(fight=1, f_breaks=b); draw(f'fight: attack? {foe} {who} {b}', c.draw_fight, 12)
+                    put(fight=2, f_end=ends['EVADED']); draw(f'fight: evaded {foe} {who}', c.draw_fight, 22)
+                    for end in ('LOST', 'WON'):
+                        for fate, n in fates.items():
+                            for spec, utyp, extra in ((21, kind, 0), (25, kind, 2), (28, kind, 2), (21, kind, 2), (21, 9, 2)):
+                                if end == 'LOST' and extra: continue
+                                old = cu('uspec')[man], cu('utype')[man]
+                                cu('uspec')[man], cu('utype')[man] = spec, utyp
+                                put(f_end=ends[end], f_fate=n, f_extra=extra, f_town=towns['BURNT' if who == 254 else 'NO_TOWN'])
+                                if who == 254:
+                                    put(f_extra=extra | 5); val('f_sum', u16).value = 210
+                                draw(f'fight: {end} {fate} {foe} {who} {extra} {spec}', c.draw_fight, 22)
+                                cu('uspec')[man], cu('utype')[man] = old
+        put(f_foe=3, f_who=255, f_town=towns['TAKEN'], f_extra=2, f_end=1); val('f_sum', u16).value = 0; draw('fight: town taken', c.draw_fight, 22)
+        put(f_end=ends['CASHED'], f_who=60); val('f_sum', u16).value = 10000; draw('fight: treasure home', c.draw_fight, 22)
+        put(fight=0, r_unit=man, r_pick=0); val('r_sum', u16).value = 4000
+        for n in range(1, 14):
+            for tribe in (3, 255): put(rumor=n, r_tribe=tribe); draw(f'city {n} {tribe}', c.draw_rumor, 12)
+        put(rumor=0, c_village=0, c_say=1)
+        for tribe in range(8):
+            cu('wtribe')[0] = tribe
+            for angry in (0, 60):
+                (ctypes.c_int16 * 8).in_dll(c, 't_anger')[tribe] = angry
+                for kind in (1, 2, 3):
+                    for price in (300, 60000):
+                        put(claim=kind); val('c_price', u16).value = price; draw(f'claim {kind} {price}', c.draw_claim, 16)
         if bad: print('FAILED:', bad)
         else: print(f'{count} screens: every text ends above its answers')
         return bool(bad)

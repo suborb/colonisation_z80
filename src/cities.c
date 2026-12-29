@@ -8,6 +8,8 @@ uint8_t rumor, fountain;
 #pragma constseg BANK_35
 #pragma bssseg BANK_35
 #include "city_tab.h"
+#include "texts.h"
+#include "tribe_text.h"
 
 #define DE_SOTO 7                       /* a father */
 #define SCOUT 5
@@ -17,8 +19,6 @@ uint8_t rumor, fountain;
 
 uint8_t r_unit, r_pick, r_tribe;
 uint16_t r_sum;
-
-void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper);        /* merchant.c, in the same bank */
 
 static uint8_t draw_lot(const uint8_t *chance, uint8_t bad)     /* one of a list of chances out of 100; the first ones add up to `bad`, and never come with de Soto */
 {
@@ -105,27 +105,23 @@ void rumor_key(uint16_t keys) __banked
     }
 }
 
+static const char *const their_name[8] = { TRIBE_WORDS };
+static const uint8_t found_text[HOARD + 1] = {          /* by rumor */
+    0, T_LOSTCITY6, T_LOSTCITY5, T_LOSTCITY8, T_LOSTCITY4, T_LOSTCITY9, T_LOSTCITY7, T_LOSTCITY3, T_LOSTCITY2, T_LOSTCITY1, T_SCREWED, T_BURIAL1, T_BURIAL2, T_BURIAL3
+};
+
 void draw_rumor(void) __banked
 {
-    static uint8_t i;
-    static const char *p;
-
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    words(1, "A lost city!", 0, "", "", BG_HEAD);
-    p = city_text;
-    for (i = 1; i < rumor; i++)                         /* (three lines for each) */
-        p += 3 * 32;
-    for (i = 0; i < 3; i++, p += 32)
-        words(4 + i, p, 0, "", "", BG_HEAD);
-    if (r_tribe != NONE && (rumor == SHRINES || rumor == SACRED))
-        words(8, "The ", 0, city_people + 10 * r_tribe, " are furious.", BG_HEAD);
-    if (sum_most[rumor])
-        words(8, "", r_sum, " gold", "", BG_HEAD);
-    if (rumor == CIBOLA || rumor == HOARD)
-        words(10, "Take it to one of your ports.", 0, "", "", BG_HEAD);
+    para_text(0, "A lost city!");
+    speaker(SCOUT_MAN);
+    told_s[0] = rumor == SURVIVORS ? country_of(PLAYER) : r_tribe != NONE ? their_name[r_tribe] : "";
+    told_n[0] = told_n[1] = r_sum;
+    tell(3, found_text[rumor]);
     if (rumor == MOUNDS) {
-        words(10, " Let us search for treasure!", 0, "", "", r_pick ? BG_HEAD : GOLD);
-        words(12, " Stay clear of those!", 0, "", "", r_pick ? GOLD : BG_HEAD);
+        para_width = 62;                                /* (below the portrait) */
+        tell_line(12, T_LOSTCITY4, 1, r_pick ? BG_HEAD : GOLD);
+        tell_line(14, T_LOSTCITY4, 2, r_pick ? GOLD : BG_HEAD);
     }
-    words(23, rumor == MOUNDS ? choose_hint : go_hint, 0, "", "", BG_HEAD);
+    para_text(23, rumor == MOUNDS ? choose_hint : go_hint);
 }

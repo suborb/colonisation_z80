@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BANK0, BANKS = 43, 4
 SCRATCH = 2 * (BANK0 + BANKS) - 1       # the last page: strips are unpacked there
 WIDEST = 128                            # the angry Sioux chief is 144: he loses the end of his spear
-NAMES = [f'Ind{t}a{m}' for t in range(8) for m in (0, 3)] + [f'Myr{n}' for n in range(4)] + [f'Mss{n}' for n in (1, 2, 3, 4)]
+NAMES = [f'Ind{t}a{m}' for t in range(8) for m in (0, 3)] + [f'Myr{n}' for n in range(4)] + [f'Mss{n}' for n in (1, 2, 3, 4, 0)]
 
 
 def pixels(name):

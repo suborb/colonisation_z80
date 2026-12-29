@@ -14,6 +14,8 @@ enum { NO_TOWN, SMALLER, BURNT, TAKEN };                /* f_town */
 extern uint8_t f_lines;                 /* the lines to choose from */
 extern uint8_t f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra;
 extern uint8_t f_breaks;                /* the player is at peace with them */
+extern uint8_t f_foe;                   /* whom he fights: a power, 5 the King, or 8 + the tribe */
+extern uint8_t f_now;                   /* DEMOTED: what the loser is now; CAPTURED: the hundreds of gold of a treasure */
 extern uint8_t f_kind;                  /* what the attacker was before the fight */
 extern int16_t f_att, f_def;
 extern uint16_t f_sum;                  /* treasure: hundreds of gold; CASHED: gold */

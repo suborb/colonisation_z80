@@ -6,6 +6,7 @@
 #include "game.h"
 #include "combat.h"
 #include "pioneer_tab.h"
+#include "texts.h"
 
 #define NONE 255
 #define MISSIONARY 3
@@ -261,47 +262,43 @@ void claim_key(uint16_t keys) __banked                           /* claim become
         begin(sel, kind == CLAIM_ROAD ? ROADWORK : PLOWING);
 }
 
-static void words(uint8_t row, const char *a, const char *b, const char *c, uint8_t paper)
-{
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    p = put_str(line, p, b);
-    put_str(line, p, c);
-    show_on(0, row, line, 32, BLACK, paper);
-}
-
 /* (not inside the function: in a bank z88dk would put them between its name and its code) */
 static const char *const tribes[8] = { TRIBE_WORDS };
-static const char *const protest[3][3] = {
-    { "\"You are trespassing on", " land. We ask", "that you leave at once.\"" },
-    { "\"This forest sustains the", " way of life.", "Please do not destroy it.\"" },
-    { "\"A road here would disrupt the", " way of life.", "Please stop.\"" } };
-static const char *const leave[3] = { "We shall respect your wishes.", "Let these trees stand, friend.", "Then we shall not build it." };
-static const char *const take[3] = { "This is OUR land now!", "Timmmmmbeeeeerrrrrr!", "Sorry, this road is necessary." };
+static const uint8_t protest[3] = { T_INDIANLAND, T_INDIANFOREST, T_INDIANROAD };        /* by claim: a field, a wood, a road */
+extern int16_t t_anger[];                               /* natives.c, in bank D */
 
 void draw_claim(void) __banked
 {
-    char number[6], have[11];
-    uint8_t k = claim - 1;
+    static uint8_t t, text, i, row, paper;
 
+    t = wtribe[c_village];
+    text = protest[claim - 1];
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    words(0, "Word from the ", tribes[wtribe[c_village]], "", BG_HEAD);
-    words(3, protest[k][0], "", "", BG_HEAD);
-    words(4, tribes[wtribe[c_village]], protest[k][1], "", BG_HEAD);
-    words(5, protest[k][2], "", "", BG_HEAD);
-    number[put_num(number, 0, c_price)] = 0;
-    have[put_num(have, 0, gold > 65000 ? 65000 : gold)] = 0;
-    words(8, "You have ", have, " gold.", BG_HEAD);
-    words(12, leave[k], "", "", c_say == C_LEAVE ? GOLD : BG_HEAD);
-    if (gold < c_price)
-        words(14, "(They want ", number, " gold.)", BG_HEAD);
-    else
-        words(14, "We offer ", number, k ? " gold for it." : " gold for this land.", c_say == C_PAY ? GOLD : BG_HEAD);
-    words(16, take[k], "", "", c_say == C_TAKE ? GOLD : BG_HEAD);
-    words(23, choose_hint, "", "", BG_HEAD);
+    para(0);
+    para_add("Word from the ");
+    para_add(tribes[t]);
+    para_end();
+    speaker(2 * t + ((uint8_t)d_get16(t_anger + t) >= 50));
+    told_s[0] = tribes[t];
+    told_n[1] = c_price;
+    row = tell(3, text) + 1;
+    para(row);
+    para_add("(You have ");
+    para_num(gold > 65000 ? 65000 : gold);
+    para_add(" gold.)");
+    para_end();
+    for (i = 0; i < 3; i++) {
+        paper = c_say == i ? GOLD : BG_HEAD;
+        row = 16 + 2 * i;
+        if (i == C_PAY && gold < c_price) {
+            small_line(row, "(They want ", paper);
+            para_num(c_price);
+            para_add(" gold.)");
+            small_end();
+        } else
+            tell_line(row, text, i + 1, paper);
+    }
+    para_text(23, choose_hint);
 }
 
 /* ---- orders ---- */

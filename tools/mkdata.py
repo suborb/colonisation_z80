@@ -268,7 +268,7 @@ def make_natives_h(out, d, info):
 
 
 def make_tribe_text(out):
-    (out / 'tribe_text.h').write_text('/* made by tools/mkdata.py: do not edit */\n#define TRIBE_WORDS ' + ', '.join(f'"{t}"' for t in sav.TRIBES) + '\n')
+    (out / 'tribe_text.h').write_text('/* made by tools/mkdata.py: do not edit */\n#define TRIBE_WORDS ' + ', '.join(f'"{t}"' for t in sav.TRIBES) + '\n#define TRIBE_PLACES ' + ', '.join(f'"{natives.PLACE[n]}"' for n in natives.LEVEL) + '\n')
 
 
 def make_combat_h(out, d, info):
@@ -454,19 +454,11 @@ def make_cities_h(out, d, info):
     """what src/cities.c shares with tools/cities.py"""
     import cities as c
     names = [n for n, _ in sorted(((k, v) for k, v in vars(c).items() if k in ('NOTHING', 'VANISHED', 'SHRINES', 'MOUNDS', 'SURVIVORS', 'GIFT', 'RUINS', 'CIBOLA', 'FOUNTAIN', 'SACRED', 'EMPTY', 'TRINKETS', 'HOARD')), key=lambda t: t[1])]
-    text = [('Your people find nothing', 'but rumours.', ''), ('Your expedition has vanished', 'without a trace!', ''), ('"You are trespassing near', 'our holy shrines!"', ''),
-            ('Your expedition happens upon', 'strange burial mounds.', ''), ('The desperate survivors of a', 'former colony join you, in', 'exchange for supplies.'),
-            ('A small, friendly tribe: the', 'chief offers you a gift.', ''), ('The ruins of a lost', 'civilization, with gold and', 'artifacts.'), ('One of the Seven Cities of', 'Cibola!  There is treasure', 'in the ruins.'),
-            ('A Fountain of Youth!  In', 'Europe immigrants line the', 'docks.'), ('"These are the burial grounds', 'of our fathers!  Now you must', 'die!"'), ('The mounds are cold and', 'empty.', ''),
-            ('Within, you find trinkets.', '', ''), ('Within, you find incredible', 'treasure!', '')]
-    assert len(text) == len(names) and all(len(l) < 31 for t in text for l in t) and all(len(n) < 10 for n in sav.TRIBES)
     row = lambda v: ', '.join(map(str, v))
     (out / 'city_tab.h').write_text('/* made by tools/mkdata.py from tools/cities.py */\n' + ''.join(f'#define {n} {i + 1}\n' for i, n in enumerate(names))
         + ''.join(f'#define {n} {getattr(c, n)}\n' for n in ('NEAR', 'YOUTH', 'SHRINE_ANGER', 'GRAVE_ANGER')) + f'#define DIG_BAD {sum(c.DIG[:2])}\n'
         + f'static const uint8_t city_chance[] = {{ {row(sum(c.CHANCE, []))} }}, city_bad[] = {{ {row(sum(k[:3]) for k in c.CHANCE)} }}, dig_chance[] = {{ {row(c.DIG)} }};\n'
-        + ''.join(f'static const uint8_t sum_{n}[] = {{ {row([0] + [c.SUM.get(i, (0, 0))[j] for i in range(1, len(names) + 1)])} }};\n' for j, n in enumerate(('least', 'most')))
-        + 'static const char city_people[] = ' + ' '.join('"' + n + '\\0' * (10 - len(n)) + '"' for n in sav.TRIBES) + ';\n'
-        + 'static const char city_text[] =\n' + '\n'.join('    "' + l.replace('"', '\\"') + '\\0' * (32 - len(l)) + '"' for t in text for l in t) + ';\n')
+        + ''.join(f'static const uint8_t sum_{n}[] = {{ {row([0] + [c.SUM.get(i, (0, 0))[j] for i in range(1, len(names) + 1)])} }};\n' for j, n in enumerate(('least', 'most'))))
 
 
 def main(save, out):

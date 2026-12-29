@@ -101,6 +101,7 @@ extern uint8_t para_width;              /* how many small letters go on a line: 
 #define GENTLEMAN 21
 #define SCOUT_MAN 22
 #define PRIEST 23
+#define SAILOR 24
 void speaker(uint8_t who) __banked;     /* portrait.c (code bank L) */
 const char *country_of(uint8_t n);         /* "the Netherlands" */
 void art_good(uint8_t x, uint8_t y, uint8_t good);
