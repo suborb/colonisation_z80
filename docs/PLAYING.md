@@ -5,12 +5,12 @@ Run: `jnext build/zxn/colonisation.nex`, or copy the .nex to a Next.
 
 The game is played with the mouse (a Kempston mouse, or a PS/2 one on the Next); everything can also be done with keys, which are the Amiga game's where it had one.
 
-**The mouse.** The bar at the top shows what can be done on the screen you are on: click a word. On the map its upper row holds five menus; a menu lists only what the selected unit can do now, with the key for it.
+**The mouse.** The bar at the top shows what can be done on the screen you are on: click a word. On the map its first five words are menus; a menu lists only what the selected unit can do now, with the key for it.
 - Lists and questions: click a line to take it. In London the first click chooses a line and a second pays for it. A click elsewhere on a plain message, or OK, goes on.
 - On the map: click a square beside the selected unit and it moves there (or attacks, visits, boards); click one of your towns to open it; click one of your units to select it, again for the next one on that square;
   anywhere else centres the view. **Hold** the button half a second and the selected unit goes to that place, over several turns if need be. The right button lets go of the unit and looks round. A click on the text below the map goes on: the next unit, or the end of the turn.
 - In a town: click a colonist to choose him, or carry him with the button held: to a field, to a building, onto somebody else (he joins him at his work), or out of the town (onto the edge of the little map). Clicking a field or building sends the chosen one there;
-  clicking a colonist in the fields again changes his crop. Carry a good onto the ship to load it, the ship onto the goods to unload. Click what is being built for the list of what else could be, and BUY in the bar to finish it with gold.
+  clicking a colonist in the fields again changes his crop. Carry a good onto the ship to load it, the ship onto the goods to unload. Click what is being built for the list of what else could be, and Buy in the bar to finish it with gold.
 - In London: carry a good onto the ship to buy it, the ship onto the goods to sell.
 
 At the title (the arrows choose, Enter does it, Esc goes back; so in all lists):

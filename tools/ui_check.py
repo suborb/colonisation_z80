@@ -64,6 +64,13 @@ class Player(play_check.Both):
     # --- lists
     def gold(self): return self.val('gold_top').value, self.val('gold_end').value
 
+    def bar(self, word):
+        """a click on a button of the bar"""
+        self.frame()                                    # (it is drawn a frame after the screen)
+        text = bytes(self.arr('bar', 64, ctypes.c_char)).split(b'\0')[0].decode()
+        at = f'|{text}|'.index(f'|{word}|')
+        self.click(self.rnd.randrange(4 * at, 4 * (at + len(word))), self.rnd.randrange(-16, 0))
+
     def pick_row(self):
         g, r = self.g, self.rnd
         row = r.randrange(24)
@@ -170,8 +177,9 @@ class Player(play_check.Both):
         cost = g.buy_cost()
         if r.random() < .5: g.gold = self.val('gold', ctypes.c_uint32).value = r.choice((cost, max(0, cost - 1), cost + 1, 70000))
         had = g.gold
-        self.tap(ord('b')) if r.random() < .5 else self.click(90, -12)
-        lines = [bytes(self.arr('screen', 24 * 33, ctypes.c_char)).decode('latin1')[33 * n + 9:33 * n + 32] for n in range(5)]
+        ctypes.memset(self.arr('small', 24 * 65, ctypes.c_char), 0, 24 * 65)
+        self.tap(ord('b')) if r.random() < .5 else self.bar('Buy')
+        lines = [bytes(self.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 11:65 * n + 35] for n in range(5)]
         assert ('Cost to finish' in lines[1]) == bool(cost), f'cost {cost}, dialog {lines}'
         if not cost: return
         g.sure = 0
@@ -293,8 +301,16 @@ def map_mouse(p):
 def menus(p):
     """an order from the pulled down menus: the same as its key"""
     g, r = p.g, p.rnd
-    p.click(130, -12) if r.random() < .5 else p.tap(ord('o') | 128)
-    lines = [bytes(p.arr('screen', 24 * 33, ctypes.c_char)).decode('latin1')[33 * n + 8:33 * n + 31] for n in range(22)]
+    word, first = r.choice((('Game', 'Save or load'), ('View', 'Move pieces'), ('Reports', 'The Congress'), ('Trade', 'Begin a route')))      # each menu has its own lines, below its word
+    p.bar(word)
+    text = bytes(p.arr('bar', 64, ctypes.c_char)).split(b'\0')[0].decode()
+    at = f'|{text}|'.index(f'|{word}|')
+    line = bytes(p.arr('small', 65, ctypes.c_char)).decode('latin1')[at:at + 24]
+    assert line[1:].startswith(first), f'the menu {word} begins with {line!r}'
+    p.tap(27)
+    p.seen['menu ' + word] += 1
+    p.bar('Orders') if r.random() < .5 else p.tap(ord('o') | 128)
+    lines = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 10:65 * n + 34] for n in range(22)]
     want = dict(Wait='space', Fortify='u')
     n = next((n for n, l in enumerate(lines) for w in want if l[1:].startswith(w)), None)
     pick = [n for n, l in enumerate(lines) if any(l[1:].startswith(w) for w in want)]

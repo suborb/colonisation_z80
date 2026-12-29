@@ -9,20 +9,20 @@
 
 enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX, ON_OVER, ON_FOREIGN, NONE_YET = 255 };
 
-static const char *const bar_text[] = {                             /* two rows of 32; a word is a button (_ is a space inside one) ... */
-    "GAME  VIEW  ORDERS REPORTS TRADEEUROPE  WAIT  CENTRE   NEXT_TURN",
-    "SET_THE_PLACE            CANCEL                                 ",
-    "EXIT BUILD BUY INDOORS SEND_OUT  GOODS SHIP LOAD UNLOAD RETRAIN ",
-    "EXIT    RECRUIT  BUY  TRAIN      PAY   SHIP  LOAD  SELL   SAIL  ",
-    "OK                                                              ",
-    "OK   BACK                                                       ",
-    "BACK  SAVE  SCORE  POWERS        INDEPENDENCE                   ",
-    "PAY_THE_TAX   HOLD_A_PARTY                                      ",
-    "OK                                                              ",
-    "EXIT                                                            "
+static const char *const bar_text[] = {                             /* the bar: a line of 64 small letters.  Its buttons, a | between them ... */
+    "Game|View|Orders|Reports|Trade|Europe|Wait|Centre|Next turn",
+    "Set the place|Cancel",
+    "Exit|Build|Buy|Indoors|Send out|Goods|Ship|Load|Unload|Retrain",
+    "Exit|Recruit|Buy|Train|Pay|Ship|Load|Sell|Sail",
+    "OK",
+    "OK|Back",
+    "Back|Save|Score|Powers|Independence",
+    "Pay the tax|Hold a party",
+    "OK",
+    "Exit"
 };
 #define KEY_SYM(c) ((c) | SYM)
-static const uint8_t bar_keys[][10] = {                              /* ... which does what this key does */
+static const uint8_t bar_keys[][10] = {                              /* ... which do what these keys do */
     { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), 'e', 'w', 'c', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 'c', 'b', 'j', 'o', 'g', 's', 'l', 'u', 'p' },
@@ -49,16 +49,15 @@ static const char *const menu_line[] = {
     "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
     "rBuild a road        R", "RSail to Europe      R", "qTake up gear        Q", "gGo to a town        G", "GGo to a place shift G", "tTrade route         T", "PPillage       shift P",
     "oThrow overboard     O", "DDisband       shift D", " No orders       space", 0,
-    "\xB3" "The Congress     sym 3", "\xB8" "The powers       sym 8", "\xB0" "The score        sym 0", 0,
+    "\xB3" "The Congress    sym 3", "\xB8" "The powers      sym 8", "\xB0" "The score       sym 0", 0,
     "tBegin a route       T", "\x93" "The trade routes", 0
 };
 #define ROUTES_LINE 0x93
-#define MENU_WIDTH 23
+#define MENU_WIDTH 24                                               /* small letters */
 #define MOST_LINES 21
-static const uint8_t menu_from[] = { 0, 0, 4, 9, 25, 29 };          /* where each begins in menu_line */
-static const uint8_t menu_col[] = { 0, 0, 5, 8, 8, 8, 9, 9 };
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 5, 11 };   /* below its word in the bar */
 
-static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_key[MOST_LINES];
+static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_from, menu_key[MOST_LINES];  /* (menu_from: where it begins in menu_line) */
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
 static uint8_t line_y;                                              /* the row of characters under the pointer */
 
@@ -174,11 +173,12 @@ static void menu_row(uint8_t i)
             put_num(line, p, gold > 60000 ? 60000 : (uint16_t)gold);
     }
     else {
-        for (p = menu_from[menu]; (uint8_t)menu_line[p][0] != menu_key[i]; p++)
+        for (p = menu_from; (uint8_t)menu_line[p][0] != menu_key[i]; p++)
             ;
         put_str(line, 1, menu_line[p] + 1);
     }
-    show_on(menu_col[menu], i, line, MENU_WIDTH, BLACK, i == menu_pick ? GOLD : BG_HEAD);
+    for (p = 0; p < MENU_WIDTH; p++)
+        plat_small(menu_col[menu] + p, i, line[p], BLACK, i == menu_pick ? GOLD : BG_HEAD);
 }
 
 static void open_menu(uint8_t which)
@@ -199,13 +199,18 @@ static void open_menu(uint8_t which)
             i = next_item(0);
         } while (i != first && i != menu_key[0] && menu_n < MOST_LINES && (menu_n < 2 || i != menu_key[1]));
         rec[R_ITEM] = first;
-    } else
-        for (i = menu_from[which]; menu_line[i]; i++)
+    } else {
+        menu_from = 0;
+        for (i = GAME_MENU; i < which; i++)
+            while (menu_line[menu_from++])
+                ;
+        for (i = menu_from; menu_line[i]; i++)
             if (offered((uint8_t)menu_line[i][0]))
                 menu_key[menu_n++] = (uint8_t)menu_line[i][0];
+    }
     for (i = 0; i < menu_n; i++)
         menu_row(i);
-    plat_fill(menu_col[which] * 8, menu_n * 8, MENU_WIDTH * 8, 1, BLACK);
+    plat_fill(menu_col[which] * 4, menu_n * 8, MENU_WIDTH * 4, 1, BLACK);
 }
 
 /* ---- the map ---- */
@@ -655,19 +660,22 @@ static void menu_to(uint8_t i)
     menu_row(i);
 }
 
-static uint8_t bar_key(void)                                        /* the key of the word under the pointer, or 0 */
+static uint8_t bar_key(void)                                        /* the key of the button under the pointer, or 0 */
 {
     static uint8_t at, i, n;
     static const char *p;
 
     p = bar_text[context];
-    at = (py >> 3) * 32 + (px >> 3);
-    if (p[at] == ' ')
-        return 0;
+    at = px >> 2;
     n = 0;
-    for (i = 1; i <= at; i++)                                       /* (a row ends a word too) */
-        if (p[i] != ' ' && (p[i - 1] == ' ' || !(i & 31)))
+    for (i = 0; i < at; i++) {
+        if (!p[i])
+            return 0;
+        if (p[i] == '|')
             n++;
+    }
+    if (!p[at] || p[at] == '|')
+        return 0;
     return bar_keys[context][n];
 }
 
@@ -675,7 +683,7 @@ static void menu_frame(uint8_t key)
 {
     static uint8_t in, i;
 
-    in = line_y < menu_n && !(menu == BUY_MENU && line_y < BUY_TEXT) && px >= menu_col[menu] * 8 && px < (menu_col[menu] + MENU_WIDTH) * 8;
+    in = line_y < menu_n && !(menu == BUY_MENU && line_y < BUY_TEXT) && px >= menu_col[menu] * 4 && px < (menu_col[menu] + MENU_WIDTH) * 4;
     if (moved && in)
         menu_to(line_y);
     if (key == K_UP)
@@ -860,16 +868,11 @@ static void read_mouse(void)
 
 static void set_bar(void)
 {
-    static char text[64];
-    static uint8_t i;
-
     context = where();
     if (context == shown_bar)
         return;
     shown_bar = context;
-    for (i = 0; i < 64; i++)
-        text[i] = bar_text[context][i] == '_' ? ' ' : bar_text[context][i];
-    plat_bar(text);
+    plat_bar(bar_text[context]);
 }
 
 void ui_frame(void) __banked

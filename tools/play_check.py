@@ -17,14 +17,14 @@ INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bi
 STUBS = '''#include <stdint.h>
 #include <string.h>
 uint8_t page[8192];
-void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} void plat_bar(const char *t) { memcpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
+void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} void plat_bar(const char *t) { strncpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
 static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
 void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
- char screen[24][33]; int off_screen;
+ char screen[24][33], small[24][65]; int off_screen;
 void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
-void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; }
+void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[];

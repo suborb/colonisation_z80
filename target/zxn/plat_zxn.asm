@@ -188,6 +188,24 @@ pages_back:
         nextreg $57,a
         ret
 
+; the small picture of character a, copied to hl, which goes on by 8: here in the main code, as the font takes the place of half the code bank
+small_glyph:
+        ex      de,hl
+        sub     32
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      bc,$C000
+        add     hl,bc
+        nextreg $56,FONT_PAGE
+        ld      bc,8
+        ldir
+        ex      de,hl
+        jr      pages_back
+
+small_glyphs:   defs    32
 code_page:      defb    CODE_PAGE
 calls_top:      defw    calls
         SECTION bss_user
@@ -1063,10 +1081,11 @@ _plat_pointer:
         out     (c),a                   ; pattern 0
         ret
 
-; void plat_bar(const char *text): two rows of 32 characters over the picture, white on grey
+; void plat_bar(const char *text): a line of up to 64 small letters over the picture, white on grey, in the middle of the bar's 16 lines
         PUBLIC  _plat_bar
 _plat_bar:
-        ld      hl,2
+        push    ix
+        ld      hl,4
         add     hl,sp
         ld      e,(hl)
         inc     hl
@@ -1074,65 +1093,79 @@ _plat_bar:
         ld      bc,$303B
         ld      a,1
         out     (c),a                   ; pattern 1 on
-        ld      c,16
-pb2_sprite:
+        ld      b,16
+pb2_sprite:                             ; four letters
+        push    bc
+        ld      hl,small_glyphs
+        ld      ix,pb2_rules
+        ld      b,4
+pb2_glyph:
+        ld      (ix+0),0
+        ld      a,(de)
+        or      a
+        jr      z,pb2_space             ; (spaces from here on)
+        inc     de
+        cp      '|'
+        jr      nz,pb2_get
+        ld      (ix+0),$20              ; a black line down the whole bar
+pb2_space:
+        ld      a,32
+pb2_get:
+        inc     ix
         push    bc
         push    de
-        call    pb2_half
+        call    small_glyph
         pop     de
-        push    de
-        ld      hl,32
-        add     hl,de
-        ex      de,hl
-        call    pb2_half
-        pop     de
-        inc     de
-        inc     de
         pop     bc
-        dec     c
-        jr      nz,pb2_sprite
-        ret
-pb2_half:                               ; the two characters at de: eight lines of 16 pixels
-        ld      a,(de)
-        call    pb2_glyph
-        push    hl
-        inc     de
-        ld      a,(de)
-        call    pb2_glyph
-        pop     de                      ; de, hl = the glyphs
-        ld      c,8
-pb2_line:
-        ld      a,(de)
-        inc     de
-        call    pb2_eight
-        ld      a,(hl)
-        inc     hl
-        call    pb2_eight
-        dec     c
-        jr      nz,pb2_line
-        ret
-pb2_eight:
+        djnz    pb2_glyph
         push    de
-        ld      e,a
-        ld      b,8
+        ld      c,0
+pb2_line:                               ; c: the line, 0 to 15; the letters are in 4 to 11
+        ld      ix,pb2_rules
+        ld      a,c
+        sub     4
+        ld      l,a
+        ld      h,0
+        ld      de,small_glyphs
+        add     hl,de
+        ld      b,4
+pb2_four:
+        push    bc
+        ld      a,c
+        sub     4
+        cp      8
+        ld      e,0
+        jr      nc,pb2_none
+        ld      e,(hl)
+pb2_none:
+        ld      bc,8
+        add     hl,bc                   ; the same line of the next letter
+        ld      d,(ix+0)
+        inc     ix
+        ld      b,4
 pb2_px: ld      a,3
         sla     e
+        jr      nc,pb2_rule
+        ld      a,2
+pb2_rule:
+        sla     d
         jr      nc,pb2_put
-        dec     a
+        ld      a,1
 pb2_put:
         out     ($5B),a
         djnz    pb2_px
+        pop     bc
+        djnz    pb2_four
+        inc     c
+        bit     4,c
+        jr      z,pb2_line
         pop     de
+        pop     bc
+        dec     b
+        jp      nz,pb2_sprite
+        pop     ix
         ret
-pb2_glyph:                              ; hl = the ROM's picture of character a
-        ld      l,a
-        ld      h,0
-        add     hl,hl
-        add     hl,hl
-        add     hl,hl
-        ld      bc,$3C00
-        add     hl,bc
-        ret
+pb2_rules:      defs    4
 
 _mouse_x:       defb    0
 _mouse_y:       defb    0

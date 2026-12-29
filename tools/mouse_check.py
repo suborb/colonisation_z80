@@ -51,12 +51,16 @@ def run(events, tmp, name):
 
 
 def click(x, y): return [('move', x, y), ('down',), ('up',)]
+def bar(word):
+    """a click on a button of the bar, wherever src/ui.c has it"""
+    text = next(t for t in re.findall(r'^    "(.*)",?$', (gc.ROOT / 'src/ui.c').read_text(), re.M) if word in t.split('|'))
+    return click(4 * len(text[:f'|{text}|'.index(f'|{word}|')]) + 6, -9)
 def drag(a, b): return [('move', *a), ('down',), ('move', *b), ('up',)]
 def right(x, y): return [('move', x, y), ('right',), ('up',)]
 
 
 AMERICA = click(100, 116)                               # "An America already settled": chosen by a click and begun
-SHIP = click(80, -4)                                    # WAIT: the first ship is selected
+SHIP = bar('Wait')                                    # WAIT: the first ship is selected
 TOWN = click(85, 73)
 RECORDS = gc.RAM_BASE + 8192 * int(re.search(r'REC_PAGE (\d+)', (gc.DATA / 'econ.h').read_text())[1])
 
@@ -72,16 +76,16 @@ CASES = {
     'title': (AMERICA, dict(title=0, turn=1, px=100, py=132)),
     'wait': (AMERICA + SHIP, dict(sel=0)),
     'town': (AMERICA + SHIP + TOWN, dict(sel=255, in_europe=0), lambda m: m('open_col') != 255),
-    'leave a town': (AMERICA + SHIP + TOWN + click(5, -13), dict(open_col=255)),
+    'leave a town': (AMERICA + SHIP + TOWN + bar('Exit'), dict(open_col=255)),
     'field': (AMERICA + SHIP + TOWN + drag((8, 56), (40, 40)), {}, lambda m: field(m) == 2),        # (he worked in the south west)
     'to a building': (AMERICA + SHIP + TOWN + drag((8, 56), (100, 56)), {}, lambda m: m('open_col') != 255 and field(m) is None),
-    'europe': (AMERICA + click(10, -5), dict(in_europe=1)),
-    'a line in europe': (AMERICA + click(10, -5) + click(100, 60), dict(in_europe=1, entry=5)),
-    'leave europe': (AMERICA + click(10, -5) + click(5, -13), dict(in_europe=0)),
-    'next turn': (AMERICA + click(210, -4), dict(turn=2)),
-    'menu': (AMERICA + SHIP + click(130, -13), dict(sel=0), lambda m: m('menu') != 0),
-    'menu closed': (AMERICA + SHIP + click(130, -13) + click(20, 150), dict(sel=0, menu=0)),
-    'sentry by menu': (AMERICA + SHIP + click(130, -13) + click(100, 12), dict(menu=0), lambda m: m('sel') != 0 and m('uflag', 0) != 0),
+    'europe': (AMERICA + bar('Europe'), dict(in_europe=1)),
+    'a line in europe': (AMERICA + bar('Europe') + click(100, 60), dict(in_europe=1, entry=5)),
+    'leave europe': (AMERICA + bar('Europe') + bar('Exit'), dict(in_europe=0)),
+    'next turn': (AMERICA + bar('Next turn'), dict(turn=2)),
+    'menu': (AMERICA + SHIP + bar('Orders'), dict(sel=0), lambda m: m('menu') != 0),
+    'menu closed': (AMERICA + SHIP + bar('Orders') + click(20, 150), dict(sel=0, menu=0)),
+    'sentry by menu': (AMERICA + SHIP + bar('Orders') + click(100, 12), dict(menu=0), lambda m: m('sel') != 0 and m('uflag', 0) != 0),
     'go there': (AMERICA + SHIP + drag((200, 60), (200, 62)), {}, lambda m: [m('ux'), m('uy')] != HOME),          # (held: the ship sets off)
     'look round': (AMERICA + SHIP + right(100, 100), dict(sel=255, viewing=1)),
 }
