@@ -39,7 +39,90 @@ pi_loop:
         ld      bc,$123B                ; Layer 2 on (256x192 is the default mode), over the ULA screen
         ld      a,2
         out     (c),a
-        jp      pages_back              ; slot 6: the code bank (the loader leaves another page there)
+        ld      bc,$FFFD
+        ld      a,c                     ; ($FD: with the Next's other two AYs switched on this picks the first, on both sides; else it is only a register that is not there)
+        or      2
+        out     (c),a
+        call    pages_back              ; slot 6: the code bank (the loader leaves another page there)
+
+; ---- The music (target/zxn/player.asm): interrupts are for nothing else.  The Next's own interrupt mode 2 (NextReg $C0) takes the frame's vector from I * 256 + 22 plus the top three bits
+; of $C0, so a table of one entry does; the ROM's handler never runs, and the ROM may be paged out.
+; plat_file_open turns this off, and plat_file_close on again: NextZXOS has the ROM's interrupts on in its calls.
+music_go:
+        di
+        push    af
+        ld      a,frame_vector / 256
+        ld      i,a
+        im      2
+        nextreg $C0,(frame_vector % 256) & $E0 | 1
+        nextreg $C4,1                   ; the frame's interrupt and no other
+        nextreg $C5,0
+        nextreg $C6,0
+        pop     af
+        ei
+        ret
+
+; once a frame.  Whatever is in slots 6 and 7, and whichever NextReg somebody is about to read, stays as it is
+        PUBLIC  frame_interrupt
+frame_interrupt:
+        push    af
+        push    bc
+        push    de
+        push    hl
+        push    ix
+        ld      bc,$243B
+        in      l,(c)
+        ld      a,$56
+        out     (c),a
+        inc     b
+        in      d,(c)
+        dec     b
+        inc     a
+        out     (c),a
+        inc     b
+        in      e,(c)
+        dec     b
+        out     (c),l
+        push    de
+        nextreg $56,2
+        nextreg $57,3
+        call    tune_tick
+        pop     de
+        ld      a,d
+        nextreg $56,a
+        ld      a,e
+        nextreg $57,a
+        pop     ix
+        pop     hl
+        pop     de
+        pop     bc
+        pop     af
+        ei
+        reti
+
+; void plat_tune(uint8_t page, uint16_t off) __smallc: plays the tune packed there, from its beginning
+        PUBLIC  _plat_tune
+_plat_tune:
+        pop     bc
+        pop     de                      ; off
+        pop     hl                      ; page
+        push    hl
+        push    de
+        push    bc
+        di
+        nextreg $56,2
+        nextreg $57,3
+        ld      a,l
+        call    tune_start
+        call    pages_back
+        ei
+        ret
+
+        PUBLIC  _tune_on
+_tune_on:       defb    0
+        EXTERN  tune_tick
+        EXTERN  tune_start
+        EXTERN  frame_vector
 
 ; The destination of a cell: maps the cell's Layer 2 page into slot 7 and gives its first line's address.  In: the smallc arguments
 ; (tx, ty, n) are on the stack above a return address and the caller's, that is at sp+4.. (two calls deep: this one and the caller).
@@ -696,7 +779,7 @@ pcl_page:
         djnz    pcl_page
         jp      pages_back
 
-; void plat_frame(void): returns as raster line 192 (the first below the picture) starts.  Interrupts are off, so the line
+; void plat_frame(void): returns as raster line 192 (the first below the picture) starts.  The interrupt is the music's, so the line
 ; is polled: NextReg $1F is the low byte of the line being drawn (the Next has under 320 lines, so 192 is reached once a frame).
         PUBLIC  _plat_frame
 _plat_frame:
@@ -742,6 +825,9 @@ _plat_file_open:
         inc     hl
         inc     hl
         ld      c,(hl)                  ; slot
+        call    music_hold
+        ld      hl,opened
+        push    hl                      ; (where file_end returns to)
         ld      hl,file_name + 6
         ld      b,a
         ld      a,'1'
@@ -764,6 +850,11 @@ pfo_go: push    ix
         defb    F_OPEN
         ld      (file_handle),a
         jr      file_end
+
+opened: ld      a,l
+        or      a
+        ret     nz
+        jp      music_go                ; (it is not open)
 
 ; uint8_t plat_file_read(uint8_t *to, uint8_t len): all of it, or 0
         PUBLIC  _plat_file_read
@@ -829,6 +920,8 @@ _plat_file_close:
         ld      hl,2
         add     hl,sp
         ld      c,(hl)
+        ld      hl,music_go
+        push    hl
         push    ix
         push    iy
         ld      iy,$5C3A
@@ -852,11 +945,33 @@ _plat_file_close:
         defb    F_RENAME
         jr      file_end
 
+        SECTION BANK_34                 ; with its only caller's caller, src/disk.c
+
+music_hold:                             ; keeps a and bc; hl is lost
+        di
+        push    af
+        push    bc
+        im      1
+        nextreg $C0,0
+        ld      hl,$0800                ; the volumes to 0
+mh_next:
+        ld      bc,$FFFD
+        out     (c),h
+        ld      b,$BF
+        out     (c),l
+        inc     h
+        ld      a,h
+        cp      11
+        jr      nz,mh_next
+        pop     bc
+        pop     af
+        ret
+
 ; ---- The front end's part (src/ui.c), in its code bank L with it: the keyboard, the mouse, the pointer and the bar over the picture.
         SECTION BANK_23
 
 ; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc: the cell off the screen (SPARE_ROW, the start of page 95) to pixel (x, y), one pixel of `step` each way.
-; This is in a code bank, so the pages go where the ROM is (interrupts are off, as they always are)
+; This is in a code bank, so the pages go where the ROM is (the frame's interrupt has no need of it)
         PUBLIC  _plat_shrink
 _plat_shrink:
         ld      hl,2

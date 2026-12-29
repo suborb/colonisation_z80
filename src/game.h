@@ -439,6 +439,14 @@ uint8_t ask_sail(uint8_t i, uint8_t d) __banked;
 uint8_t sail_key(uint16_t keys) __banked;
 void draw_sail(void) __banked;
 
+/* ---- music.c (code bank M): which tune plays ---- */
+#define BACKGROUND_MUSIC 1
+#define EVENT_MUSIC 2
+extern uint8_t music_on;                /* these bits */
+extern uint8_t told_id;                 /* the last text of tell(); 255 when music.c has seen it */
+void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the face and the woodcut that have been drawn since, or 255 */
+void music_pick(uint8_t line) __banked;
+
 /* ---- disk.c (code bank F): saving and loading. ---- */
 #define SAVE_VERSION 10                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3

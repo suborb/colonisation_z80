@@ -137,6 +137,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   one colonist that loses is destroyed; your last town cannot be.
 - The other powers' towns grow too: they farm, build stockades and docks, take in people from Europe, and from 3 people on keep soldiers dug in. Take the ones you want early. Enter with the cursor on
   one shows you inside, and whether you are at peace.
+- Music: **Music** in the Game menu switches the background music and the event music (what plays when something happens) on and off, and plays any of the 19 tunes. Tunes follow what is going on: marches when war threatens,
+  the tribes' own in their villages, independence tunes in the war.
 - Saving: the Game menu (or the Congress). Three slots, each with the turn it was saved on. The files are colony1.sav to colony3.sav in the folder the game was started from. A new
   save replaces the old one only when it is complete, and a damaged file is refused. Loading throws away the game being played without asking again. Saved games keep working in later versions of the
   program unless its notes say otherwise.

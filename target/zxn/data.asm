@@ -35,6 +35,12 @@ _colony_names:  BINARY "build/zxn/data/names.bin"
 _ocean_bits:    BINARY "build/zxn/data/ocean.bin"
 _plow_bits:     BINARY "build/zxn/data/plow.bin"
 _seen_bits:     BINARY "build/zxn/data/seen.bin"
+; the vector of the frame's interrupt, the 12th of a table that has no others (plat_zxn.asm)
+        ALIGN   32
+        DEFS    22
+        PUBLIC  frame_vector
+        EXTERN  frame_interrupt
+frame_vector:   DEFW    frame_interrupt
 ; which continent or ocean each square belongs to (page 64: src/natives.c), what is under its forest and whether it was bought (src/pioneer.c)
         SECTION BANK_32
         BINARY "build/zxn/data/regions.bin"

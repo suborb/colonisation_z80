@@ -321,6 +321,16 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - SAVE: the Pacific is the water with no land to the west of it in its row, but for the edge of the map (1309 of 1309 squares in Colony00, 01 and 04, and no others). PORT: it is sighted from a square beside it.
 - Saved games are of version 10; in an older one those four count as seen.
 
+## Implemented: src/music.c, target/zxn/player.asm (made by tools/music.py and tools/modules.py; checked by tools/music_check.py)
+- The Amiga's tunes are Col3.mod to Col32.mod, four voices of samples packed by The Player 4.1A; its own player, Snd.bin, says what the effects do. tools/modules.py reads and plays them.
+- PORT: they are arranged for **one AY** (three tones, one noise), so that the Aquarius+ can play the same data; only the two ports in player.asm are the Next's, and the pitch differs by the clock (1.77 or 1.79 MHz).
+  Pitch and loudness are measured from the samples. The drums share the noise; of the other voices the least audible gives way, never the tune or the bass if it can be helped; four recorded chords are fast arpeggios.
+- TABLE (the program's hunks 9, 65, 66): which file each tune is, the 26 pieces of background music, and the moods. In peace any of 12, 1 time in 9 a march; at war for independence the other way round. A mood bends the next choice.
+- WINDOWS: what sets a mood or has a tune of its own goes by the text, the face or the woodcut on the screen: what_then[] and cut_music[] in music.c. The Spanish and the Dutch have a fanfare each, the others none.
+- @PICKMUSIC, @SOUNDOPTIONS: the Music line of the Game menu. "Nightingale" is left out: in the Amiga's game it plays Smoky Tune's file. PORT: a second's silence between tunes; the two switches are not saved.
+- The player runs from the frame's interrupt (the Next's hardware mode 2), so the music goes on while the computer's players move. It stops while a file is open.
+- Not in: the sound effects (64.8 to 93.8, samples), the music while a new world is made.
+
 ## Implemented: src/lane.c (reference: tools/lane.py)
 - WINDOWS, TABLE (@SAILHOME): a ship on the sea lane that goes on east along it, or off the map, is asked "Shall we sail for Europe?"; "no" and it makes its move. A ship under standing orders is not asked. In the War of Independence it
   is told that nobody sails (@EUROPENOTLEAVE).

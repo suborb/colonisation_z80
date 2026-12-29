@@ -23,6 +23,7 @@ Reads build/next (tools/mknext.py's output)."""
 import cities, sight
 import revolution
 import texts
+import music
 import portraits
 import woodcuts
 import score
@@ -515,6 +516,7 @@ def main(save, out):
     (out / 'overlay.bin').write_bytes(overlay)
     (out / 'terrain.bin').write_bytes(bytes(layers[0]))
     (out / 'palette.pal').write_bytes((NEXT / 'palette.pal').read_bytes())
+    music.make(out)
     portraits.make(out)                                # (adds the founding fathers' colours to the palette)
     print('atlas', terrain.NPICS, 'pictures', 'terrain', len(layers[0]), 'sprites', nsprites, 'occupied squares', sum(1 for b in overlay if b), 'resources', sum(1 for b in res if b), 'translation', trans, 'art sprites/pages/banks', art)
 

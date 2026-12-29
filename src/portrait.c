@@ -26,10 +26,13 @@ void draw_face(uint8_t who, uint8_t x, uint8_t y)       /* one of the pictures, 
     }
 }
 
+uint8_t face_seen = 255;                                /* for the music */
+
 void speaker(uint8_t who) __banked
 {
     static uint8_t w, h;
 
+    face_seen = who;
     w = face_tab[4 * who];
     h = face_tab[4 * who + 1];
     para_width = who >= FATHERS ? 34 : 62 - ((uint8_t)(w + 3) >> 2);         /* (the fathers take turns beside one list) */

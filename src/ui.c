@@ -7,6 +7,7 @@
 #include "game.h"
 #include "zoom.h"
 #include "combat.h"
+#include "tune_names.h"
 
 enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX, ON_OVER, ON_FOREIGN, ON_ZOOM, ON_BARE, NONE_YET = 255 };
 
@@ -41,15 +42,16 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 };
 
 /* the menus: each line is its key and its words */
-enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITEM_MENU, BUY_MENU, FIND_MENU };
+enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU };
 #define BUY_TEXT 3                                                  /* BUY_MENU: lines that only tell, before those to choose */
 #define SAVE_LOAD   0x91                                            /* (lines without a key of their own) */
 #define LIBERTY     0x92
+#define MUSIC_LINE  0x95
 #define CONGRESS_KEY KEY_SYM('3')                                   /* the Amiga's F3, F8 and F10 */
 #define POWERS_KEY  KEY_SYM('8')
 #define SCORE_KEY   KEY_SYM('0')
 static const char *const menu_line[] = {
-    "\x91" "Save or load a game", "\x92" "Declare independence", "nEnd the turn        N", 0,
+    "\x91" "Save or load a game", "\x95" "Music", "\x92" "Declare independence", "nEnd the turn        N", 0,
     "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", "\x94" "Find a town", "xZoom out            X", "hHidden terrain      H", 0,
     "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
     "rBuild a road        R", "RSail to Europe      R", "qTake up gear        Q", "gGo to a town        G", "GGo to a place shift G", "tTrade route         T", "PPillage       shift P",
@@ -61,7 +63,7 @@ static const char *const menu_line[] = {
 #define FIND_LINE   0x94
 #define MENU_WIDTH 24                                               /* small letters */
 #define MOST_LINES 21
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 5, 11, 5 };   /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 5, 11, 5, 0 };   /* below its word in the bar */
 
 static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_from, menu_key[MOST_LINES];  /* (menu_from: where it begins in menu_line) */
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
@@ -188,6 +190,13 @@ static void menu_row(uint8_t i)
             put_colony_name(line, 1, p);
         else
             put_str(line, 1, !i ? "Where the heck is . . ." : p == MORE_TOWNS ? "More . . ." : "(You have no towns.)");
+    } else if (menu == MUSIC_MENU) {
+        if (i > 1)
+            put_str(line, 1, tune_name[i - 2]);
+        else {
+            put_str(line, 1, i ? "Event music" : "Background music");
+            put_str(line, 19, music_on & 1 << i ? "on" : "off");
+        }
     } else if (menu == BUY_MENU) {
         p = put_str(line, 1, i == 1 ? "Cost to finish " : i == 2 ? "Treasury " : i == 3 ? "Never mind" : "Complete it");
         if (i == 1)
@@ -225,7 +234,9 @@ static void open_menu(uint8_t which)
             }
         if (menu_n == 1)
             menu_key[menu_n++] = NO_TOWNS;
-    } else if (which == BUY_MENU) {
+    } else if (which == MUSIC_MENU)
+        menu_n = 2 + NAMED_TUNES;
+    else if (which == BUY_MENU) {
         menu_n = BUY_TEXT + 1 + (gold >= buy_cost);
         menu_pick = menu_n - 1;
     } else if (which == ITEM_MENU) {                                       /* all that this town may build, from what it is building on */
@@ -382,6 +393,7 @@ static void map_key(uint8_t key)
         return;
     case SCORE_KEY: in_the_congress(KEY_BUILD); return;
     case SAVE_LOAD: in_the_congress(KEY_SHIPS); return;
+    case MUSIC_LINE: open_menu(MUSIC_MENU); return;
     case LIBERTY: in_the_congress(KEY_ENDTURN); return;
     case ROUTES_LINE:
         look_round();
@@ -708,6 +720,14 @@ static void take_line(void)
 {
     static uint8_t key;
 
+    if (menu == MUSIC_MENU) {
+        music_pick(menu_pick);
+        if (menu_pick < 2)
+            menu_row(menu_pick);
+        else
+            close_menu();
+        return;
+    }
     if (menu == BUY_MENU) {
         if (menu_pick > BUY_TEXT)
             buy_item(1);
@@ -1032,6 +1052,8 @@ void ui_frame(void) __banked
 {
     static uint8_t key;
 
+    music_frame(face_seen, cut_seen);
+    face_seen = cut_seen = 255;
     set_bar();
     key = plat_key();
     if (key == last_key)                                            /* act once when a key goes down */

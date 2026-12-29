@@ -28,6 +28,8 @@ static const char *const caption[] = {
     "THE FOUNTAIN OF YOUTH", "CARGO FROM THE NEW WORLD", "MEETING FELLOW EUROPEANS", "INDIAN RAID", "COLONY BURNING", "DECLARE INDEPENDENCE"
 };
 
+uint8_t cut_seen = 255;                                 /* for the music */
+
 void next_cut(void) __banked                            /* the first that is due */
 {
     static uint8_t n;
@@ -37,6 +39,7 @@ void next_cut(void) __banked                            /* the first that is due
     for (n = 0; !(cuts_due & it); n++)
         it += it;
     cuts_due &= ~it;
+    cut_seen = n;
     plat_fill(0, 0, 0, 192, BLACK);
     draw_face(WOODCUTS + n, 32, 24);
     para_ink = GOLD;
