@@ -323,8 +323,9 @@ never mentions it, so it was probably dropped from the original, and the saves c
 
 ## Implemented: src/music.c, target/zxn/player.asm (made by tools/music.py and tools/modules.py; checked by tools/music_check.py)
 - The Amiga's tunes are Col3.mod to Col32.mod, four voices of samples packed by The Player 4.1A; its own player, Snd.bin, says what the effects do. tools/modules.py reads and plays them.
-- PORT: they are arranged for **one AY** (three tones, one noise), so that the Aquarius+ can play the same data; only the two ports in player.asm are the Next's, and the pitch differs by the clock (1.77 or 1.79 MHz).
-  Pitch and loudness are measured from the samples. The drums share the noise; of the other voices the least audible gives way, never the tune or the bass if it can be helped; four recorded chords are fast arpeggios.
+- PORT: they are arranged for **two AYs**, which the Next and the Aquarius+ both have, so that both can play the same data; only ay_chip and the two ports in player.asm are the Next's, and the pitch differs by the
+  clock (1.77 or 1.79 MHz).  Each of the four voices has its own channel, on the Amiga's side of the stereo; the two middle channels have the other notes of a recorded chord, and the noise of drums.
+  Pitch and loudness are measured from the samples.  The drums' samples are a tone near 95 Hz with a little noise when they are struck, and so are ours.
 - TABLE (the program's hunks 9, 65, 66): which file each tune is, the 26 pieces of background music, and the moods. In peace any of 12, 1 time in 9 a march; at war for independence the other way round. A mood bends the next choice.
 - WINDOWS: what sets a mood or has a tune of its own goes by the text, the face or the woodcut on the screen: what_then[] and cut_music[] in music.c. The Spanish and the Dutch have a fanfare each, the others none.
 - @PICKMUSIC, @SOUNDOPTIONS: the Music line of the Game menu. "Nightingale" is left out: in the Amiga's game it plays Smoky Tune's file. PORT: a second's silence between tunes; the two switches are not saved.

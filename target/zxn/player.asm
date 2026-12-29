@@ -1,4 +1,4 @@
-; The music player, in bank 1 with the tune it plays (unpacked).  One AY-3-8912: only the two ports below are the Next's own.
+; The music player, in bank 1 with the tune it plays (unpacked).  Two AY-3-8912s: only ay_chip and the two ports below are the Next's own.
 ; plat_zxn.asm puts the bank in slots 6 and 7 and calls tune_tick once a frame, from the interrupt, and tune_start for another tune.
 ; The tunes are made by tools/music.py; encode() there describes the streams, and decode() does what is done here.
         SECTION BANK_1
@@ -14,7 +14,10 @@
         defc    C_VOLUME = 3
         defc    C_NOISE = 4
         defc    C_PERIOD = 5
-        defc    C_SIZE = 7
+        defc    C_LEFT = 7              ; how many pieces more to read from somewhere else, and where to go on after them
+        defc    C_BACK = 8
+        defc    C_SIZE = 10
+        defc    CHANNELS = 6
 
 ; In: a = the page, de = the offset of the packed tune (in slots 0 and 1, the ROM's: interrupts must be off)
 tune_start:
@@ -26,20 +29,31 @@ tune_start:
         call    asm_dzx0_standard
         nextreg $50,$FF
         nextreg $51,$FF
-        ld      hl,channels             ; all three from nothing
+        ld      hl,channels             ; all of them from nothing
         ld      de,channels + 1
-        ld      bc,3 * C_SIZE - 1
+        ld      bc,CHANNELS * C_SIZE - 1
         ld      (hl),0
         ldir
-        ld      hl,tune + 4
-        ld      (channels + C_AT),hl
-        ld      hl,(tune)
-        ld      de,tune
+        push    ix                      ; (the caller's: a compiled function's variables hang on it)
+        ld      ix,channels
+        ld      hl,tune                 ; where the streams begin: the first after the table of the others
+        ld      de,2 * (CHANNELS - 1)
+        ld      b,CHANNELS
+ts_channel:
+        push    hl
+        ld      hl,tune
         add     hl,de
-        ld      (channels + C_SIZE + C_AT),hl
-        ld      hl,(tune + 2)
-        add     hl,de
-        ld      (channels + 2 * C_SIZE + C_AT),hl
+        ld      (ix + C_AT),l
+        ld      (ix + C_AT + 1),h
+        ld      de,C_SIZE
+        add     ix,de
+        pop     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        djnz    ts_channel
+        pop     ix
         ld      a,1
         ld      (_tune_on),a
         ret
@@ -61,23 +75,39 @@ tune_tick:
 tt_play:
         ld      (tt_fade + 1),a
         ld      ix,channels
-        ld      b,3
+        ld      b,CHANNELS
 tt_channel:
         ld      a,(ix + C_WAIT)
         or      a
         jr      z,tt_read
         dec     (ix + C_WAIT)
-        jr      tt_next
+        jp      tt_next
 tt_read:
         ld      l,(ix + C_AT)
         ld      h,(ix + C_AT + 1)
+tt_piece:
         ld      a,(hl)
         inc     hl
         ld      c,a
+        cp      $40                     ; pieces from somewhere else
+        jr      nz,tt_here
+        ld      a,(hl)
+        inc     hl
+        ld      (ix + C_LEFT),a
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      (ix + C_BACK),l
+        ld      (ix + C_BACK + 1),h
+        ld      hl,tune
+        add     hl,de
+        jr      tt_piece
+tt_here:
         rla
         jr      nc,tt_change
         inc     c
-        jp      z,tt_stop               ; $FF: all three end in the same frame
+        jp      z,tt_stop               ; $FF: all of them end in the same frame
         ld      a,c
         and     $7F
         dec     a                       ; (this frame is one of them)
@@ -102,18 +132,48 @@ tt_no_noise:
         inc     hl
         ld      (ix + C_PERIOD + 1),a
 tt_read_done:
+        ld      a,(ix + C_LEFT)
+        or      a
+        jr      z,tt_on
+        dec     a
+        ld      (ix + C_LEFT),a
+        jr      nz,tt_on
+        ld      l,(ix + C_BACK)
+        ld      h,(ix + C_BACK + 1)
+tt_on:
         ld      (ix + C_AT),l
         ld      (ix + C_AT + 1),h
 tt_next:
         ld      de,C_SIZE
         add     ix,de
-        djnz    tt_channel
+        dec     b
+        jp      nz,tt_channel
 
-; to the chip: all of it, every frame
+; to the chips: all of it, every frame
         ld      ix,channels
-        ld      de,$3800                ; d = the mixer: three tones, no noise; e = the channel
-        ld      l,$F7                   ; what makes its noise heard
+        xor     a
+        call    ay_chip
+        call    tt_chip
+        ld      a,1
+        call    ay_chip
+        call    tt_chip
+        xor     a                       ; (the first is the one that is found chosen)
+ay_chip:                                ; the AY that the ports mean from now on: a = 0 or 1; changes af, bc
+        cpl                             ; the Next: $FF the first, $FE the second, on both sides
+        ld      bc,AY_REGISTER
+        out     (c),a
+        ret
+
+tt_chip:                                ; the three channels at ix
+        ld      de,$3F00                ; d = the mixer: nothing heard; e = the channel
+        ld      l,$FE                   ; what makes its tone heard, and with three more turns its noise
 tt_out:
+        ld      a,(ix + C_PERIOD)
+        or      (ix + C_PERIOD + 1)
+        jr      z,tt_no_tone
+        ld      a,d
+        and     l
+        ld      d,a
         ld      a,e
         add     a,a
         ld      h,(ix + C_PERIOD)
@@ -121,6 +181,7 @@ tt_out:
         inc     a
         ld      h,(ix + C_PERIOD + 1)
         call    ay_write
+tt_no_tone:
         ld      a,(ix + C_VOLUME)
 tt_fade:
         sub     0
@@ -137,8 +198,11 @@ tt_loud:
         ld      h,a
         ld      a,6
         call    ay_write
-        ld      a,d
-        and     l
+        ld      a,l
+        rlca
+        rlca
+        rlca
+        and     d
         ld      d,a
 tt_quiet:
         rlc     l
@@ -160,7 +224,13 @@ ay_write:                               ; register a = h; changes bc
 tt_stop:
         xor     a
         ld      (_tune_on),a
-        ld      h,a
+        ld      a,1
+        call    ay_chip
+        call    ay_silent
+        xor     a
+        call    ay_chip
+ay_silent:
+        ld      h,0
         ld      a,8
         call    ay_write
         inc     a
@@ -169,7 +239,7 @@ tt_stop:
         jr      ay_write
 
 channels:
-        defs    3 * C_SIZE
+        defs    CHANNELS * C_SIZE
 tune:                                   ; up to BUFFER bytes (tools/music.py)
         defs    15000
 

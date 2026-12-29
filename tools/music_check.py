@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The music.  Every tune's stream is what was arranged; the Amiga's moods and events choose what they should (src/music.c, built for this machine); in the emulator the player (target/zxn/player.asm) has got
-to one and the same frame with all three voices, also after the game has read files from the card.
+to one and the same frame with all six channels, also after the game has read files from the card.
     python3 tools/music_check.py [--no-emulator]"""
 import ctypes, re, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -10,16 +10,14 @@ DATA = play_check.DATA
 
 
 def stream(n):
-    """decode(encode()) is the arrangement, wherever a voice sounds"""
-    frames, voices = music.arrange(n), None
-    data = music.encode(frames)
-    voices = music.decode(data)
-    for c in range(3):
-        assert len(voices[c]) == len(frames), f'Col{n}: voice {c} is {len(voices[c])} frames of {len(frames)}'
-        for t, ((p, v, on, grit), (volume, period, noise)) in enumerate(zip(frames, voices[c])):
-            assert volume == v[c] and (not volume or (period == (p[c] or period) and noise == (grit if on == c else 0))), f'Col{n}, frame {t}, voice {c}'
-    assert len(data) <= music.BUFFER
-    return voices
+    """decode() of what is packed is the arrangement, wherever a channel sounds"""
+    frames, (data, _) = music.arrange(n), music.one(n)
+    channels = music.decode(data)
+    for c in range(6):
+        assert len(channels[c]) == len(frames), f'Col{n}: channel {c} is {len(channels[c])} frames of {len(frames)}'
+        for t, ((p, v, grit), (volume, period, noise)) in enumerate(zip(frames, channels[c])):
+            assert volume == v[c] and (not volume or (period == p[c] and noise == (grit[music.MIDDLE.index(c)] if c in music.MIDDLE else 0))), f'Col{n}, frame {t}, channel {c}'
+    return channels, data
 
 
 def table(name): return [int(x) for x in re.search(rf'{name}\[\] = {{ (.*?) }}', (DATA / 'music.h').read_text())[1].split(',')]
@@ -107,31 +105,41 @@ def emulated(tunes, saved):
         card = game_check.make_card(tmp) if saved else None
         ram, _ = game_check.run_emulator(['sym+g', 'enter', 'pause'] if saved else ['pause'], tmp, card, new=not saved)
     bank = ram[0x40000 + 0x4000:][:0x4000]                      # (the machine's 256 KB of ROM and the like come first)
-    n = next((n for n in tunes if bank[at['tune']:].startswith(music.encode(music.arrange(n)))), None)
+    n = next((n for n in tunes if bank[at['tune']:].startswith(tunes[n][1])), None)
     assert n and (saved or n == 3), f'the tune in memory is {n}'
-    data, state, frames = music.encode(music.arrange(n)), bank[at['channels']:], []
-    for c, i in enumerate((4, data[0] | data[1] << 8, data[2] | data[3] << 8)):
-        wait, lo, hi, volume, noise, plo, phi = state[7 * c:7 * c + 7]
-        goal, t = (lo | hi << 8) - 0xC000 - at['tune'], 0
-        while i < goal:                             # how many frames that is
+    (channels, data), state, frames = tunes[n], bank[at['channels']:], []
+    starts = music.HEAD, *(data[i] | data[i + 1] << 8 for i in range(0, music.HEAD, 2))
+    for c, i in enumerate(starts):
+        wait, lo, hi, volume, noise, plo, phi, left, blo, bhi = state[10 * c:10 * c + 10]
+        goal, t, some, back = (lo | hi << 8) - 0xC000 - at['tune'], 0, 0, 0
+        here = lambda: (i, some, back if some else 0) == (goal, left, (blo | bhi << 8) - 0xC000 - at['tune'] if left else 0)
+        reached = []
+        while data[i] != 0xFF:                      # how many frames it can be: a place in the data may be passed more than once
+            if here(): reached.append(t - wait)
             b = data[i]
+            if b == music.AGAIN:
+                some, back, i = data[i + 1], i + 4, data[i + 2] | data[i + 3] << 8
+                continue
             t += b - 0x7F if b & 0x80 else 1
             i += 1 if b & 0x80 else 1 + (b >> 5 & 1) + 2 * (b >> 4 & 1)
-        frames.append(t - wait)
-        assert i == goal and tunes[n][c][t - wait - 1] == (volume, plo | phi << 8, noise), f'voice {c} at frame {t - wait}'
-    assert len(set(frames)) == 1 and frames[0] > 500, f'Col{n}: the voices are at frames {frames}'
-    return n, frames[0]
+            if some:
+                some -= 1
+                if not some: i = back
+        frames.append({f for f in reached if f and channels[c][f - 1] == (volume, plo | phi << 8, noise)})
+    frames = set.intersection(*frames)
+    assert len(frames) == 1 and max(frames) > 500, f'Col{n}: the channels are at frames {frames}'
+    return n, max(frames)
 
 
 def main():
     with ProcessPoolExecutor(4) as x, tempfile.TemporaryDirectory(prefix='colon_music_') as tmp:
         host = x.submit(choices, str(play_check.build(tmp)))
         tunes = dict(zip(music.TUNES, x.map(stream, music.TUNES)))
-        print(f'{len(tunes)} tunes, {sum(len(v[0]) for v in tunes.values()) // 3000} minutes: the streams are what was arranged')
+        print(f'{len(tunes)} tunes, {sum(len(v[0][0]) for v in tunes.values()) // 3000} minutes: the streams are what was arranged')
         host.result()
         print('the moods and the events choose the right tunes')
         if '--no-emulator' not in sys.argv:
-            for n, t in x.map(emulated, [tunes] * 2, (False, True)): print(f'in the emulator the player is at frame {t} of Col{n}, with all three voices')
+            for n, t in x.map(emulated, [tunes] * 2, (False, True)): print(f'in the emulator the player is at frame {t} of Col{n}, with all six channels')
 
 
 if __name__ == '__main__': main()

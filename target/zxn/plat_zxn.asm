@@ -39,8 +39,15 @@ pi_loop:
         ld      bc,$123B                ; Layer 2 on (256x192 is the default mode), over the ULA screen
         ld      a,2
         out     (c),a
+        ld      bc,$243B                ; the Next's other AYs on (NextReg $08 bit 1), the first of them chosen, on both sides
+        ld      a,$08
+        out     (c),a
+        inc     b
+        in      a,(c)
+        or      2
+        out     (c),a
         ld      bc,$FFFD
-        ld      a,c                     ; ($FD: with the Next's other two AYs switched on this picks the first, on both sides; else it is only a register that is not there)
+        ld      a,c
         or      2
         out     (c),a
         call    pages_back              ; slot 6: the code bank (the loader leaves another page there)
@@ -953,16 +960,23 @@ music_hold:                             ; keeps a and bc; hl is lost
         push    bc
         im      1
         nextreg $C0,0
-        ld      hl,$0800                ; the volumes to 0
-mh_next:
+        ld      l,$FE                   ; the volumes to 0: the second AY's, then the first's
+mh_chip:
         ld      bc,$FFFD
+        out     (c),l
+        ld      h,8
+mh_next:
+        ld      b,$FF
         out     (c),h
         ld      b,$BF
-        out     (c),l
+        xor     a
+        out     (c),a
         inc     h
         ld      a,h
         cp      11
         jr      nz,mh_next
+        inc     l
+        jr      nz,mh_chip
         pop     bc
         pop     af
         ret
