@@ -1,0 +1,121 @@
+// The Aquarius+ emulator without a window: runs a script as fast as it can.
+//   aqemu SDCARD_FOLDER PROFILE_FOLDER SCRIPT
+// Each line of the script is a frame (60 a second, from 0) and what to do then, in order:
+//   100 key 40          a key (USB scan code: 4 is A, 40 Enter ...) goes down, and up 4 frames later
+//   100 down 225        a key goes down; `up 225`: and up
+//   100 type RUN "X"    types a line, and Enter
+//   100 mouse 160 100 1 the mouse at (160, 100) with the buttons 1
+//   100 shot a.png      the screen
+//   100 peek 32 0 16    16 bytes of page 32 (32-63 RAM, 20 video, 21 characters) from offset 0, to the output
+//   100 poke 32 0 1 2 3 and bytes into it
+//   100 exit
+#define private public
+#define protected public
+#include "fpga_cores/aqplus/AqpEmuState.cpp"
+#undef private
+#undef protected
+#include "Config.h"
+#include "FPGA.h"
+#include "VFS.h"
+#include "FpgaCore.h"
+#include "FreeRtosMock.h"
+#include "Keyboard.h"
+#include "lodepng.h"
+#include <sstream>
+
+extern "C" void app_main(void);
+
+struct Event {
+    long        frame;
+    std::string what, rest;
+};
+
+static uint8_t *at(AqpEmuState *s, int page, int offset) {
+    offset &= 0x3FFF;
+    if (page == 20) return s->video.videoRam + offset;
+    if (page == 21) return s->video.charRam + (offset & 0x7FF);
+    return page >= 32 && page < 64 ? s->mainRam + (page - 32) * 0x4000 + offset : nullptr;
+}
+
+int main(int argc, char **argv) {
+    if (argc != 4) {
+        fprintf(stderr, "usage: aqemu SDCARD_FOLDER PROFILE_FOLDER SCRIPT\n");
+        return 2;
+    }
+    std::multimap<long, Event> events;
+    std::ifstream              in(argv[3]);
+    if (!in.good()) {
+        fprintf(stderr, "no script %s\n", argv[3]);
+        return 2;
+    }
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream s(line);
+        Event              e;
+        if (!(s >> e.frame >> e.what)) continue;
+        std::getline(s >> std::ws, e.rest);
+        events.emplace(e.frame, e);
+        if (e.what == "key") events.emplace(e.frame + 4, Event{e.frame + 4, "up", e.rest});
+    }
+    srand(1);                                   // (what is in the RAM at the start)
+    auto config = Config::instance();
+    config->init(argv[2]);
+    config->sdCardPath = argv[1];
+    setSDCardPath(argv[1]);
+    FPGA::instance()->init();
+    FreeRtosMock_init();
+    app_main();
+
+    for (long frame = 0; !events.empty(); frame++) {
+        auto state = std::dynamic_pointer_cast<AqpEmuState>(EmuState::get());
+        if (!state) {
+            fprintf(stderr, "frame %ld: the Aquarius+ core is not running\n", frame);
+            _exit(1);
+        }
+        while (!events.empty() && events.begin()->first <= frame) {
+            Event e = events.begin()->second;
+            events.erase(events.begin());
+            std::istringstream a(e.rest);
+            if (e.what == "key" || e.what == "down" || e.what == "up") {
+                int code = 0;
+                a >> code;
+                Keyboard::instance()->handleScancode(code, e.what != "up");
+            } else if (e.what == "type") {
+                state->pasteText(e.rest + "\n");
+            } else if (e.what == "mouse") {
+                int x = 0, y = 0, b = 0;
+                a >> x >> y >> b;
+                FpgaCore::get()->mouseReport(x * 2 + 32, y * 2 + 32, b, 0, true);
+            } else if (e.what == "shot") {
+                int w, h;
+                state->getVideoSize(w, h);
+                std::vector<uint8_t> px(w * h * 4);
+                state->getPixels(px.data(), w * 4);
+                if (lodepng::encode(e.rest, px, w, h)) {
+                    fprintf(stderr, "cannot write %s\n", e.rest.c_str());
+                    _exit(1);
+                }
+            } else if (e.what == "peek") {
+                int page = 0, offset = 0, n = 0;
+                a >> page >> offset >> n;
+                printf("%ld %d:%04X", frame, page, offset);
+                for (int i = 0; i < n; i++)
+                    if (auto p = at(state.get(), page, offset + i)) printf(" %02X", *p);
+                printf("\n");
+            } else if (e.what == "poke") {
+                int page = 0, offset = 0, v;
+                a >> page >> offset;
+                while (a >> v)
+                    if (auto p = at(state.get(), page, offset++)) *p = v;
+            } else if (e.what == "exit") {
+                fflush(stdout);
+                _exit(0);
+            } else {
+                fprintf(stderr, "what is \"%s\"?\n", e.what.c_str());
+                _exit(2);
+            }
+        }
+        state->emulateFrame(nullptr, 735);
+    }
+    fflush(stdout);
+    _exit(0);                                   // (the mock tasks are still running)
+}
