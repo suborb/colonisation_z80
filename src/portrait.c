@@ -3,6 +3,7 @@
 #include "plat.h"
 #include "game.h"
 #include "portraits.h"
+#include "faces.h"
 
 #pragma codeseg BANK_40
 #pragma constseg BANK_40
@@ -24,6 +25,12 @@ void draw_face(uint8_t who, uint8_t x, uint8_t y)       /* one of the pictures, 
         y += what[4];
         n++;
     }
+}
+
+void harbour(void) __banked                             /* of the Europe screen: down to the warehouse */
+{
+    draw_face(HARBOUR, 0, 104);
+    draw_face(HARBOUR + 1, 128, 104);
 }
 
 uint8_t face_seen = 255;                                /* for the music */

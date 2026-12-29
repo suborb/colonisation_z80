@@ -43,7 +43,10 @@ def main(show):
             f()
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if name.startswith('europe'):               # (the harbour is its picture, and the only one; words over it are meant)
+                if [f[1] for f in faces] != [104, 104] or rows[2].split() != ['Recruit', 'Train']: bad.append(f'{name}: {faces}, {rows[1:3]}')
+                faces = []
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
                     if rows[r][x0 // 4:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
@@ -166,6 +169,13 @@ def main(show):
         cu('cause')[0] = 0; draw('score 0', c.draw_score, 24)
         for good in (0, 13):
             for entry in (0, 8, 20): put(cur_good=good, entry=entry, cur_ship=ship); val('boycott', u16).value = 1 << 13; draw(f'europe {good} {entry}', c.draw_europe, 24)
+        was = [list(cu(a)[:]) for a in ('ux', 'uy', 'utype', 'uspec', 'uboard', 'uflag')]
+        for kind in range(6):
+            for who in range(28):
+                for a, v in (('ux', 241), ('uy', 0), ('utype', kind), ('uspec', who), ('uboard', 0), ('uflag', who & 1)): cu(a)[man] = v
+                put(outsider=man); draw(f'europe type {kind} of {who}', c.draw_europe, 24)
+        for a, v in zip(('ux', 'uy', 'utype', 'uspec', 'uboard', 'uflag'), was): cu(a)[:] = v
+        put(outsider=255)
         town = next(k for k in range(val('nc').value) if cu('cnation')[k] == 0)
         c.load_colony(town)
         rec = cu('rec'); R = {n: int(re.search(rf'#define {n} (\d+)', heads)[1]) for n in ('R_ITEM', 'R_HAMMERS')}

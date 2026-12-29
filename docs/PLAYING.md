@@ -91,7 +91,15 @@ A click on a good tells how much of it is made and used, a click on a ship choos
 
 After a turn the status line gives the most important news (+n: that many more things happened).
 
-On the Europe screen (the docks' list, who waits on the docks, the chosen ship and its holds, and what Europe pays for each good):
+The Europe screen: at the top whoever can be recruited, bought or trained (red: too dear); below it the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
+the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). A white line under somebody on the quay: boards the next ship that sails. With the mouse:
+
+- a click on a line of the list chooses it, a second one pays;
+- goods onto the ship or its holds: buys up to 100 tons; a hold onto the goods: sells it; the ship onto the goods: sells all she has;
+- muskets, tools or horses onto somebody on the quay: equips them, paid at once (50 muskets, 100 tools, 50 horses); somebody onto the goods: sells what they carry. The King takes no tax of that;
+- somebody onto the ship: goes aboard; from a hold to the quay: ashore again;
+- a second click on somebody: a menu, with staying on the docks, going to the front (who boards first when the holds are few) and becoming a missionary, which needs no church here;
+- the ship onto the boxes of the ships at sea: she sails; whoever is to board does while there are holds free. A boycotted good (red) is not traded, nor the gear made of it.
 
 | Key | What it does |
 |---|---|
@@ -99,10 +107,12 @@ On the Europe screen (the docks' list, who waits on the docks, the chosen ship a
 | R / P / T | jump to recruiting, purchasing, training |
 | Enter or B | pay for the chosen entry |
 | Space | the next ship in port |
+| C / O | the next one on the quay / the menu of what can be done with them |
 | left / right | the good (its line says what Europe pays / asks) |
+| A | sell all the ship has |
 | U / L | sell the ship's first hold / buy up to 100 tons of the good |
 | L on a boycotted good (red) | pay the back taxes, 500 times its price, to end the boycott |
-| S | the ship sails for the New World; whoever waits on the docks boards while there are holds free |
+| S | the ship sails for the New World; whoever waits on the docks, and was not told to stay, boards while there are holds free |
 | Esc or E | back to the map |
 
 A first voyage: sail the Caravel into a town (its people go ashore), put somebody on sugar, tobacco, cotton or furs, load what he makes, sail to the sea lane, press R, end the turn

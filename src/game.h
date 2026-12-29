@@ -674,7 +674,7 @@ uint8_t next_item(uint8_t i) __banked;            /* what order_build() goes on 
 uint8_t wait_next(uint8_t i) __banked;            /* hands.c: select_next() */
 uint8_t look_at(uint8_t i) __banked;              /* the view on unit i, or 255: on the cursor */
 uint8_t town_spot(uint8_t i) __banked;            /* colony.c: what is under the pointer on a town's screen: */
-enum { NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN, AN_OUTSIDER, THE_GATE, THE_LINE, A_HOLD };       /* (`spot`: which; the last ones are outside the gate, nobody there, nobody
+enum { NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN, AN_OUTSIDER, THE_GATE, THE_LINE, A_HOLD, A_PASSENGER, THE_SEA };       /* (`spot`: which; the last ones are outside the gate, nobody there, nobody
                                                                                                                                           among those in the town, and a hold: of all the holds, or 255) */
 extern uint8_t outsider;                 /* the one chosen outside the open town's gate, or 255; A_GOODS_LINE: the header tells of the chosen good */
 #define A_GOODS_LINE 254
@@ -685,9 +685,24 @@ uint8_t bless(uint8_t i) __banked;                                  /* he goes o
 uint8_t go_inside(uint8_t i) __banked;                                 /* he joins the town: 0, or how many live there now; */
 void wait_for_ship(uint8_t i) __banked;                             /* he goes aboard the next ship that leaves, or no longer; */
 void empty_hold(uint8_t n) __banked;                                /* hold n into the warehouse */
-void unit_at(uint8_t x, uint8_t y, uint8_t type) __banked;          /* view.c: the map's picture of a unit at pixel (x, y), on the light blue */
-extern uint8_t shop_top;                 /* the first line shown of the docks' list */
-#define LIST_ROWS 9                      /* the docks' list: how much of it is shown, */
+/* on the docks in Europe (europe.c): */
+enum { DOCK_BOARD, DOCK_STAY, DOCK_FRONT, DOCK_ARM, DOCK_SELL_ARMS, DOCK_TOOLS, DOCK_SELL_TOOLS, DOCK_HORSES, DOCK_SELL_HORSES, DOCK_BLESS, DOCK_UNBLESS, DOCK_NOTHING };
+uint8_t dock_can(uint8_t i, uint8_t what) __banked;
+uint16_t dock_price(uint8_t what) __banked;
+void dock_do(uint8_t i, uint8_t what) __banked;
+void go_aboard(uint8_t i) __banked;
+void sell_one(uint8_t n) __banked;
+void sell_all(void) __banked;
+uint16_t shop_price(uint8_t n) __banked;
+uint8_t asking_price(uint8_t g) __banked;
+void draw_europe(void) __banked;         /* port.c: the screen, */
+uint8_t port_spot(void) __banked;        /* what is under the pointer there, */
+uint8_t dock_lines(void) __banked;       /* and what can be done with `outsider`: how many lines, rec[] has them */
+void dock_line(uint8_t row, uint8_t paper) __banked;
+#define DOCK_COL 40                      /* (small letters: where it is) */
+void harbour(void) __banked;             /* portrait.c: its picture */
+void unit_at(uint8_t x, uint8_t y, uint8_t type) __banked;          /* view.c: the map's picture of a unit at pixel (x, y), over what is there */
+/* the docks' list: */
 #define BUY_LINES 6                      /* and its guns and ships, after the three who wait, */
 #define SHOP_LINES 26                    /* and all of it */
 uint8_t buy_item(uint8_t pay) __banked;           /* colony.c: `buy_cost` gold to finish what the open town is building (0: nothing to buy, or not enough gold to pay) */

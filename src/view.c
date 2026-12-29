@@ -518,15 +518,16 @@ void draw_where(void) __banked
     status_end();
 }
 
-/* a unit's picture at any pixel, on the panels' light blue: by way of the cell off the screen */
+/* a unit's picture at any pixel, over what is there: by way of the cell off the screen */
 void unit_at(uint8_t x, uint8_t y, uint8_t type) __banked
 {
-    uint8_t line[16], i;                                /* (on the stack, for plat_poke) */
+    uint8_t line[16], i, at;                            /* (on the stack, for plat_poke) */
 
-    for (i = 0; i < 16; i++)
-        line[i] = BG_HEAD;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < 16; i++) {
+        at = y + i;
+        plat_peek(SCREEN_PAGE + (at >> 5), (uint16_t)(at & 31) << 8 | x, line, 16);
         plat_poke(SPARE_PAGE, (uint16_t)i << 8, line, 16);
+    }
     plat_sprite(0, SPARE_ROW, PIC_UNIT(type));
     plat_shrink(x, y, 1);
 }

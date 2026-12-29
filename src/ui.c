@@ -15,7 +15,7 @@ static const char *const bar_text[] = {                             /* the bar: 
     "Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn",
     "Set the place|Cancel",
     "Exit|Build|Buy|Retrain",
-    "Exit|Recruit|Buy|Train|Pay|Ship|Load|Sell|Sail",
+    "Exit|Buy|Options|Sail",
     "OK",
     "OK|Back",
     "Back|Save|Score|Powers|Independence",
@@ -31,7 +31,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
     { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), KEY_SYM('p'), 'e', 'w', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 'c', 'b', 'p', 0, 0, 0, 0, 0, 0 },
-    { K_ESC, 'r', 'p', 't', K_ENTER, ' ', 'l', 'u', 's', 0 },
+    { K_ESC, K_ENTER, 'o', 's', 0, 0, 0, 0, 0, 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 's', 'b', 'g', 't', 0, 0, 0, 0, 0 },
@@ -44,7 +44,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 };
 
 /* the menus: each line is its key and its words */
-enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, PEDIA_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU };
+enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, PEDIA_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU, DOCK_MENU };
 #define MISSIONARY 3                                                /* a unit type */
 #define BUY_TEXT 3                                                  /* BUY_MENU: lines that only tell, before those to choose */
 #define SAVE_LOAD   0x91                                            /* (lines without a key of their own) */
@@ -70,7 +70,7 @@ static const char *const menu_line[] = {
 #define FIND_LINE   0x94
 #define MENU_WIDTH 24                                               /* small letters */
 #define MOST_LINES 21
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0 };   /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, DOCK_COL };   /* below its word in the bar */
 
 static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_from, menu_key[MOST_LINES];  /* (menu_from: where it begins in menu_line) */
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
@@ -189,6 +189,10 @@ static void menu_row(uint8_t i)
     static char line[33];
     static uint8_t p;
 
+    if (menu == DOCK_MENU) {
+        dock_line(i, i == menu_pick ? GOLD : BG_HEAD);
+        return;
+    }
     blank(line, MENU_WIDTH);
     if (menu == ITEM_MENU || (menu == BUY_MENU && !i))
         p = put_str(line, 1, item_name(menu == ITEM_MENU ? menu_key[i] : rec[R_ITEM]));
@@ -242,6 +246,10 @@ static void open_menu(uint8_t which)
             }
         if (menu_n == 1)
             menu_key[menu_n++] = NO_TOWNS;
+    } else if (which == DOCK_MENU) {
+        menu_n = dock_lines();
+        for (i = 0; i < menu_n; i++)
+            menu_key[i] = rec[i];
     } else if (which == MUSIC_MENU)
         menu_n = 2 + NAMED_TUNES;
     else if (which == BUY_MENU) {
@@ -701,6 +709,7 @@ static void go_entry(uint8_t n)
     press(DIR_S);
 }
 
+static void next_outsider(void);
 static void europe_key_of(uint8_t key)
 {
     switch (key) {
@@ -717,47 +726,148 @@ static void europe_key_of(uint8_t key)
     case 'r': go_entry(0); return;
     case 'p': go_entry(3); return;
     case 't': go_entry(3 + BUY_LINES); return;
+    case 'c': next_outsider(); return;
+    case 'a':
+        if (cur_ship != 255) {
+            sell_all();
+            draw_europe();
+        }
+        return;
+    case 'o':
+        if (outsider >= A_GOODS_LINE)
+            next_outsider();
+        if (outsider < A_GOODS_LINE)
+            open_menu(DOCK_MENU);
+        return;
     }
 }
 
-static uint8_t europe_spot(void)
-{
-    if (py >= BAR + 145) {
-        spot = (py >= BAR + 168 ? 8 : 0) + (px >> 5);
-        return A_GOOD;
-    }
-    return px >= 136 && py >= BAR + 118 ? THE_SHIP : NO_SPOT;
-}
-
+/* a press chooses who or what is there; let go of over something else, it goes there: as in a town */
 static void europe_down(void)
 {
-    static uint8_t n;
-
-    from_what = europe_spot();
+    from_what = port_spot();
     from_spot = spot;
-    if (from_what == A_GOOD && spot != cur_good) {
-        cur_good = spot - 1;
-        press(DIR_E);
-    } else if (line_y >= 2 && line_y < 2 + LIST_ROWS) {
-        n = shop_top + line_y - 2;
-        if (n == entry)                                             /* the one that is chosen: pay */
+    fresh = 0;
+    switch (from_what) {
+    case A_GOOD:
+        if (spot == cur_good && outsider == A_GOODS_LINE)
+            return;
+        cur_good = spot;
+        outsider = A_GOODS_LINE;
+        break;
+    case AN_OUTSIDER:
+        if (spot == outsider)
+            return;
+        fresh = 1;                                                  /* (chosen only now: his options come with the next click) */
+        outsider = spot;
+        break;
+    case THE_SHIP:
+        if (spot == cur_ship)
+            return;
+        cur_ship = spot;
+        break;
+    case A_SHOP:
+        if (spot == entry)                                          /* the one that is chosen: pay */
             press(KEY_BUILD);
         else
-            go_entry(n);
+            go_entry(spot);
+        return;
+    default:
+        return;
+    }
+    draw_europe();
+}
+
+static void sell_gear(uint8_t i, uint8_t g)                         /* of a dragoon's two, the one he is let go of over */
+{
+    if (g == G_HORSES && dock_can(i, DOCK_SELL_HORSES))
+        dock_do(i, DOCK_SELL_HORSES);
+    else if (g == G_MUSKETS && dock_can(i, DOCK_SELL_ARMS))
+        dock_do(i, DOCK_SELL_ARMS);
+    else {
+        dock_do(i, DOCK_SELL_ARMS);
+        dock_do(i, DOCK_SELL_TOOLS);
+        dock_do(i, DOCK_SELL_HORSES);
     }
 }
 
 static void europe_up(void)
 {
-    static uint8_t what;
+    static uint8_t what, there;
 
-    what = europe_spot();
-    if (from_what == A_GOOD && what == THE_SHIP)
-        press(KEY_LOAD);
-    else if (from_what == THE_SHIP && what == A_GOOD)
-        press(KEY_UNLOAD);
-    else if (from_what == THE_SHIP && what == THE_SHIP)
-        press(KEY_SELECT);
+    what = port_spot();
+    there = spot;
+    if (what == from_what && there == from_spot) {                  /* a click */
+        if (what == AN_OUTSIDER && !fresh)
+            open_menu(DOCK_MENU);
+        return;
+    }
+    switch (from_what) {
+    case A_GOOD:
+        if (what == AN_OUTSIDER) {
+            outsider = there;
+            dock_do(there, from_spot == G_MUSKETS ? DOCK_ARM : from_spot == G_TOOLS ? DOCK_TOOLS : from_spot == G_HORSES ? DOCK_HORSES : DOCK_NOTHING);
+            break;
+        }
+        if (what == THE_SHIP)
+            cur_ship = there;
+        else if (what != A_HOLD && what != A_PASSENGER)
+            return;
+        if (!(boycott >> from_spot & 1))                            /* (the back taxes are not paid by mistake) */
+            press(KEY_LOAD);
+        else
+            break;
+        return;
+    case AN_OUTSIDER:
+        if (what == A_GOOD)
+            sell_gear(from_spot, there);
+        else if (what == THE_SHIP || what == A_HOLD || what == A_PASSENGER) {
+            if (what == THE_SHIP)
+                cur_ship = there;
+            go_aboard(from_spot);
+        } else
+            return;
+        break;
+    case A_PASSENGER:
+        if (what != THE_GATE && what != AN_OUTSIDER)
+            return;
+        go_aboard(from_spot);
+        outsider = from_spot;
+        break;
+    case A_HOLD:
+        if (from_spot == 255 || what != A_GOOD)
+            return;
+        sell_one(from_spot);
+        break;
+    case THE_SHIP:
+        if (what == THE_SEA) {
+            press(KEY_ENDTURN);
+            return;
+        }
+        if (what != A_GOOD)
+            return;
+        sell_all();
+        break;
+    default:
+        return;
+    }
+    draw_europe();
+}
+
+static void next_outsider(void)                                     /* the next on the docks */
+{
+    static uint8_t i, n;
+
+    i = outsider < nu ? outsider : nu - 1;
+    for (n = 0; n < nu; n++) {
+        if (++i >= nu)
+            i = 0;
+        if (unation[i] == PLAYER && ux[i] == IN_PORT && !uboard[i] && (utype[i] < 13 || utype[i] > 18)) {
+            outsider = i;
+            break;
+        }
+    }
+    draw_europe();
 }
 
 /* ---- any key ---- */
@@ -807,13 +917,21 @@ static void ui_key(uint8_t key)
 }
 
 /* ---- the open menu ---- */
+static void show_again(void)                                        /* what the menu or the woodcut covered */
+{
+    context = where();
+    if (context == ON_TOWN || context == ON_FOREIGN)
+        redraw_town();
+    else if (context == ON_EUROPE)
+        draw_europe();
+    else                                                            /* (a question may stand over the town) */
+        redraw();
+}
+
 static void close_menu(void)
 {
     menu = NO_MENU;
-    if (context == ON_TOWN)
-        redraw_town();
-    else
-        redraw();
+    show_again();
 }
 
 static void take_line(void)
@@ -835,6 +953,11 @@ static void take_line(void)
         return;
     }
     key = menu_key[menu_pick];
+    if (menu == DOCK_MENU) {
+        dock_do(outsider, key);
+        close_menu();
+        return;
+    }
     if (menu == FIND_MENU) {
         close_menu();
         if (key == MORE_TOWNS)
@@ -1042,11 +1165,7 @@ static void cut_frame(uint8_t key)                                  /* the woodc
     grab = NONE_YET;
     if (cuts_due)
         return;
-    context = where();
-    if (context == ON_TOWN || context == ON_FOREIGN)
-        redraw_town();
-    else                                                            /* (a question may stand over the town) */
-        redraw();
+    show_again();
 }
 
 static void peek_frame(uint8_t key)

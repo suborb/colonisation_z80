@@ -15,7 +15,7 @@ SYMS = {m[1]: int(m[2], 16) for m in re.finditer(r'^_(\w+)\s*= \$([0-9A-F]+)', g
 
 
 def script(events):
-    """events: ('move', x, y), ('down',), ('up',), ('right',); y 0 is the top of the picture below the bar"""
+    """events: ('move', x, y), ('down',), ('up',), ('right',), ('poke', [(variable, index, value) ...]); y 0 is the top of the picture below the bar"""
     at = SYMS['plat_mouse']
     page, at = (at >> 16) + (at >> 13 & 1), at & 0xFFFF
     out = ['var mx = 0', 'var my = 0', 'var mb = 255']
@@ -30,6 +30,7 @@ def script(events):
                 px, py, cx, cy = px + dx, py + dy, cx + dx & 255, cy - dy & 255
                 out.append(f'on frame {g} once do set mx = {cx} set my = {cy} end')
                 g += 8
+        elif e[0] == 'poke': out.append(f'on frame {f} once do ' + ' '.join(f'set mem[{SYMS[n] + i:#x}] = {v}' for n, i, v in e[1]) + ' end')
         else: out.append(f'on frame {f} once do set mb = {dict(down=253, up=255, right=254)[e[0]]} end')
         f += 10 if after[0] == 'up' and e[0] != 'move' else STEP        # (longer is "go there")
     return '\n'.join(out) + '\n', f - BOOT
@@ -74,6 +75,13 @@ def field(m):
 def muskets(m): return m.ram[RECORDS + m('open_col') * economy.SIZE + economy.R_GOODS + 2 * economy.MUSKETS]
 
 
+N = len(gc.new_game().units)
+# somebody on the docks and a Merchantman in port, and 1800 gold
+DOCKS = AMERICA + [('poke', [(n, N + i, v) for i, kind in enumerate((0, 14)) for n, v in (('ux', 241), ('uy', 0), ('utype', kind), ('uspec', 19), ('unation', 0), ('uboard', 0), ('uflag', 0))]
+                    + [('nu', 0, N + 2), ('gold', 0, 1800 & 255), ('gold', 1, 1800 >> 8)])] + bar('Europe')
+def money(m): return m('gold') + 256 * m('gold', 1)
+
+
 HOME = gc.new_game().units[0][:2]
 CASES = {
     'title': (AMERICA, dict(title=0, turn=1, px=100, py=132)),
@@ -88,7 +96,11 @@ CASES = {
     'out of a report': (AMERICA + bar('Reports') + click(100, 12) + bar('Back', 'Previous'), dict(leaf=0, menu=0, turn=1)),
     'the pedia': (AMERICA + bar('Pedia') + click(150, 4) + click(20, 20), dict(leaf=8, menu=0, opened=1)),
     'europe': (AMERICA + bar('Europe'), dict(in_europe=1)),
-    'a line in europe': (AMERICA + bar('Europe') + click(100, 60), dict(in_europe=1, entry=5)),
+    'a line in europe': (AMERICA + bar('Europe') + click(100, 60), dict(in_europe=1, entry=13)),
+    'arm somebody in europe': (DOCKS + drag((245, 175), (168, 150)), {}, lambda m: m('utype', N) == 1 and money(m) < 1800),
+    'and sell the muskets': (DOCKS + drag((245, 175), (168, 150)) + drag((168, 150), (20, 175)), {}, lambda m: m('utype', N) == 0 and money(m) < 1800),
+    'stay on the docks': (DOCKS + click(168, 150) + click(168, 150) + click(200, 4) + bar('Sail'), dict(menu=0, in_europe=1), lambda m: m('ux', N) == 241 and m('ux', N + 1) == 242),
+    'buy and sail': (DOCKS + drag((232, 175), (90, 120)) + drag((90, 120), (60, 130)), dict(nhold=1), lambda m: m('ux', N) == 242 and m('ux', N + 1) == 242 and money(m) < 1800),
     'leave europe': (AMERICA + bar('Europe') + bar('Exit'), dict(in_europe=0)),
     'next turn': (AMERICA + bar('Next turn'), dict(turn=2)),
     'menu': (AMERICA + SHIP + bar('Orders'), dict(sel=0), lambda m: m('menu') != 0),

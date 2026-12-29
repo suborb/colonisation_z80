@@ -268,34 +268,124 @@ class Player(play_check.Both):
 
 
 # --- the rest of the player: Europe and the map
-def europe(p):
+def port_fill(p):
+    """people on the docks, and ships in port and at sea with cargo and passengers, in both games"""
     g, r = p.g, p.rnd
-    size, rows = 26, 9
-    if r.random() < .5:                                 # a line of the docks' list
-        top = p.val('shop_top').value
-        n = top + r.randrange(rows)
-        p.click(r.randrange(256), (n - top + 2) * 8 + r.randrange(8))
-        if n == g.entry: p.ref('b')
-        else: p.ref(*['x'] * ((n - g.entry) % size))
-        p.seen['Europe: a line'] += 1
-        return
-    good = r.randrange(16)
-    a, b = (good % 8 * 32 + r.randrange(32), (168 if good > 7 else 145) + r.randrange(23)), (r.randrange(136, 256), r.randrange(118, 145))
-    what = r.choice(('buy', 'sell', 'ship', 'good'))
-    if what in ('buy', 'good'): p.ref(*['d'] * ((good - g.good) % 16))
-    if what == 'buy': p.drag(a, b); p.ref('l')
-    elif what == 'sell': p.drag(b, a); p.ref('u')
-    elif what == 'ship': p.click(*b); p.ref('space')
-    else: p.click(*a)
-    p.seen['Europe: ' + what] += 1
+    def put(kind, x, y, who):
+        i = g.new_unit(kind, x, y, who)
+        assert i == p.c.new_unit(kind, x, y, who) & 255
+        return i
+    for kind in [r.choice((0, 0, 1, 2, 3, 4, 5, 11)) for _ in range(r.randrange(8))]: put(kind, 241, 0, r.choice((19, 19, 3, 20, 24, 27)))
+    for _ in range(r.randrange(4)):
+        x = r.choice((241, 241, 240, 242))
+        i = put(r.choice((13, 14, 15, 16, 17)), x, x != 241, 28)
+        for _ in range(r.randrange(4) if i else 0):
+            if g.free_holds(i - 1):
+                good, tons = r.randrange(16), r.choice((20, 100))
+                g.stow(i - 1, good, tons); p.c.stow(i - 1, good, tons)
+    g.gold = p.val('gold', ctypes.c_uint32).value = r.choice((0, 100, 200, 900, 5000, 70000))
+    g.boycott = p.val('boycott', ctypes.c_uint16).value = r.choice((0, 0, 1 << r.randrange(16), 1 << 8 | 1 << 14 | 1 << 15))
+    p.command('space')
+    p.seen['Europe: filled'] += 1
+
+
+DOCK_MENU_AT = 41
+A_PASSENGER, THE_SEA = A_HOLD + 1, A_HOLD + 2
+def port_at(p, x, y):
+    p.val('px').value, p.val('py').value = x, y + BAR
+    return p.c.port_spot(), p.val('spot').value
+
+
+def europe(p):
+    """a click, or somebody or something carried from one place to another"""
+    import europe as eu
+    g, r = p.g, p.rnd
+    val = p.val
+    def place():
+        return r.choice(((r.randrange(256), r.randrange(16, 104)), (r.randrange(256), r.randrange(163, 192)), (r.randrange(256), r.randrange(163, 192)), (r.randrange(160, 256), r.randrange(141, 163)),
+                         (r.randrange(160, 200), r.randrange(141, 163)), (r.randrange(80, 160), r.randrange(110, 136)), (r.randrange(84, 156), r.randrange(136, 163)), (r.randrange(80), r.randrange(104, 163))))
+    a = place()
+    if r.random() < .3:                                 # the one who is chosen: his options
+        a = next(((x, 150) for x in range(160, 256) if port_at(p, x, 150) == (AN_OUTSIDER, val('outsider').value)), a)
+    b = place() if r.random() < .5 else a
+    (what, who), (to, there) = port_at(p, *a), port_at(p, *b)
+    had = val('outsider').value
+    if what in (AN_OUTSIDER, A_PASSENGER): assert who in (g.on_docks() if what == AN_OUTSIDER else [i for i, s in enumerate(g.board) if s == g.ship + 1]), (what, who)
+    p.drag(a, b)
+    did = None
+    if what == A_GOOD: g.good = who
+    if what == THE_SHIP: g.ship = who
+    if what == A_SHOP:
+        if who == g.entry: did = 'pays', p.ref('b')
+        else: did = 'a line', p.ref(*['x'] * ((who - g.entry) % eu.NSHOP))
+    elif (what, who) == (to, there):
+        if what == AN_OUTSIDER and who == had:
+            lines = [l for l in eu.DOCK if g.dock_can(who, l)] + ['nothing']
+            shown = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + DOCK_MENU_AT:65 * n + 64].strip() for n in range(len(lines))]
+            words = dict(board='Board', stay='Stay', front='Go to the front', arm='Arm', sell_arms='Sell the muskets', tools='Equip: 100 tools', sell_tools='Sell the tools', horses='Equip: 50 horses',
+                         sell_horses='Sell the horses', bless='Bless', unbless='No longer', nothing='No changes')
+            assert all(s.startswith(words[l]) for s, l in zip(shown, lines)), (shown, lines)
+            assert all(s.split()[-1] == str(g.deal_price(l)) for s, l in zip(shown, lines) if l in eu.DEALS), (shown, lines, g.price)
+            n = r.randrange(len(lines))
+            if r.random() < .6: p.click(200, 8 * n + 4)
+            else:
+                for _ in range(n): p.tap(4)
+                p.tap(13)
+            if lines[n] != 'nothing': g.dock_do(who, lines[n])
+            did = 'menu ' + lines[n], None
+        else: did = 'chosen', None
+    elif what == A_GOOD:
+        if to == AN_OUTSIDER:
+            deal = {15: 'arm', 14: 'tools', 8: 'horses'}.get(who)
+            did = ('equipped' if deal and g.dock_can(there, deal) == 1 else 'not equipped'), deal and g.dock_do(there, deal)
+        elif to in (THE_SHIP, A_HOLD, A_PASSENGER):
+            if to == THE_SHIP: g.ship = there
+            did = ('no trade', None) if g.boycott >> who & 1 else ('bought', p.ref('l'))
+    elif what == AN_OUTSIDER:
+        if to == A_GOOD:
+            deals = ['sell_horses'] if there == 8 and g.dock_can(who, 'sell_horses') else ['sell_arms'] if there == 15 and g.dock_can(who, 'sell_arms') else ['sell_arms', 'sell_tools', 'sell_horses']
+            for d in deals: g.dock_do(who, d)
+            did = 'sells his gear', None
+        elif to in (THE_SHIP, A_HOLD, A_PASSENGER):
+            if to == THE_SHIP: g.ship = there
+            did = 'goes aboard', g.go_aboard(who)
+    elif what == A_PASSENGER and to in (THE_GATE, AN_OUTSIDER): did = 'goes ashore', g.go_aboard(who)
+    elif what == A_HOLD and who != 255 and to == A_GOOD: did = 'a hold sold', g.sell_one(who)
+    elif what == THE_SHIP and to == A_GOOD: did = 'all sold', g.sell_all()
+    elif what == THE_SHIP and to == THE_SEA: did = 'sails', p.ref('t')
+    p.seen['Europe: ' + (did[0] if did else 'nothing')] += 1
+
+
+def port_pictures(p):
+    """whoever and whatever is drawn is found where it is drawn"""
+    g = p.g
+    for i in g.on_docks(): assert any(port_at(p, x, 150) == (AN_OUTSIDER, i) for x in range(160, 256)), f'unit {i} on the docks is not to be found'
+    for i in g.ships_at(241, 0):
+        if i == g.ship: assert any(port_at(p, x, 120) == (THE_SHIP, i) for x in range(80, 160)), f'ship {i} is not to be found'
+    p.val('ndrawn', ctypes.c_int).value = 0
+    p.c.draw_europe()
+    drawn = p.arr('drawn', 4096 * 5, ctypes.c_int)
+    for q in range(p.val('ndrawn', ctypes.c_int).value):
+        kind, x, y, n, _ = drawn[5 * q:5 * q + 5]
+        if kind or not GOODS <= n < GOODS + 16: continue
+        if y >= 163: assert port_at(p, x, y) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
+        else:
+            what, h = port_at(p, x + 2, y)
+            assert what == A_HOLD and g.holds[h][1] == n - GOODS and g.holds[h][0] == g.ship, 'the hold is not found where it is drawn'
+            p.seen['Europe: found a hold'] += 1
+    p.seen['Europe: pictures'] += 1
 
 
 def other_keys(p):
     """the keys that no single command stands for"""
     g, r = p.g, p.rnd
     if g.in_europe:
-        k, to = r.choice((('r', 0), ('p', 3), ('t', 9)))
-        p.tap(ord(k)); p.ref(*['x'] * ((to - g.entry) % 26))
+        k, to = r.choice((('r', 0), ('p', 3), ('t', 9), ('a', None), ('c', None)))
+        p.tap(ord(k))
+        if k == 'a':
+            if g.ship != 255: g.sell_all()
+        elif k == 'c': assert not g.on_docks() or p.val('outsider').value in g.on_docks()
+        else: p.ref(*['x'] * ((to - g.entry) % 26))
     else:
         k = r.choice(('LEFT', 'UP'))
         p.tap(CODE[k])
@@ -472,7 +562,7 @@ def play(a):
         if calm and r.random() < .04: p.gift(); p.frame(); g.look(); p.c.look()
         try:
             if not g.title and r.random() < .02: what = 'woodcut'; woodcut(p)
-            elif r.random() < (.2 if g.open is not None else .5):
+            elif r.random() < (.2 if g.open is not None else .05 if g.in_europe else .5):
                 what = 'command ' + (k := r.choice('wedcxzaq' + 'ttbbbgluspoln' + 'e' * 3 + 'wx') if r.random() < .8 else r.choice(('space', 'enter', 'enter')))
                 if k in 'glst' and asks: continue
                 p.command(k)
@@ -495,8 +585,7 @@ def play(a):
                 else: what = 'town'; p.town()
             elif g.in_europe:
                 what = 'europe'
-                other_keys(p) if r.random() < .15 else europe(p)
-                assert not g.in_europe or p.val('shop_top').value <= g.entry < p.val('shop_top').value + 9, 'the choice is out of sight'
+                [europe, other_keys, port_fill, port_pictures][r.choices(range(4), (75, 15, 6, 4))[0]](p)
             elif r.random() < .1: what = 'menus'; menus(p)
             elif r.random() < .1: what = 'leaves'; leaves(p)
             elif r.random() < .1: what = 'far map'; far_map(p)

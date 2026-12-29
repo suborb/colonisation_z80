@@ -18,10 +18,21 @@ WIDEST = 128                            # the angry Sioux chief is 144: he loses
 CUTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 11, 14]      # by number (src/game.h CUT_...): a raid before the fire it may end with.  The Amiga never shows the twelfth
 CUT_COLOURS = 96
 CUT_RGB = {4: (192, 176, 144), 5: (176, 160, 96), 6: (160, 112, 64), 7: (128, 80, 48), 8: (112, 64, 32), 9: (96, 48, 16), 10: (64, 32, 0), 11: (48, 16, 0), 13: (0, 0, 0), 15: (16, 32, 16)}
-NAMES = [f'Ind{t}a{m}' for t in range(8) for m in (0, 3)] + [f'Myr{n}' for n in range(4)] + [f'Mss{n}' for n in (1, 2, 3, 4, 0)] + [f'CC-{n:02d}' for n in range(25)] + [f'WdCut{n:02d}' for n in CUTS]
+NAMES = [f'Ind{t}a{m}' for t in range(8) for m in (0, 3)] + [f'Myr{n}' for n in range(4)] + [f'Mss{n}' for n in (1, 2, 3, 4, 0)] + [f'CC-{n:02d}' for n in range(25)] + ['PortL', 'PortR'] + [f'WdCut{n:02d}' for n in CUTS]
+
+
+def harbour():
+    """The harbour of the Amiga's Europe screen (Europe.pik), 256 x 59: the two boxes of ships at sea, 40 columns each, the one of the ships in port with its six holds, 12 columns apart from column 84 on
+    (small letters fit over them), and the quay"""
+    pik = (ROOT / 'build/unpacked/Europe.pik').read_bytes()
+    box = list(range(5, 42)) + [72, 73, 74]
+    cols = box + box + list(range(147, 320)) + [317, 318, 319]
+    return [[sum((pik[p * 8000 + y * 40 + x // 8] >> (7 - x % 8) & 1) << p for p in range(5)) for x in cols] for y in range(119, 178)]
 
 
 def pixels(name):
+    if name.startswith('Port'):
+        return 128, 59, b''.join(bytes(row[:128] if name == 'PortL' else row[128:]) for row in harbour())
     if name.startswith('Wd'):
         return woodcut(name)
     if name.startswith('CC'):
@@ -94,7 +105,7 @@ def make(out):
         (out / f'portraits_{b}.bin').write_bytes(page.get(2 * b, b'') + page.get(2 * b + 1, b''))
         inc += f'        SECTION BANK_{b}\n        BINARY "build/zxn/data/portraits_{b}.bin"\n\n'
     (out / 'portraits.inc').write_text(inc)
-    (out / 'faces.h').write_text(f'/* made by tools/portraits.py */\n#define WOODCUTS {len(NAMES) - len(CUTS)}\n')
+    (out / 'faces.h').write_text(f'/* made by tools/portraits.py */\n#define WOODCUTS {len(NAMES) - len(CUTS)}\n#define HARBOUR {NAMES.index("PortL")}\n')
     (out / 'portraits.h').write_text(
         f'/* made by tools/portraits.py */\n#define SCRATCH_PAGE {SCRATCH}\n'
         'static const uint8_t face_tab[] = {           /* width, height, first strip, strips */\n    ' + ', '.join(f'{a}, {b}, {c}, {d}' for a, b, c, d in head) + '\n};\n'

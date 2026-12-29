@@ -50,6 +50,13 @@ def start_state(d, info):
     return dict(read_power(d[o:o + 316]), **congress.read_congress(d[o:o + 316]), natives=natives.read_natives(d, info), cuts=woodcuts.start_cuts(d), base=list(struct.unpack_from('<16h', d, 0x7a)))
 
 
+# what can be done with somebody on the docks: @ARMOPTIONS, and the rules of the Amiga's program (hunk 96, $3a60).  Each deal: from which unit type to which, the good, its tons, bought (1) or sold
+DEALS = dict(arm=({0: 1, 5: 4}, 15, 50, 1), sell_arms=({1: 0, 4: 5}, 15, 50, 0), tools=({0: 2}, 14, 100, 1), sell_tools=({2: 0}, 14, 100, 0), horses=({0: 5, 1: 4}, 8, 50, 1), sell_horses=({4: 1, 5: 0}, 8, 50, 0))
+DOCK = ('board', 'stay', 'front', *DEALS, 'bless', 'unbless')
+STAYS = 1                                                       # self.flag (combat.FORT): does not board the next ship
+CONVERT, JESUIT = 27, 24
+
+
 def sign(n): return (n > 0) - (n < 0)
 
 
@@ -208,6 +215,59 @@ class Europe:
             self.stow(ship, g, n)
             self.adjust_prices(g)
 
+    # --- the docks (the Amiga's program)
+    def on_docks(self): return [i for i, u in enumerate(self.units) if u[3] == 0 and u[0] == IN_PORT and u[2] not in SHIPS and not self.board[i]]
+    def deal_price(self, what): return (self.ask if DEALS[what][3] else self.bid)(DEALS[what][1]) * DEALS[what][2]
+
+    def dock_can(self, i, what):
+        """0 no, 1 yes, 2 if there were gold for it (the Amiga shows it in grey)"""
+        t, who = self.units[i][2], self.spec[i]
+        if what in ('board', 'stay'): return int((what == 'board') == bool(self.flag[i] & STAYS))
+        if what == 'front': return int(self.on_docks()[0] != i)
+        if what == 'bless': return int(t == 0 and who != CONVERT)
+        if what == 'unbless': return int(t == 3 and who != JESUIT)
+        to, good, _, buys = DEALS[what]
+        if t not in to or self.boycott >> good & 1 or buys and who == CONVERT: return 0
+        return 2 if buys and self.gold < self.deal_price(what) else 1
+
+    def dock_do(self, i, what):
+        if self.dock_can(i, what) != 1: return
+        if what in ('board', 'stay'): self.flag[i] ^= STAYS
+        elif what == 'front':                                   # the others move up; they board in this order
+            row = [j for j in self.on_docks() if j <= i]
+            has = [(self.units[j][2], self.spec[j], self.flag[j], self.work[j]) for j in row]
+            for j, h in zip(row, has[-1:] + has[:-1]): self.units[j][2], self.spec[j], self.flag[j], self.work[j] = h
+            self.work[row[0]] = 0
+        else:
+            if what in DEALS:
+                to, good, tons, buys = DEALS[what]
+                gold, moved = self.deal_price(what), (tons << SHIFT[good]) >> (self.realm == 3)
+                self.gold += -gold if buys else gold            # (untaxed, though the adviser's figures count the tax; and the price itself stays until the turn is over)
+                self.income[good] += -gold if buys else gold * (100 - self.tax) // 100
+                self.drift[good] += -moved if buys else moved
+                self.sold[good] += -tons if buys else tons
+                self.units[i][2] = to[self.units[i][2]]
+            else: self.units[i][2] = 3 if what == 'bless' else 0
+            self.work[i] = 0
+
+    def go_aboard(self, i):
+        """PORT: into the chosen ship at once, or back to the docks"""
+        if self.board[i]: self.board[i] = 0
+        elif self.ship != 255 and self.free_holds(self.ship):
+            self.board[i] = self.ship + 1
+            self.flag[i] &= ~STAYS
+
+    def sell_one(self, n):
+        _, g, tons = self.holds[n]
+        if self.boycott >> g & 1: return
+        del self.holds[n]
+        self.earn(g, tons)
+        self.adjust_prices(g)
+
+    def sell_all(self):                                          # @EUROPESHIPOPTIONS: the last hold first
+        for n in reversed(range(len(self.holds))):
+            if self.holds[n][0] == self.ship: self.sell_one(n)
+
     # --- voyages
     def ships_at(self, x, y):
         return [i for i, u in enumerate(self.units) if u[3] == 0 and WAGON <= u[2] <= 18 and u[0] == x and (x >= 240 or u[1] == y)]
@@ -231,9 +291,9 @@ class Europe:
         self.voyage(ship, TO_EUROPE)
 
     def sail_to_america(self, ship):
-        """whoever is on the docks boards, as long as there is a hold free"""
+        """whoever is on the docks boards, as long as there is a hold free, but those who were told to stay"""
         for i, u in enumerate(self.units):
-            if u[0] == IN_PORT and u[2] not in SHIPS and not self.board[i] and self.free_holds(ship) > 0:
+            if u[0] == IN_PORT and u[2] not in SHIPS and not self.board[i] and not self.flag[i] & STAYS and self.free_holds(ship) > 0:
                 self.board[i] = ship + 1
         self.voyage(ship, TO_AMERICA)
 
@@ -262,6 +322,7 @@ class Europe:
                     v[0], v[1] = at, turns
                     if at == IN_PORT:
                         self.board[j] = 0
+                        self.flag[j] &= ~STAYS
                     elif at < 240:
                         self.moves[j] = self.full_moves(j)
 
