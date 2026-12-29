@@ -3,6 +3,7 @@
 #pragma constseg BANK_23
 #include "game.h"
 #include "congress.h"
+#include "texts.h"
 
 uint8_t father_bits[4];
 int16_t liberty;
@@ -11,15 +12,6 @@ uint8_t next_father, joined, choosing, pick, in_congress;
 static uint8_t cand[NCAT], ncand;                       /* who can be chosen now */
 
 uint8_t has_father(uint8_t f) { return father_bits[f >> 3] >> (f & 7) & 1; }
-
-void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper)
-{
-    char line[32];
-
-    blank(line, 32);
-    put_str(line, at, text);
-    show_on(0, row, line, 32, BLACK, paper);
-}
 
 #pragma codeseg BANK_23
 
@@ -139,67 +131,103 @@ void congress_turn(void) __banked                                /* after the co
 }
 
 /* ---- the Congress screen: a question (choosing), or a look at who sits there ---- */
-/* what a father does; '*' first: there is nothing for him to change in this game yet */
-static void effect(uint8_t row, uint8_t f, uint8_t paper)
+static uint8_t second(uint8_t n)                       /* the father who is 16 after the n-th in the Congress */
 {
-    const char *p = father_effect[f];
+    uint8_t i;
 
-    if (*p == '*')
-        line_of(row, "(nothing to do here yet)", 3, paper);
-    else
-        line_of(row, p, 1, paper);
+    n += 16;
+    for (i = 0; i < NFATHERS; i++)
+        if (has_father(i) && !n--)
+            return i;
+    return NO_FATHER;
+}
+
+static void draw_emigrants(void)
+{
+    uint8_t i, row;
+
+    speaker(fountain ? SCOUT_MAN : PRIEST);
+    para_text(0, fountain ? "Fountain of Youth" : "Unrest at home");
+    told_s[0] = home_port;
+    told_s[1] = country_of(PLAYER);
+    tell(3, fountain ? T_LOSTCITY0 : T_RECRUITCHOOSE);
+    for (i = 0; i < 3; i++) {
+        row = 13 + 3 * i;
+        small_line(row, "", i == pick ? GOLD : BG_HEAD);
+        para_to(4);
+        para_add(recruit[i] == NO_SPECIALTY ? "Colonist" : job_name[recruit[i]]);
+        small_end();
+        art_person(4, row * 8 - 4, recruit[i]);
+    }
+    para_text(23, choose_hint);
 }
 
 void draw_congress(void) __banked
 {
-    char line[32];
-    uint8_t i, p, row, paper;
+    uint8_t i, row, n, paper;
+    const char *p;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (choosing == CHOOSE_EMIGRANT) {
-        line_of(1, fountain ? "Fountain of Youth: who comes?" : "Unrest at home: who emigrates?", 1, BG_HEAD);
-        for (i = 0; i < 3; i++) {
-            art_person(8, 32 + 24 * i, recruit[i]);
-            blank(line, 32);
-            put_str(line, 1, recruit[i] == NO_SPECIALTY ? "Colonist" : job_name[recruit[i]]);
-            show_on(3, 5 + 3 * i, line, 29, BLACK, i == pick ? GOLD : BG_HEAD);
-        }
+        draw_emigrants();
         return;
     }
-    line_of(0, "The Continental Congress", 1, BG_HEAD);
+    para_text(0, "The Continental Congress");
     freedom_level();
-    blank(line, 32);
-    p = put_str(line, 1, "Liberty bells ");
-    p = put_num(line, p, liberty);
-    p = put_str(line, p, " of ");
-    put_num(line, p, freedom);
-    show_on(0, 1, line, 32, BLACK, BG_HEAD);
+    para(1);
+    para_add("Liberty bells: ");
+    para_num(liberty);
+    para_add(" of ");
+    para_num(freedom);
+    para_end();
     if (choosing) {
-        line_of(3, "Who shall join next?", 1, BG_HEAD);
+        speaker(FATHERS + cand[pick]);
+        para_text(3, "Who shall join next?");
         for (i = 0; i < ncand; i++) {
             row = 5 + 3 * i;
             paper = i == pick ? GOLD : BG_HEAD;
-            blank(line, 32);
-            put_str(line, 1, father_name[cand[i]]);
-            put_str(line, 23, cat_name[father_cat[cand[i]]]);
-            show_on(0, row, line, 32, BLACK, paper);
-            effect(row + 1, cand[i], paper);
+            small_line(row, father_name[cand[i]], paper);
+            para_to(24);
+            para_add(cat_name[father_cat[cand[i]]]);
+            small_end();
+            p = father_effect[cand[i]];                 /* ('*' first: there is nothing for him to change in this game yet) */
+            small_line(row + 1, *p == '*' ? "(nothing to do here yet)" : p, paper);
+            small_end();
         }
-        line_of(22, choose_hint, 1, BG_HEAD);
+        para_text(23, choose_hint);
         return;
     }
-    if (next_father != NO_FATHER) {
-        blank(line, 32);
-        p = put_str(line, 1, "Next: ");
-        put_str(line, p, father_name[next_father]);
-        show_on(0, 2, line, 32, BLACK, BG_HEAD);
+    n = 0;
+    for (i = 0; i < NFATHERS; i++)
+        n += has_father(i);
+    if (next_father < NFATHERS) {
+        if (n <= 16)                                    /* (else the list needs his place) */
+            speaker(FATHERS + next_father);
+        para(2);
+        para_add("Next: ");
+        para_add(father_name[next_father]);
+        para_end();
     }
-    row = 4;
-    for (i = 0; i < NFATHERS && row < 24; i++)
-        if (has_father(i))
-            line_of(row++, father_name[i], 1, BG_HEAD);
-    if (row == 4)
-        line_of(row, "Nobody has joined yet", 1, BG_HEAD);
+    para_width = 62;
+    if (!n)
+        para_text(5, "Nobody has joined yet.");
+    n = 0;
+    for (i = 0; i < NFATHERS; i++)                      /* in a second column when there are many */
+        if (has_father(i)) {
+            if (n < 16) {
+                para(5 + n);
+                para_add(father_name[i]);
+                if (n + 16 < 25) {
+                    row = second(n);
+                    if (row != NO_FATHER) {
+                        para_to(30);
+                        para_add(father_name[row]);
+                    }
+                }
+                para_end();
+            }
+            n++;
+        }
 }
 
 /* a key while there is a question: returns the emigrant chosen (0-2; the caller sends for him), else 255 */

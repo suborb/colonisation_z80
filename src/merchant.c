@@ -2,23 +2,9 @@
    In code bank G (bank 35).  Only `barter`, which screen it is, is in the main memory: a quarrel or a bargain cannot be saved half way. */
 #include "game.h"
 #include "visit.h"
+#include "texts.h"
 
 uint8_t barter;
-
-/* a line of a screen: words, a number (0: none) and words */
-void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper)
-{
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    if (n)
-        p = put_num(line, p, n);
-    p = put_str(line, p, b);
-    put_str(line, p, c);
-    show_on(0, row, line, 32, BLACK, paper);
-}
 
 #pragma codeseg BANK_35
 #pragma constseg BANK_35
@@ -168,47 +154,77 @@ void barter_key(uint16_t keys) __banked
     }
 }
 
+static const char *const sovereign[4] = { "our Queen", "our King", "the Pope", "our Stadtholder" };
+
+static void lot(uint16_t n, uint8_t good)
+{
+    para_num(n);
+    para_add(" ");
+    para_add(good_name[good]);
+}
+
 void draw_barter(void) __banked
 {
-    char line[32];
+    char name[33];
     static uint8_t i, n, h;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    blank(line, 32);
-    put_colony_name(line, 1, m_town);
-    show_on(0, 0, line, 32, BLACK, BG_HEAD);
-    words(1, nation_name[cnation[m_town]], 0, "", "", BG_HEAD);
-    if (barter == WARES) {
-        words(3, "What do you offer them?", 0, "", "", BG_HEAD);
-        n = wares();
-        for (i = 0; i < n; i++) {
-            h = hold_of(m_unit, i);
-            words(8 + 2 * i, " ", hold_tons[h], " ", good_name[hold_good[h]], i == m_pick ? GOLD : BG_HEAD);
-        }
-        words(8 + 2 * n, " Leave", 0, "", "", m_pick == n ? GOLD : BG_HEAD);
-    } else if (barter == DEAL) {
-        words(3, "For your ", m_tons, " ", good_name[m_good], BG_HEAD);
-        words(4, "they offer:", 0, "", "", BG_HEAD);
-        if (m_swap_tons)
-            words(8, " ", m_swap_tons, " ", good_name[m_swap], m_pick == SWAP ? GOLD : BG_HEAD);
-        if (m_cash)
-            words(10, " ", m_cash, " gold", "", m_pick == CASH ? GOLD : BG_HEAD);
-        words(12, " Do you take us for fools?", 0, "", "", m_pick == REFUSE ? GOLD : BG_HEAD);
-    } else if (barter == NO_WANT) {
-        words(3, "\"We are not interested in your", 0, "", "", BG_HEAD);
-        words(4, "", m_tons, " ", good_name[m_good], BG_HEAD);
-        words(5, "Come back with something else.\"", 0, "", "", BG_HEAD);
-    } else if (barter == NO_CARGO) {
-        words(3, "\"You have brought nothing to", 0, "", "", BG_HEAD);
-        words(4, "trade with us.\"", 0, "", "", BG_HEAD);
-    } else if (barter == NOT_NOW) {
-        words(3, "Traders cannot enter the towns", 0, "", "", BG_HEAD);
-        words(4, "of a power we are at war with,", 0, "", "", BG_HEAD);
-        words(5, "or have not met.", 0, "", "", BG_HEAD);
-    } else {
-        words(3, "\"Our King has ordered us not to", 0, "", "", BG_HEAD);
-        words(4, "trade with foreign merchants.\"", 0, "", "", BG_HEAD);
-        words(6, "(Jan de Witt would change that.)", 0, "", "", BG_HEAD);
+    name[put_colony_name(name, 0, m_town)] = 0;
+    para_text(0, name);
+    para_text(1, nation_name[cnation[m_town]]);
+    if (barter == NOT_NOW) {
+        tell(3, T_TRADEATWAR);
+        para_text(23, go_hint);
+        return;
     }
-    words(23, barter <= DEAL ? choose_hint : go_hint, 0, "", "", BG_HEAD);
+    speaker(MAYORS + home_of(cnation[m_town]));
+    told_n[0] = m_tons;
+    told_s[0] = good_name[m_good];
+    if (barter == WARES) {
+        tell(3, T_TRADEWHICH);
+        n = wares();
+        for (i = 0; i <= n; i++) {
+            small_line(8 + 2 * i, "", i == m_pick ? GOLD : BG_HEAD);
+            if (i == n)
+                para_add("Leave");
+            else {
+                h = hold_of(m_unit, i);
+                lot(hold_tons[h], hold_good[h]);
+            }
+            small_end();
+        }
+    } else if (barter == DEAL) {
+        told_n[0] = m_swap_tons;
+        told_s[0] = good_name[m_swap];
+        told_n[1] = m_tons;
+        told_s[1] = good_name[m_good];
+        told_n[2] = m_cash;
+        if (m_swap_tons && m_cash)
+            tell(3, T_TRADEWITH);
+        else {                                          /* (the Amiga's text is for both) */
+            para(3);
+            para_add("\"We will give you ");
+            if (m_cash) {
+                para_num(m_cash);
+                para_add(" gold");
+            } else
+                lot(m_swap_tons, m_swap);
+            para_add(" in exchange for your ");
+            lot(m_tons, m_good);
+            para_add(".  Is this satisfactory?\"");
+            para_end();
+        }
+        para_width = 62;                                /* (below the portrait) */
+        for (i = 0; i < 3; i++)
+            if (i == REFUSE || (i == SWAP ? m_swap_tons : m_cash))
+                tell_line(12 + 2 * i, T_TRADEWITH, i + 1, m_pick == i ? GOLD : BG_HEAD);
+    } else if (barter == NO_WANT)
+        tell(3, T_TRADENOWANT);
+    else if (barter == NO_CARGO)
+        tell(3, T_TRADENOCARGO);
+    else {
+        told_s[0] = sovereign[home_of(cnation[m_town])];
+        para_text(tell(3, T_TRADEMERCANTILISM) + 1, "(Jan de Witt would change that.)");
+    }
+    para_text(23, barter <= DEAL ? choose_hint : go_hint);
 }

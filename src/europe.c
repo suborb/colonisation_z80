@@ -641,35 +641,48 @@ uint8_t put_gold(char *line, uint8_t pos)
     return put_num(line, pos, gold);
 }
 
+void para_gold(void) __banked
+{
+    char line[9];
+
+    line[put_gold(line, 0)] = 0;
+    para_add(line);
+}
 
 static void draw_europe(void)
 {
-    char line[32];
-    uint8_t i, n, p, x, what, row, sea = 0;
-    uint16_t cost;
+    char cell[33];
+    static uint8_t i, n, p, x, what, row, sea, paper;
+    static uint16_t cost;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
     plat_fill(0, 89, 0, 1, BLACK);
     plat_fill(0, 143, 0, 1, BLACK);
 
-    blank(line, 32);
-    p = put_str(line, put_str(line, 1, home_port), "   Gold ");
-    p = put_gold(line, p);
-    p = put_str(line, p, "   Tax ");
-    p = put_num(line, p, tax);
-    put_str(line, p, "%");
-    show_on(0, 0, line, 32, BLACK, BG_HEAD);
+    para(0);
+    para_add(home_port);
+    para_to(24);
+    para_add("Gold ");
+    para_gold();
+    para_to(48);
+    para_add("Tax ");
+    para_num(tax);
+    para_add("%");
+    para_end();
+    sea = 0;
     for (i = 0; i < nu; i++)
         if (unation[i] == PLAYER && is_ship(utype[i]) && (ux[i] == TO_EUROPE || ux[i] == TO_AMERICA))
             sea++;
-    blank(line, 32);
-    p = put_str(line, 1, "Ships at sea ");
-    p = put_num(line, p, sea);
-    p = put_str(line, p, "  Crosses ");
-    p = put_num(line, p, crosses);
-    p = put_str(line, p, "/");
-    put_num(line, p, need);
-    show_on(0, 1, line, 32, BLACK, BG_HEAD);
+    para(1);
+    para_add("Ships at sea ");
+    para_num(sea);
+    para_to(24);
+    para_add("Crosses ");
+    para_num(crosses);
+    para_add(" of ");
+    para_num(need);
+    para_add(" for the next emigrant");
+    para_end();
 
     if (entry < shop_top)                               /* (it rolls only when it must, so that the mouse finds a line where it was) */
         shop_top = entry;
@@ -678,12 +691,13 @@ static void draw_europe(void)
     n = shop_top;
     for (row = 2; row < 2 + LIST_ROWS; row++, n++) {
         cost = shop(n, &what);
-        blank(line, 32);
-        p = put_str(line, 1, n < 3 ? "Recruit " : n < 3 + NBUY ? "Buy " : "Train ");
-        put_str(line, p, n >= 3 && n < 3 + NBUY ? unit_name[what] : what == NO_SPECIALTY ? "Colonist" : job_name[what]);
-        x = cost > 9999 ? 26 : cost > 999 ? 27 : cost > 99 ? 28 : 29;
-        put_num(line, x, cost);
-        show_on(0, row, line, 32, cost > gold ? RED : BLACK, n == entry ? GOLD : BG_HEAD);
+        para_ink = cost > gold ? RED : BLACK;
+        small_line(row, n < 3 ? "Recruit " : n < 3 + NBUY ? "Buy " : "Train ", n == entry ? GOLD : BG_HEAD);
+        para_add(n >= 3 && n < 3 + NBUY ? unit_name[what] : what == NO_SPECIALTY ? "Colonist" : job_name[what]);
+        para_to(cost > 9999 ? 40 : cost > 999 ? 41 : cost > 99 ? 42 : 43);
+        para_num(cost);
+        small_end();
+        para_ink = BLACK;
     }
 
     x = 4;                                              /* the docks */
@@ -692,41 +706,47 @@ static void draw_europe(void)
             if (utype[i] <= 5)
                 art_person(x, 94, uspec[i]);
             else
-                plat_char(x >> 3, 12, unit_name[utype[i]][0], BLACK, BG_HEAD);
+                plat_small(x >> 2, 12, unit_name[utype[i]][0], BLACK, BG_HEAD);
             x += 12;
         }
     if (x == 4)
-        show_on(1, 12, "Nobody waits on the docks", 25, BLACK, BG_HEAD);
+        para_text(12, "Nobody waits on the docks");
 
-    blank(line, 32);                                    /* the harbour */
-    if (cur_ship == 255)
-        put_str(line, 1, "No ship in port");
+    if (cur_ship == 255)                                /* the harbour */
+        para_text(15, "No ship in port");
     else {
-        p = put_str(line, 1, unit_name[utype[cur_ship]]);
-        p = put_num(line, p + 1, free_holds(cur_ship));
-        put_str(line, p, " free");
+        para(15);
+        para_add(unit_name[utype[cur_ship]]);
+        para_add(": ");
+        para_num(free_holds(cur_ship));
+        para_add(" free");
+        para_end();
     }
-    show_on(0, 15, line, 20, BLACK, BG_HEAD);
     draw_ship(cur_ship, 140, 126, 16);
-    blank(line, 32);
+    para(16);
+    para_add(good_name[cur_good]);
     if (boycott >> cur_good & 1) {
-        p = put_str(line, 1, "Boycott: L ");
-        put_num(line, p, (uint16_t)ask(cur_good) * 500);
+        para_add(": boycott, L ");
+        para_num((uint16_t)ask(cur_good) * 500);
     } else {
-        p = put_str(line, 1, good_name[cur_good]);
-        p = put_num(line, p + 1, bid(cur_good));
-        p = put_str(line, p, "/");
-        put_num(line, p, ask(cur_good));
+        para_add(": sell ");
+        para_num(bid(cur_good));
+        para_add(", buy ");
+        para_num(ask(cur_good));
     }
-    show_on(0, 16, line, 17, BLACK, BG_HEAD);
+    para_end();
 
-    for (i = 0; i < 16; i++) {                          /* the market: what Europe pays */
-        x = (i & 7) * 4;
-        art_good(x * 8 + 4, 145 + (i >> 3) * 23, i);
-        blank(line, 3);
-        n = bid(i);
-        put_num(line, n > 9 ? 1 : 2, n);
-        show_on(x, 20 + (i >> 3) * 3, line, 3, boycott >> i & 1 ? RED : BLACK, i == cur_good ? GOLD : BG_HEAD);
+    for (i = 0; i < 16; i++) {                          /* the market: what Europe pays, and asks */
+        x = (i & 7) * 8;
+        row = 20 + (i >> 3) * 3;
+        art_good(x * 4 + 4, 145 + (i >> 3) * 23, i);
+        paper = i == cur_good ? GOLD : BG_HEAD;
+        plat_fill(x * 4, row * 8, 28, 8, paper);
+        n = put_num(cell, 0, bid(i));
+        cell[n++] = '/';
+        n = put_num(cell, n, ask(i));
+        for (p = 0; p < n; p++)
+            plat_small(x + 1 + p, row, cell[p], boycott >> i & 1 ? RED : BLACK, paper);
     }
 }
 

@@ -94,6 +94,10 @@ void small_line(uint8_t row, const char *text, uint8_t paper);          /* a lin
 void small_end(void);                   /* and this */
 uint8_t home_of(uint8_t n);             /* which power n is: 0 England, 1 France, 2 Spain, 3 the Netherlands */
 const char *people_of(uint8_t n);       /* "Dutch" */
+void para_to(uint8_t col);
+void para_gold(void) __banked;           /* the player's gold, as a number; and a line that tells it: europe.c and portrait.c */
+void purse_note(uint8_t row) __banked;
+extern uint8_t para_ink;
 void para_text(uint8_t row, const char *text);        /* a paragraph of one piece: headings, hints */
 extern uint8_t para_width;              /* how many small letters go on a line: 62, or less beside a portrait, until the screen is drawn again */
 #define MAYORS 16                       /* speaker(): a chief is 2 * tribe, + 1 when he is angry; a mayor MAYORS + home_of() */
@@ -102,6 +106,7 @@ extern uint8_t para_width;              /* how many small letters go on a line: 
 #define SCOUT_MAN 22
 #define PRIEST 23
 #define SAILOR 24
+#define FATHERS 25                      /* + n: a founding father, who stands at the bottom right */
 void speaker(uint8_t who) __banked;     /* portrait.c (code bank L) */
 const char *country_of(uint8_t n);         /* "the Netherlands" */
 void art_good(uint8_t x, uint8_t y, uint8_t good);
@@ -186,7 +191,6 @@ uint8_t congress_key(uint16_t keys) __banked;
 extern uint8_t visit;                    /* a unit of the player's is in a village: which screen of the visit, 0 none */
 extern uint16_t rng;
 
-void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper);          /* congress.c, in the main code: the text is in the caller's bank */
 void natives_start(void) __banked;                /* newland.c, in bank K */
 void natives_turn(void) __banked;
 void natives_father(uint8_t f) __banked;

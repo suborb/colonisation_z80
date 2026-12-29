@@ -225,7 +225,7 @@ static void text(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
     show_on(0, row, line, 32, BLACK, paper);
 }
 
-void disk_hint(void) __banked { text(23, "S:save B:score G:powers Esc:back", 0, BG_HEAD); }
+void disk_hint(void) __banked { para_text(23, "S:save B:score G:powers Esc:back"); }
 
 static const char *const said_word[5] = { "The game is saved.", "The card cannot be written.", "Nothing is saved there.", "That saved game is damaged.", "The card failed: start again." };
 

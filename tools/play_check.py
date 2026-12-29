@@ -21,11 +21,11 @@ void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
 static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
-void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) {} void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (d[0] >= 86) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
+void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) {} void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
  char screen[24][33], small[24][65]; int off_screen;
 void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
 void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
-void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); }
+void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet && !w && h == 192) { memset(screen, 0, sizeof screen); memset(small, 0, sizeof small); } }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
@@ -474,7 +474,7 @@ class Both:
             g.sel = self.val('sel').value = i
             self.toward = d
 
-    def row(self, n): return bytes(((ctypes.c_uint8 * 33) * 24).in_dll(self.c, 'screen')[n])[:32].decode('latin1')
+    def small_row(self, n): return bytes(((ctypes.c_uint8 * 65) * 24).in_dll(self.c, 'small')[n])[:64].replace(b'\0', b' ').decode('latin1')
 
     def uprising(self):
         """the War of Independence: nearly there; or a battle of it, or near its end"""
@@ -1062,7 +1062,7 @@ class Both:
         if g.scoring:
             u16 = ctypes.c_uint16
             yield 'points', (v('s_people', u16), v('s_congress', u16), v('s_gold', u16), v('rebels'), v('s_lost', u16), v('s_bells', u16), v('s_total', u16), v('s_rating', u16)), g.score()
-            yield 'named', ''.join(self.row(19)).strip(), score.honours()[g.honour()][1]
+            yield 'named', self.small_row(18).strip(), score.honours()[g.honour()][1]
         yield 'war', self.arr('cause', 7)[:], [g.rebellion, g.last_turn, g.levy] + g.force
         if g.sel != 255 and g.units[g.sel][0] < 240: yield 'can sail, found', (self.c.can_sail(g.sel) & 255, self.c.can_found(g.sel) & 255), (int(g.can_sail(g.sel)), int(g.can_found(g.sel)))
         yield 'declaration', (v('declaring'),) + ((v('w_pick'),) if g.declaring else ()), (g.declaring,) + ((g.liberty_or_death,) if g.declaring else ())

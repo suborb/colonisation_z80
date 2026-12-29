@@ -290,19 +290,6 @@ uint8_t envoy_key(uint16_t keys) __banked                        /* returns what
 }
 
 /* ---- the screens ---- */
-static void say(uint8_t row, const char *a, uint16_t n, const char *b, uint8_t paper)
-{
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    if (n)
-        p = put_num(line, p, n);
-    put_str(line, p, b);
-    show_on(0, row, line, 32, BLACK, paper);
-}
-
 static const char *const pact_name[3] = { "strangers", "peace", "war" };
 static const char *const row_name[6] = { "Towns", "People", "Average", "Military", "Naval", "Merchant" };
 static const uint8_t pair_a[6] = { 0, 0, 0, 1, 1, 2 }, pair_b[6] = { 1, 2, 3, 2, 3, 3 };
@@ -339,34 +326,39 @@ void count_powers(void)                                 /* the report's figures 
 
 static void draw_report(void)
 {
-    char line[32];
-    uint8_t p, i, n;
+    static uint8_t i, n;
 
-    say(0, "Foreign Affairs", 0, "", BG_HEAD);
+    para_text(0, "Foreign Affairs");
+    speaker(TROOPER);
     for (i = 0; i < 6; i++) {
-        blank(line, 32);
-        p = put_str(line, 1, nation_name[pair_a[i]]);
-        p = put_str(line, p, ", ");
-        put_str(line, p, nation_name[pair_b[i]]);
-        put_str(line, 23, pact_name[pact[i]]);
-        show_on(0, 2 + i, line, 32, BLACK, BG_HEAD);
+        para(3 + i);
+        para_add(nation_name[pair_a[i]]);
+        para_to(12);
+        para_add(nation_name[pair_b[i]]);
+        para_to(26);
+        para_add(pact_name[pact[i]]);
+        para_end();
     }
     if (!has_father(DE_WITT)) {
-        say(10, "(Jan de Witt would tell more.)", 0, "", BG_HEAD);
+        para_text(12, "(Jan de Witt would tell more.)");
         return;
     }
     count_powers();
-    blank(line, 32);
-    for (n = 0; n < 4; n++)
-        for (i = 0; i < 4; i++)
-            line[11 + 5 * n + i] = nation_name[n][i];
-    show_on(0, 10, line, 32, BLACK, BG_HEAD);
+    para_width = 62;                                    /* (below the portrait) */
+    para(13);
+    for (n = 0; n < 4; n++) {
+        para_to(11 + 13 * n);
+        para_add(nation_name[n]);
+    }
+    para_end();
     for (i = 0; i < 6; i++) {
-        blank(line, 32);
-        put_str(line, 1, row_name[i]);
-        for (n = 0; n < 4; n++)
-            put_num(line, 11 + 5 * n, e_table[i][n]);
-        show_on(0, 12 + i, line, 32, BLACK, BG_HEAD);
+        para(15 + i);
+        para_add(row_name[i]);
+        for (n = 0; n < 4; n++) {
+            para_to(11 + 13 * n);
+            para_num(e_table[i][n]);
+        }
+        para_end();
     }
 }
 
@@ -389,7 +381,7 @@ void draw_envoy(void) __banked
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (envoy == REPORT) {
         draw_report();
-        say(23, go_hint, 0, "", BG_HEAD);
+        para_text(23, go_hint);
         return;
     }
     name[put_colony_name(name, 0, e_town)] = 0;
@@ -427,11 +419,7 @@ void draw_envoy(void) __banked
         if (envoy == PRICE)
             told_s[0] = enemy;
         text = envoy == COST ? T_MAYBEWITHDRAW : e_enemy < 4 ? T_SMITEEUROPE : T_SMITEINDIANS;
-        para(18);
-        para_add("(You have ");
-        para_num(gold > 65000 ? 65000 : gold);
-        para_add(" gold.)");
-        para_end();
+        purse_note(18);
     } else if (e_say == NO_TRIBES)
         para_text(3, "\"No natives live near us.\"");
     else {

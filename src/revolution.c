@@ -1,6 +1,7 @@
 /* The War of Independence: the King's army, the declaration, his landings, help from France, and how it ends.  The rules and where they come from are in tools/revolution.py: tools/play_check.py compares this with it.
    In code bank G (bank 35).  Its variables are in the main memory, as the other banks ask about them. */
 #include "game.h"
+#include "texts.h"
 
 uint8_t cause[CAUSE], declaring;
 
@@ -26,8 +27,6 @@ void cause_start(void)                                  /* also for a saved game
 #define NONE 255
 
 uint8_t w_pick;
-
-void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper);        /* merchant.c, in the same bank */
 
 static uint8_t port(uint8_t k) { return cnation[k] == PLAYER && coastal(cx[k], cy[k]); }
 
@@ -218,82 +217,81 @@ void tide(void) __banked                                         /* how the war 
 }
 
 /* ---- the screens ---- */
-static void line(uint8_t row, const char *a) { words(row, a, 0, "", "", BG_HEAD); }
+static uint8_t line;
 
-static void count_line(uint8_t row, const char *a, uint16_t n, const char *b)
+static void piece(const char *a, uint16_t n, const char *b)             /* words, a number and words */
 {
+    para_add(a);
     if (n)
-        words(row, a, n, b, "", BG_HEAD);
+        para_num(n);
     else
-        words(row, a, 0, "no", b, BG_HEAD);
+        para_add("no");
+    para_add(b);
 }
+
+static void next(void) { line = para_end() + 1; para(line); }
 
 void draw_cause(void) __banked                                   /* on the Congress screen, in peace */
 {
-    count_line(3, "Independence is for ", rebels, "% of us");
-    if (ready())
-        words(22, "T: declare our independence!", 0, "", "", GOLD);
-    else
-        count_line(22, "It needs ", MAJORITY, "%, and a port.");
+    para(3);
+    para_add("Independence is for ");
+    para_num(rebels);
+    para_add("% of us.");
+    para_end();
+    if (ready()) {
+        para_width = 34;                                /* (beside the father) */
+        small_line(22, "T: declare our independence!", GOLD);
+        small_end();
+        return;
+    }
+    para(22);
+    piece("It needs ", MAJORITY, "%, and a port.");
+    para_end();
 }
 
 void draw_war(void) __banked                                     /* in its place, at war */
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    line(0, "The War of Independence");
-    line(2, "The King's army:");
-    count_line(3, " ", count_king(0), " units in America");
-    count_line(4, " ", to_land(), " still to come");
-    count_line(5, " ", force[3] + count_king(1), " men-o-war");
-    line(7, "He gives up when he holds no");
-    count_line(8, "town and fewer than ", (levy + 1) >> 1, " are");
-    line(9, "left.  We lose if he takes all");
-    line(10, "our ports, or nine tenths of");
-    count_line(11, "our people, or by turn ", WAR_ENDS, ".");
+    para_text(0, "The War of Independence");
+    speaker(TROOPER);
+    line = 3;
+    para(line);
+    piece("The King's army: ", count_king(0), " units in America, ");
+    piece("", to_land(), " still to come, and ");
+    piece("", force[3] + count_king(1), " men-o-war.");
+    next();
+    piece("He gives up when he holds no town and fewer than ", (levy + 1) >> 1, " of his units are left.");
+    next();
+    piece("We lose if he takes all our ports, or nine tenths of our people, or by turn ", WAR_ENDS, ".");
+    next();
     if (next_father == HELP) {
-        line(13, "France may join us, for more");
-        count_line(14, "liberty bells: ", liberty, " so far");
-        count_line(15, "of ", freedom, ".");
+        piece("France may join us, for more liberty bells: ", liberty, " so far");
+        piece(" of ", freedom, ".");
     } else
-        line(13, "France is on our side.");
-    line(17, "Ships cannot sail to Europe.");
-    line(18, "Custom houses sell to smugglers");
+        para_add("France is on our side.");
+    next();
+    para_add("Ships cannot sail to Europe.  Custom houses sell to smugglers.");
+    para_end();
 }
 
 void draw_declare(void) __banked
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    line(1, "Shall we declare our");
-    words(2, "independence from ", 0, nation_name[PLAYER], "?", BG_HEAD);
-    line(4, "This ends our turn, and puts us");
-    line(5, "at war with our King!  Ships");
-    line(6, "and people at sea or in Europe");
-    line(7, "will be lost.");
-    words(10, " Never!  That would be treason!", 0, "", "", w_pick ? BG_HEAD : GOLD);
-    line(11, " God save the King!");
-    words(13, " Yes!  Give me liberty or give", 0, "", "", w_pick ? GOLD : BG_HEAD);
-    line(14, " me death!");
-    line(23, choose_hint);
+    speaker(TROOPER);
+    told_s[0] = country_of(PLAYER);
+    para_text(tell(3, T_DECLARE) + 1, "(Ships and people at sea or in Europe will be lost.)");
+    para_width = 62;                                    /* (below the portrait) */
+    tell_line(13, T_DECLARE, 1, w_pick ? BG_HEAD : GOLD);
+    tell_line(15, T_DECLARE, 2, w_pick ? GOLD : BG_HEAD);
+    para_text(23, choose_hint);
 }
 
 void draw_end(void) __banked
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    if (rebellion == VICTORY) {
-        line(2, "We have won our independence!");
-        line(5, "The King's army surrenders in a");
-        line(6, "brief ceremony, and Parliament");
-        line(7, "votes to accept it.");
-        line(9, "The Continental Congress names");
-        line(10, "you the first President of the");
-        line(11, "United States of America!");
-    } else {
-        line(2, "The war is lost.");
-        line(5, "The Continental Congress takes");
-        line(6, "the King's terms.  His army");
-        line(7, "occupies the colonies, and you");
-        line(8, "escape into exile.");
-    }
-    line(23, "Enter: your score");
-    count_line(14, "The year: ", turn <= 108 ? 1491 + turn : 1600 + (turn - 109) / 2, "");
+    speaker(TROOPER);
+    para(tell(3, rebellion == VICTORY ? T_WINNING : T_LOSING1) + 1);
+    piece("The year: ", turn <= 108 ? 1491 + turn : 1600 + (turn - 109) / 2, ".");
+    para_end();
+    para_text(23, "Enter: your score");
 }

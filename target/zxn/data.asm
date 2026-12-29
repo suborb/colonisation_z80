@@ -44,7 +44,9 @@ _seen_bits:     BINARY "build/zxn/data/seen.bin"
 
 ; the Amiga game's texts (tools/texts.py), for tell() in src/game.c
         SECTION BANK_42
-        BINARY "build/zxn/data/texts.bin"
+        BINARY "build/zxn/data/texts_0.bin"
+        SECTION BANK_43
+        BINARY "build/zxn/data/texts_1.bin"
 
         INCLUDE "build/zxn/data/portraits.inc"
 

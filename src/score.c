@@ -11,8 +11,6 @@ uint8_t burned, scoring;
 
 uint16_t s_people, s_congress, s_gold, s_lost, s_bells, s_total, s_rating;
 
-void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper);        /* merchant.c, in the main code */
-
 static uint8_t worth(uint8_t spec) { return spec >= 25 && spec <= 27 ? 1 : spec == NO_SPECIALTY || spec == 19 ? 2 : 4; }
 
 static uint8_t free_powers(void) { return (FREED >> 1 & 1) + (FREED >> 2 & 1) + (FREED >> 3 & 1); }
@@ -52,12 +50,12 @@ void count_score(void)
 
 static void item(uint8_t row, const char *what, uint16_t n, const char *sign)
 {
-    char line[32];
-
-    blank(line, 32);
-    put_str(line, 1, what);
-    put_num(line, put_str(line, 24, sign), n);
-    show_on(0, row, line, 32, BLACK, BG_HEAD);
+    para(row);
+    para_add(what);
+    para_to(28);
+    para_add(sign);
+    para_num(n);
+    para_end();
 }
 
 void draw_score(void) __banked
@@ -67,7 +65,7 @@ void draw_score(void) __banked
 
     count_score();
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    words(0, turn > last_turn ? "Your Colonization score" : "Your Colonization score so far", 0, "", "", BG_HEAD);
+    para_text(0, turn > last_turn ? "Your Colonization score" : "Your Colonization score so far");
     item(3, "Citizens", s_people, " ");
     item(4, "Continental Congress", s_congress, " ");
     item(5, "Gold", s_gold, " ");
@@ -77,7 +75,7 @@ void draw_score(void) __banked
         item(8, "Bells, France with us", s_bells, " ");
     k = free_powers();
     if (rebellion == VICTORY)
-        words(9, !k ? "Independence achieved:  doubled" : k == 1 ? "Independence achieved:  + half" : k == 2 ? "Independence:  + a quarter" : "Independence achieved", 0, "", "", BG_HEAD);
+        para_text(9, !k ? "Independence achieved:  doubled" : k == 1 ? "Independence achieved:  + half" : k == 2 ? "Independence:  + a quarter" : "Independence achieved");
     item(11, "Total", s_total, " ");
     item(12, "Colonization rating, %", s_rating, " ");
     k = s_rating >= (HONOURS - 1) * HONOUR ? HONOURS - 1 : s_rating / HONOUR;
@@ -87,11 +85,14 @@ void draw_score(void) __banked
         while (*p++)
             ;
     }
-    words(15, "In memory of your deeds, the", 0, "", "", BG_HEAD);
-    words(16, "citizens give your name to", 0, "", "", BG_HEAD);
-    words(18, p, 0, ":", "", BG_HEAD);
+    para(15);
+    para_add("In memory of your deeds, the citizens give your name to ");
+    para_add(p);
+    para_add(":");
+    para_end();
     while (*p++)
         ;
-    words(19, p, 0, "", "", GOLD);
-    words(23, turn > last_turn && !rebellion ? "The game is over." : go_hint, 0, "", "", BG_HEAD);
+    small_line(18, p, GOLD);
+    small_end();
+    para_text(23, turn > last_turn && !rebellion ? "The game is over." : go_hint);
 }

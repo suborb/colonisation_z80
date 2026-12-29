@@ -437,11 +437,7 @@ void draw_plea(void) __banked
         }
         i = tell(3, text) + 1;
         if (plea == FOR_GOLD || plea == WANT_GOLD) {
-            para(i);
-            para_add("(You have ");
-            para_num(gold > 65000 ? 65000 : gold);
-            para_add(" gold.)");
-            para_end();
+            purse_note(i);
         }
         if (plea == WHOM_TO) {
             for (i = 0; i < 3; i++)

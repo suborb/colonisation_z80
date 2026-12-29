@@ -506,7 +506,6 @@ def main(save, out):
     make_war_h(out, d)
     make_score_h(out)
     texts.make(out)
-    portraits.make(out)
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))
     cleared = [r if not trans or not 8 <= layers[0][i] & 31 < 16 else       # what would be there without the forest
                terrain.resource(layers[0][:i] + bytes([layers[0][i] - 8]) + layers[0][i + 1:], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) for i, r in enumerate(res)]
@@ -515,6 +514,7 @@ def main(save, out):
     (out / 'overlay.bin').write_bytes(overlay)
     (out / 'terrain.bin').write_bytes(bytes(layers[0]))
     (out / 'palette.pal').write_bytes((NEXT / 'palette.pal').read_bytes())
+    portraits.make(out)                                # (adds the founding fathers' colours to the palette)
     print('atlas', terrain.NPICS, 'pictures', 'terrain', len(layers[0]), 'sprites', nsprites, 'occupied squares', sum(1 for b in overlay if b), 'resources', sum(1 for b in res if b), 'translation', trans, 'art sprites/pages/banks', art)
 
 

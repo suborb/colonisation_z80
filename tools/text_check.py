@@ -41,13 +41,14 @@ def main(show):
             large = [bytes(big)[33 * r:33 * r + 32].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
             if any(l.strip() for l in large): bad.append(f'{name}: wide letters')
-            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
                     if rows[r][x0 // 4:].strip() or large[r][x0 // 8:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
             if show: print(f'--- {name}\n' + '\n'.join(f'{r:2} {large[r] or rows[r]}' for r in range(24) if large[r] or rows[r]))
-            if rows[answers - 1] and not (name.startswith('village says') and answers == 20 and not rows[19]) or not rows[answers].strip() and (name.startswith('village') or re.match(r'plea (MISSIONS|WHOM_TO|FOR_GOLD|WANT_G|BEG)', name)) or not rows[3] or val('off_screen', ctypes.c_int).value or any('  ' in l.strip() and not re.search(r'[.!?":]  |  [(]|^\(', l.strip()) for l in rows[3:22]): bad.append(f'{name}, tribe {val("n_tribe").value} feel {val("n_feel").value}')
-            bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers) if rows[r][1:2] == ' ')
+            if answers < 24 and (rows[answers - 1] and not (name.startswith('village says') and answers == 20 and not rows[19]) or not rows[answers].strip() and (name.startswith('village') or re.match(r'plea (MISSIONS|WHOM_TO|FOR_GOLD|WANT_G|BEG)', name)) or not rows[3] or val('off_screen', ctypes.c_int).value or any('  ' in l.strip() and not re.search(r'[.!?":]  |  [(]|^\(', l.strip()) for l in rows[3:22])): bad.append(f'{name}, tribe {val("n_tribe").value} feel {val("n_feel").value}')             # (24: a table)
+            if val('off_screen', ctypes.c_int).value: bad.append(f'{name}: off the screen')
+            bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers if answers < 24 else 0) if rows[r][1:2] == ' ')
             for r in range(24):
                 if rows[r] and large[r]: bad.append(f'{name}: two texts on row {r}')
         ship = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if 13 <= u <= 18)
@@ -137,6 +138,31 @@ def main(show):
                 for kind in (1, 2, 3):
                     for price in (300, 60000):
                         put(claim=kind); val('c_price', u16).value = price; draw(f'claim {kind} {price}', c.draw_claim, 16)
+        put(claim=0, m_unit=ship, m_town=them, m_good=13, m_tons=100, m_swap=10, m_pick=0, nhold=6)
+        cu('hold_ship')[:6] = (ship,) * 6; cu('hold_good')[:6] = (13, 10, 13, 10, 13, 10); cu('hold_tons')[:6] = (100,) * 6
+        for power in (1, 2, 3):
+            cu('cnation')[them] = power
+            for screen in range(1, 7):
+                for swap, cash in ((100, 20000), (0, 20000), (100, 0)) if screen == 2 else ((100, 20000),):
+                    put(barter=screen, m_swap_tons=swap); val('m_cash', u16).value = cash; draw(f'trade {screen} {swap} {cash}', c.draw_barter, 12 if screen == 2 else 8 if screen == 1 else 22)
+        put(barter=0, choosing=0, envoy=env['REPORT'])
+        for witt in (0, 16): cu('father_bits')[0] = witt; draw(f'report {witt}', c.draw_envoy, 24)
+        put(envoy=0, choosing=1, ncand=5)
+        for f in range(25):
+            put(pick=f % 5); (u8 * 5).in_dll(c, 'cand')[:] = [f if i == f % 5 else (3, 22, 24, 5, 19)[i] for i in range(5)]; draw(f'congress choice {f}', c.draw_congress, 24)
+        put(choosing=2)
+        for f in (0, 1): put(fountain=f, pick=f); draw(f'emigrants {f}', c.draw_congress, 24)
+        put(choosing=0, fountain=0)
+        for bits, name in (((0, 0, 0, 0), 'none'), ((255, 0, 0, 0), 'few'), ((255, 255, 255, 1), 'many')):
+            cu('father_bits')[:4] = bits
+            for f in (24, 19): put(next_father=f); draw(f'congress {name} {f}', c.draw_congress, 24)
+            for reb in (20, 80): put(rebels=reb); draw(f'congress {name} {f}, {reb}% rebels', lambda: (c.draw_congress(), c.draw_cause(), c.disk_hint()), 24)
+        for f in (255, 25): put(next_father=f); draw(f'war {f}', lambda: (c.draw_war(), c.disk_hint()), 22)
+        for w in (0, 1): put(w_pick=w); draw(f'declare {w}', c.draw_declare, 13)
+        for w in (2, 3): cu('cause')[0] = w; draw(f'end {w}', c.draw_end, 22); draw(f'score {w}', c.draw_score, 24)
+        cu('cause')[0] = 0; draw('score 0', c.draw_score, 24)
+        for good in (0, 13):
+            for entry in (0, 8, 20): put(cur_good=good, entry=entry, cur_ship=ship); val('boycott', u16).value = 1 << 13; draw(f'europe {good} {entry}', c.draw_europe, 24)
         if bad: print('FAILED:', bad)
         else: print(f'{count} screens: every text ends above its answers')
         return bool(bad)

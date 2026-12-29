@@ -33,6 +33,10 @@ TEXTS = {                                                       # name: what is 
     'WHACKINDIANS': [], 'HAVETREATY': [], 'EUROPEWIN': DEFEAT, 'EUROPELOSE': DEFEAT, 'INDIANLOSE': DEFEAT, 'INDIANWIN0': [], 'EVASIVE': [], 'SHIPSUNK': [], 'SHIPDAMAGE': [], 'DEMOTE': [],
     'ARTILLERY': [], 'ARTILLERY2': [], 'COLONISTCAPTURE': [], 'WAGONCAPTURE': [], 'LOOTCAPTURE': [], 'LOOT': [], 'LOOT2': [], 'CAPTURED3': [], 'VETERAN': [], 'CONTINENTAL': [], 'VALOR': [],
     'INDIANSLAVES': [], 'LOOTCASH': [],
+    'TRADEWITH': [], 'TRADEMERCANTILISM': [], 'TRADENOCARGO': [], 'TRADENOWANT': [], 'TRADEATWAR': [],
+    'LOSTCITY0': [], 'RECRUITCHOOSE': [('%COUNTRY', '%STRING1')],
+    'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
+    'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to exile in %STRING2', 'You are stripped of titles, and escape to exile')],
 }
 
 
@@ -62,9 +66,11 @@ def make(out):
     for t in texts:
         table += at.to_bytes(2, 'little')
         at += len(t)
-    assert at <= 16384 and len(texts) < 256, at
-    (Path(out) / 'texts.bin').write_bytes(table + data)
-    (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, in bank {BANK} */\n#define TEXT_PAGE {2 * BANK}\nenum {{ '
+    assert at <= 32768 and len(texts) < 256, at
+    for b in range(2):
+        (Path(out) / f'texts_{b}.bin').write_bytes((table + data)[16384 * b:16384 * (b + 1)])
+    (Path(out) / 'texts.bin').write_bytes((table + data).ljust(32768, b'\0'))          # (for the checkers)
+    (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, in banks {BANK} and {BANK + 1} */\n#define TEXT_PAGE {2 * BANK}\nenum {{ '
                                        + ', '.join(f'T_{k}' for k in TEXTS) + ' };\n')
     return at
 

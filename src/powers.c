@@ -360,15 +360,6 @@ static const char *const leader[4] = { "Our Queen", "Our King", "The Pope", "Our
 static const char *const the_leader[4] = { "the Queen", "the King", "the Pope", "the Stadtholder" };
 static const uint8_t matter[11] = { 0, 0, T_TRIBUTE, 0, T_PIRACY, T_SIEGES, T_HEATHEN, T_APOSTATES, T_WANTSTUFF, T_GIVECASH, T_MERCENARIES };       /* by `talk`; 0: in our own words */
 
-static void purse_line(uint8_t row)
-{
-    para(row);
-    para_add("(You have ");
-    para_num(gold > 65000 ? 65000 : gold);
-    para_add(" gold.)");
-    para_end();
-}
-
 void draw_talk(void) __banked
 {
     char name[33];
@@ -432,7 +423,7 @@ void draw_talk(void) __banked
         }
         para_width = 62;
         if (talk == DEMAND || talk == MERCS)
-            purse_line(17);
+            purse_note(17);
         yes = talk == RANSOM ? 1 : 2;                   /* (which of the two answers is yes: ours comes first) */
         tell_line(12, text, yes, t_say ? BG_HEAD : GOLD);
         tell_line(14, text, 3 - yes, t_say ? GOLD : BG_HEAD);

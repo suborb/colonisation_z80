@@ -282,11 +282,7 @@ void draw_claim(void) __banked
     told_s[0] = tribes[t];
     told_n[1] = c_price;
     row = tell(3, text) + 1;
-    para(row);
-    para_add("(You have ");
-    para_num(gold > 65000 ? 65000 : gold);
-    para_add(" gold.)");
-    para_end();
+    purse_note(row);
     for (i = 0; i < 3; i++) {
         paper = c_say == i ? GOLD : BG_HEAD;
         row = 16 + 2 * i;

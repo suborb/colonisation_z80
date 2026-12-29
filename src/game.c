@@ -379,6 +379,7 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
 
 static char para_line[PARA_WIDTH + 1];
 uint8_t para_width = PARA_WIDTH;                         /* less beside a portrait */
+uint8_t para_ink = BLACK;
 static uint8_t para_in, para_at, para_row, para_top, para_paper = BG_HEAD;
 
 static void para_show(uint8_t n)
@@ -390,7 +391,7 @@ static void para_show(uint8_t n)
         mark_gold(para_row, para_paper);
     }
     for (c = 0; c < n; c++)
-        plat_small(c + 1 + para_in, para_row, para_line[c], BLACK, para_paper);
+        plat_small(c + 1 + para_in, para_row, para_line[c], para_ink, para_paper);
     para_row++;
 }
 
@@ -437,6 +438,12 @@ uint8_t para_end(void)
 {
     para_show(para_at);
     return para_row;
+}
+
+void para_to(uint8_t col)                               /* what follows is at that column of the line: for tables */
+{
+    while (para_at < col)
+        para_line[para_at++] = ' ';
 }
 
 void para_text(uint8_t row, const char *text)
