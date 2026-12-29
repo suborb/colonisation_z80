@@ -288,48 +288,6 @@ void minor_news(uint8_t kind, uint8_t k, uint8_t arg)    /* shown only if there 
     }
 }
 
-static void end_turn(void)
-{
-    uint8_t i;
-
-    for (i = 0; i < nu; i++)
-        umoves[i] = full_moves(i);
-    ev_kind = EV_NONE;
-    ev_count = 0;
-    europe_turn();
-    freedom_level();
-    colony_turn();
-    taxes();
-    i = joined;
-    congress_turn();
-    natives_father(i);                   /* (255: nobody joined) */
-    raise_braves();
-    natives_turn();
-    if (!rebellion) {                               /* (the other powers stay out of the war of independence) */
-        rivals_turn();
-        voyages_turn();
-        rival_missions();
-        if (p_delta)
-            temper();
-        smite();
-        if (p_lost != 255)
-            lose_village(p_lost, 0);
-    }
-    rally();
-    revolution_turn();
-    ai_turn();
-    natives_ask();
-    tide();
-    powers_turn(); king_turn();                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
-    pioneers_turn();
-    turn++;
-    news = ev_kind != EV_NONE;
-    sel = 255;
-    select_next();
-    at_order = 0;
-    end_order = 255;
-}
-
 /* ---- the status line: the bottom two rows of characters ---- */
 
 uint8_t put_str(char *line, uint8_t pos, const char *s)
@@ -531,14 +489,14 @@ uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k)
     return put_str(line, pos, p);
 }
 
-static void show_colony(void)                    /* the open colony, whose record is loaded */
+void show_colony(void)                    /* the open colony, whose record is loaded */
 {
     colony_facts(csel);
     draw_colony(open_col);
     box_up = TOWN_UP;
 }
 
-static void draw_all(void)                       /* the map and the status line */
+void draw_all(void)                       /* the map and the status line */
 {
     draw_view();
     draw_where();
@@ -547,49 +505,9 @@ static void draw_all(void)                       /* the map and the status line 
         view_on = 1;
 }
 
-/* the question that has come up */
-static uint8_t draw_question(void)            /* 0: there is none */
-{
-    if (title)
-        draw_title();
-    else if (scoring || (turn > last_turn && !rebellion))
-        draw_score();
-    else if (turn > last_turn)
-        draw_end();
-    else if (tax_rise)
-        draw_tax();
-    else if (choosing)
-        draw_congress();
-    else if (declaring)
-        draw_declare();
-    else if (sailing)
-        draw_sail();
-    else if (plea)
-        draw_plea();
-    else if (visit)
-        draw_village();
-    else if (fight)
-        draw_fight();
-    else if (talk)
-        draw_talk();
-    else if (envoy)
-        draw_envoy();
-    else if (claim)
-        draw_claim();
-    else if (barter)
-        draw_barter();
-    else if (rumor)
-        draw_rumor();
-    else if (orders)
-        draw_orders();
-    else
-        return 0;
-    return 1;
-}
-
 static uint8_t question_up;
 
-static void draw_map(void)                       /* the map, and the question over it: once unseen, for the size of its box (wood.c) */
+void draw_map(void)                       /* the map, and the question over it: once unseen, for the size of its box (wood.c) */
 {
     box_begin();
     do
@@ -607,7 +525,7 @@ static void draw_map(void)                       /* the map, and the question ov
     question_up = 1;
 }
 
-static void show_town(uint8_t k)
+void show_town(uint8_t k)
 {
     open_col = k;
     csel = 0;
@@ -620,7 +538,7 @@ static void show_town(uint8_t k)
 uint8_t naming, name_col;
 uint16_t waited;                         /* frames at the title: no two games are the same */
 
-static void new_game(void)
+void new_game(void)
 {
     rng ^= waited;
     if (!rng)
@@ -637,371 +555,6 @@ static void new_game(void)
     select_next();
 }
 
-/* act on the keys that have just gone down */
-static void act(uint16_t keys)
-{
-    uint8_t d, k;
-
-    if (title && !disk) {
-        d = title_key(keys);
-        if (d == DO_NEW)
-            new_game();
-        else if (d == DO_HALL)
-            naming = N_HALL;
-        else if (d == DO_LOAD) {
-            open_disk();
-            draw_disk();
-            return;
-        }
-        draw_map();
-        return;
-    }
-    if (turn > last_turn || scoring) {              /* the game is over, or the player looks at the score */
-        if (keys & (KEY_BUILD | KEY_OPEN) && (rebellion || scoring)) {
-            scoring = !scoring;
-            draw_map();
-        }
-        return;
-    }
-    if (tax_rise) {                                 /* the King waits for an answer */
-        if (keys & KEY_BUILD)
-            hold_party();
-        else if (!(keys & KEY_OPEN))
-            return;
-        tax_rise = 0;
-        draw_map();
-        return;
-    }
-    if (choosing) {                                 /* who shall join the Congress, or emigrate? */
-        d = congress_key(keys);
-        if (d != 255) {
-            emigrate(d);
-            if (fountain && --fountain) {               /* the Fountain of Youth: the next, while there is room */
-                if (free_slot() < MAXU)
-                    choosing = CHOOSE_EMIGRANT;
-                else
-                    fountain = 0;
-            }
-        }
-        draw_map();
-        return;
-    }
-    if (declaring) {
-        d = declare_key(keys);
-        if (d) {
-            grudges();
-            end_turn();
-        }
-        draw_map();
-        return;
-    }
-    if (sailing) {
-        d = sail_key(keys);
-        if (!sailing && d != SAILS)
-            goto step;                              /* (sel is not 255) */
-        if (!sailing) {
-            sail_to_europe(sel);
-            select_next();
-        }
-        draw_map();
-        return;
-    }
-    if (plea) {                                     /* the natives ask for something, or a missionary speaks to them */
-        d = plea_key(keys);
-        if (d)
-            found_mission();
-        else if (p_delta)
-            temper();
-        if (!plea && !visit && (sel == 255 || !umoves[sel]))
-            select_next();
-        draw_map();
-        return;
-    }
-    if (visit) {
-        native_key(keys);
-        if (!visit)
-            select_next();
-        draw_map();
-        return;
-    }
-    if (fight) {
-        fight_key(keys);
-        if (fight == TRIBUTE) {
-            fight = 0;
-            demand_of(f_unit, f_x, f_y);
-        } else if (!fight && (sel == 255 || !umoves[sel]))
-            select_next();
-        draw_map();
-        return;
-    }
-    if (talk) {
-        talk_key(keys);
-        if (p_delta)
-            temper();
-        if (sel != 255 && ux[sel] >= OFF_MAP)           /* (withdrawn to Europe) */
-            select_next();
-        if (!talk && envoy && pact_of(PLAYER, cnation[e_town]) != PEACE) {      /* (it was a mayor's word) */
-            envoy = 0;
-            select_next();
-        }
-        draw_map();
-        return;
-    }
-    if (envoy) {                                    /* a scout at a foreign town, or the Foreign Affairs report */
-        d = envoy_key(keys);
-        if (d == GO_MEET) {
-            parley(cnation[e_town]);
-            received();
-        } else if (d == GO_LOOK) {
-            select_next();
-            show_town(e_town);
-            return;
-        } else if (d == GO_FIGHT) {
-            d = can_attack(e_unit, e_dir);
-            if (d)
-                ask_fight(e_unit, e_dir);
-        }
-        if (!envoy && !fight && (sel == 255 || !umoves[sel]))
-            select_next();
-        draw_map();
-        return;
-    }
-    if (barter || rumor) {                          /* in a foreign town, or a lost city */
-        if (barter)
-            barter_key(keys);
-        else
-            rumor_key(keys);
-        if (!barter && !rumor && !umoves[sel])
-            select_next();
-        draw_map();
-        return;
-    }
-    if (claim) {                                    /* the natives and their land */
-        claim_key(keys);
-        if (!claim && open_col != 255) {
-            load_colony(open_col);
-            if (c_say != C_LEAVE) {
-                order_field(csel, c_dir, 1);
-                save_colony();
-            }
-            show_colony();
-            return;
-        }
-        if (!claim)
-            select_next();
-        draw_map();
-        return;
-    }
-    if (disk) {
-        disk_key(keys);
-        if (uncharted)
-            chart();
-        uncharted = 0;
-        if (disk)
-            draw_disk();
-        else
-            draw_map();
-        return;
-    }
-    if (in_congress) {
-        if (keys & KEY_BUILD) {
-            in_congress = 0;
-            scoring = 1;
-            draw_map();
-            return;
-        }
-        if (keys & KEY_GOOD && !rebellion) {            /* G: Foreign Affairs */
-            in_congress = 0;
-            envoy = REPORT;
-            draw_map();
-            return;
-        }
-        if (keys & KEY_ENDTURN) {                       /* T: independence */
-            d = ready();
-            if (d) {
-                in_congress = 0;
-                ask_liberty();
-                draw_map();
-                return;
-            }
-        }
-        if (keys & (KEY_OPEN | KEY_LOAD | KEY_SHIPS)) {
-            in_congress = 0;
-            if (keys & KEY_SHIPS) {                     /* S: save and load */
-                open_disk();
-                draw_disk();
-            } else
-                draw_all();
-        }
-        return;
-    }
-    if (open_col != 255) {                          /* a colony screen is open: Enter closes it, the rest are orders */
-        sure = 0;
-        if (keys & KEY_OPEN) {
-            open_col = 255;
-            draw_all();
-        } else if (cnation[open_col] == PLAYER && colony_key(keys)) {
-            save_colony();
-            if (claim)
-                draw_map();                             /* (the question is over the town) */
-            else
-                show_colony();
-        }
-        return;
-    }
-    if (orders) {
-        d = orders_key(keys);
-        if (d) {
-            found_colony(sel);
-            select_next();
-        }
-        if (!orders && sel != 255 && (uflag[sel] & PASSED || !umoves[sel]))
-            select_next();
-        draw_map();
-        return;
-    }
-    if (aim != 255) {                               /* choosing a place to go to, with the cursor */
-        if (keys & KEY_BUILD) {
-            aim_here();
-            select_next();
-        } else if (keys & KEY_OPEN) {
-            sel = aim;
-            aim = 255;
-        }
-        for (d = 0; d < 8; d++)
-            if (keys & (1 << d)) {
-                move_cursor(d);
-                break;
-            }
-        draw_map();
-        return;
-    }
-    if (in_europe) {
-        europe_key(keys);
-        if (!in_europe)
-            draw_all();
-        return;
-    }
-    news = 0;
-    if (keys & KEY_SHIPS) {
-        if (!rebellion)
-            open_europe();
-        else
-            draw_all();
-        return;
-    }
-    if (keys & KEY_LOAD) {                          /* L: liberty */
-        in_congress = 1;
-        if (rebellion)
-            draw_war();
-        else {
-            draw_congress();
-            draw_cause();
-        }
-        disk_hint();
-        return;
-    }
-    if (keys & KEY_BUILD) {
-        if (sel != 255 && utype[sel] != PIONEER && can_found(sel)) {        /* (a pioneer builds roads with B: he founds by way of O) */
-            found_colony(sel);
-            select_next();
-        } else if (sel != 255 && can_join(sel)) {
-            join_colony(colony_at(ux[sel], uy[sel]), utype[sel], uspec[sel]);
-            add_stock(G_TOOLS, -20 * (int16_t)(uwork[sel] >> 4));       /* (what a pioneer has used) */
-            save_colony();
-            remove_unit(sel);
-            select_next();
-        } else if (sel != 255 && can_sail(sel)) {
-            sail_to_europe(sel);
-            select_next();
-        } else {                                    /* a pioneer: a road */
-            k = order_work(sel, ROADWORK);
-            if (k && !claim)
-                select_next();
-        }
-    } else if (keys & KEY_SELECT) {
-        if (keys & KEY_ENDTURN && sel != 255)       /* no orders this turn */
-            umoves[sel] = 0;
-        select_next();
-    } else if (keys & KEY_UNLOAD) {                   /* U: dig in */
-        dig_in();
-        if (sel != 255 && uflag[sel] & FORT)
-            select_next();
-    } else if (keys & KEY_GOOD) {                   /* G: a pioneer's ground, or gear */
-        k = order_work(sel, PLOWING);
-        if (!k && sel != 255 && utype[sel] >= 12 && utype[sel] <= 18)
-            go_to();                     /* G: a ship or wagon train goes to a town, or to Europe */
-        else if (!k)
-            gear();
-        else if (!claim)
-            select_next();
-    }
-    else if (keys & KEY_ENDTURN)
-        end_turn();
-    else if (keys & KEY_OPEN) {
-        if (sel != 255) {                           /* with a unit selected, Enter lets go of it and returns to the map cursor */
-            curx = ux[sel];
-            cury = uy[sel];
-            sel = 255;
-        } else {
-            k = colony_at(curx, cury);
-            if (k != 255 && cnation[k] == PLAYER) {     /* (a foreign one opens only to a scout: envoy.c) */
-                show_town(k);
-                return;
-            }
-        }
-    } else {
-        for (d = 0; d < 8; d++)
-            if (keys & (1 << d))
-                break;
-        if (d == 8)
-            return;
-        if (sel != 255) {
-            k = at_gates(sel, d);
-            if (k) {
-                draw_map();
-                return;
-            }
-            k = can_attack(sel, d);
-            if (k) {
-                ask_fight(sel, d);
-                draw_map();
-                return;
-            }
-            for (k = 0; k < nv; k++)
-                if (umoves[sel] && wx[k] == (uint8_t)(ux[sel] + DX[d]) && wy[k] == (uint8_t)(uy[sel] + DY[d])) {
-                    enter_village(sel, k);
-                    draw_map();
-                    return;
-                }
-            k = enter_market(sel, d) || ask_sail(sel, d);
-            if (k) {
-                draw_map();
-                return;
-            }
-step:
-            if (try_move(sel, d)) {
-                if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
-                    center_on(ux[sel], uy[sel]);
-                if (is_ship(utype[sel]) && fort_fire(sel)) {
-                    select_next();
-                    draw_map();
-                    return;
-                }
-                k = treasure_home(sel);
-                explore(sel);
-                if (!k && !rumor && umoves[sel] == 0)
-                    select_next();
-            } else if (is_ship(utype[sel]))             /* against the shore: whoever sleeps aboard wakes */
-                for (k = 0; k < nu; k++)
-                    if (uboard[k] == sel + 1)
-                        uflag[k] &= ~SENTRY;
-        } else
-            move_cursor(d);
-    }
-    draw_map();
-}
-
 static uint8_t busy(void)                               /* is there a question or a screen? */
 {
     return title || turn > last_turn || (scoring | tax_rise | choosing | declaring | sailing | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
@@ -1013,7 +566,9 @@ void game_key(uint16_t keys)
 
     picking = question_up && !(keys & ~(uint16_t)(DIR_N | DIR_S));
     question_up = 0;
-    act(keys);
+    d = answer_key(keys);
+    if (!d)
+        orders_on_map(keys);
     picking = 0;
     question_up |= disk;
     if (at_order != 255 && !busy()) {

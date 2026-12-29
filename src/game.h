@@ -227,6 +227,16 @@ enum { SEE_LAND, SEE_SEA, SEE_ALL };
 void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked;
 void draw_view(void) __banked;                                /* the map: view.c, bank C */
 void draw_land(uint8_t k) __banked;
+void show_colony(void);                 /* these five in game.c */
+void draw_all(void);
+void draw_map(void);
+void show_town(uint8_t k);
+void new_game(void);
+uint8_t answer_key(uint16_t keys) __banked;
+void unit_step(uint8_t d) __banked;
+void orders_on_map(uint16_t keys) __banked;
+void end_turn(void) __banked;
+uint8_t draw_question(void) __banked;
 uint8_t in_sight(uint8_t x, uint8_t y) __banked;             /* a square of the view: does somebody of the player's see it now? */
 void draw_where(void) __banked;                               /* the status line's second row */
 extern uint8_t vx, vy;                               /* the map square at the view's top left */
