@@ -22,6 +22,8 @@
 Reads build/next (tools/mknext.py's output)."""
 import cities, sight
 import revolution
+import texts
+import portraits
 import score
 import json, struct, sys, zlib
 from pathlib import Path
@@ -262,8 +264,7 @@ def make_natives_h(out, d, info):
         + f'static const uint8_t attack_of[23] = {{{row(natives.ATTACK.get(t, 0) for t in range(23))}}};\n#define REGION_PAGE 64\n')
     (out / 'visit_text.h').write_text(
         '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
-        + ''.join(f'static const char *const {n}[] = {{{words(v)}}};\n' for n, v in (('tribe_name', sav.TRIBES), ('place_word', [natives.PLACE[n] for n in natives.LEVEL]), ('mood_word', natives.MOOD),
-                  ('value_word', natives.VALUE), ('what_word', natives.ACT), ('said_word', natives.SAY))))
+        + ''.join(f'static const char *const {n}[] = {{{words(v)}}};\n' for n, v in (('tribe_name', sav.TRIBES), ('place_word', [natives.PLACE[n] for n in natives.LEVEL]), ('what_word', natives.ACT))))
 
 
 def make_tribe_text(out):
@@ -512,6 +513,8 @@ def main(save, out):
     make_cities_h(out, d, info)
     make_war_h(out, d)
     make_score_h(out)
+    texts.make(out)
+    portraits.make(out)
     (out / 'resource_map.bin').write_bytes(bytes(res[2 * j] | res[2 * j + 1] << 4 for j in range(sav.LAYER // 2)))
     cleared = [r if not trans or not 8 <= layers[0][i] & 31 < 16 else       # what would be there without the forest
                terrain.resource(layers[0][:i] + bytes([layers[0][i] - 8]) + layers[0][i + 1:], layers[1], sav.W, sav.H, i % sav.W, i // sav.W, trans, pattern.is_site) for i, r in enumerate(res)]

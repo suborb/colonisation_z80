@@ -664,6 +664,7 @@ static void price_of(uint8_t g)                         /* what they ask: for as
     n_limit = at_least(n_price >> 1, 10);
     n_good = g;
     n_arg = have > 255 ? 255 : have;
+    n_round = 0;
     screen(BUY, 3);
 }
 
@@ -688,10 +689,11 @@ static void buy_key(uint8_t choice)                     /* 0 pay, 1 offer less *
         n_limit = at_least(n_price >> 1, 10);
         if (range(1, 8 - DIFFICULTY) == 1)
             offend(t, 1);
+        n_round = 1;
         screen(BUY, 3);
     } else {
         offend(t, 2);
-        say(HAGGLED, 0);
+        say(HAGGLED, 1);                                /* (1: they sell no more) */
     }
 }
 

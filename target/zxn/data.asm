@@ -42,6 +42,12 @@ _seen_bits:     BINARY "build/zxn/data/seen.bin"
 ; page 65: the small letters, z88dk's font_4x8_default (libsrc/font/font_4x8): 8 bytes a character from 32 on, the pixels in the high four bits (and again in the low four)
         BINARY "target/zxn/font_4x8.bin"
 
+; the Amiga game's texts (tools/texts.py), for tell() in src/game.c
+        SECTION BANK_42
+        BINARY "build/zxn/data/texts.bin"
+
+        INCLUDE "build/zxn/data/portraits.inc"
+
 ; what is only read once is in the second code bank
         SECTION BANK_24
 _scenario:      BINARY "build/zxn/data/scenario.bin"

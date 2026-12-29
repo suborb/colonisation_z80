@@ -552,7 +552,7 @@ class Natives:
             self.show(BUY, 3)
         else:
             self.offend(tribe, 2)
-            self.say(HAGGLED)
+            self.say(HAGGLED, 1)
 
     def live(self, v):
         """WINDOWS: a colonist without a trade learns what the village knows; a village teaches once, a capital always"""

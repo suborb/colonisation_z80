@@ -2,6 +2,7 @@
    (colonies, native villages, units).  Platform independent: see plat.h.  The pictures are the atlas of tools/terrain.py, whose numbers
    atlas.h (made by tools/mkdata.py) gives. */
 #include "game.h"
+#include "texts.h"
 #include "combat.h"
 #pragma constseg BANK_5
 #include "atlas.h"
@@ -355,15 +356,20 @@ void blank(char *line, uint8_t len)
         line[c] = ' ';
 }
 
-void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper)
+static void mark_gold(uint8_t row, uint8_t paper)       /* where the line chosen is, for the mouse */
 {
-    uint8_t c;
-
     if (paper == GOLD) {
         if (gold_top > row)
             gold_top = row;
         gold_end = row;
     }
+}
+
+void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper)
+{
+    uint8_t c;
+
+    mark_gold(row, paper);
     for (c = 0; c < len; c++)
         plat_char(col + c, row, text[c], ink, paper);
 }
@@ -372,40 +378,51 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
 #define PARA_WIDTH 62
 
 static char para_line[PARA_WIDTH + 1];
-static uint8_t para_at, para_row;
+uint8_t para_width = PARA_WIDTH;                         /* less beside a portrait */
+static uint8_t para_in, para_at, para_row, para_top, para_paper = BG_HEAD;
 
 static void para_show(uint8_t n)
 {
     uint8_t c;
 
+    if (para_in) {                                      /* a line to choose: as wide as the text may be */
+        plat_fill(0, para_row * 8, (para_width + 2) << 2, 8, para_paper);
+        mark_gold(para_row, para_paper);
+    }
     for (c = 0; c < n; c++)
-        plat_small(c + 1, para_row, para_line[c], BLACK, BG_HEAD);
+        plat_small(c + 1 + para_in, para_row, para_line[c], BLACK, para_paper);
     para_row++;
 }
 
 void para(uint8_t row)
 {
-    para_row = row;
+    para_row = para_top = row;
     para_at = 0;
+}
+
+static void para_char(char c)
+{
+    uint8_t n, i;
+
+    if (c == ' ' && !para_at && para_row != para_top)
+        return;                                         /* (the line was broken between two spaces) */
+    para_line[para_at++] = c;
+    if (para_at > para_width - para_in) {                         /* the last word goes to the next line */
+        for (n = para_width - para_in; n && para_line[n] != ' '; n--)
+            ;
+        para_show(n);
+        while (n < para_at && para_line[n] == ' ')
+            n++;
+        for (i = 0; n < para_at; i++, n++)
+            para_line[i] = para_line[n];
+        para_at = i;
+    }
 }
 
 void para_add(const char *text)
 {
-    uint8_t n, i;
-
-    while (*text) {
-        para_line[para_at++] = *text++;
-        if (para_at > PARA_WIDTH) {                     /* the last word goes to the next line */
-            for (n = PARA_WIDTH; n && para_line[n] != ' '; n--)
-                ;
-            para_show(n);
-            while (n < para_at && para_line[n] == ' ')
-                n++;
-            for (i = 0; n < para_at; i++, n++)
-                para_line[i] = para_line[n];
-            para_at = i;
-        }
-    }
+    while (*text)
+        para_char(*text++);
 }
 
 void para_num(uint16_t n)
@@ -421,6 +438,92 @@ uint8_t para_end(void)
     para_show(para_at);
     return para_row;
 }
+
+void para_text(uint8_t row, const char *text)
+{
+    para(row);
+    para_add(text);
+    para_end();
+}
+
+/* ---- the Amiga game's texts (tools/texts.py) ---- */
+const char *told_s[4];
+uint16_t told_n[4];
+
+static uint8_t text_byte(uint16_t at)
+{
+    uint8_t b;
+
+    plat_peek(TEXT_PAGE + (at >> 13), at & 0x1FFF, &b, 1);
+    return b;
+}
+
+void tell_part(uint8_t id, uint8_t n)
+{
+    uint16_t at = text_byte(2 * id) | (uint16_t)text_byte(2 * id + 1) << 8;
+    uint8_t c;
+
+    for (;;) {
+        c = text_byte(at++);
+        if (!c)
+            return;
+        if (c == 9) {
+            if (!n--)
+                return;
+        } else if (!n) {
+            if (c < 5)
+                para_add(told_s[c - 1]);
+            else if (c < 9)
+                para_num(told_n[c - 5]);
+            else
+                para_char(c);
+        }
+    }
+}
+
+uint8_t tell(uint8_t row, uint8_t id)
+{
+    para(row);
+    tell_part(id, 0);
+    return para_end();
+}
+
+void small_line(uint8_t row, const char *text, uint8_t paper)
+{
+    para_paper = paper;
+    para_in = 2;
+    para(row);
+    para_add(text);
+}
+
+void small_end(void)
+{
+    para_end();
+    para_paper = BG_HEAD;
+    para_in = 0;
+}
+
+void tell_line(uint8_t row, uint8_t id, uint8_t n, uint8_t paper)
+{
+    small_line(row, "", paper);
+    tell_part(id, n);
+    small_end();
+}
+
+static const char *const people_name[4] = { "English", "French", "Spanish", "Dutch" };
+
+uint8_t home_of(uint8_t n)
+{
+    uint8_t p;
+
+    for (p = 3; p && power_name[p] != nation_name[n]; p--)
+        ;
+    return p;
+}
+
+const char *people_of(uint8_t n) { return people_name[home_of(n)]; }
+
+const char *country_of(uint8_t n) { return home_of(n) == 3 ? "the Netherlands" : nation_name[n]; }
 
 void art(uint8_t x, uint8_t y, uint8_t id)
 {
@@ -943,13 +1046,14 @@ void more_key(uint8_t keys)                             /* on the colony screen:
 
 /* ---- for the front end (ui.c) ---- */
 #pragma constseg BANK_5
-const char choose_hint[] = "Arrows: choose     Enter: do it", go_hint[] = "Enter: go on";
+const char choose_hint[] = "Arrows: choose  Enter: do it", go_hint[] = "Enter: go on";
 uint8_t quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot, shop_top;
 uint16_t buy_cost;                                      /* what buy_item() asks */
 
 void press(uint16_t keys)
 {
     gold_top = 255;
+    para_width = PARA_WIDTH;
     game_key(keys);
 }
 
@@ -961,6 +1065,7 @@ void press_more(uint8_t keys)
 void redraw(void)
 {
     gold_top = 255;
+    para_width = PARA_WIDTH;
     draw_map();
 }
 

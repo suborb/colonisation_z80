@@ -632,6 +632,29 @@ pb_w:   defb    0
 pb_x:   defb    0
 pb_y:   defb    0
 
+; void plat_unpack(uint8_t page, uint16_t off, uint8_t to) __smallc: zx0 data at offset off of page `page`, unpacked into page `to`
+        EXTERN  asm_dzx0_standard
+        PUBLIC  _plat_unpack
+_plat_unpack:
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)
+        nextreg $57,a
+        inc     hl
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      a,(hl)
+        add     a,$C0
+        ld      d,a
+        inc     hl
+        ld      a,(hl)
+        nextreg $56,a
+        ex      de,hl                   ; hl = the packed bytes
+        ld      de,$E000
+        call    asm_dzx0_standard
+        jp      pages_back
+
 ; void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len) __smallc: len bytes of 8 KB page `page` from offset off, copied to dest
         PUBLIC  _plat_peek
 _plat_peek:

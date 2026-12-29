@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""The Amiga game's own texts for the Next's screens: which of GameENG.txt's we show, and where ours have to differ.  make(out) writes texts.bin (a code bank's worth of data: a table of
+offsets, then the texts) and texts.h (their names), for tell() and tell_line() in src/game.c.
+In a text a byte below 9 stands for something the screen fills in: 1 to 4 told_s[0] to [3] (%STRING0 ...), 5 to 8 told_n[0] to [3] (%NUMBER0 ...); a tab begins each answer."""
+import re, sys
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent.parent / 'poc/amiga/Colonization/Exe/GameENG.txt'
+BANK = 42
+KING = [('%STRING0 %STRING1.  ', 'Your Excellency.  ')]         # (no player's name yet)
+TEXTS = {                                                       # name: what is said differently, and why
+    'KINGWIFE': KING, 'KINGWAR': KING, 'KINGNAVACT': KING, 'KINGSTAMPACT': KING, 'KINGFRIGATE': KING, 'KINGMERCY': KING, 'KINGNEWWAR': KING,
+    'SUCCESSION': [], 'OTHERMIGHT': [], 'OTHERLESS': [],
+    'OTHERGRANTED': [('%STRING2 elected first President of the new republic.  %STRING3', 'The new republic')],      # (no names for the other powers' leaders)
+    'PROVOKE': [], 'TRIBUTE': [], 'PIRACY': [], 'SIEGES': [], 'HEATHEN': [], 'APOSTATES': [], 'WANTSTUFF': [], 'GIVECASH': [],
+    'MERCENARIES': [('(%STRING1)', '(%NUMBER1 units: veterans, dragoons and a gun)')],
+    'SCOUTCOLONY': [], 'LOSTOURSCOUTS': [], 'OLDPEACEMANLY': [], 'MAYBEWITHDRAW': [], 'SMITEINDIANS': [], 'SMITEEUROPE': [],
+    'OLDPEACEMEEK': [('wise leader %STRING2 %STRING3', 'wise leader')],
+    'WITHDRAW': [], 'NOTWITHDRAW': [], 'NOTHINGWITHDRAW': [], 'THREATS': [], 'GIFTS': [], 'ALREADYSMITE': [], 'NOCONTACT': [], 'UNFORTUNATE': [], 'MERCENARY': [], 'RID': [],
+    'VILLAGEHAPPY': [], 'VILLAGEMEDIUM': [], 'VILLAGEBAD': [], 'VILLAGEWAR': [], 'INDIANPEACE': [], 'TRADEWHICH': [], 'BUYWHICH': [], 'TRADE0': [], 'TRADE1': [], 'BUY0': [], 'BUY1': [],
+    'DONTKNOWSHIPS': [('We must', '"We must')], 'MADATSHIPS': [], 'MADATWAGONS': [], 'BADCARGO': [], 'BADHAGGLE0': [], 'BADHAGGLE1': [], 'BADHAGGLE2': [], 'DEFICIT': [], 'BRING': [], 'NOTENOUGH': [],
+    'LEARNMAD': [('leave_._._._your', 'leave... your')], 'LEARNCRIMINAL': [], 'TEACHCONVERT': [], 'LEARNMASTER': [], 'LEARNALREADY': [], 'LEARNSLOW': [], 'LEARNDONE': [],
+    'CHIEFHOWDY': [('known for our %STRING0.', 'that could teach one of you to be a %STRING0.'), ('or %STRING3.', 'or %STRING3."')],     # (our trades have no plural)
+    'CHIEFBORED': [], 'CHIEFKILL': [], 'CHIEFGUIDES': [], 'CHIEFAREA': [], 'CHIEFGIFT': [],
+    **{f'MISSION{n}': [('%STRING0 %STRING1 mission founded in %STRING2, %NUMBER0.  ', '%STRING0 mission founded.  The ')] for n in range(4)},
+    'EXTORTSTUFF': [], 'EXTORTPOOR': [], 'EXTORTLAUGH': [], 'EXTORTNO': [('indeed, %STRING0 %STRING1.', 'indeed.')],
+}
+
+
+def read():
+    """name: its text, as the file has it"""
+    return {k: t for k, t in reversed(re.findall(r'^@([A-Z0-9]+)[ \t]*\n((?:(?!^@[A-Z]).*\n?)*)', SRC.read_text('latin1'), re.M))}
+
+
+def encode(text, differ):
+    text = re.sub(r'^@.*\n', '', text, flags=re.M).strip('\n').replace('{', '').replace('}', '')
+    body, _, answers = text.partition('\n\n')
+    body = re.sub(r'\s*\n\s*', lambda m: '  ' if body[m.start() - 1] in '.!?' else ' ', body)
+    for a, b in differ:
+        assert a in body, (a, body)
+        body = body.replace(a, b)
+    s = '\t'.join([body] + [l.strip() for l in answers.split('\n') if l.strip()])
+    s = re.sub(r'%(STRING|NUMBER)(\d)(\$?)', lambda m: chr(1 + int(m[2]) + 4 * (m[1] == 'NUMBER')) + ' gold' * bool(m[3]), s).replace('%%', '%')
+    assert all(c == '\t' or 0 < ord(c) < 9 or 32 <= ord(c) < 127 for c in s) and not re.search(r'%[A-Z]|_', s), s
+    return s.encode() + b'\0'
+
+
+def make(out):
+    all_texts = read()
+    texts = [encode(all_texts[k], d) for k, d in TEXTS.items()]
+    data, at = b''.join(texts), 2 * len(texts)
+    table = b''
+    for t in texts:
+        table += at.to_bytes(2, 'little')
+        at += len(t)
+    assert at <= 16384 and len(texts) < 256, at
+    (Path(out) / 'texts.bin').write_bytes(table + data)
+    (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, in bank {BANK} */\n#define TEXT_PAGE {2 * BANK}\nenum {{ '
+                                       + ', '.join(f'T_{k}' for k in TEXTS) + ' };\n')
+    return at
+
+
+if __name__ == '__main__':
+    for k, d in TEXTS.items(): print(k, encode(read()[k], d))

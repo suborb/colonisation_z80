@@ -1,6 +1,7 @@
 /* Peace and war between the European powers, and the screen where they talk to the player.  The rules and where they come from are in tools/powers.py: tools/play_check.py compares this with it.
    In code bank I (bank 37), with its screen; what the other files ask about it (at_war ...) and its variables are in the main memory. */
 #include "game.h"
+#include "texts.h"
 
 uint8_t pact[6], talk, t_them, t_say;
 uint16_t pact_until[6], t_gold;
@@ -355,98 +356,86 @@ void talk_key(uint16_t keys) __banked
     }
 }
 
-static void say(uint8_t row, const char *a, uint16_t n, const char *b, uint8_t paper)
+static const char *const leader[4] = { "Our Queen", "Our King", "The Pope", "Our Stadtholder" };                /* TABLE: @GREATLEADER, and @GREATLEADER2 */
+static const char *const the_leader[4] = { "the Queen", "the King", "the Pope", "the Stadtholder" };
+static const uint8_t matter[11] = { 0, 0, T_TRIBUTE, 0, T_PIRACY, T_SIEGES, T_HEATHEN, T_APOSTATES, T_WANTSTUFF, T_GIVECASH, T_MERCENARIES };       /* by `talk`; 0: in our own words */
+
+static void purse_line(uint8_t row)
 {
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    if (n)
-        p = put_num(line, p, n);
-    put_str(line, p, b);
-    show_on(0, row, line, 32, BLACK, paper);
-}
-
-static void ask(uint8_t row, const char *a, const char *b, const char *c)
-{
-    char line[32];
-
-    blank(line, 32);
-    put_str(line, put_str(line, put_str(line, 1, a), b), c);
-    show_on(0, row, line, 32, BLACK, BG_HEAD);
-}
-
-static const char *const yes_word[11] = { "", " Make peace", " Pay, and have peace", "", " Withdraw them to Europe", " Withdraw them to Europe", " Yes, let us fight them!", " Yes, let us fight them!", " Hand them over", " Very well, be spared", " Pay" };
-static const char *const no_word[11] = { "", " War!", " War!", "", " What pirates?", " Our forces shall stay", " Never!  They are peaceful", " Never!  They are our friends", " We laugh at your threats", " Alas, it is God's will", " No thank you" };
-
-static void draw_matter(void)                           /* what they have come about, but peace and gold */
-{
-    static const char *they;
-    static uint8_t p;
-    char line[32];
-
-    they = t_firm ? "We demand" : "We ask";
-    if (talk == PIRATES) {
-        ask(3, "\"Your pirates lie in wait off", "", "");
-        ask(4, "our coast.  We demand that you", "", "");
-        ask(5, "withdraw all privateers.\"", "", "");
-    } else if (talk == SIEGE) {
-        ask(3, "\"Your forces lurk outside our", "", "");
-        ask(4, "towns.  We demand that you", "", "");
-        ask(5, "withdraw them at once.\"", "", "");
-    } else if (talk == HEATHENS) {
-        ask(3, "\"We are at war with a tribe,", "", "");
-        ask(4, "the ", folk[wtribe[t_village]], ".");
-        ask(5, "Will you join us?\"", "", "");
-    } else if (talk == APOSTATES) {
-        ask(3, "\"You have a treaty with", "", "");
-        ask(4, nation_name[t_third], ", our enemy.", "");
-        ask(5, they, " that you cancel it.\"", "");
-    } else if (talk == STUFF) {
-        ask(3, "\"This land is ours.  We demand", "", "");
-        blank(line, 32);
-        p = put_num(line, 1, t_gold);
-        put_str(line, put_str(line, p + 1, good_name[t_good]), " for it.\"");
-        show_on(0, 4, line, 32, BLACK, BG_HEAD);
-        blank(line, 32);
-        put_str(line, put_colony_name(line, put_str(line, 1, "("), t_town), " has them)");
-        show_on(0, 6, line, 32, BLACK, BG_HEAD);
-    } else if (talk == RANSOM) {
-        ask(3, "\"Spare our helpless towns!", "", "");
-        say(4, "We will give you ", t_gold, "", BG_HEAD);
-        ask(5, "gold for peace.\"", "", "");
-    } else {
-        ask(3, "Their King offers you trained", "", "");
-        ask(4, "soldiers: veterans, dragoons", "", "");
-        say(5, "and a gun, ", 3 + (t_third & 1) + (t_third >> 1), " units,", BG_HEAD);
-        say(6, "for ", t_gold, " gold.", BG_HEAD);
-        say(8, "You have ", gold > 65000 ? 65000 : gold, " gold.", BG_HEAD);
-    }
+    para(row);
+    para_add("(You have ");
+    para_num(gold > 65000 ? 65000 : gold);
+    para_add(" gold.)");
+    para_end();
 }
 
 void draw_talk(void) __banked
 {
+    char name[33];
+    static uint8_t text, row, yes;
+
     if (talk > MERCS) {
         draw_king();
         return;
     }
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    say(0, "Word from ", 0, nation_name[t_them], BG_HEAD);
+    para(0);
+    para_add("Word from ");
+    para_add(country_of(t_them));
+    para_end();
+    speaker(talk == MERCS ? TROOPER : MAYORS + home_of(t_them));
     if (talk == DECLARED) {
-        say(3, "\"We are at war with you!\"", 0, "", BG_HEAD);
-        say(23, go_hint, 0, "", BG_HEAD);
+        tell(3, T_PROVOKE);
+        para_text(23, go_hint);
         return;
     }
     if (talk == OFFER) {
-        say(3, "\"Let us live in peace.\"", 0, "", BG_HEAD);
-    } else if (talk == DEMAND) {
-        say(3, "\"Pay us ", t_gold, " gold,", BG_HEAD);
-        say(4, " or it is war!\"", 0, "", BG_HEAD);
-        say(6, "You have ", gold > 65000 ? 65000 : gold, " gold.", BG_HEAD);
-    } else
-        draw_matter();
-    say(12, yes_word[talk], 0, "", t_say ? BG_HEAD : GOLD);
-    say(14, no_word[talk], 0, "", t_say ? GOLD : BG_HEAD);
-    say(23, choose_hint, 0, "", BG_HEAD);
+        para(3);
+        para_add("\"Let us live side by side in peace.\"");
+        para_end();
+        para_width = 62;                                /* (the answers are below the portrait) */
+        small_line(12, "\"Yes, let there be peace.\"", t_say ? BG_HEAD : GOLD);
+        small_end();
+        small_line(14, "\"Never!  Prepare for WAR!\"", t_say ? GOLD : BG_HEAD);
+        small_end();
+    } else {
+        text = matter[talk];
+        told_n[0] = t_gold;
+        told_s[0] = leader[home_of(t_them)];
+        told_s[1] = people_of(PLAYER);
+        told_s[2] = people_of(t_them);
+        told_s[3] = "demand";
+        if (talk == DEMAND)
+            told_s[2] = "the New World";
+        else if (talk == PIRATES)
+            told_s[2] = "our colonies";
+        else if (talk == HEATHENS)
+            told_s[0] = told_s[1] = folk[wtribe[t_village]];
+        else if (talk == APOSTATES) {
+            told_s[0] = people_of(t_third);
+            told_s[1] = t_firm ? "demand" : "request";
+        } else if (talk == STUFF) {
+            told_s[0] = the_leader[home_of(t_them)];
+            told_s[1] = good_name[t_good];
+        } else if (talk == MERCS) {
+            told_s[0] = country_of(t_them);
+            told_n[1] = 3 + (t_third & 1) + (t_third >> 1);
+        }
+        row = tell(3, text) + 1;
+        if (talk == STUFF) {
+            name[put_colony_name(name, 0, t_town)] = 0;
+            para(row);
+            para_add("(");
+            para_add(name);
+            para_add(" has them.)");
+            para_end();
+        }
+        para_width = 62;
+        if (talk == DEMAND || talk == MERCS)
+            purse_line(17);
+        yes = talk == RANSOM ? 1 : 2;                   /* (which of the two answers is yes: ours comes first) */
+        tell_line(12, text, yes, t_say ? BG_HEAD : GOLD);
+        tell_line(14, text, 3 - yes, t_say ? GOLD : BG_HEAD);
+    }
+    para_text(23, choose_hint);
 }

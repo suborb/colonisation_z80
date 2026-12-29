@@ -1,6 +1,7 @@
 /* The player's scouts at the towns of the other powers, and the Foreign Affairs report.  The rules are in tools/envoys.py: tools/play_check.py compares this with it.
    In code bank H (bank 36).  What the main code asks about is in the main memory; no conversation can be saved half way. */
 #include "game.h"
+#include "texts.h"
 
 uint8_t envoy, e_unit, e_town, e_dir;
 
@@ -302,11 +303,6 @@ static void say(uint8_t row, const char *a, uint16_t n, const char *b, uint8_t p
     show_on(0, row, line, 32, BLACK, paper);
 }
 
-static void choice(uint8_t i, const char *a, uint16_t n, const char *b)
-{
-    say(12 + 2 * i, a, n, b, i == e_pick ? GOLD : BG_HEAD);
-}
-
 static const char *const pact_name[3] = { "strangers", "peace", "war" };
 static const char *const row_name[6] = { "Towns", "People", "Average", "Military", "Naval", "Merchant" };
 static const uint8_t pair_a[6] = { 0, 0, 0, 1, 1, 2 }, pair_b[6] = { 1, 2, 3, 2, 3, 3 };
@@ -374,12 +370,21 @@ static void draw_report(void)
     }
 }
 
-static const char *enemy_word(void) { return e_enemy < 4 ? nation_name[e_enemy] : tribe_word[e_enemy - 4]; }
+static const uint8_t answer_text[12] = { T_WITHDRAW, T_NOTWITHDRAW, T_NOTHINGWITHDRAW, T_THREATS, T_GIFTS, T_ALREADYSMITE, T_NOCONTACT, T_UNFORTUNATE, T_PROVOKE, T_MERCENARY, T_RID, 0 };       /* by e_say */
+
+static uint8_t under(uint8_t i) { return i == e_pick ? GOLD : BG_HEAD; }
+
+static void own_choice(uint8_t row, uint8_t i, const char *text)
+{
+    small_line(row, text, under(i));
+    small_end();
+}
 
 void draw_envoy(void) __banked
 {
-    char line[32];
-    static uint8_t i;
+    char name[33];
+    static const char *enemy, *they;
+    static uint8_t i, text;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (envoy == REPORT) {
@@ -387,78 +392,64 @@ void draw_envoy(void) __banked
         say(23, go_hint, 0, "", BG_HEAD);
         return;
     }
-    blank(line, 32);
-    put_colony_name(line, 1, e_town);
-    show_on(0, 0, line, 32, BLACK, BG_HEAD);
-    say(1, nation_name[cnation[e_town]], 0, "", BG_HEAD);
+    name[put_colony_name(name, 0, e_town)] = 0;
+    para_text(0, name);
+    para_text(1, nation_name[cnation[e_town]]);
+    they = people_of(cnation[e_town]);
+    enemy = e_enemy < 4 ? people_of(e_enemy) : tribe_word[e_enemy - 4];
+    speaker(envoy == GATES || envoy == CAUGHT ? SCOUT_MAN : MAYORS + home_of(cnation[e_town]));
+    told_n[0] = e_sum;
+    told_s[0] = they;
+    told_s[1] = name;
+    text = 0;
     if (envoy == GATES) {
-        say(3, "Our scouts are near the town.", 0, "", BG_HEAD);
-        say(4, "What shall they do?", 0, "", BG_HEAD);
-        choice(0, " Meet with the mayor", 0, "");
-        choice(1, " Infiltrate the town", 0, "");
-        choice(2, " Attack the town", 0, "");
-        choice(3, " Nothing", 0, "");
+        told_s[0] = name;
+        text = T_SCOUTCOLONY;
     } else if (envoy == CAUGHT) {
-        say(3, "Our scouts have been captured!", 0, "", BG_HEAD);
-        say(4, "Their horses stay in the town.", 0, "", BG_HEAD);
+        para_text(tell(3, T_LOSTOURSCOUTS) + 1, "Their horses have been taken to the colony stables.");
     } else if (envoy == MAYOR) {
-        say(3, "\"We welcome our friends from", 0, "", BG_HEAD);
-        say(4, nation_name[PLAYER], 0, ".\"", BG_HEAD);
-        choice(0, " Go in peace", 0, "");
-        choice(1, " Withdraw your forces!", 0, "");
-        choice(2, " What are your lives worth?", 0, "");
-        choice(3, " We suggest an alliance", 0, "");
+        told_s[0] = people_of(PLAYER);
+        told_s[1] = they;
+        text = muster(cnation[e_town]) > muster(PLAYER) ? T_OLDPEACEMANLY : T_OLDPEACEMEEK;
     } else if (envoy == WHOM) {
-        say(3, "Whom shall they attack?", 0, "", BG_HEAD);
-        choice(0, " ", 0, nation_name[other(0)]);
-        choice(1, " ", 0, nation_name[other(1)]);
-        choice(2, " A native tribe", 0, "");
-        choice(3, " Never mind", 0, "");
+        para_text(3, "Whom shall they attack?");
+        para_width = 62;
+        own_choice(12, 0, people_of(other(0)));
+        own_choice(14, 1, people_of(other(1)));
+        own_choice(16, 2, "A native tribe");
+        own_choice(18, 3, "Never mind.");
     } else if (envoy == TRIBE) {
-        say(3, "Which tribe shall they attack?", 0, "", BG_HEAD);
+        para_text(3, "Which tribe shall they attack?");
+        para_width = 62;
         for (i = 0; i <= e_n; i++)
-            say(12 + i, i == e_n ? " Never mind" : " ", 0, i == e_n ? "" : tribe_word[e_list[i]], i == e_pick ? GOLD : BG_HEAD);
+            own_choice(12 + i, i, i == e_n ? "Never mind." : tribe_word[e_list[i]]);
     } else if (envoy == PRICE || envoy == COST) {
-        if (envoy == PRICE) {
-            say(3, "\"We shall make war on", 0, "", BG_HEAD);
-            say(4, "", 0, enemy_word(), BG_HEAD);
-        } else {
-            say(3, "\"Our forces protect our", 0, "", BG_HEAD);
-            say(4, "interests.  They will go", 0, "", BG_HEAD);
-        }
-        say(5, "for ", e_sum, " gold.\"", BG_HEAD);
-        say(7, "You have ", gold > 65000 ? 65000 : gold, " gold.", BG_HEAD);
-        choice(0, " Pay", 0, "");
-        choice(1, envoy == PRICE ? " Never mind" : " Withdraw or perish!", 0, "");
-        if (envoy == COST)
-            choice(2, " Never mind", 0, "");
-    } else if (e_say == WITHDRAWN)
-        say(3, "\"We shall withdraw our forces.\"", 0, "", BG_HEAD);
-    else if (e_say == NOT_WITHDRAWN)
-        say(3, "\"Our forces shall not be moved.\"", 0, "", BG_HEAD);
-    else if (e_say == NOTHING_THERE) {
-        say(3, "\"We have no forces beside", 0, "", BG_HEAD);
-        say(4, "your towns.\"", 0, "", BG_HEAD);
-    } else if (e_say == LAUGHED)
-        say(3, "\"We laugh at your threats.\"", 0, "", BG_HEAD);
-    else if (e_say == GIFT) {
-        say(3, "\"Take this gift of ", e_sum, "", BG_HEAD);
-        say(4, "gold, and leave us alone.\"", 0, "", BG_HEAD);
-    } else if (e_say == ALREADY)
-        say(3, "\"We are at war with them now.\"", 0, "", BG_HEAD);
-    else if (e_say == NO_CONTACT)
-        say(3, "\"We have not met them.\"", 0, "", BG_HEAD);
-    else if (e_say == TOO_POOR) {
-        say(3, "\"You promise more gold than", 0, "", BG_HEAD);
-        say(4, "you have.\"", 0, "", BG_HEAD);
-    } else if (e_say == PROVOKED)
-        say(3, "\"Enough! Prepare for war!\"", 0, "", BG_HEAD);
-    else if (e_say == SMITTEN) {
-        say(3, "They declare war on", 0, "", BG_HEAD);
-        say(4, "", 0, enemy_word(), BG_HEAD);
+        if (envoy == PRICE)
+            told_s[0] = enemy;
+        text = envoy == COST ? T_MAYBEWITHDRAW : e_enemy < 4 ? T_SMITEEUROPE : T_SMITEINDIANS;
+        para(18);
+        para_add("(You have ");
+        para_num(gold > 65000 ? 65000 : gold);
+        para_add(" gold.)");
+        para_end();
     } else if (e_say == NO_TRIBES)
-        say(3, "\"No natives live near us.\"", 0, "", BG_HEAD);
-    else
-        say(3, "\"Leave, or be driven out!\"", 0, "", BG_HEAD);
-    say(23, envoy == TRIBE || lines_of[envoy] > 1 ? choose_hint : go_hint, 0, "", BG_HEAD);
+        para_text(3, "\"No natives live near us.\"");
+    else {
+        if (e_say == ALREADY || e_say == NO_CONTACT)
+            told_s[0] = enemy;
+        else if (e_say == SMITTEN)
+            told_s[1] = enemy;
+        else if (e_say == BE_GONE) {
+            told_s[0] = "our Sovereign";
+            told_s[1] = "the New World";
+        }
+        tell(3, answer_text[e_say]);
+    }
+    if (text) {
+        tell(3, text);
+        para_width = 62;                                /* (below the portrait) */
+        for (i = 0; i < lines_of[envoy]; i++)
+            tell_line(12 + 2 * i, text, i + 1, under(i));
+    }
+    para_text(23, envoy == TRIBE || lines_of[envoy] > 1 ? choose_hint : go_hint);
 }

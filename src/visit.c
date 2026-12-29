@@ -4,6 +4,7 @@
 #include "game.h"
 #include "visit.h"
 #include "visit_text.h"
+#include "texts.h"
 
 uint8_t visit, n_unit, n_pick, n_lines, n_can, n_tribe, n_mission, n_feel, n_good, n_tons, n_kind, n_round, n_said, n_arg;
 int16_t n_price, n_limit, n_strength;
@@ -21,123 +22,170 @@ uint8_t hold_of(uint8_t unit, uint8_t n)
 
 #pragma codeseg BANK_23
 
-static void two_words(uint8_t row, const char *a, const char *b, const char *c)
+static const char *const how_good[4] = { "poor", "good", "fine", "excellent" };         /* n_kind: some ... furs */
+static const uint8_t mood_text[4] = { T_VILLAGEHAPPY, T_VILLAGEMEDIUM, T_VILLAGEBAD, T_VILLAGEWAR };
+static const uint8_t said_text[TRIBUTE_NO + 1] = {      /* by n_said; NONE: in our own words */
+    T_DONTKNOWSHIPS, T_MADATSHIPS, T_MADATWAGONS, T_BADCARGO, T_BADHAGGLE1, T_BADHAGGLE0, T_DEFICIT, T_NOTENOUGH, NONE, T_LEARNMAD, T_LEARNCRIMINAL, T_TEACHCONVERT, T_LEARNMASTER,
+    T_LEARNALREADY, T_LEARNSLOW, T_LEARNDONE, T_CHIEFBORED, T_CHIEFKILL, T_CHIEFGUIDES, T_CHIEFAREA, T_CHIEFGIFT, T_MISSION0, T_MISSION1, T_MISSION2, T_MISSION3,
+    T_EXTORTSTUFF, T_EXTORTPOOR, T_EXTORTLAUGH, T_EXTORTNO
+};
+
+static uint8_t screen_text(void)                        /* the text with the answers of this screen */
 {
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    p = put_str(line, p, b);
-    put_str(line, p, c);
-    show_on(0, row, line, 32, BLACK, BG_HEAD);
-}
-
-static uint8_t put_load(char *line, uint8_t p, uint8_t tons, uint8_t good)
-{
-    p = put_num(line, p, tons);
-    p = put_str(line, p, " ");
-    return put_str(line, p, good_name[good]);
-}
-
-static uint8_t put_gold_of(char *line, const char *text, int16_t n)
-{
-    uint8_t p = put_str(line, 2, text);
-
-    p = put_num(line, p, n);
-    return put_str(line, p, " gold");
+    return visit == BUY_WHICH ? T_BUYWHICH : visit == SELL ? (n_round ? T_TRADE1 : T_TRADE0) : n_round ? T_BUY1 : T_BUY0;
 }
 
 static void draw_line(uint8_t i)                        /* a line to choose */
 {
-    char line[32];
-    static uint8_t h, last;
+    static uint8_t h, paper, row;
 
-    last = i == n_lines - 1;
-    blank(line, 32);
+    paper = i == n_pick ? GOLD : BG_HEAD;
+    row = 22 + (n_lines > 5 ? i - n_lines : 2 * (i - n_lines));               /* (each has a second row, beside the chief) */
+    if (visit == BUY_WHICH || visit == SELL || visit == BUY) {
+        tell_line(row, screen_text(), i + 1, paper);
+        return;
+    }
+    small_line(row, "", paper);
     if (visit == SAID)
-        put_str(line, 2, "Go on");
-    else if (last)
-        put_str(line, 2, visit == BUY_WHICH ? "Nothing" : "Leave");
+        para_add("Go on");
+    else if (i == n_lines - 1)
+        para_add(visit == HOLD ? "Nothing" : "Leave");
     else if (visit == GREET)
-        put_str(line, 2, what_word[i ? 4 : n_can - 1]);
-    else if (visit == HOLD) {
+        para_add(what_word[i ? 4 : n_can - 1]);
+    else {
         h = hold_of(n_unit, i);
-        put_load(line, 2, hold_tons[h], hold_good[h]);
-    } else if (visit == BUY_WHICH)
-        put_str(line, 2, good_name[n_offer[i]]);
-    else if (i == 2)
-        put_str(line, 2, "Give it to them, as a gift");
-    else if (visit == SELL)
-        put_gold_of(line, i ? "Ask for " : "Take ", i ? n_limit : n_price);
-    else
-        put_gold_of(line, i ? "Offer " : "Pay ", i ? n_limit : n_price);
-    show_on(0, 12 + (n_lines > 5 ? i : 2 * i), line, 32, BLACK, i == n_pick ? GOLD : BG_HEAD);
+        para_num(hold_tons[h]);
+        para_add(" ");
+        para_add(good_name[hold_good[h]]);
+    }
+    small_end();
 }
 
-static void draw_wants(void)
+static uint8_t they_want(uint8_t row, uint8_t text, uint8_t first)      /* what they need, from told_s[first] on */
 {
-    line_of(8, "They need:", 1, BG_HEAD);
-    two_words(9, good_name[n_wants[0]], ", ", good_name[n_wants[1]]);
-    two_words(10, "and ", good_name[n_wants[2]], "");
+    static uint8_t i;
+
+    for (i = 0; i < 3; i++)
+        told_s[first + i] = good_name[n_wants[i]];
+    return tell(row, text);
+}
+
+static void draw_said(void)
+{
+    char name[33];
+    static const char *tribe;
+    static uint8_t row, text;
+
+    tribe = told_s[0];
+    text = said_text[n_said];
+    row = 3;
+    if (n_said == NO_NEED) {
+        told_s[0] = good_name[n_good];
+        they_want(3, text, 1);
+        return;
+    }
+    if (n_said == DONE) {
+        para(3);
+        para_add("They thank you for the trade.");
+        para_end();
+        return;
+    }
+    if (n_said == NO_MORE)
+        told_s[0] = good_name[n_good];
+    else if (n_said == HAGGLED) {
+        told_s[1] = good_name[n_good];
+        if (n_arg)                                      /* (they were selling) */
+            text = T_BADHAGGLE2;
+    } else if (n_said == POOR)
+        told_n[0] = gold > 65000 ? 65000 : gold;
+    else if (n_said == LEARN_MASTER || n_said == LEARNED)
+        told_s[1] = job_name[n_arg];
+    else if (n_said >= CHIEF_BORED && n_said < MISSION_SAID) {
+        if (n_said != CHIEF_KILL) {
+            told_s[0] = job_name[n_arg];
+            row = they_want(3, T_CHIEFHOWDY, 1) + 1;
+        }
+        told_s[0] = tribe;
+        told_s[1] = n_said == CHIEF_GUIDES ? place_word[n_tribe] : people_of(PLAYER);
+        told_n[0] = n_price;
+    } else if (n_said >= MISSION_SAID && n_said < TRIBUTE_PAID) {
+        told_s[0] = people_of(PLAYER);
+        told_s[3] = tribe;
+    } else if (n_said == TRIBUTE_PAID || n_said == TRIBUTE_POOR) {
+        told_s[0] = "One";
+        told_s[1] = tribe;
+        if (n_said == TRIBUTE_PAID) {
+            name[put_colony_name(name, 0, n_arg)] = 0;
+            told_s[2] = good_name[n_good];
+            told_s[3] = name;
+            told_n[0] = n_tons;
+        }
+    } else if (n_said == TRIBUTE_NO)
+        told_s[2] = tribe;
+    row = tell(row, text);
+    if (n_said == EMPTY)
+        they_want(row + 1, T_BRING, 0);
 }
 
 void draw_village(void) __banked
 {
-    char line[32];
-    uint8_t i, p;
+    static uint8_t i;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    two_words(0, tribe_name[n_tribe], " ", place_word[n_tribe]);
-    if (n_mission)
-        two_words(1, "with a mission of ", nation_name[n_mission - 1], "");
+    para(0);
+    para_add(tribe_name[n_tribe]);
+    para_add(" ");
+    para_add(place_word[n_tribe]);
+    para_end();
+    if (n_mission) {
+        para(1);
+        para_add("a mission of ");
+        para_add(country_of(n_mission - 1));
+        para_end();
+    }
+    if (visit == SAID && n_said >= MISSION_SAID && n_said < TRIBUTE_PAID)
+        speaker(PRIEST);
+    else if (visit != SAID || (n_said != NOT_MET && n_said != LEARN_CONVERT))
+        speaker(2 * n_tribe + (n_feel > 1));
+    told_s[0] = tribe_name[n_tribe];
     if (visit == GREET) {
-        line_of(3, mood_word[n_feel], 1, BG_HEAD);
-        if (n_arg)
-            line_of(5, "They offer you peace.", 1, BG_HEAD);
+        told_s[0] = place_word[n_tribe];
+        told_s[1] = tribe_name[n_tribe];
+        i = tell(3, mood_text[n_feel]);
+        if (n_arg) {
+            told_s[0] = tribe_name[n_tribe];
+            told_s[1] = people_of(PLAYER);
+            tell(i + 1, T_INDIANPEACE);
+        }
     } else if (visit == HOLD)
-        line_of(3, "What do you offer them?", 1, BG_HEAD);
-    else if (visit == BUY_WHICH)
-        line_of(3, "What would you like to buy?", 1, BG_HEAD);
-    else if (visit == SELL || visit == BUY) {
-        blank(line, 32);
-        put_load(line, 1, n_tons, n_good);
-        show_on(0, 3, line, 32, BLACK, BG_HEAD);
-        if (visit == SELL) {
-            two_words(5, "They find it ", value_word[n_kind], ".");
-            if (n_round)
-                line_of(6, "They offer more.", 1, BG_HEAD);
+        tell(3, T_TRADEWHICH);
+    else if (visit == SAID)
+        draw_said();
+    else {
+        told_n[0] = n_price;
+        told_n[1] = n_limit;
+        told_n[2] = n_tons;
+        told_n[3] = gold > 65000 ? 65000 : gold;
+        if (visit == BUY_WHICH)
+            for (i = 0; i < 3; i++)
+                told_s[i] = good_name[n_offer[i]];
+        else if (visit == SELL) {
+            told_s[0] = how_good[n_kind];
+            told_s[1] = good_name[n_good];
         } else {
-            blank(line, 32);
-            p = put_str(line, 1, "You have ");
-            p = put_num(line, p, gold > 65535 ? 65535 : (uint16_t)gold);
-            put_str(line, p, " gold");
-            show_on(0, 5, line, 32, BLACK, BG_HEAD);
+            told_s[0] = good_name[n_good];
+            told_s[1] = unit_name[utype[n_unit]];
         }
-    } else {
-        line_of(3, said_word[2 * n_said], 1, BG_HEAD);
-        line_of(4, said_word[2 * n_said + 1], 1, BG_HEAD);
-        if (n_said == LEARNED || n_said == LEARN_MASTER)
-            two_words(6, "A master ", job_name[n_arg], n_said == LEARNED ? "!" : ".");
-        if (n_said >= CHIEF_BORED && n_said < MISSION_SAID && n_said != CHIEF_KILL)
-            two_words(6, "They teach: ", job_name[n_arg], "");
-        if (n_said == TRIBUTE_PAID) {
-            blank(line, 32);
-            put_load(line, 1, n_tons, n_good);
-            show_on(0, 6, line, 32, BLACK, BG_HEAD);
-            blank(line, 32);
-            put_colony_name(line, put_str(line, 1, "to "), n_arg);
-            show_on(0, 7, line, 32, BLACK, BG_HEAD);
+        i = tell(3, screen_text());
+        if (visit == SELL) {
+            para(i + 1);
+            para_add("(You have brought ");
+            para_num(n_tons);
+            para_add(" tons.)");
+            para_end();
         }
-        if (n_said == CHIEF_GIFT) {
-            blank(line, 32);
-            put_gold_of(line, "A gift of ", n_price);
-            show_on(0, 5, line, 32, BLACK, BG_HEAD);
-        }
-        if (n_said == NO_NEED || n_said == EMPTY || (n_said >= CHIEF_BORED && n_said < MISSION_SAID && n_said != CHIEF_KILL))
-            draw_wants();
     }
     for (i = 0; i < n_lines; i++)
         draw_line(i);
-    line_of(23, choose_hint, 1, BG_HEAD);
+    para_text(23, choose_hint);
 }

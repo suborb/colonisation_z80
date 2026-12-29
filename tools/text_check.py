@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Draws the screens that speak in the Amiga game's words (the King, the other powers, their mayors, the villages) in every state, on the host, and checks that the text ends above the answers and
+the hint, with nothing off the screen.  usage: text_check.py [-v]  (-v prints them all)"""
+import ctypes, re, sys, tempfile
+from pathlib import Path
+import play_check, texts
+
+ROOT = Path(__file__).resolve().parent.parent
+u8, u16 = ctypes.c_uint8, ctypes.c_uint16
+
+
+def enum(f, first):
+    """the names of the enum that begins with `first`, numbered"""
+    s = re.sub(r'/\*.*?\*/', '', (ROOT / f).read_text(), flags=re.S)
+    out, n = {}, 0
+    for w in re.search(r'enum\s*(?:\w+\s*)?\{\s*(' + first + r'\b[^}]*)\}', s)[1].split(','):
+        name, _, v = (x.strip() for x in w.partition('='))
+        if v: n = sum(out[t.strip()] if t.strip() in out else int(t) for t in v.split('+'))
+        out[name] = n
+        n += 1
+    return out
+
+
+def main(show):
+    with tempfile.TemporaryDirectory() as tmp:
+        c = play_check.Both(play_check.build(Path(tmp)), 1).c
+        val = lambda n, t=u8: t.in_dll(c, n)
+        def put(**k):
+            for n, v in k.items():
+                val(n, {'t_gold': u16, 'e_sum': u16, 'n_price': ctypes.c_int16, 'n_limit': ctypes.c_int16, 'gold': ctypes.c_uint32, 'turn': u16}.get(n, u8)).value = v
+        bad, count = [], 0
+        small, big = (ctypes.c_char * (24 * 65)).in_dll(c, 'small'), (ctypes.c_char * (24 * 33)).in_dll(c, 'screen')
+        def draw(name, f, answers, hint=23):
+            nonlocal count
+            count += 1
+            ctypes.memset(small, 0, 24 * 65); ctypes.memset(big, 0, 24 * 33)
+            val('off_screen', ctypes.c_int).value = val('faces', ctypes.c_int).value = 0
+            val('para_width').value = 62
+            f()
+            rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
+            large = [bytes(big)[33 * r:33 * r + 32].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
+            faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
+            if any(l.strip() for l in large): bad.append(f'{name}: wide letters')
+            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            for x0, y0, x1, y1 in faces:
+                for r in range(y0 // 8, (y1 + 7) // 8):
+                    if rows[r][x0 // 4:].strip() or large[r][x0 // 8:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
+            if show: print(f'--- {name}\n' + '\n'.join(f'{r:2} {large[r] or rows[r]}' for r in range(24) if large[r] or rows[r]))
+            if rows[answers - 1] and not (name.startswith('village says') and answers == 20 and not rows[19]) or not rows[answers].strip() and name.startswith('village') or not rows[3] or val('off_screen', ctypes.c_int).value or any('  ' in l.strip() and not re.search(r'[.!?":]  |  [(]|^\(', l.strip()) for l in rows[3:22]): bad.append(f'{name}, tribe {val("n_tribe").value} feel {val("n_feel").value}')
+            bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers) if rows[r][1:2] == ' ')
+            for r in range(24):
+                if rows[r] and large[r]: bad.append(f'{name}: two texts on row {r}')
+        ship = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if 13 <= u <= 18)
+        man = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if u < 6)
+        them = next(k for k in range(val('nc').value) if 0 < (u8 * 64).in_dll(c, 'cnation')[k] < 4)
+        put(gold=54321, tax=62, rebels=0)
+        for rebels, turn in ((0, 36), (0, 72), (0, 54), (60, 54)):
+            put(rebels=rebels, turn=turn, tax_rise=8, party_good=13, party_col=0)
+            draw(f'tax, turn {turn}, rebels {rebels}', c.draw_tax, 13)
+        talks = {m[1]: int(m[2]) for m in re.finditer(r'^#define ([A-Z_]+) (\d+)\b', (ROOT / 'src/game.h').read_text().split('talk: the screens')[0].rsplit('\n', 1)[1] + (ROOT / 'src/game.h').read_text().split('talk: the screens')[1].split('extern')[0], re.M)}
+        more = {k: v for k, v in re.findall(r'^#define (NEW_WAR|NAVY|MERCY|CEDED|GRANTED|MIGHT|LESS) (\d+)', (ROOT / 'src/game.h').read_text(), re.M)} or enum('src/game.h', 'NEW_WAR')
+        talks = {'OFFER': 1, **talks, **{k: int(v) for k, v in more.items()}}
+        assert {'OFFER', 'MERCS', 'NEW_WAR', 'LESS'} <= set(talks), talks
+        for name, n in talks.items():
+            for firm in (0, 1):
+                put(talk=n, t_them=3, t_say=firm, t_gold=1250, t_third=1, t_town=250, t_good=13 if n == 8 else 250, t_firm=firm, t_village=0)
+                draw(f'talk {name} {firm}', c.draw_talk, 12)
+        env = enum('src/game.h', 'GATES') ; replies = enum('src/game.h', 'WITHDRAWN')
+        put(e_town=them, e_sum=20000, talk=0, e_n=8)
+        (u8 * 8).in_dll(c, 'e_list')[:] = range(8)
+        for name, n in env.items():
+            if name in ('REPORT', 'REPLY'): continue
+            for foe in (3, 7):
+                put(envoy=n, e_enemy=foe, e_pick=1)
+                draw(f'envoy {name} {foe}', c.draw_envoy, 12)
+        for name, n in replies.items():
+            put(envoy=env['REPLY'], e_say=n, e_enemy=3)
+            draw(f'mayor {name}', c.draw_envoy, 12)
+        put(envoy=0)
+        said = enum('src/visit.h', 'NOT_MET'); last = max(said.values()) + 1
+        put(n_unit=man, n_mission=3, n_price=1234, n_limit=2345, n_good=13, n_tons=100, n_kind=3, n_pick=1)
+        (u8 * 3).in_dll(c, 'n_offer')[:] = (13, 10, 15); (u8 * 3).in_dll(c, 'n_wants')[:] = (13, 14, 15)
+        for tribe in range(8):
+            put(n_tribe=tribe, n_mission=4)
+            for feel in range(4):
+                put(visit=1, n_feel=feel, n_arg=1, n_can=2, n_lines=3); draw(f'village greets {feel}', c.draw_village, 16)
+                for v, name in ((4, 'buy which'), (3, 'sell'), (5, 'buy')):
+                    for again in (0, 1):
+                        n = 4 if v == 4 or v == 3 and not again else 3
+                        put(visit=v, n_round=again, n_lines=n); draw(f'village {name} {again}', c.draw_village, 22 - 2 * n)
+                for n in range(last): put(visit=6, n_said=n, n_arg=1, n_lines=1); draw(f'village says {n}', c.draw_village, 20)
+        if bad: print('FAILED:', bad)
+        else: print(f'{count} screens: every text ends above its answers')
+        return bool(bad)
+
+
+if __name__ == '__main__':
+    sys.exit(main('-v' in sys.argv))

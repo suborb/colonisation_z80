@@ -85,6 +85,24 @@ void para(uint8_t row);                 /* a paragraph in the small letters, bla
 void para_add(const char *text);        /* its pieces, */
 void para_num(uint16_t n);
 uint8_t para_end(void);                 /* and the row after it */
+extern const char *told_s[4];           /* what the Amiga's texts (T_..., texts.h) name, */
+extern uint16_t told_n[4];              /* and their numbers */
+uint8_t tell(uint8_t row, uint8_t id);  /* one of them as a paragraph; the row after it */
+void tell_part(uint8_t id, uint8_t n);  /* the text (n 0) or its answer n, between para() and para_end() */
+void tell_line(uint8_t row, uint8_t id, uint8_t n, uint8_t paper);      /* its answer n (from 1 on), a line to choose */
+void small_line(uint8_t row, const char *text, uint8_t paper);          /* a line to choose in words of our own; then more pieces, if any, */
+void small_end(void);                   /* and this */
+uint8_t home_of(uint8_t n);             /* which power n is: 0 England, 1 France, 2 Spain, 3 the Netherlands */
+const char *people_of(uint8_t n);       /* "Dutch" */
+void para_text(uint8_t row, const char *text);        /* a paragraph of one piece: headings, hints */
+extern uint8_t para_width;              /* how many small letters go on a line: 62, or less beside a portrait, until the screen is drawn again */
+#define MAYORS 16                       /* speaker(): a chief is 2 * tribe, + 1 when he is angry; a mayor MAYORS + home_of() */
+#define TROOPER 20                      /* the messengers */
+#define GENTLEMAN 21
+#define SCOUT_MAN 22
+#define PRIEST 23
+void speaker(uint8_t who) __banked;     /* portrait.c (code bank L) */
+const char *country_of(uint8_t n);         /* "the Netherlands" */
 void art_good(uint8_t x, uint8_t y, uint8_t good);
 void art_person(uint8_t x, uint8_t y, uint8_t spec);
 void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step);
