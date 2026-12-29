@@ -159,7 +159,11 @@ _tune_on:       defb    0
 ; (tx, ty, n) are on the stack above a return address and the caller's, that is at sp+4.. (two calls deep: this one and the caller).
 ; Out: de = the destination of line 0, c = n.  tx 0 to 15, ty 0 to 11: the 16 lines of 16 pixels go to Layer 2
 ; line 16*ty, column 16*tx.  Line 16*ty is line 16*(ty&1) of page ZXN_SCREEN_PAGE + ty/2, which is at $E000 + $1000*(ty&1) in slot 7.
+        PUBLIC  _view_on
+_view_on:       defb    0
 cell_dest:
+        xor     a
+        ld      (_view_on),a
         ld      hl,4
         add     hl,sp
         ld      c,(hl)                  ; n
@@ -336,12 +340,26 @@ _plat_tile:
         ld      a,16
 pt_line:
         push    de
-        ld      bc,16
-        ldir
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
         pop     de
         inc     d                       ; the next line is 256 bytes on
         dec     a
-        jr      nz,pt_line
+        jp      nz,pt_line
         jp      pages_back
 
 ; void plat_sprite(uint8_t tx, uint8_t ty, uint8_t pic) __smallc: atlas picture `pic`; pixels of TRANSPARENT are not drawn
@@ -349,23 +367,31 @@ pt_line:
 _plat_sprite:
         call    cell_dest
         call    pic_src
-        ld      c,16                    ; lines
+        ld      bc,256                  ; pixels
 ps_line:
         push    de
-        ld      b,16
-ps_pixel:
-        ld      a,(hl)
-        inc     hl
-        cp      TRANSPARENT
-        jr      z,ps_skip
-        ld      (de),a
-ps_skip:
-        inc     de
-        djnz    ps_pixel
+        ld      a,TRANSPARENT
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
+        ldix                            ; (hl) to (de), unless it is a
         pop     de
         inc     d
-        dec     c
-        jr      nz,ps_line
+        ld      a,b
+        or      c
+        jp      nz,ps_line
         jp      pages_back
 
 ; void plat_quad(uint8_t tx, uint8_t ty, uint8_t pq) __smallc
@@ -407,22 +433,22 @@ pq_top:
         call    pic_src                 ; hl = the start of that picture (l = 0)
         pop     af
         ld      l,a                     ; hl = the piece
-        ld      c,8
+        ld      bc,64
 pq_line:
         push    de
-        ld      b,8
-pq_pixel:
-        ld      a,(hl)
-        inc     hl
-        cp      TRANSPARENT
-        jr      z,pq_skip
-        ld      (de),a
-pq_skip:
-        inc     de
-        djnz    pq_pixel
+        ld      a,TRANSPARENT
+        ldix
+        ldix
+        ldix
+        ldix
+        ldix
+        ldix
+        ldix
+        ldix
         pop     de
         inc     d
-        dec     c
+        ld      a,b
+        or      c
         jr      nz,pq_line
         jp      pages_back
 
@@ -511,6 +537,7 @@ _plat_small:
         ld      a,(_quiet)              ; (ui.c steps through a list without showing it)
         or      a
         ret     nz
+        ld      (_view_on),a
         ld      hl,2
         add     hl,sp
         ld      a,(hl)                  ; paper
@@ -595,6 +622,7 @@ _plat_fill:
         ld      a,(_quiet)              ; (ui.c steps through a list without showing it)
         or      a
         ret     nz
+        ld      (_view_on),a
         ld      hl,2
         add     hl,sp
         ld      c,(hl)                  ; colour
@@ -664,6 +692,7 @@ _plat_blit:
         ld      a,(_quiet)              ; (ui.c steps through a list without showing it)
         or      a
         ret     nz
+        ld      (_view_on),a
         ld      hl,2
         add     hl,sp
         ld      e,(hl)
@@ -703,16 +732,14 @@ pbl_row:
         jr      nc,pbl_done
         call    pb_line
         ld      a,(pb_w)
-        ld      b,a
+        ld      c,a
+        ld      b,0
+        or      a
+        jr      nz,pbl_pix
+        inc     b                       ; (0: 256)
 pbl_pix:
-        ld      a,(hl)
-        inc     hl
-        cp      TRANSPARENT
-        jr      z,pbl_skip
-        ld      (de),a
-pbl_skip:
-        inc     e
-        djnz    pbl_pix
+        ld      a,TRANSPARENT
+        ldirx                           ; the bytes that are not a
         ld      a,(pb_y)
         inc     a
         ld      (pb_y),a
@@ -791,6 +818,8 @@ page_args:
 ; void plat_clear(uint8_t colour): the whole of Layer 2 (six 8 KB pages) set to a palette entry
         PUBLIC  _plat_clear
 _plat_clear:
+        xor     a
+        ld      (_view_on),a
         ld      hl,2
         add     hl,sp
         ld      c,(hl)
@@ -1015,6 +1044,8 @@ mh_next:
 ; This is in a code bank, so the pages go where the ROM is (the frame's interrupt has no need of it)
         PUBLIC  _plat_shrink
 _plat_shrink:
+        xor     a
+        ld      (_view_on),a
         ld      hl,2
         add     hl,sp
         ld      a,(hl)                  ; step

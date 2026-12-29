@@ -543,6 +543,8 @@ static void draw_all(void)                       /* the map and the status line 
     draw_view();
     draw_where();
     draw_status();
+    if (!quiet)
+        view_on = 1;
 }
 
 /* the question that has come up */

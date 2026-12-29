@@ -2,6 +2,7 @@
 #define HONOURS 24
 #define HONOUR 5
 #define RATE_BY 12
+const char *const land_name[4] = { "New England", "New France", "New Spain", "New Netherlands" };
 const char *const leader_name[4] = { "Walter Raleigh", "Jacques Cartier", "Christopher Columbus", "Michiel De Ruyter" };
 static const char honour_text[] =
     "An Infectious Disease\0" "\0" " Fever\0"

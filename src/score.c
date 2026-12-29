@@ -82,7 +82,7 @@ void draw_score(void) __banked
     para_add(",  ");
     plat_peek(REGION_PAGE, COUNTRY_AT, (uint8_t *)name_line, 24);
     if (!name_line[0])
-        strcpy(name_line, "America");
+        strcpy(name_line, land_name[REALM]);
     para_add(name_line);
     para_end();
     item(3, "Citizens", s_people, " ");

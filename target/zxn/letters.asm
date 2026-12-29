@@ -15,10 +15,12 @@ letter_rows:    BINARY "assets/zxn/letters.bin"
 
 ; void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc: one letter at pixel x of row `row` of characters, over what is there; a white one has a black shadow
         PUBLIC  _plat_letter
+        EXTERN  _view_on
 _plat_letter:
         ld      a,(_quiet)
         or      a
         ret     nz
+        ld      (_view_on),a
         ld      hl,2
         add     hl,sp
         ld      c,(hl)                  ; ink
@@ -112,6 +114,8 @@ lt_left:        defb    0
 ; uint8_t plat_screen(uint8_t n): the whole screen from the .nex itself, picture n: 0 when it is not there.  tools/sounds.py: attach() puts them there and writes where they begin
         PUBLIC  _plat_screen
 _plat_screen:
+        xor     a
+        ld      (_view_on),a
         pop     bc
         pop     hl
         push    hl

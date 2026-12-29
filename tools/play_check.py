@@ -20,16 +20,16 @@ STUBS = '''#include <stdint.h>
 #include "art_ids.h"
 uint8_t page[8192]; int32_t income[16];
 uint8_t tune_on; int tunes[64], ntunes; void plat_tune(uint8_t p, uint16_t off) { tunes[ntunes++ & 63] = p << 13 | off; tune_on = 1; } uint8_t sounds[64]; int nsounds; void plat_sound(uint8_t n) { sounds[nsounds++ & 63] = n; } void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} void plat_bar(const char *t) { strncpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
-void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
+uint8_t view_on; void plat_tile(uint8_t x, uint8_t y, uint8_t n) { view_on = 0; } void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
-static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
+static void drew(int a, int b, int c, int d, int e) { if (!quiet) view_on = 0; if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
 void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) { if (x + 16 / step > 256 || y + 16 / step > 192) off_screen++; } extern uint8_t pedia[]; uint8_t scratch[4200]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) { for (int i = 0; i < 12; i++) if (pedia[4099 * i] == p && (pedia[4099 * i + 1] | pedia[4099 * i + 2] << 8) == off) { memcpy(scratch, pedia + 4099 * i + 3, 4096); return; } } int end[24]; extern char small[24][65]; void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (!quiet && d[3] <= 32 && (d[4] == 8 || d[4] == 1) && !(y & 7) && d[0] == (art_tab + 5 * ART_WOOD)[0]) for (int r = y / 8; r < (y + 8) / 8 && r < 24; r++) { memset(small[r] + x / 4, 0, d[3] / 4); end[r] = 0; } if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
  char small[24][65]; int off_screen;
 /* a letter on the wood: small[] has the words as they are read (a gap of 12 pixels or more is as many columns), end[] where each row ends in pixels */
 #include "letters.h"
-extern uint8_t small_letters; extern int end[24]; int cell[24]; void plat_letter(uint8_t x, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; int w = letter_w[ch - 32 + 96 * (small_letters != 0)]; if (r > 23 || x + w > 256) { off_screen++; return; } if (!end[r]) cell[r] = x / 4; if (x != end[r]) cell[r] = x / 4 > cell[r] || x < end[r] ? x / 4 : cell[r]; if (cell[r] < 64) small[r][cell[r]++] = ch; end[r] = x + w; }
+extern uint8_t small_letters; extern int end[24]; int cell[24]; void plat_letter(uint8_t x, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; view_on = 0; int w = letter_w[ch - 32 + 96 * (small_letters != 0)]; if (r > 23 || x + w > 256) { off_screen++; return; } if (!end[r]) cell[r] = x / 4; if (x != end[r]) cell[r] = x / 4 > cell[r] || x < end[r] ? x / 4 : cell[r]; if (cell[r] < 64) small[r][cell[r]++] = ch; end[r] = x + w; }
 uint8_t plat_screen(uint8_t n) { return 0; }
-void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
+void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; view_on = 0; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet) for (int r = (y + 7) / 8; r < (y + h) / 8 && r < 24; r++) if (end[r] = 0, 1) for (int q = (x + 3) / 4; q < (x + (w ? w : 256)) / 4 && q < 64; q++) small[r][q] = 0; }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
@@ -440,7 +440,7 @@ class Both:
             self.val('ev_count').value = len(g.events)
             if r.random() < .5:                         # (by way of the title)
                 self.val('title').value = 1
-                self.go(r.choice((['x'] * 4, ['w'])) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
+                self.go(r.choice((['x'] * 4, ['w'] * 2)) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
             else: self.go(keys(4 + s), True)
             self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
 

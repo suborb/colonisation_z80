@@ -26,6 +26,11 @@ def honours(leader='Raleigh'):
     return out
 
 
+def lands():
+    """what the four nations call the new land (@COLONYNAME), unless the player does"""
+    return re.search(r'^@COLONYNAME\n((?:.+\n){4})', (ENG / 'NamesENG.txt').read_text('latin1').replace('\r', ''), re.M)[1].strip().splitlines()
+
+
 def leaders():
     """the four nations' (@LEADERNAME), who are called so unless the player says otherwise"""
     block = re.search(r'^@LEADERNAME\n((?:[^,\n]+,.*\n){4})', (ENG / 'NamesENG.txt').read_text('latin1').replace('\r', ''), re.M)[1]

@@ -424,6 +424,7 @@ def make_score_h(out):
     assert all(len(w) < 31 for n in names for w in n) and all(len(n) == 3 for n in names), names
     (out / 'score_tab.h').write_text('/* made by tools/mkdata.py from tools/score.py */\n'
         f'#define HONOURS {len(names)}\n#define HONOUR {score.HONOUR}\n#define RATE_BY {score.RATE_BY}\n'
+        'const char *const land_name[4] = { ' + ', '.join(f'"{n.strip()}"' for n in score.lands()) + ' };\n'
         'const char *const leader_name[4] = { ' + ', '.join(f'"{n}"' for n in score.leaders()) + ' };\n'
         'static const char honour_text[] =\n' + '\n'.join('    ' + ' '.join(f'"{w}\\0"' for w in n) for n in names) + ';\n')
 

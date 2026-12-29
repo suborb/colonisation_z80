@@ -95,6 +95,7 @@ def attach(zxn):
     assert 0x8000 <= at < 0xC000                                # (bank 2, where it is loaded)
     base = nex.index(b'BASE', 512 + 2 * 16384, 512 + 3 * 16384)  # bank 0 is the third in the file, after 5 and 2
     nex[base:base + 4] = struct.pack('<I', size)
+    nex[11] = 0                                                 # (the loader's border: black)
     nex[140:142] = struct.pack('<H', at)
     assert nex.count(b'TITL') == 1                              # (target/zxn/letters.asm)
     where = nex.index(b'TITL')

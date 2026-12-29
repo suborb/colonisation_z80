@@ -4,6 +4,7 @@
 #pragma bssseg BANK_23
 #include "game.h"
 #include "atlas.h"
+#include <string.h>
 
 /* terrain (low 5 bits) -> base tile: 0-7 the land types, 8-15 the forested ones (the land type under the trees), 24 arctic, 25 ocean, 26 sea lane */
 static const uint8_t base_tile[32] = {
@@ -334,29 +335,116 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
     }
 }
 
+/* Drawing a square takes long, so a square of a map that is still on the screen is drawn again only when it, or one next to it, is not as it was: roads, coasts and forests join. */
+#define EDGE_W (VIEW_W + 2)             /* the view and a square round it */
+#define EDGE_H (VIEW_H + 2)
+#define SPOT_W (VIEW_W + 4)
+static uint8_t land_was[EDGE_W * EDGE_H], more_was[EDGE_W * EDGE_H], over_was[VIEW_W * VIEW_H], flag_was[VIEW_W * VIEW_H], anew[SPOT_W * (VIEW_H + 4)];
+static uint8_t was_vx, was_vy, was_nc, was_nv, frame_x, frame_y;        /* (the frame: its square in the view) */
+
+static void changed(uint8_t *p)         /* the square and the eight round it; p: the first of them in anew[] */
+{
+    p[0] = p[1] = p[2] = 1;
+    p += SPOT_W;
+    p[0] = p[1] = p[2] = 1;
+    p += SPOT_W;
+    p[0] = p[1] = p[2] = 1;
+}
+
+static void compare(void)
+{
+    static uint8_t x, y, i, v, m, k;
+    static uint16_t at, row;
+    static uint8_t *p;
+
+    i = k = 0;
+    p = anew;
+    row = (uint16_t)vy * MAP_W + vx - MAP_W - 1;
+    for (y = 0; y < EDGE_H; y++) {
+        at = row;
+        for (x = 0; x < EDGE_W; x++, i++, p++, at++) {
+            v = m = 0;
+            if (at < MAP_W * MAP_H) {
+                v = terrain_map[at];
+                m = resource_map[at >> 1];
+                if (at & 1)
+                    m >>= 4;
+                m &= 15;
+                if (bit(seen_bits, at))
+                    m |= 16;
+                if (bit(plow_bits, at))
+                    m |= 32;
+                if (bit(road_bits, at))
+                    m |= 64;
+            }
+            if (v != land_was[i] || m != more_was[i]) {
+                land_was[i] = v;
+                more_was[i] = m;
+                changed(p);
+            }
+            if (x && y && x <= VIEW_W && y <= VIEW_H) {
+                v = vis_over[k];
+                m = vis_pri[k] & 0x70;
+                if (v != over_was[k] || m != flag_was[k]) {
+                    over_was[k] = v;
+                    flag_was[k] = m;
+                    changed(p);
+                }
+                k++;
+            }
+        }
+        p += SPOT_W - EDGE_W;
+        row += MAP_W;
+    }
+}
+
+static void frame(uint8_t x, uint8_t y, uint8_t colour)
+{
+    if (x < vx || x - vx >= VIEW_W || y < vy || y - vy >= VIEW_H)
+        return;
+    frame_x = x - vx;
+    frame_y = y - vy;
+    plat_cursor(frame_x, frame_y, colour);
+}
+
 void draw_view(void) __banked
 {
-    uint8_t tx, ty, k;
-    uint16_t at = (uint16_t)vy * MAP_W + vx;
+    static uint8_t tx, ty, k;
+    static uint16_t at;
+    static const uint8_t *p;
 
     box_up = 0;
     build_overlay();
+    if (quiet)
+        return;
+    memset(anew, !view_on || vx != was_vx || vy != was_vy || nc != was_nc || nv != was_nv, sizeof anew);
+    was_vx = vx;
+    was_vy = vy;
+    was_nc = nc;
+    was_nv = nv;
+    compare();
+    if (frame_x != 255)
+        anew[(uint16_t)(frame_y + 2) * SPOT_W + frame_x + 2] = 1;
+    frame_x = 255;
+    at = (uint16_t)vy * MAP_W + vx;
+    p = anew + 2 * SPOT_W + 2;
+    k = 0;
     for (ty = 0; ty < VIEW_H; ty++) {
-        for (tx = 0; tx < VIEW_W; tx++) {
-            k = ty * VIEW_W + tx;
-            draw_square(tx, ty, vx + tx, vy + ty, at + tx, vis_over[k], vis_pri[k] >> 4 & 7);
-        }
+        for (tx = 0; tx < VIEW_W; tx++, k++)
+            if (*p++)
+                draw_square(tx, ty, vx + tx, vy + ty, at + tx, vis_over[k], vis_pri[k] >> 4 & 7);
+        p += SPOT_W - VIEW_W;
         at += MAP_W;
     }
-    if (sel != 255) {
-        if (ux[sel] >= vx && ux[sel] - vx < VIEW_W && uy[sel] >= vy && uy[sel] - vy < VIEW_H)
-            plat_cursor(ux[sel] - vx, uy[sel] - vy, 4);        /* the selected unit: a gold frame */
-    } else if (curx >= vx && curx - vx < VIEW_W && cury >= vy && cury - vy < VIEW_H)
-        plat_cursor(curx - vx, cury - vy, INK);                /* the map cursor: a white frame */
+    if (sel != 255)
+        frame(ux[sel], uy[sel], 4);                                 /* the selected unit: a gold frame */
+    else
+        frame(curx, cury, INK);                                     /* the map cursor: a white frame */
 }
 
 void draw_bare(void) __banked
 {
+    view_on = 0;                                        /* (every square, though none has changed) */
     bare = 1;
     draw_view();
     bare = 0;

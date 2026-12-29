@@ -11,7 +11,7 @@ char name_line[24];                                                 /* (plat_pee
 #pragma constseg BANK_41
 #pragma bssseg BANK_41
 
-extern const char *const leader_name[4];                            /* score_tab.h, in score.c */
+extern const char *const land_name[4], *const leader_name[4];                            /* score_tab.h, in score.c */
 extern uint16_t s_total, s_rating;
 void count_score(void);
 
@@ -35,7 +35,7 @@ static void get_name(uint8_t which)                                 /* into name
     }
     plat_peek(REGION_PAGE, which == N_LEADER ? LEADER_AT : COUNTRY_AT, (uint8_t *)name_line, 24);
     if (!name_line[0])
-        strcpy(name_line, which == N_LEADER ? leader_name[REALM] : "America");
+        strcpy(name_line, which == N_LEADER ? leader_name[REALM] : land_name[REALM]);
 }
 
 static void ask(void)
