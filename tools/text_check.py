@@ -46,7 +46,7 @@ def main(show):
                 for r in range(y0 // 8, (y1 + 7) // 8):
                     if rows[r][x0 // 4:].strip() or large[r][x0 // 8:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
             if show: print(f'--- {name}\n' + '\n'.join(f'{r:2} {large[r] or rows[r]}' for r in range(24) if large[r] or rows[r]))
-            if rows[answers - 1] and not (name.startswith('village says') and answers == 20 and not rows[19]) or not rows[answers].strip() and name.startswith('village') or not rows[3] or val('off_screen', ctypes.c_int).value or any('  ' in l.strip() and not re.search(r'[.!?":]  |  [(]|^\(', l.strip()) for l in rows[3:22]): bad.append(f'{name}, tribe {val("n_tribe").value} feel {val("n_feel").value}')
+            if rows[answers - 1] and not (name.startswith('village says') and answers == 20 and not rows[19]) or not rows[answers].strip() and (name.startswith('village') or re.match(r'plea (MISSIONS|WHOM_TO|FOR_GOLD|WANT_G|BEG)', name)) or not rows[3] or val('off_screen', ctypes.c_int).value or any('  ' in l.strip() and not re.search(r'[.!?":]  |  [(]|^\(', l.strip()) for l in rows[3:22]): bad.append(f'{name}, tribe {val("n_tribe").value} feel {val("n_feel").value}')
             bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers) if rows[r][1:2] == ' ')
             for r in range(24):
                 if rows[r] and large[r]: bad.append(f'{name}: two texts on row {r}')
@@ -89,6 +89,19 @@ def main(show):
                         n = 4 if v == 4 or v == 3 and not again else 3
                         put(visit=v, n_round=again, n_lines=n); draw(f'village {name} {again}', c.draw_village, 22 - 2 * n)
                 for n in range(last): put(visit=6, n_said=n, n_arg=1, n_lines=1); draw(f'village says {n}', c.draw_village, 20)
+        put(visit=0, p_who=3, p_foe=3, p_town=them, p_good=13, p_first=1, p_pick=1)
+        val('p_sum', u16).value = 1250
+        (u8 * 200).in_dll(c, 'v_mission')[0] = 3
+        pleas, says = enum('src/tribes.h', 'MISSIONS'), enum('src/tribes.c', 'NOT_LISTEN')
+        for tribe in range(8):
+            (u8 * 200).in_dll(c, 'wtribe')[0] = tribe
+            for angry in (0, 60):
+                (ctypes.c_int16 * 8).in_dll(c, 't_anger')[tribe] = angry
+                put(n_tribe=tribe, p_village=0)
+                for name, n in pleas.items():
+                    if name in ('ASKS', 'BEGS'): continue
+                    for say in says.values() if name == 'ANSWER' else (0, 1) if name == 'HERESY' else (0, 1, 2, 3, 4) if name == 'SPIES' else (0,):
+                        put(plea=n, p_say=say); draw(f'plea {name} {say}', c.draw_plea, {'MISSIONS': 16, 'WHOM_TO': 14}.get(name, 18))
         if bad: print('FAILED:', bad)
         else: print(f'{count} screens: every text ends above its answers')
         return bool(bad)

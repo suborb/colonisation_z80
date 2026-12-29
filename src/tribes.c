@@ -15,6 +15,7 @@ extern int16_t t_anger[];
 #pragma bssseg BANK_36
 #include "combat_tab.h"
 #include "tribe_text.h"
+#include "texts.h"
 
 #define NONE 255
 #define EXPERT 16
@@ -301,181 +302,154 @@ uint8_t plea_key(uint16_t keys) __banked                         /* 1: a mission
 }
 
 /* ---- the screens ---- */
-static uint8_t row;
+static const uint8_t plea_text[16] = {                  /* by plea: the Amiga's text; NONE: in draw_plea() */
+    NONE, NONE, T_INDIANWARPATH, T_INDIANWARPATH2, NONE, T_INDIANCITY, T_INDIANGOLD, T_INDIANBEGFOOD, T_INDIANCOMMENT, T_INDIANWAR, NONE, NONE, T_INDIANWARFARE, NONE, NONE, NONE
+};
 
-static void text(const char *a, const char *b, const char *c)
+static uint8_t beside(uint8_t i)                        /* a line to choose, beside the chief: each has room for two rows */
 {
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    p = put_str(line, p, b);
-    put_str(line, p, c);
-    show_on(0, row++, line, 32, BLACK, BG_HEAD);
+    return 22 + 2 * i - 2 * lines_of[plea];
 }
 
-static void amount(const char *a, uint16_t n, const char *b, const char *c)
-{
-    char line[32];
-    uint8_t p;
+static uint8_t under(uint8_t i) { return i == p_pick ? GOLD : BG_HEAD; }
 
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    p = put_num(line, p, n);
-    p = put_str(line, p, b);
-    put_str(line, p, c);
-    show_on(0, row++, line, 32, BLACK, BG_HEAD);
+static void choice(uint8_t i, const char *a, const char *b, const char *c)
+{
+    small_line(beside(i), a, under(i));
+    para_add(b);
+    para_add(c);
+    small_end();
 }
 
-static void choice(uint8_t i, const char *a, const char *b)
-{
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 2, a);
-    put_str(line, p, b);
-    show_on(0, 12 + 2 * i, line, 32, BLACK, i == p_pick ? GOLD : BG_HEAD);
-}
-
-static void draw_answer(const char *tribe)
+static void draw_answer(void)
 {
     if (p_say == NOT_LISTEN)
-        text("They are too angry to listen.", "", "");
-    else if (p_say == AT_IT)
-        text("\"We are at war with them now.\"", "", "");
-    else if (p_say == TOO_FAR)
-        text("\"They live too far from us.\"", "", "");
-    else if (p_say == NO_GOLD)
-        text("You do not have so much gold.", "", "");
+        para_text(3, "They are too angry to listen.");
     else if (p_say == WARPATH) {
-        text(tribe, " braves go on the", "");
-        text("warpath against ", nation_name[p_foe], "!");
+        para(3);
+        para_add(told_s[0]);
+        para_add(" braves go on the warpath against the ");
+        para_add(people_of(p_foe));
+        para_add("!");
+        para_end();
     } else {
-        text("You denounce the mission of", "", "");
-        text(nation_name[p_who], ".", "");
-        row++;
-        if (p_say == CONVERTED) {
-            text("Its converts burn it, and", "", "");
-            text("erect one of yours!", "", "");
-        } else {
-            text("Its loyal converts burn your", "", "");
-            text("missionary at the stake!", "", "");
-        }
+        told_s[0] = people_of(p_foe);
+        tell(3, p_say == AT_IT ? T_ALREADYSMITE : p_say == TOO_FAR ? T_NOCONTACT : T_UNFORTUNATE);
     }
+}
+
+static void heresy(uint8_t of, uint8_t against)         /* p_say: did they win */
+{
+    told_s[2] = told_s[0];
+    told_s[0] = people_of(of);
+    told_s[1] = people_of(against);
+    tell(3, plea == ANSWER ? (p_say == CONVERTED ? T_HERESY0 : T_HERESY1) : p_say ? T_HERESY0 : T_HERESY1);
 }
 
 void draw_plea(void) __banked
 {
-    char line[32];
+    char name[33];
     static const char *tribe;
-    static uint8_t m, i;
+    static uint8_t m, i, t, who, text;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    tribe = tribe_word[wtribe[p_village]];
-    row = 0;
-    text(tribe, "", "");
-    if ((plea >= WANT_GOODS && plea <= COMPLAIN) || plea == SPIES) {
-        blank(line, 32);
-        put_colony_name(line, put_str(line, 1, "at "), p_town);
-        show_on(0, 1, line, 32, BLACK, BG_HEAD);
+    t = wtribe[p_village];
+    tribe = tribe_word[t];
+    para_text(0, tribe);
+    if (plea >= WANT_GOODS && plea <= COMPLAIN) {
+        name[put_colony_name(name, 0, p_town)] = 0;
+        para(1);
+        para_add("at ");
+        para_add(name);
+        para_end();
     }
-    row = 3;
+    m = d_get(v_mission + p_village);
+    if (plea == MISSIONS && m != NONE) {
+        para(1);
+        para_add("a mission of ");
+        para_add(country_of(m & 15));
+        para_end();
+    }
+    who = 2 * t;
+    if ((uint8_t)d_get16(t_anger + t) >= 50)
+        who++;
+    if (plea == HERESY || (plea == ANSWER && p_say >= CONVERTED))
+        who = PRIEST;
+    else if (plea == SPIES || plea == SMOTE)
+        who = SCOUT_MAN;
+    else if (plea == COUNCIL)
+        who = TROOPER;
+    speaker(who);
+    told_s[0] = tribe;
+    told_s[1] = people_of(PLAYER);
+    told_n[0] = p_sum;
     if (plea == MISSIONS) {
-        m = d_get(v_mission + p_village);
-        if (m != NONE) {
-            row = 1;
-            text("with a mission of ", nation_name[m & 15], "");
-            row = 3;
-        }
+        i = 3;
         if (p_first)
-            text("They offer you peace.", "", "");
-        row = 5;
-        text("What shall your missionary do?", "", "");
+            i = tell(3, T_INDIANPEACE) + 1;
+        para_text(i, "What shall your missionary do?");
         if (m != NONE && m & 15)
-            choice(0, "Denounce their mission", "");
+            choice(0, "Denounce Heresy of ", people_of(m & 15), " Mission");
         else
-            choice(0, "Found a mission", "");
-        choice(1, "Incite the tribe", "");
-        choice(2, "Leave", "");
-    } else if (plea == WHOM_TO) {
-        text("\"We are ready for the warpath.", "", "");
-        text("Whom shall we attack?\"", "", "");
-        for (i = 0; i < 3; i++)
-            choice(i, nation_name[i + 1], "");
-        choice(3, "Never mind", "");
-    } else if (plea == FOR_GOLD) {
-        text("\"We will gladly drive", "", "");
-        text(nation_name[p_foe], " from our lands", "");
-        amount("for ", p_sum, " gold.\"", "");
-        row++;
-        amount("You have ", gold > 65000 ? 65000 : gold, " gold.", "");
-        choice(0, "Pay", "");
-        choice(1, "Never mind", "");
-    } else if (plea == ANSWER)
-        draw_answer(tribe);
-    else if (plea == WANT_GOODS || plea == WANT_GOLD) {
-        text("\"Your settlers have destroyed", "", "");
-        text("our lands.  We demand", "", "");
-        if (plea == WANT_GOODS) {
-            amount("", p_sum, " ", good_name[p_good]);
-            text("from the stores of the town.\"", "", "");
-            choice(0, "Man the stockade", "");
-            choice(1, "Hand them over", "");
-        } else {
-            amount("", p_sum, " gold", "");
-            text("for it.\"", "", "");
-            choice(0, "Never shall we pay!", "");
-            choice(1, "We shall gladly pay", "");
-        }
-    } else if (plea == BEG_FOOD) {
-        load_colony(p_town);
-        text("\"We do not have enough food", "", "");
-        text("this season.  Will you share", "", "");
-        text("your harvest with us?\"", "", "");
-        row++;
-        amount("The town has ", stock(0), " food.", "");
-        choice(0, "We are sorry, but no", "");
-        blank(line, 32);
-        i = put_str(line, 2, "We offer you ");
-        i = put_num(line, i, p_sum);
-        put_str(line, i, " of it");
-        show_on(0, 14, line, 32, BLACK, p_pick ? GOLD : BG_HEAD);
-    } else if (plea == COMPLAIN) {
-        text("\"We are glad that you do well,", "", "");
-        text("but your people use too much", "", "");
-        text("of the land near our homes.\"", "", "");
-    } else if (plea == VENGEANCE) {
-        text("\"We have tried to live in", "", "");
-        text("peace with you, but your", "", "");
-        text("crimes cry out for vengeance.", "", "");
-        text("Prepare for WAR!\"", "", "");
-    } else if (plea == SPIES) {
-        text("Spies report: their braves", "", "");
-        text(p_say == RAZED ? "burn this town of " : "wreak havoc in this town of ", "", "");
-        text(nation_name[p_first], p_say == RAZED ? " to the ground!" : "!", "");
+            choice(0, "Establish Mission", "", "");
+        choice(1, "Incite Indians", "", "");
+        choice(2, "Leave", "", "");
+    } else if (plea == ANSWER) {
+        if (p_say >= CONVERTED)
+            heresy(PLAYER, p_who);
+        else
+            draw_answer();
+    } else if (plea == HERESY)
+        heresy(p_who, PLAYER);
+    else if (plea == SPIES) {
+        name[put_colony_name(name, 0, p_town)] = 0;
+        told_s[1] = told_s[3] = people_of(p_first);
+        if (p_say == RAZED)
+            told_s[3] = name;
+        else
+            told_s[1] = name;
+        tell(3, p_say == RAZED ? T_INDIANBURNCOLONY2 : T_RAIDWREAK);
     } else if (plea == SMOTE) {
-        text("Spies report: soldiers of", "", "");
-        text(nation_name[p_who], " burn one of", "");
-        text("their villages.", "", "");
-    } else if (plea == HERESY) {
-        text("Missionaries of ", nation_name[p_who], "");
-        text("denounce your mission here.", "", "");
-        row++;
-        if (p_say) {
-            text("The converts burn it, and", "", "");
-            text("erect one of ", nation_name[p_who], "!");
-        } else {
-            text("Your loyal converts burn", "", "");
-            text("them at the stake!", "", "");
-        }
+        para(3);
+        para_add("Spies report: soldiers of ");
+        para_add(country_of(p_who));
+        para_add(" burn one of the ");
+        para_add(tribe);
+        para_add(" villages.");
+        para_end();
     } else {
-        text("They hold a council of war!", "", "");
-        text("Missionaries of ", nation_name[p_who], "");
-        text("incite them to make war on", "", "");
-        text(nation_name[p_foe], "!", "");
+        text = plea_text[plea];
+        if (plea == FOR_GOLD)
+            told_s[0] = people_of(p_foe);
+        else if (plea == WANT_GOODS) {
+            told_s[0] = told_s[1];
+            told_s[1] = tribe;
+            told_s[2] = good_name[p_good];
+            told_s[3] = name;
+        } else if (plea == BEG_FOOD) {
+            load_colony(p_town);
+            told_s[1] = name;
+            told_n[1] = stock(0);
+        } else if (plea == COUNCIL) {
+            told_s[1] = people_of(p_who);
+            told_s[2] = tribe;
+            told_s[3] = people_of(p_foe);
+        }
+        i = tell(3, text) + 1;
+        if (plea == FOR_GOLD || plea == WANT_GOLD) {
+            para(i);
+            para_add("(You have ");
+            para_num(gold > 65000 ? 65000 : gold);
+            para_add(" gold.)");
+            para_end();
+        }
+        if (plea == WHOM_TO) {
+            for (i = 0; i < 3; i++)
+                choice(i, "The ", people_of(i + 1), "");
+            choice(3, "Never mind.", "", "");
+        } else if (lines_of[plea] > 1)
+            for (i = 0; i < 2; i++)
+                tell_line(beside(i), text, i + 1, under(i));
     }
-    row = 23;
-    text(lines_of[plea] > 1 ? choose_hint : go_hint, "", "");
+    para_text(23, lines_of[plea] > 1 ? choose_hint : go_hint);
 }

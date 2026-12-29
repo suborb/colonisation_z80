@@ -88,7 +88,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Differences on purpose: the King asks after the colonies' turn, not before it; a party cannot ring more bells than the town can count; our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
   ashore when their ship enters a town; the other powers do not trade.
 - The King's wars and gifts: tools/king.py below. The Royal University (@KINGRECRUIT) is the training list. Not in: selling units.
-- What the King, the other powers, their mayors and the villages say is the Amiga's own text: tools/texts.py picks it from GameENG.txt when the data is made (it is not in the repository), and says where ours has to
+- What the King, the other powers, their mayors, the villages and the tribes that come to the player say is the Amiga's own text: tools/texts.py picks it from GameENG.txt when the data is made (it is not in the repository), and says where ours has to
   differ; tools/text_check.py draws all those screens.  The portraits beside them (tools/portraits.py) are
   chosen as the Amiga program does: the tribe's chief, angry from the third mood up; the mayor of the nation; a messenger for scouts, missions, mercenaries and rebels abroad.  The King has none there.  In our own words are an offer of peace, a trade done, which tribe or power to attack, and the lines in brackets.
 - The reasons he gives for a tax (@KINGWIFE, @KINGWAR, @KINGNAVACT, @KINGSTAMPACT) are only words: draw_tax() in src/tax.c picks one by the turn and the rebels.

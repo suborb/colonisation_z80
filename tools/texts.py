@@ -24,6 +24,8 @@ TEXTS = {                                                       # name: what is 
     'CHIEFBORED': [], 'CHIEFKILL': [], 'CHIEFGUIDES': [], 'CHIEFAREA': [], 'CHIEFGIFT': [],
     **{f'MISSION{n}': [('%STRING0 %STRING1 mission founded in %STRING2, %NUMBER0.  ', '%STRING0 mission founded.  The ')] for n in range(4)},
     'EXTORTSTUFF': [], 'EXTORTPOOR': [], 'EXTORTLAUGH': [], 'EXTORTNO': [('indeed, %STRING0 %STRING1.', 'indeed.')],
+    'INDIANCITY': [('The %STRING0 settlers', '"The %STRING0 settlers')], 'INDIANGOLD': [], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
+    'INDIANWARFARE': [], 'INDIANBURNCOLONY2': [], 'RAIDWREAK': [], 'HERESY0': [], 'HERESY1': [],
 }
 
 
