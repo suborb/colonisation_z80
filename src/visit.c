@@ -6,7 +6,7 @@
 #include "visit_text.h"
 
 uint8_t visit, n_unit, n_pick, n_lines, n_can, n_tribe, n_mission, n_feel, n_good, n_tons, n_kind, n_round, n_said, n_arg;
-int16_t n_price, n_limit;
+int16_t n_price, n_limit, n_strength;
 uint8_t n_offer[3], n_wants[3];
 
 uint8_t hold_of(uint8_t unit, uint8_t n)

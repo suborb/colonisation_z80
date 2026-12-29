@@ -1,7 +1,6 @@
-/* What the player's hand does on the map and on a colony's screen: the next unit, the cursor, founding a town and its name, the orders in a town.  Code that needs only the main code and economy.c;
-   in code bank A (bank 25), as they are.  The rules are in tools/game_ref.py: tools/play_check.py compares this with it. */
-#pragma codeseg BANK_25
-#pragma constseg BANK_25
+/* What the player's hand does on the map and on a colony's screen: the next unit, the cursor, founding a town and its name, the orders in a town.  In code bank L (bank 40), with the front end.  The rules are in tools/game_ref.py: tools/play_check.py compares this with it. */
+#pragma codeseg BANK_40
+#pragma constseg BANK_40
 #include "game.h"
 
 #include "towns_tab.h"

@@ -23,19 +23,8 @@ uint8_t t_met[8], t_count[8];                          /* (t_met: bit 0 met; the
 static int16_t n_sell[16], n_buy[16];                   /* supply(): what the village has and needs of each good */
 static uint8_t n_order[16];                             /* sort_goods() */
 static uint8_t used[25];
-static int16_t c_worth[MAXC], c_force[25], c_near[6], n_strength;
-static uint8_t c_half[MAXC], c_region[MAXC], c_owner[25], c_army[MAXU], c_narmy;
 static uint8_t n_vil, n_hold, n_disc;                   /* the visit: the rest of it is in visit.h */
 static int16_t n_mood;
-
-static int16_t range(int16_t a, int16_t b)              /* a to b, both included */
-{
-    uint16_t n = b - a + 1, r = rnd();
-
-    if (n > 256)
-        r = r << 8 | rnd();
-    return a + r % n;
-}
 
 static uint8_t factor(uint8_t tribe) { return t_anger[tribe] >= 75 ? 3 : t_anger[tribe] / 25; }
 
@@ -247,115 +236,7 @@ static uint8_t skill(uint8_t v)                         /* what the village teac
 }
 
 /* ---- anger ---- */
-static void colony_worths(void)                         /* what the towns weigh, and which units are soldiers on land, for anger_by() */
-{
-    uint8_t k, i, b, pop;
-    int16_t n;
-
-    for (k = 0; k < nc; k++) {
-        load_colony(k);
-        n = -8;
-        for (i = 0; i < 6; i++)
-            for (b = rec[R_BLD + i]; b; b >>= 1)
-                n += b & 1;
-        n >>= 2;
-        if (cnation[k] == PLAYER)
-            n += DIFFICULTY;
-        pop = rec[R_POP];
-        c_worth[k] = n + pop + (pop > 6 ? pop - 6 : 0);
-        c_half[k] = pop >> 1;
-        plat_peek(REGION_PAGE, (uint16_t)cy[k] * MAP_W + cx[k], &b, 1);
-        c_region[k] = b;
-    }
-    c_narmy = 0;
-    for (k = 0; k < nu; k++)
-        if (unation[k] < 4 && attack_of[utype[k]] && ux[k] < MAP_W && !is_water_sq(terrain_map[(uint16_t)uy[k] * MAP_W + ux[k]]))
-            c_army[c_narmy++] = k;
-}
-
 static uint8_t ours(uint8_t v) { return !(v_mission[v] & 15); }         /* has the player a mission there?  (NONE is 255) */
-
-static uint8_t anger_by(uint8_t v)                      /* which power most troubles the village (255 none), and how much: n_strength */
-{
-    static uint8_t i, k, dx, dy, d, x, y, level, here, by, french, any = 1;
-    static int16_t n;
-
-    x = wx[v];
-    y = wy[v];
-    level = tribe_level[wtribe[v]];
-    plat_peek(REGION_PAGE, (uint16_t)y * MAP_W + x, &here, 1);
-    french = power_of(FRANCE);
-    by = NONE;
-
-    if (any) {
-        for (i = 0; i < 25; i++)
-            c_force[i] = 0;
-        for (i = 0; i < 4; i++)
-            c_near[i] = 0;
-        any = 0;
-    }
-    x -= 2;
-    for (d = 0; d < c_narmy; d++) {                     /* soldiers within 2 squares */
-        i = c_army[d];
-        dx = ux[i] - x;
-        if (dx > 4)
-            continue;
-        dy = uy[i] - y + 2;
-        if (dy > 4 || ((dx == 0 || dx == 4) && (dy == 0 || dy == 4)))
-            continue;
-        k = dy * 5 + dx;
-        c_force[k] += attack_of[utype[i]];
-        c_owner[k] = unation[i];
-        any = 1;
-    }
-    for (i = 0; any && i < 25; i++)
-        if (c_force[i]) {
-            dx = i % 5;
-            dy = i / 5;
-            n = c_force[i];
-            if (colony_at(x + dx, y + dy - 2) != 255)
-                n >>= 1;
-            if (dx == 0 || dx == 4 || dy == 0 || dy == 4)
-                n >>= 1;
-            c_near[c_owner[i]] += n;
-        }
-    n_strength = 0;
-    x -= 4;                                             /* (6 to the left of the village, and above it) */
-    y -= 6;
-    for (k = 0; k < nc; k++) {
-        dx = cx[k] - x;
-        if (dx > 12 || cnation[k] == DEAD)              /* (a lost town is at 255, 255, which would wrap round to the west coast) */
-            continue;
-        dy = cy[k] - y;
-        if (dy > 12)
-            continue;
-        dx = dx > 6 ? dx - 6 : 6 - dx;
-        dy = dy > 6 ? dy - 6 : 6 - dy;
-        d = dx > dy ? dx + dy / 2 : dy + dx / 2;
-        if (d > 6)
-            continue;
-        n = ((c_half[k] < level ? c_half[k] : level) + c_worth[k]) * 2 - (d + 1);
-        n /= d + 4;
-        if (c_region[k] != here)
-            n >>= 1;
-        n += c_near[cnation[k]];
-        if (cnation[k] == french)
-            n >>= 1;
-        if (cnation[k] == PLAYER && has_father(POCAHONTAS))
-            n >>= 1;
-        if (n > n_strength) {
-            n_strength = n;
-            by = cnation[k];
-        }
-    }
-    if (by != NONE && v_mission[v] != NONE) {
-        if (by != (v_mission[v] & 15))
-            n_strength += v_mission[v] & EXPERT ? n_strength : n_strength >> 1;
-        else
-            n_strength -= v_mission[v] & EXPERT ? n_strength - (n_strength >> 1) : n_strength >> 2;
-    }
-    return by;
-}
 
 void offend(uint8_t tribe, int16_t delta) __banked        /* the tribe is angrier (or, below 0, less) */
 {

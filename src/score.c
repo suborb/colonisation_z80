@@ -1,17 +1,17 @@
 /* The Colonization score, with what is named after the player.  The rules and where they come from are in tools/score.py: tools/play_check.py compares this with it.
-   In code bank G (bank 35). */
+   In code bank M (bank 41). */
 #include "game.h"
 
 uint8_t burned, scoring;
 
-#pragma codeseg BANK_35
-#pragma constseg BANK_35
-#pragma bssseg BANK_35
+#pragma codeseg BANK_41
+#pragma constseg BANK_41
+#pragma bssseg BANK_41
 #include "score_tab.h"
 
 uint16_t s_people, s_congress, s_gold, s_lost, s_bells, s_total, s_rating;
 
-void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper);        /* merchant.c, in the same bank */
+void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper);        /* merchant.c, in the main code */
 
 static uint8_t worth(uint8_t spec) { return spec >= 25 && spec <= 27 ? 1 : spec == NO_SPECIALTY || spec == 19 ? 2 : 4; }
 

@@ -12,6 +12,15 @@ static uint8_t cand[NCAT], ncand;                       /* who can be chosen now
 
 uint8_t has_father(uint8_t f) { return father_bits[f >> 3] >> (f & 7) & 1; }
 
+void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper)
+{
+    char line[32];
+
+    blank(line, 32);
+    put_str(line, at, text);
+    show_on(0, row, line, 32, BLACK, paper);
+}
+
 #pragma codeseg BANK_23
 
 void congress_start(void) __banked
@@ -130,15 +139,6 @@ void congress_turn(void) __banked                                /* after the co
 }
 
 /* ---- the Congress screen: a question (choosing), or a look at who sits there ---- */
-void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper)
-{
-    char line[32];
-
-    blank(line, 32);
-    put_str(line, at, text);
-    show_on(0, row, line, 32, BLACK, paper);
-}
-
 /* what a father does; '*' first: there is nothing for him to change in this game yet */
 static void effect(uint8_t row, uint8_t f, uint8_t paper)
 {

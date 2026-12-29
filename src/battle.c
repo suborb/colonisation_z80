@@ -1,5 +1,5 @@
-/* The screen of a fight (the rules are in combat.c), and the variables the two share.  Those are in the main memory, the rest in code bank C (bank 23). */
-#pragma constseg BANK_23
+/* The screen of a fight (the rules are in combat.c), and the variables the two share.  Those are in the main memory, the rest in code bank M (bank 41). */
+#pragma constseg BANK_41
 #include "game.h"
 #include "combat.h"
 
@@ -9,7 +9,7 @@ uint8_t fight, f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra, 
 int16_t f_att, f_def;
 uint16_t f_sum;
 
-#pragma codeseg BANK_23
+#pragma codeseg BANK_41
 
 static const char *const fate_word[4] = { " destroyed", " captured", " driven back", " damaged" };
 

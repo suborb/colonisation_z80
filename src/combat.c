@@ -3,12 +3,34 @@
    The natives' variables are in bank D: they are read and written with d_get() and the like, in natives.c.  Many variables are static: that makes much smaller code on the Z80. */
 #include "game.h"
 
-/* the natives' variables (bank D): a __banked call takes 7 bytes where a plain one takes 3, and there are many in this bank, which is nearly full */
+/* the natives' variables (bank D): a __banked call takes 7 bytes where a plain one takes 3, and there are many in this bank */
 static uint8_t e_get(const uint8_t *p) { return d_get(p); }
 static int16_t e_get16(const int16_t *p) { return d_get16(p); }
 static void e_put(uint8_t *p, uint8_t n) { d_put(p, n); }
 static void e_put16(int16_t *p, int16_t n) { d_put16(p, n); }
-static void d_add(int16_t *p, int16_t n) { d_put16(p, d_get16(p) + n); }
+void d_add(int16_t *p, int16_t n) { d_put16(p, d_get16(p) + n); }
+
+/* for raid.c and natives.c too */
+int16_t range(int16_t a, int16_t b)              /* a to b, both included */
+{
+    uint16_t n = b - a + 1, r = rnd();
+
+    if (n > 256)
+        r = r << 8 | rnd();
+    return a + r % n;
+}
+
+void news_of(uint8_t kind, uint8_t k, uint8_t arg)
+{
+    ev_count++;
+    if (kind > ev_kind) {
+        ev_kind = kind;
+        ev_col = k;
+        ev_arg = arg;
+    }
+}
+
+uint8_t count_forts(void) { return has_building(0) + has_building(1) + has_building(2); }
 
 #pragma codeseg BANK_33
 #pragma constseg BANK_33
@@ -48,8 +70,6 @@ static void d_add(int16_t *p, int16_t n) { d_put16(p, d_get16(p) + n); }
 #define MARCH 12
 #define EASE (4 - DIFFICULTY)
 #define JOB_NONE 19
-#define B_CHURCH 37
-#define B_WAREHOUSE 15
 
 /* natives.c */
 extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], t_count[], t_met[];
@@ -57,29 +77,10 @@ extern int16_t v_anger[], t_muskets[], t_herds[], t_horses[], t_anger[];
 
 static uint8_t o_town, o_village, o_forts, o_who, o_ambush, best;       /* odds() */
 
-static int16_t range(int16_t a, int16_t b)              /* a to b, both included */
-{
-    uint16_t n = b - a + 1, r = rnd();
-
-    if (n > 256)
-        r = r << 8 | rnd();
-    return a + r % n;
-}
-
 static const uint8_t toward[9] = { 7, 0, 1, 6, 0, 2, 5, 4, 3 };         /* the direction, by where it is: north-west, north ... south-east */
 
 static uint8_t gap(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
 
-
-static void news_of(uint8_t kind, uint8_t k, uint8_t arg)
-{
-    ev_count++;
-    if (kind > ev_kind) {
-        ev_kind = kind;
-        ev_col = k;
-        ev_arg = arg;
-    }
-}
 
 static uint8_t village_at(uint8_t x, uint8_t y)
 {
@@ -92,8 +93,6 @@ static uint8_t village_at(uint8_t x, uint8_t y)
 }
 
 static uint8_t water_at(uint8_t x, uint8_t y) { return is_water_sq(terrain_map[(uint16_t)y * MAP_W + x]); }
-
-static uint8_t count_forts(void) { return has_building(0) + has_building(1) + has_building(2); }
 
 /* ---- strengths ---- */
 static uint8_t used_holds(uint8_t i) { return hold_count[utype[i]] - free_holds(i); }
@@ -291,7 +290,7 @@ static void gone(uint8_t i)
 
 void lose_unit(uint8_t i) __banked { gone(i); }
 
-static void send_home(uint8_t i, uint8_t by)            /* a damaged ship: to the nearest town with a drydock, else to Europe for repairs (`by`: the winner's defence) */
+void send_home(uint8_t i, uint8_t by) __banked            /* a damaged ship: to the nearest town with a drydock, else to Europe for repairs (`by`: the winner's defence) __banked */
 {
     static uint8_t k, where, dx, dy, n, least;
 
@@ -549,27 +548,6 @@ void ask_fight(uint8_t i, uint8_t d) __banked
     fight = ASK;
 }
 
-void lose_village(uint8_t n, uint8_t ours) __banked
-{
-    static uint8_t i, t, left;
-
-    for (i = 0; i < nu; i++)
-        if (unation[i] == NATIVE && uspec[i] == n)
-            remove_unit(i);
-    wx[n] = wy[n] = 255;
-    e_put(v_mission + n, NONE);
-    if (ours && burned != 255)
-        burned++;
-    t = wtribe[n];
-    left = e_get(t_count + t) - 1;
-    e_put(t_count + t, left);
-    if (left) {
-        left++;
-        d_add(t_herds + t, -(e_get16(t_herds + t) / left));
-        d_add(t_horses + t, -(e_get16(t_horses + t) / left));
-    }
-}
-
 static uint8_t loot(uint8_t level, uint8_t capital)     /* in hundreds of gold */
 {
     static uint8_t n, cortes;
@@ -591,30 +569,6 @@ static uint8_t loot(uint8_t level, uint8_t capital)     /* in hundreds of gold *
     if (cortes)
         n += 10;
     return n * (uint8_t)(range(0, 4) + 2);
-}
-
-static void plunder(uint8_t k, uint8_t winner)          /* town k is about to change hands */
-{
-    static uint8_t j, loser;
-    static uint16_t people, n;
-
-    loser = cnation[k];
-    if (loser == KING)                                  /* (he keeps none here) */
-        return;
-    people = 1;
-    for (j = 0; j < nc; j++)
-        if (cnation[j] == loser)
-            people += cpop[j];
-    n = loser == PLAYER ? (gold > FULL_PURSE ? FULL_PURSE : gold) : purse[loser];
-    n = (uint32_t)n * cpop[k] / people;
-    if (loser == PLAYER)
-        gold -= n;
-    else
-        purse[loser] -= n;
-    if (winner == PLAYER)
-        gold += n;
-    else if (winner != KING)
-        pay_in(winner, n);
 }
 
 static void take_town(uint8_t i)                        /* o_town, where unit i now is */
@@ -755,141 +709,6 @@ void fight_key(uint16_t keys) __banked
         } else
             fight = 0;
     }
-}
-
-/* ---- braves ---- */
-void raise_braves(void) __banked                                 /* a village that has lost a brave brings up another */
-{
-    static uint8_t n, i, f, g, t, kind;
-
-    for (n = 0; n < nv; n++) {
-        f = e_get(v_flags + n);
-        if (wx[n] == 255 || !(f & LACKS_BRAVE))
-            continue;
-        g = e_get(v_growth + n) + e_get(v_size + n);
-        if (g < 20) {
-            e_put(v_growth + n, g);
-            continue;
-        }
-        e_put(v_growth + n, 0);
-        e_put(v_flags + n, f & ~LACKS_BRAVE);
-        for (i = 0; i < nu && !(unation[i] == DEAD && utype[i] >= BRAVE && uspec[i] == n); i++)
-            ;
-        if (i == nu)
-            continue;
-        t = wtribe[n];
-        kind = BRAVE;
-        if (e_get16(t_muskets + t) > 0) {
-            if (range(0, DIFFICULTY) == 0)
-                d_add(t_muskets + t, -1);
-            kind++;
-        }
-        if (e_get16(t_horses + t) >= 50) {
-            d_add(t_horses + t, -50);
-            kind += 2;
-        }
-        ux[i] = wx[n];
-        uy[i] = wy[n];
-        utype[i] = kind;
-        unation[i] = NATIVE;
-        umoves[i] = full_moves(i);
-    }
-}
-
-static void burn(uint8_t b)
-{
-    uint8_t j, job = b == 3 ? 15 : b == 12 ? 18 : b == B_CHURCH ? 16 : NONE;
-
-    if (building_base[b] == B_WAREHOUSE) {
-        if (rec[R_WAREHOUSES])
-            rec[R_WAREHOUSES]--;
-        b = rec[R_WAREHOUSES] != 0 ? B_WAREHOUSE + 1 : B_WAREHOUSE;
-        rec[(B_WAREHOUSE + 1) >> 3] &= ~(1 << ((B_WAREHOUSE + 1) & 7));
-    }
-    rec[b >> 3] &= ~(1 << (b & 7));
-    for (j = 0; j < rec[R_POP]; j++)
-        if (job != NONE && rec[R_FOLK + 2 * j] == job)
-            rec[R_FOLK + 2 * j] = JOB_NONE;
-}
-
-static int8_t sack(uint8_t k, uint8_t t, uint8_t forced)                /* what a raid that was beaten off still does to the town: how much better the tribe feels */
-{
-    static uint8_t what, n, g, b, i;
-    static uint16_t s, most;
-    static uint32_t rich;
-
-    load_colony(k);
-    what = 0;
-    if (range(0, 12) - 1 >= 1 + 3 * count_forts() || forced) {
-        what = range(1, 4);
-        if (what == 2 && (range(0, 8) > DIFFICULTY + 2 || has_building(1)))
-            what = 1;
-        if (what == 4 && has_building(0))
-            what = 1;
-        if (what == 3 && has_building(2))
-            what = 0;
-        if (what == 1 && has_building(0) && range(0, 8) > DIFFICULTY)
-            what = 0;
-    }
-    if (what == 1) {
-        for (n = 0; n < 100; n++) {
-            g = range(0, 15);
-            if (n == 0 && e_get16(t_herds + t) == 0 && stock(g) > 52 && range(0, 1) == 0)
-                g = G_HORSES;
-            s = stock(g);
-            if (s >= 10) {
-                most = s >> 1;
-                s = range(most < 10 ? most : 10, most);
-                add_stock(g, -(int16_t)s);
-                save_colony();
-                if (g == G_HORSES) {
-                    d_add(t_herds + t, 1);
-                    d_add(t_horses + t, 25);
-                }
-                if (g == G_MUSKETS)
-                    d_add(t_muskets + t, s >= 50 ? 2 : 1);
-                news_of(EV_STOLEN, k, g);
-                return -4;
-            }
-        }
-    } else if (what == 2) {
-        for (n = 0; n < 100; n++) {
-            b = range(0, 41);
-            if (has_building(b) && raiders_burn[b] && !(rec[R_ITEM] < 42 && building_base[b] == building_base[rec[R_ITEM]])) {
-                while (b < 41 && building_base[b + 1] == building_base[b] && has_building(b + 1))
-                    b++;
-                burn(b);
-                save_colony();
-                news_of(EV_BURNT, k, b);
-                return -12;
-            }
-        }
-    } else if (what == 3) {
-        for (i = 0; i < nu; i++)
-            if (unation[i] == PLAYER && is_ship(utype[i]) && ux[i] == cx[k] && uy[i] == cy[k]) {
-                news_of(EV_SHIP_HIT, k, utype[i]);
-                send_home(i, 16);
-                return -16;
-            }
-    } else if (what == 4) {
-        s = 1;
-        for (i = 0; i < nc; i++)
-            if (cnation[i] == PLAYER)
-                s += cpop[i];
-        rich = gold > 32767 ? 32767 : gold;
-        rich = rich * rec[R_POP] / s + 10;
-        most = rich > 32767 ? 32767 : (uint16_t)rich;
-        if (most >= 50) {
-            s = range(50, most);
-            if (gold >= s) {
-                gold -= s;
-                news_of(EV_LOOTED, k, 0);
-                return -8;
-            }
-        }
-    }
-    news_of(EV_BEATEN, k, TOWNSMEN);
-    return 0;
 }
 
 static void tell_raid(uint8_t foe, uint8_t v, uint8_t k, uint8_t what)           /* a town has lost people, or is gone: the player's, or spies report it */

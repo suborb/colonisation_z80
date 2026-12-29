@@ -30,7 +30,7 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char *nation_name[6];        /* by power: the player's nation has changed places with England (name_nations) */
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has twelve code banks for the same addresses, $C000-$FFFF; each file says in its `#pragma codeseg` which is its own, and what comes before that is in the main code, which is always there.
+/* The program has thirteen code banks for the same addresses, $C000-$FFFF; each file says in its `#pragma codeseg` which is its own, and what comes before that is in the main code, which is always there.
    A function that is called from outside its bank is __banked: the compiler then calls it by way of banked_call (plat_zxn.asm), which brings its bank in and the caller's back.
    What a pointer points to must be in the main memory (or in the function's own bank): the caller's constants and variables are gone meanwhile.  tools/play_check.py's build() checks both. */
 
@@ -163,7 +163,7 @@ uint8_t congress_key(uint16_t keys) __banked;
 extern uint8_t visit;                    /* a unit of the player's is in a village: which screen of the visit, 0 none */
 extern uint16_t rng;
 
-void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper);          /* congress.c */
+void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper);          /* congress.c, in the main code: the text is in the caller's bank */
 void natives_start(void) __banked;                /* newland.c, in bank K */
 void natives_turn(void) __banked;
 void natives_father(uint8_t f) __banked;
@@ -224,6 +224,13 @@ void raise_braves(void) __banked;
 uint8_t brave_turn(uint8_t i) __banked;
 uint8_t rival_turn(uint8_t i) __banked;           /* a unit of another power */
 uint8_t brave_fights(uint8_t i);         /* either, from code bank B; and for bank E: */
+int16_t range(int16_t a, int16_t b);     /* combat.c, in the main code, as the next three: a to b, both included */
+void news_of(uint8_t kind, uint8_t k, uint8_t arg);
+uint8_t count_forts(void);
+void d_add(int16_t *p, int16_t n);
+void send_home(uint8_t i, uint8_t by) __banked;                 /* a damaged ship */
+void plunder(uint8_t k, uint8_t winner) __banked;               /* raid.c */
+int8_t sack(uint8_t k, uint8_t t, uint8_t forced) __banked;
 uint8_t d_get(const uint8_t *p) __banked;         /* a variable of natives.c (bank D) */
 int16_t d_get16(const int16_t *p) __banked;
 void d_put(uint8_t *p, uint8_t n) __banked;
@@ -232,7 +239,7 @@ void d_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked;
 void j_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked;      /* the same for orders.c */
 void offend(uint8_t tribe, int16_t delta) __banked;                       /* natives.c */
 void remove_colonist(uint8_t i) __banked;
-void clear_trade(uint8_t i);              /* he forgets his trade */
+void clear_trade(uint8_t i) __banked;              /* he forgets his trade */
 extern uint8_t sure;                     /* 1: P has been pressed once; 2: O, for the last colonist */
 
 /* ---- powers.c (code bank I).  The rules, with their sources, are in tools/powers.py. ---- */
@@ -485,8 +492,8 @@ extern uint8_t rec_col;                  /* and which it is */
 
 void load_colony(uint8_t k);
 void save_colony(void);
-void new_colony(uint8_t k, uint8_t spec);              /* colony k (its cx, cy, cnation are set and nc counts it) has just been founded by one colonist */
-void hand_in(uint8_t type);
+void new_colony(uint8_t k, uint8_t spec) __banked;              /* colony k (its cx, cy, cnation are set and nc counts it) has just been founded by one colonist */
+void hand_in(uint8_t type) __banked;
 void join_colony(uint8_t k, uint8_t type, uint8_t spec) __banked;   /* a unit of type 0-5 settles in it, handing in what he carries */
 void compute_colony(void);               /* work out what rec makes in a turn, for the functions below */
 int16_t colony_net(uint8_t good);        /* the change in a good (or the hammers, crosses, bells made) */
@@ -500,8 +507,8 @@ void put16(uint8_t at, uint16_t v);
 uint16_t get16(uint8_t at);
 uint16_t item_cost(uint8_t item, uint16_t *tools);               /* hammers */
 void order_field(uint8_t i, uint8_t d, uint8_t sure) __banked;  /* the player's orders on the colony screen */
-void order_indoors(uint8_t i);
-void order_build(void);
+void order_indoors(uint8_t i) __banked;
+void order_build(void) __banked;
 void colony_turn(void) __banked;                  /* a turn for all the player's colonies, */
 void rivals_turn(void) __banked;                  /* and for the other powers' (tools/rivals.py) */
 extern int16_t pilgrims[4];

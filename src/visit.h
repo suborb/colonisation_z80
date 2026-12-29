@@ -24,6 +24,9 @@ extern uint8_t n_can, n_tribe, n_mission, n_feel;       /* what he can do there 
 extern uint8_t n_good, n_tons, n_kind, n_round;         /* a trade: the load, how good they find it, have they raised the offer */
 extern uint8_t n_said, n_arg;
 extern int16_t n_price, n_limit;                        /* what is offered, and what the player can ask for or offer instead */
+extern int16_t n_strength;               /* anger_by() */
+void colony_worths(void) __banked;      /* anger.c */
+uint8_t anger_by(uint8_t v) __banked;
 extern uint8_t n_offer[3], n_wants[3];
 
 uint8_t hold_of(uint8_t unit, uint8_t n);               /* its hold number n, 255 when it has not so many: in the main code */

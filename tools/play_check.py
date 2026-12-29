@@ -37,8 +37,8 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40)
-BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
+BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41)
+BANK = dict(economy='A', hands='L', raid='M', anger='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
 
 
 def check_banks():
@@ -65,6 +65,13 @@ def check_banks():
                 assert banked and protos.get(name) == ' __banked', f'{f}.c (in {where}) calls {name}(), which is in {there} and not __banked'
                 assert not pointers[name] or name in ('d_get', 'd_get16', 'd_put', 'd_put16', 'd_copy', 'j_copy', 'put_father'), f'{name}() is given a pointer by {f}.c, from another bank'
     assert sum(b for _, b in home.values()) > 100
+    # plat_peek and plat_poke put their page at $C000-$DFFF, over the first half of the code bank: what they copy to or from must not be a bank's variable, wherever it happens to be now
+    for f, two in parts.items():
+        for text in (t for _, t in two if 'plat_p' in t):
+            for body in re.findall(r'^\{\n.*?^\}', text, re.M | re.S):
+                statics = {v for l in re.findall(r'^ +static \w+ ([^;]*);', body, re.M) for v in re.findall(r'(\w+)(?:\[[^]]*\])?(?: = [^,]*)?(?:,|$)', l)}
+                used = set(re.findall(r'plat_p(?:eek|oke)\([^;]*, &?(\w+), [^,;]*\);', body)) & statics
+                assert not used or '#pragma bssseg BANK' not in (ROOT / f'src/{f}.c').read_text(), f'{f}.c: {used} of a plat_peek or plat_poke is in a code bank'
 
 
 def build(tmp):
@@ -72,11 +79,11 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
-            src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M).replace('static uint8_t anger_by(', 'uint8_t anger_by(').replace('static void colony_worths(', 'void colony_worths('))
+            src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M))
         # `static` is taken away so that the state can be read; __smallc is z88dk's
         flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'hands', 'europe', 'congress', 'voyages', 'view') else []
         subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', '-D__banked=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)

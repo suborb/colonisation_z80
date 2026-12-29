@@ -573,7 +573,7 @@ static void clear_square(uint8_t x, uint8_t y)
     }
 }
 
-void new_colony(uint8_t k, uint8_t spec)
+void new_colony(uint8_t k, uint8_t spec) __banked
 {
     uint8_t i;
 
@@ -594,7 +594,7 @@ void new_colony(uint8_t k, uint8_t spec)
     save_colony();
 }
 
-void hand_in(uint8_t type)                              /* what a unit of this type carries goes to the loaded colony's store */
+void hand_in(uint8_t type) __banked                              /* what a unit of this type carries goes to the loaded colony's store */
 {
     const uint8_t *p = kit + 3 * type;
 
@@ -649,7 +649,7 @@ void order_field(uint8_t i, uint8_t d, uint8_t sure) __banked                 /*
     rec[R_FOLK + 2 * i] = job;
 }
 
-void clear_trade(uint8_t i)                             /* he is a free colonist again */
+void clear_trade(uint8_t i) __banked                             /* he is a free colonist again */
 {
     uint8_t *spec = rec + R_FOLK + 1 + 2 * i;
 
@@ -672,7 +672,7 @@ static uint8_t may_work(uint8_t i, uint8_t job)         /* is there room for him
 
 uint8_t can_do(uint8_t job) __banked { return may_work(csel, job); }
 
-void order_indoors(uint8_t i)                          /* to the next indoor job that has its building and a place */
+void order_indoors(uint8_t i) __banked                          /* to the next indoor job that has its building and a place */
 {
     uint8_t was = rec[R_FOLK + 2 * i], job = was < JOB_FISHERMAN ? JOB_FISHERMAN : was, n;
 
@@ -692,7 +692,7 @@ void order_indoors(uint8_t i)                          /* to the next indoor job
     }
 }
 
-void order_build(void)
+void order_build(void) __banked
 {
     uint8_t item = rec[R_ITEM], n;
 

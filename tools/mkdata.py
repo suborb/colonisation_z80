@@ -256,6 +256,10 @@ def make_natives_h(out, d, info):
         + f'static const uint8_t tribe_level[8] = {{{row(natives.LEVEL)}}};\nstatic const uint8_t open_land[56] = {{{row(n for r in natives.OPEN_LAND for n in r)}}};\n'
         + f'static const uint8_t attack_of[23] = {{{row(natives.ATTACK.get(t, 0) for t in range(23))}}};\n'
         + f'#define REGION_PAGE 64\n')
+    (out / 'anger_tab.h').write_text(
+        '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
+        + f'static const uint8_t tribe_level[8] = {{{row(natives.LEVEL)}}};\n'
+        + f'static const uint8_t attack_of[23] = {{{row(natives.ATTACK.get(t, 0) for t in range(23))}}};\n#define REGION_PAGE 64\n')
     (out / 'visit_text.h').write_text(
         '/* made by tools/mkdata.py from tools/natives.py: do not edit */\n'
         + ''.join(f'static const char *const {n}[] = {{{words(v)}}};\n' for n, v in (('tribe_name', sav.TRIBES), ('place_word', [natives.PLACE[n] for n in natives.LEVEL]), ('mood_word', natives.MOOD),
@@ -276,7 +280,8 @@ def make_combat_h(out, d, info):
         '/* made by tools/mkdata.py from tools/combat.py: do not edit */\n'
         f'#define COVER_MOUNTAINS {combat.TERRAIN[economy.MOUNTAINS]}\n#define COVER_HILLS {combat.TERRAIN[economy.HILLS]}\n'
         + tab('tribe_level', natives.LEVEL) + tab('cover_tab', cover)
-        + tab('attack_of', combat.ATT) + tab('defence_of', combat.DEF) + tab('guns_of', combat.GUNS) + tab('hull_of', combat.HULL) + tab('hold_count', europe.HOLDS)
+        + tab('attack_of', combat.ATT) + tab('defence_of', combat.DEF) + tab('guns_of', combat.GUNS) + tab('hull_of', combat.HULL) + tab('hold_count', europe.HOLDS))
+    (out / 'raid_tab.h').write_text('/* made by tools/mkdata.py from tools/combat.py */\n'
         + tab('building_base', combat.BASE) + tab('raiders_burn', [int(b not in combat.SAFE and combat.BASE[b] != 9) for b in range(42)]))
 
 

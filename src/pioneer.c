@@ -224,7 +224,8 @@ static void begin(uint8_t i, uint8_t job)
 
 void claim_key(uint16_t keys) __banked                           /* claim becomes 0 when it is answered; a field is left to the colony screen */
 {
-    static uint8_t kind, base, b;
+    static uint8_t kind, base;
+    uint8_t b;                                          /* (on the stack, for plat_poke) */
     static uint16_t off;
 
     if (keys & (DIR_N | DIR_S)) {

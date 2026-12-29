@@ -5,6 +5,21 @@
 
 uint8_t barter;
 
+/* a line of a screen: words, a number (0: none) and words */
+void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper)
+{
+    char line[32];
+    uint8_t p;
+
+    blank(line, 32);
+    p = put_str(line, 1, a);
+    if (n)
+        p = put_num(line, p, n);
+    p = put_str(line, p, b);
+    put_str(line, p, c);
+    show_on(0, row, line, 32, BLACK, paper);
+}
+
 #pragma codeseg BANK_35
 #pragma constseg BANK_35
 #pragma bssseg BANK_35
@@ -151,20 +166,6 @@ void barter_key(uint16_t keys) __banked
         m_pick = 0;
         barter = barter == NO_WANT ? WARES : 0;
     }
-}
-
-void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c, uint8_t paper)
-{
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    if (n)
-        p = put_num(line, p, n);
-    p = put_str(line, p, b);
-    put_str(line, p, c);
-    show_on(0, row, line, 32, BLACK, paper);
 }
 
 void draw_barter(void) __banked
