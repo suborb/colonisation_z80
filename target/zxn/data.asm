@@ -12,6 +12,7 @@
         SECTION BANK_22
         BINARY "build/zxn/data/atlas_2.bin"
 
+        INCLUDE "build/zxn/data/pedia.inc"    ; what is before the code in bank 36 (tools/pedia.py)
         INCLUDE "build/zxn/data/art.inc"      ; the colony screen's sprites and the colonies' details, banks 26 on (tools/mkdata.py)
 
         SECTION BANK_5
@@ -35,6 +36,8 @@ _colony_names:  BINARY "build/zxn/data/names.bin"
 _ocean_bits:    BINARY "build/zxn/data/ocean.bin"
 _plow_bits:     BINARY "build/zxn/data/plow.bin"
 _seen_bits:     BINARY "build/zxn/data/seen.bin"
+        PUBLIC  _income                 ; (src/europe.c: a variable, here because there is room)
+_income:        DEFS    64
 ; the vector of the frame's interrupt, the 12th of a table that has no others (plat_zxn.asm)
         ALIGN   32
         DEFS    22

@@ -25,6 +25,7 @@ uint8_t turn = 1;
 uint8_t sel = 255;                /* the selected unit, or 255 */
 uint8_t curx = 28, cury = 13;     /* the map cursor, used when no unit is selected (starts at the middle of the first view) */
 uint8_t open_col = 255;           /* the colony whose screen is open, or 255 */
+uint8_t outsider = 255;
 uint8_t csel;                            /* the colonist selected there */
 uint8_t news;                     /* show what the last turn brought (ev_kind ...) until the next key */
 uint8_t umoves[MAXU];             /* movement points left, in thirds of a point */
@@ -554,21 +555,6 @@ void art_person(uint8_t x, uint8_t y, uint8_t spec) { art(x, y, portrait(spec));
 const char *item_name(uint8_t item)
 {
     return item < UNIT_ITEM ? build_name[item] : item < NITEMS ? unit_name[item - UNIT_ITEM + 11] : nothing_name;
-}
-
-/* a ship in the view cell at the right edge of its row (y is about pixel line 128), and what is in its holds from pixel (x, y) on, `step` apart */
-void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step)
-{
-    uint8_t i;
-
-    if (ship == 255)
-        return;
-    plat_sprite(15, 8, PIC_UNIT(utype[ship]));
-    for (i = 0; i < nhold; i++)
-        if (hold_ship[i] == ship) {
-            art_good(x, y, hold_good[i]);
-            x += step;
-        }
 }
 
 /* a colony's name, or "New colony n" when its founder has run out of them */

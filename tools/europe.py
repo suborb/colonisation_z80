@@ -40,7 +40,7 @@ def read_power(block):
     return dict(tax=block[1], recruit=list(block[2:5]), recruits=block[6], sons_of_liberty=block[0x19], artillery=struct.unpack_from('<H', block, 0x1e)[0],
                 boycott=struct.unpack_from('<H', block, 0x20)[0], gold=struct.unpack_from('<I', block, 0x2A)[0], crosses=struct.unpack_from('<h', block, 0x2e)[0], need=struct.unpack_from('<h', block, 0x30)[0],
                 port=(block[0x32], block[0x33]), unrest=block[0] >> 6 & 1,
-                price=list(block[0x4C:0x5C]), drift=list(struct.unpack_from('<16h', block, 0x5C)), sold=list(struct.unpack_from('<16i', block, 0xFC)))
+                price=list(block[0x4C:0x5C]), drift=list(struct.unpack_from('<16h', block, 0x5C)), sold=list(struct.unpack_from('<16i', block, 0xFC)), income=list(struct.unpack_from('<16i', block, 0x7C)))
 
 
 def start_state(d, info):
@@ -55,7 +55,7 @@ def sign(n): return (n > 0) - (n < 0)
 
 class Europe:
     def europe_start(self, s):
-        for k in ('gold', 'tax', 'recruit', 'recruits', 'artillery', 'crosses', 'need', 'price', 'drift', 'sold', 'base', 'unrest', 'boycott'):
+        for k in ('gold', 'tax', 'recruit', 'recruits', 'artillery', 'crosses', 'need', 'price', 'drift', 'sold', 'income', 'base', 'unrest', 'boycott'):
             setattr(self, k, list(s[k]) if isinstance(s[k], list) else s[k])
         self.port = list(s['port'])                             # where a ship comes back to the New World: where the last one left it
         self.asked = None                                       # the King has raised the tax by [0]: pay, or throw good [1] of colony [2] into the sea?
@@ -188,7 +188,9 @@ class Europe:
         self.drift[g] += (n << SHIFT[g]) >> (self.realm == 3)
         self.sold[g] += n
         gross -= gross * self.tax // 100
-        self.gold += gross >> 1 if self.rebellion else gross            # (MANUAL: smugglers pay half)
+        gross >>= 1 if self.rebellion else 0            # (MANUAL: smugglers pay half)
+        self.gold += gross
+        self.income[g] += gross                         # WINDOWS (the Economic Adviser's)
 
     def sell_hold(self, ship):                                   # WINDOWS
         g, n = self.take_hold(ship, self.boycott)
@@ -200,6 +202,7 @@ class Europe:
         n = min(100, self.room(ship, g), self.gold // self.ask(g))
         if n:
             self.gold -= n * self.ask(g)
+            self.income[g] -= n * self.ask(g)
             self.drift[g] -= (n << SHIFT[g]) >> (self.realm == 3)
             self.sold[g] -= n
             self.stow(ship, g, n)

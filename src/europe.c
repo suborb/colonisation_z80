@@ -3,6 +3,7 @@
 #include "game.h"
 #pragma constseg BANK_24
 #include "europe.h"
+#include "atlas.h"
 
 uint32_t gold;
 int16_t crosses, need;
@@ -141,6 +142,7 @@ void earn(uint8_t g, uint16_t n)
     if (rebellion)                                      /* (smugglers pay half) */
         gross >>= 1;
     gold += gross;
+    income[g] += gross;
 }
 
 #pragma codeseg BANK_24
@@ -154,6 +156,7 @@ void europe_start(void)
         drift[g] = drift0[g];
         base[g] = base0[g];
         sold[g] = sold0[g];
+        income[g] = income0[g];
     }
     for (g = 0; g < 3; g++)
         recruit[g] = recruit0[g];
@@ -256,6 +259,7 @@ static void buy_goods(uint8_t ship, uint8_t g)          /* as many tons as there
     if (!n)
         return;
     gold -= (uint16_t)a * n;
+    income[g] -= (uint16_t)a * n;
     drift[g] -= market(n, g);
     sold[g] -= n;
     stow(ship, g, n);
@@ -725,7 +729,15 @@ static void draw_europe(void)
         para_add(" free");
         para_end();
     }
-    draw_ship(cur_ship, 140, 126, 16);
+    if (cur_ship != 255) {                              /* the ship, and what is in its holds */
+        plat_sprite(15, 8, PIC_UNIT(utype[cur_ship]));
+        x = 140;
+        for (i = 0; i < nhold; i++)
+            if (hold_ship[i] == cur_ship) {
+                art_good(x, 126, hold_good[i]);
+                x += 16;
+            }
+    }
     para(16);
     para_add(good_name[cur_good]);
     if (boycott >> cur_good & 1) {

@@ -51,9 +51,9 @@ def run(events, tmp, name):
 
 
 def click(x, y): return [('move', x, y), ('down',), ('up',)]
-def bar(word):
-    """a click on a button of the bar, wherever src/ui.c has it"""
-    text = next(t for t in re.findall(r'^    "(.*)",?$', (gc.ROOT / 'src/ui.c').read_text(), re.M) if word in t.split('|'))
+def bar(word, beside=''):
+    """a click on a button of the bar, wherever src/ui.c has it (on the bar that has `beside` too)"""
+    text = next(t for t in re.findall(r'^    "(.*)",?$', (gc.ROOT / 'src/ui.c').read_text(), re.M) if word in t.split('|') and beside in t)
     return click(4 * len(text[:f'|{text}|'.index(f'|{word}|')]) + 6, -9)
 def drag(a, b): return [('move', *a), ('down',), ('move', *b), ('up',)]
 def right(x, y): return [('move', x, y), ('right',), ('up',)]
@@ -71,6 +71,9 @@ def field(m):
     return next((d for d in range(8) if m.ram[rec + d] == 0), None)
 
 
+def muskets(m): return m.ram[RECORDS + m('open_col') * economy.SIZE + economy.R_GOODS + 2 * economy.MUSKETS]
+
+
 HOME = gc.new_game().units[0][:2]
 CASES = {
     'title': (AMERICA, dict(title=0, turn=1, px=100, py=132)),
@@ -79,6 +82,11 @@ CASES = {
     'leave a town': (AMERICA + SHIP + TOWN + bar('Exit'), dict(open_col=255)),
     'field': (AMERICA + SHIP + TOWN + drag((8, 56), (40, 40)), {}, lambda m: field(m) == 2),        # (he worked in the south west)
     'to a building': (AMERICA + SHIP + TOWN + drag((8, 56), (100, 56)), {}, lambda m: m('open_col') != 255 and field(m) is None),
+    'gear back': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)), {}, lambda m: muskets(m) == 50),           # (the soldier outside the town: to the warehouse)
+    'gear again': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)) + drag((245, 175), (166, 136)), {}, lambda m: m('open_col') != 255 and muskets(m) == 0 and m('outsider') < 254),
+    'a report': (AMERICA + bar('Reports') + click(100, 12), dict(leaf=2, menu=0)),
+    'out of a report': (AMERICA + bar('Reports') + click(100, 12) + bar('Back', 'Previous'), dict(leaf=0, menu=0, turn=1)),
+    'the pedia': (AMERICA + bar('Pedia') + click(150, 4) + click(20, 20), dict(leaf=8, menu=0, opened=1)),
     'europe': (AMERICA + bar('Europe'), dict(in_europe=1)),
     'a line in europe': (AMERICA + bar('Europe') + click(100, 60), dict(in_europe=1, entry=5)),
     'leave europe': (AMERICA + bar('Europe') + bar('Exit'), dict(in_europe=0)),

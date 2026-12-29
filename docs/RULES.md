@@ -309,10 +309,18 @@ never mentions it, so it was probably dropped from the original, and the saves c
 ## Implemented: src/ui.c (the mouse, the menus and the keys; checked by tools/ui_check.py and tools/mouse_check.py)
 - MANUAL: the Amiga's keys on the map: W wait, Space no orders, F fortify, S sentry, B found or join, P clear or plow, R road, G go to, T trade route, O overboard, E Europe, V view, M move, C centre, A activate, Shift P pillage,
   Shift D disband, the number pad moves; the mouse: a click beside the unit moves it, a held button is go to, the right button looks round; in a town and in Europe people and goods are carried.
-- PORT: Sym Shift 3, 8 and 0 for the reports, as there are no function keys; N ends the turn; Q takes up gear; the letters in a town and in Europe; what a click on a colonist or a list does; the bar in the border.
+- PORT: Sym Shift 2 to 9 and 0 for the reports, as there are no function keys; N ends the turn; Q takes up gear; the letters in a town and in Europe; what a click on a colonist or a list does; the bar in the border.
 - TABLE (MenuENG.txt): the zoom levels are 15, 30, 60 and 120 squares wide, Z in and X out, H for the hidden terrain, and a list to find a colony. PORT: ours are 16, 32, 58 and 58 (all of the map) wide; the zoomed out map is only
   to look at (Esc: back, a click: look there), and the two farthest levels leave out coasts, roads and resources. Towns, villages and the player's units are squares in their nation's colour.
-- Not in: the advisers' other reports, the Colonizopedia, the player's name, the hall of fame, retiring; L and U on the map.
+- MANUAL: on a town's screen muskets, horses and tools are carried to a colonist, who takes them up, and people to where they work, out of the town and in again. tools/combat.py by_hand() = the end of src/pioneer.c. PORT: what the
+  screen looks like; to the warehouse hands everything back; to the church makes a missionary; to a ship is sentry; carrying gear to somebody in the town sends him out with it, if he may leave.
+- Not in: the player's name, the hall of fame, retiring; L and U on the map.
+
+## Implemented: src/reports.c, src/pedia.c (the advisers' reports and the Colonizopedia; tools/pedia.py packs the texts; checked by tools/text_check.py and tools/ui_check.py)
+- The Amiga's program (hunk 82) has what each report shows, and its pictures are the game's own icons. SAVE: a power's block has at 0x7C the gold each good has brought (sales less the tax, less purchases): `income`,
+  kept since version 11 of the saved games; it is 0 in games saved before.
+- TABLE: the Colonizopedia's texts are the Amiga's (PEDIA files); the figures come from the tables the game plays by, so they are what happens in this port.
+- PORT: the twelve entries under Miscellaneous are our own words, as the Amiga's files have only their titles; who thinks of emigrating is in the Religious report; lists are read by pages.
 
 ## Implemented: src/woodcut.c (reference: tools/woodcuts.py)
 - WINDOWS (the Amiga's program): a picture the first time that: a ship is next to land; a colony is founded; a tribe is met (the Aztecs and the Inca have their own); the Pacific is sighted; a village is entered; the Fountain of

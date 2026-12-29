@@ -58,6 +58,7 @@ void save_colony(void)
 
 uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short;
 int16_t cs_net[19];
+uint8_t cs_used[16];
 uint16_t cs_hammers, cs_tools;
 
 #pragma codeseg BANK_25
@@ -397,6 +398,8 @@ void colony_facts(uint8_t who) __banked
     }
     for (i = 0; i < 19; i++)
         cs_net[i] = colony_net(i);
+    for (i = 0; i < 16; i++)
+        cs_used[i] = used[i] > 255 ? 255 : used[i];
     cs_sons = sons();
     cs_short = short_of(cs_good[who]);
     if (rec[R_ITEM] < NITEMS)

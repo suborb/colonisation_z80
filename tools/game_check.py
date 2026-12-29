@@ -1615,9 +1615,9 @@ def main(keys):
         g = recs[i * economy.SIZE:(i + 1) * economy.SIZE]
         if g != bytes(r):
             bad.append(f'colony {i} record: (byte, game, reference) {[(k, g[k], r[k]) for k in range(economy.SIZE) if g[k] != r[k]]}')
-    num = lambda n, size, count=1: [int.from_bytes(mem(sym['_' + n] + size * i, size), 'little', signed=n in ('drift', 'sold', 'base', 'crosses', 'need', 'v_anger', 't_anger', 't_calm', 't_drift', 't_horses')) for i in range(count)]
+    num = lambda n, size, count=1: [int.from_bytes(mem(sym['_' + n] + size * i, size), 'little', signed=n in ('drift', 'sold', 'income', 'base', 'crosses', 'need', 'v_anger', 't_anger', 't_calm', 't_drift', 't_horses')) for i in range(count)]
     holds = list(zip(*(num('hold_' + n, 1, num('nhold', 1)[0]) for n in ('ship', 'good', 'tons'))))
-    for what, g, r in [(n, num(n, size, 16), getattr(ref, n)) for n, size in (('price', 1), ('drift', 2), ('sold', 4), ('base', 2))] + [('holds', holds, [tuple(h) for h in ref.holds])] + [
+    for what, g, r in [(n, num(n, size, 16), getattr(ref, n)) for n, size in (('price', 1), ('drift', 2), ('sold', 4), ('income', 4), ('base', 2))] + [('holds', holds, [tuple(h) for h in ref.holds])] + [
             (n, num(n, size), [getattr(ref, n)]) for n, size in (('gold', 4), ('liberty', 2), ('next_father', 1), ('choosing', 1), ('boycott', 2), ('crosses', 2), ('need', 2), ('tax', 1), ('rebels', 1), ('recruits', 1), ('artillery', 1))] + [
             ('recruit', num('recruit', 1, 3), ref.recruit), ('specialties', num('uspec', 1, min(nu, len(ref.units))), ref.spec[:nu])]:
         if g != r:

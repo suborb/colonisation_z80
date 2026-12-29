@@ -43,7 +43,7 @@ def main(show):
             f()
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe|town|disk|title|map|orders|no way', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
                     if rows[r][x0 // 4:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
@@ -210,6 +210,33 @@ def main(show):
                 for what in (0, 1): put(o_pick=pick, o_what=what); draw(f'orders {screen} {pick} {what}', c.draw_orders, 24)
         put(o_n=1); cu('o_list')[0] = 255; draw('orders SURE at sea', c.draw_orders, 24)
         put(orders=0)
+        leaves = enum('src/game.h', 'LEAF_TERRAIN')
+        text = lambda: bytes(small).replace(b'\0', b' ').decode('latin1')
+        def look(name, what):                            # a report or a list, and all its pages and entries
+            put(sel=255, title=0, open_col=255)
+            draw(f'leaf {name}', lambda: c.open_leaf(what), 24)
+            n = 0
+            while val('leaf').value and n < 60:
+                n += 1
+                if c.leaf_chooses() & 255:
+                    lines = val('list_n').value
+                    for i in range(lines):
+                        put(list_pick=i); draw(f'leaf {name}: {i}', lambda: c.leaf_key(13, 0), 24)
+                        if not text()[0:40].strip(): bad.append(f'{name} {i}: nothing there')
+                        c.leaf_key(27, 0)
+                    c.leaf_key(27, 0)
+                else: draw(f'leaf {name}, page {n}', lambda: c.leaf_key(2, 0), 24)
+            if val('leaf').value: bad.append(f'{name} does not end')
+        for name, n in leaves.items():
+            if name in ('LEAF_TERRAIN', 'LEAF_PEDIA'): continue
+            look(name, n)
+        for n in range(7): look(f'LEAF_PEDIA {n}', leaves['LEAF_PEDIA'] + n)
+        squares = (u8 * 4176).in_dll(c, 'terrain_map'); seen = (u8 * 522).in_dll(c, 'seen_bits')
+        kinds = {}
+        for at, v in enumerate(squares):
+            if seen[at >> 3] >> (at & 7) & 1: kinds.setdefault(v, at)
+        for v, at in kinds.items():
+            put(sel=255, curx=at % 58, cury=at // 58); draw(f'leaf ground {v:#x}', lambda: c.open_leaf(leaves['LEAF_TERRAIN']), 24); c.leaf_key(27, 0)
         if bad: print('FAILED:', bad)
         else: print(f'{count} screens: every text ends above its answers')
         return bool(bad)

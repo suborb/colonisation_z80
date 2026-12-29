@@ -9,7 +9,10 @@
 #include "texts.h"
 
 #define NONE 255
+#define SOLDIER 1
 #define MISSIONARY 3
+#define DRAGOON 4
+#define SCOUT 5
 #define EXPERT 20
 #define JESUIT 24
 #define B_LUMBER_MILL 36
@@ -370,10 +373,40 @@ static const uint8_t gear_order[6] = { 0, 1, 4, 5, 2, MISSIONARY };
 static const uint8_t gear_good[3] = { G_MUSKETS, G_HORSES, G_TOOLS };
 static const uint8_t gear_kit[18] = { 0, 0, 0,  50, 0, 0,  0, 0, 100,  0, 0, 0,  50, 50, 0,  0, 50, 0 };        /* muskets, horses, tools of unit types 0-5 */
 
-void gear(void) __banked                                         /* G: the chosen person in one of the player's towns takes up the next trade there is gear for */
+/* unit i, in the open town, hands in what he has and takes what a unit of type `to` carries: 0, and nothing happens, when that is not there */
+static uint8_t change_gear(uint8_t i, uint8_t to)
 {
-    static uint8_t i, k, at, g, ok;
-    static const uint8_t *p;
+    static uint8_t g, ok;
+    static const uint8_t *has, *wants;
+    static int16_t left[3];
+
+    if (to == MISSIONARY && !has_building(37))
+        return 0;
+    has = gear_kit + 3 * utype[i];
+    wants = gear_kit + 3 * to;
+    ok = 1;
+    for (g = 0; g < 3; g++) {
+        left[g] = has[g];
+        left[g] -= wants[g];
+    }
+    left[2] -= 20 * (uwork[i] >> 4);                    /* (what a pioneer has used) */
+    for (g = 0; g < 3; g++)
+        if ((int16_t)stock(gear_good[g]) + left[g] < 0)
+            ok = 0;
+    if (!ok)
+        return 0;
+    for (g = 0; g < 3; g++)
+        add_stock(gear_good[g], left[g]);
+    uwork[i] = 0;
+    utype[i] = to;
+    if (umoves[i] > full_moves(i))
+        umoves[i] = full_moves(i);
+    return 1;
+}
+
+void gear(void) __banked                                         /* G: the chosen person in one of the player's towns takes up the next trade there is gear for, and hands in what he had */
+{
+    static uint8_t i, k, at;
 
     i = sel;
     if (i == NONE || utype[i] > 5 || uboard[i])
@@ -382,27 +415,102 @@ void gear(void) __banked                                         /* G: the chose
     if (k == NONE || cnation[k] != PLAYER)
         return;
     load_colony(k);
-    p = gear_kit + 3 * utype[i];
-    for (g = 0; g < 3; g++)
-        add_stock(gear_good[g], p[g]);
-    add_stock(G_TOOLS, -20 * (int16_t)(uwork[i] >> 4));  /* (what a pioneer has used) */
-    uwork[i] = 0;
     for (at = 0; gear_order[at] != utype[i]; at++)
         ;
     do {
         if (++at == 6)
             at = 0;
-        k = gear_order[at];
-        p = gear_kit + 3 * k;
-        ok = k != MISSIONARY || has_building(37);
-        for (g = 0; g < 3; g++)
-            if (stock(gear_good[g]) < p[g])
-                ok = 0;
-    } while (!ok);                                      /* (a colonist needs nothing) */
-    for (g = 0; g < 3; g++)
-        add_stock(gear_good[g], -(int16_t)p[g]);
+    } while (!change_gear(i, gear_order[at]));          /* (a colonist needs nothing) */
     save_colony();
-    utype[i] = k;
-    if (umoves[i] > full_moves(i))
-        umoves[i] = full_moves(i);
+}
+
+/* ---- the same by hand, on the town's screen (MANUAL: what is brought to somebody he takes up; the town's record is loaded) ---- */
+static uint8_t with_good(uint8_t type, uint8_t good)    /* what a unit of this type becomes with it, or 255 */
+{
+    if (good == G_TOOLS)
+        return PIONEER;
+    if (good == G_MUSKETS)
+        return type == SCOUT || type == DRAGOON ? DRAGOON : SOLDIER;
+    if (good == G_HORSES)
+        return type == SOLDIER || type == DRAGOON ? DRAGOON : SCOUT;
+    return NONE;
+}
+
+uint8_t take_gear(uint8_t i, uint8_t good) __banked
+{
+    static uint8_t to;
+
+    sure = 0;
+    if (utype[i] > 5)
+        return 0;
+    to = with_good(utype[i], good);
+    if (to == NONE || !change_gear(i, to))
+        return 0;
+    save_colony();
+    return 1;
+}
+
+uint8_t equip(uint8_t i, uint8_t good) __banked
+{
+    static uint8_t to, u;
+
+    sure = 0;
+    to = with_good(0, good);
+    if (to == NONE || rec[R_POP] <= (has_building(0) ? 3 : 1) || stock(good) < (to == PIONEER ? 100 : 50))
+        return 0;
+    u = new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * i]);
+    if (!u)
+        return 0;
+    remove_colonist(i);
+    if (csel >= rec[R_POP])
+        csel = 0;
+    change_gear(u - 1, to);
+    save_colony();
+    return u;
+}
+
+void hand_back(uint8_t i) __banked
+{
+    sure = 0;
+    if (utype[i] > 5)
+        return;
+    change_gear(i, 0);
+    save_colony();
+}
+
+uint8_t bless(uint8_t i) __banked
+{
+    sure = 0;
+    if (utype[i] > 5 || !change_gear(i, MISSIONARY))
+        return 0;
+    save_colony();
+    return 1;
+}
+
+uint8_t go_inside(uint8_t i) __banked
+{
+    sure = 0;
+    if (!can_join(i))
+        return 0;
+    join_colony(open_col, utype[i], uspec[i]);
+    add_stock(G_TOOLS, -20 * (int16_t)(uwork[i] >> 4));
+    save_colony();
+    remove_unit(i);
+    if (sel == i)
+        sel = NONE;
+    return rec[R_POP];
+}
+
+void wait_for_ship(uint8_t i) __banked
+{
+    sure = 0;
+    uflag[i] ^= SENTRY;
+}
+
+void empty_hold(uint8_t n) __banked
+{
+    sure = 0;
+    add_stock(hold_good[n], hold_tons[n]);
+    drop_hold(n);
+    save_colony();
 }

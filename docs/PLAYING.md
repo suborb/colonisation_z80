@@ -44,13 +44,35 @@ On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same)
 | X | zoom out: three steps, the last with all of the map. There Z goes closer, the arrows move, a click looks at that place, Esc goes back |
 | H | hidden terrain: the land without its forests and people, until the next key |
 | Enter | open the town under the cursor |
-| Esc, or Sym Shift with G V O R T | the menus: Game, View, Orders, Reports, Trade (arrows, Enter, Esc) |
-| Sym Shift with 3, 8, 0 | the Congress, the other powers, the score |
+| Esc, or Sym Shift with G V O R T P | the menus: Game, View, Orders, Reports, Trade, Pedia (arrows, Enter, Esc) |
+| Sym Shift with 2 to 9 and 0 | the advisers' reports, as the Amiga's F2 to F10: Religious, the Congress, Labor, Economic, Colony, Naval, Foreign Affairs, Indian, the score |
+
+Reports and the Colonizopedia: right or Space the next page, left the one before, Esc back; in a list the arrows and Enter, or a click. **Terrain information** in the Reports menu tells of the square under the cursor.
+In the Labor report a click on a trade shows where those people are. The Colonizopedia tells of goods, units, terrain, skills, buildings, founding fathers and twelve other matters.
 
 Nobody is asked for orders while aboard a ship at sea. A ship that goes on east along the sea lane, or off the map, is asked whether it sails for Europe.
 **Find a town** in the View menu lists your towns and shows the one you take. The first time something important happens there is a picture; any key or click goes on.
 
-On the colony screen (your own colonies; others can only be looked at):
+The colony screen (your own colonies; others can only be looked at). At the left the land and the food (made - eaten, and what is left over), hammers, bells and what is being built; beside it the buildings, each with what it makes in
+a turn (red: too little to work on). Below them, from the top: **the people**, those of the town at the left and those outside it at the right; **the port**, ships and wagon trains and the holds of the chosen one;
+**the warehouse**, for each good what it grows or shrinks by in a turn, and how much there is.
+
+With the mouse, click to choose, hold and carry:
+
+| Carry | to | What happens |
+|---|---|---|
+| muskets, horses or tools | somebody outside | he takes them up: soldier (50 muskets), scout (50 horses), dragoon (both), pioneer (100 tools). What he had and no longer needs goes back to the warehouse |
+| muskets, horses or tools | somebody in the town | he leaves the town with them |
+| somebody outside | the warehouse | he hands in all he has |
+| somebody outside | a square, a building, or the people of the town | he joins the town and works there |
+| somebody outside | the church | he becomes a missionary (a missionary taken there preaches in the town) |
+| somebody outside | a ship | he goes aboard the next ship that leaves (white line); again: he stays |
+| somebody of the town | a square or a building | he works there |
+| somebody of the town | outside (right of the line), or the town in the middle of the land | he leaves the town. With a stockade three must stay. The last one twice abandons the town, unless a ship is in port |
+| a good | a ship or its holds | loads up to 100 tons |
+| a hold | the warehouse | unloads that hold |
+
+A click on a good tells how much of it is made and used, a click on a ship chooses it, a click on what is being built opens the list. The keys do the same:
 
 | Key | What it does |
 |---|---|
@@ -61,14 +83,13 @@ On the colony screen (your own colonies; others can only be looked at):
 | P, twice | he forgets his trade and is a free colonist again, who can learn another |
 | B | buy: finish what is being built with gold. You see the price and your treasury first; it is ready at the end of the turn |
 | C / N | the list of what can be built / the next thing on it |
-| S | with ships or wagons in port: the next one (bottom right, with its cargo) |
+| S | with ships or wagons in port: the next one |
 | down or G / up | the next / the previous good in the warehouse (gold) |
 | L / U | load up to 100 tons of that good / unload the ship's first hold |
 | U with nothing to unload | in a town with a custom house: sell the chosen good there, or stop (a gold mark on the good: it is sold) |
 | Enter or Esc | close |
 
-The left panel has the food left over each turn, turns to the next colonist, hammers, bells, rebels and what is being built (hammers so far / needed, and tools, red if short). In the
-warehouse, white amounts are growing and red ones shrinking. After a turn the status line gives the most important news (+n: that many more things happened).
+After a turn the status line gives the most important news (+n: that many more things happened).
 
 On the Europe screen (the docks' list, who waits on the docks, the chosen ship and its holds, and what Europe pays for each good):
 

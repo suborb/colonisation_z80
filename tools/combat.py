@@ -40,6 +40,7 @@ NO_TOWN, SMALLER, BURNT, TAKEN = range(4)                       # and of the tow
 JOINED, PROMOTED, BOWED = 1, 2, 4                               # (bits) a convert, a promotion, the tribe submits
 VILLAGERS, TOWNSMEN = 254, 255                                  # who defended, when it was not a unit
 AWAY = 1 | 4 | 8 | 16 | 32                                      # flags: dug in, a pioneer at work, or under orders (tools/orders.py)
+SENTRY = 16                                                     # self.flag, as in tools/orders.py
 GEAR = [0, 1, 4, 5, 2, 3]                                       # the order 'g' goes through: colonist, soldier, dragoon, scout, pioneer, missionary
 BASE = [next(f[0] for f in ec.FAMILY if b in f) for b in range(42)]
 SAFE = (0, 1, 2, 21, 24, 27, 32, 35, 39)                        # raiders do not burn these
@@ -481,6 +482,17 @@ class Combat:
                     self.sel = i
                     break
 
+    def change_gear(self, i, r, to):
+        """a person in the town with record r hands in what he has and takes what a unit of type `to` carries; False, and nothing happens, when that is not there"""
+        u, goods = self.units[i], (ec.MUSKETS, ec.HORSES, ec.TOOLS)
+        have = [ec.u16(r, ec.R_GOODS + 2 * g) + n for g, n in zip(goods, ec.KIT[u[2]])]
+        have[2] -= self.tools_used(i)
+        if any(h < n for h, n in zip(have, ec.KIT[to])) or to == MISSIONARY and not r[ec.CHURCH >> 3] >> (ec.CHURCH & 7) & 1: return False
+        for g, h, n in zip(goods, have, ec.KIT[to]): ec.put16(r, ec.R_GOODS + 2 * g, h - n)
+        u[2], self.work[i] = to, 0
+        self.moves[i] = min(self.moves[i], self.full_moves(i))
+        return True
+
     def gear(self):
         """'g' (PORT): the chosen person in one of the player's towns takes up the next trade there is gear for, and hands in what he had"""
         i = self.sel
@@ -490,20 +502,49 @@ class Combat:
         k = self.town_at(u[0], u[1])
         if k is None or self.cols[k][2] != 0:
             return
-        r, goods = self.recs[k], (ec.MUSKETS, ec.HORSES, ec.TOOLS)
-        have = [ec.u16(r, ec.R_GOODS + 2 * g) + n for g, n in zip(goods, ec.KIT[u[2]])]
-        have[2] -= self.tools_used(i)
-        self.work[i] = 0
         at = GEAR.index(u[2])
-        for _ in range(6):
-            at = (at + 1) % 6
-            kit = ec.KIT[GEAR[at]]
-            if all(h >= n for h, n in zip(have, kit)) and (GEAR[at] != MISSIONARY or r[ec.CHURCH >> 3] >> (ec.CHURCH & 7) & 1):
-                break
-        for g, h, n in zip(goods, have, kit):
-            ec.put16(r, ec.R_GOODS + 2 * g, h - n)
-        u[2] = GEAR[at]
-        self.moves[i] = min(self.moves[i], self.full_moves(i))
+        next(n for n in range(1, 7) if self.change_gear(i, self.recs[k], GEAR[(at + n) % 6]))
+
+    # --- the same by hand, on the town's screen (MANUAL: a colonist takes up the muskets, horses or tools that are dragged to him; the rest PORT)
+    @staticmethod
+    def with_good(kind, good):
+        """what a unit of this type becomes with it, or None"""
+        return {ec.TOOLS: 2, ec.MUSKETS: DRAGOON if kind in (SCOUT, DRAGOON) else SOLDIER, ec.HORSES: DRAGOON if kind in (SOLDIER, DRAGOON) else SCOUT}.get(good)
+
+    def outside(self, k):
+        """the units outside the gate of town k"""
+        return [i for i, u in enumerate(self.units) if u[3] == 0 and u[2] < 12 and not self.board[i] and u[:2] == self.cols[k][:2]]
+
+    def by_hand(self, what, who, good=0):
+        """in the open town: 'take' unit who takes the good, 'equip' colonist who leaves with it, 'back' he hands in all he has, 'bless' he becomes a missionary, 'settle' he joins the town, 'wait' he
+        goes aboard the next ship that leaves (or no longer), 'empty' hold number who goes into the warehouse"""
+        self.sure = 0
+        c = self.colony(self.open)
+        r = c.r
+        if what == 'wait': self.flag[who] ^= SENTRY
+        elif what == 'empty':
+            _, g, n = self.holds.pop(who)
+            ec.put16(r, ec.R_GOODS + 2 * g, c.stock(g) + n)
+        elif what == 'equip':
+            to = self.with_good(0, good)
+            if to is None or not c.may_leave() or c.stock(good) < max(ec.KIT[to]): return
+            u = self.new_unit(0, c.x, c.y, c.spec(who))
+            if not u: return
+            c.remove(who)
+            self.cols[self.open][3] = c.pop()
+            if self.csel >= c.pop(): self.csel = 0
+            self.change_gear(u - 1, r, to)
+        elif self.units[who][2] <= 5:
+            if what == 'settle':
+                if self.can_join(who) is None: return
+                c.join(self.spec[who], self.free(self.open), self.units[who][2], self.tools_used(who))
+                self.cols[self.open][3] = c.pop()
+                self.remove_unit(who)
+                if self.sel == who: self.sel = 255
+                self.csel = c.pop() - 1
+            else:
+                to = 0 if what == 'back' else MISSIONARY if what == 'bless' else self.with_good(self.units[who][2], good)
+                if to is not None: self.change_gear(who, r, to)
 
     # --- braves
     def raise_braves(self):

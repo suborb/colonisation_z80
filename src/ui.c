@@ -9,12 +9,12 @@
 #include "combat.h"
 #include "tune_names.h"
 
-enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX, ON_OVER, ON_FOREIGN, ON_ZOOM, ON_BARE, NONE_YET = 255 };
+enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX, ON_OVER, ON_FOREIGN, ON_ZOOM, ON_BARE, ON_PAGE, NONE_YET = 255 };
 
 static const char *const bar_text[] = {                             /* the bar: a line of 64 small letters.  Its buttons, a | between them ... */
-    "Game|View|Orders|Reports|Trade|Europe|Wait|Centre|Next turn",
+    "Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn",
     "Set the place|Cancel",
-    "Exit|Build|Buy|Indoors|Send out|Goods|Ship|Load|Unload|Retrain",
+    "Exit|Build|Buy|Retrain",
     "Exit|Recruit|Buy|Train|Pay|Ship|Load|Sell|Sail",
     "OK",
     "OK|Back",
@@ -23,13 +23,14 @@ static const char *const bar_text[] = {                             /* the bar: 
     "OK",
     "Exit",
     "Closer|Farther|Back",
-    "Back"
+    "Back",
+    "Next|Previous|Back"
 };
 #define KEY_SYM(c) ((c) | SYM)
 static const uint8_t bar_keys[][10] = {                              /* ... which do what these keys do */
-    { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), 'e', 'w', 'c', 'n', 0 },
+    { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), KEY_SYM('p'), 'e', 'w', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { K_ESC, 'c', 'b', 'j', 'o', 'g', 's', 'l', 'u', 'p' },
+    { K_ESC, 'c', 'b', 'p', 0, 0, 0, 0, 0, 0 },
     { K_ESC, 'r', 'p', 't', K_ENTER, ' ', 'l', 'u', 's', 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -38,11 +39,13 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { 'z', 'x', K_ESC, 0, 0, 0, 0, 0, 0, 0 },
-    { K_ESC, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+    { K_ESC, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { K_RIGHT, K_LEFT, K_ESC, 0, 0, 0, 0, 0, 0, 0 }
 };
 
 /* the menus: each line is its key and its words */
-enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU };
+enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, PEDIA_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU };
+#define MISSIONARY 3                                                /* a unit type */
 #define BUY_TEXT 3                                                  /* BUY_MENU: lines that only tell, before those to choose */
 #define SAVE_LOAD   0x91                                            /* (lines without a key of their own) */
 #define LIBERTY     0x92
@@ -50,20 +53,24 @@ enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITE
 #define CONGRESS_KEY KEY_SYM('3')                                   /* the Amiga's F3, F8 and F10 */
 #define POWERS_KEY  KEY_SYM('8')
 #define SCORE_KEY   KEY_SYM('0')
+#define REPORT_LINE(n) (0xA0 + (n))                                 /* LEAF_...: a report without a key, or a list of the Colonizopedia */
+#define PEDIA_LINE  REPORT_LINE(LEAF_PEDIA)
 static const char *const menu_line[] = {
     "\x91" "Save or load a game", "\x95" "Music", "\x92" "Declare independence", "nEnd the turn        N", 0,
     "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", "\x94" "Find a town", "xZoom out            X", "hHidden terrain      H", 0,
     "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
-    "rBuild a road        R", "RSail to Europe      R", "qTake up gear        Q", "gGo to a town        G", "GGo to a place shift G", "tTrade route         T", "PPillage       shift P",
+    "rBuild a road        R", "RSail to Europe      R", "gGo to a town        G", "GGo to a place shift G", "tTrade route         T", "PPillage       shift P",
     "oThrow overboard     O", "DDisband       shift D", " No orders       space", 0,
-    "\xB3" "The Congress    sym 3", "\xB8" "The powers      sym 8", "\xB0" "The score       sym 0", 0,
-    "tBegin a route       T", "\x93" "The trade routes", 0
+    "\xA1" "Terrain information", "\xB2" "Religious       sym 2", "\xB3" "The Congress    sym 3", "\xB4" "Labor           sym 4", "\xB5" "Economic        sym 5", "\xB6" "Colony          sym 6",
+    "\xB7" "Naval           sym 7", "\xB8" "Foreign Affairs sym 8", "\xB9" "Indian          sym 9", "\xB0" "The score       sym 0", 0,
+    "tBegin a route       T", "\x93" "The trade routes", 0,
+    "\xA8" "Cargo Types", "\xA9" "Unit Types", "\xAA" "Terrain Types", "\xAB" "Colonist Skills", "\xAC" "Colony Buildings", "\xAD" "Founding Fathers", "\xAE" "Miscellaneous", 0
 };
 #define ROUTES_LINE 0x93
 #define FIND_LINE   0x94
 #define MENU_WIDTH 24                                               /* small letters */
 #define MOST_LINES 21
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 5, 11, 5, 0 };   /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0 };   /* below its word in the bar */
 
 static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_from, menu_key[MOST_LINES];  /* (menu_from: where it begins in menu_line) */
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
@@ -77,6 +84,8 @@ static uint8_t where(void)                                          /* in the or
         return ON_OVER;
     if (peek)
         return peek == BARE ? ON_BARE : ON_ZOOM;
+    if (leaf)
+        return leaf_chooses() ? ON_BACK : ON_PAGE;
     if (title && !disk)
         return title == TITLE_MENU ? ON_LIST : ON_BACK;
     if (turn > last_turn || scoring)
@@ -164,7 +173,6 @@ static uint8_t offered(uint8_t key)
     case 'j': return can_join(sel);
     case 'p': case 'r': return t == PIONEER && !uboard[sel] && !is_town(ux[sel], uy[sel]);
     case 'R': return is_ship(t) && !rebellion;
-    case 'q': return t <= 5 && !uboard[sel] && is_town(ux[sel], uy[sel]);
     case 'g': case 'G': return !uboard[sel];
     case 't': return trader();
     case 'P': return t <= 11 && !uboard[sel];
@@ -369,9 +377,12 @@ static void zoom_to(uint8_t level)
     draw_zoom(level, zoom_x, zoom_y);
 }
 
+static const uint8_t report_key[8] = { LEAF_RELIGION, 0, LEAF_LABOR, LEAF_TRADE, LEAF_COLONY, LEAF_NAVY, 0, LEAF_INDIAN };       /* the Amiga's F2 to F9 */
+
 static void map_key(uint8_t key)
 {
     static uint16_t way;
+    static uint8_t what;
 
     way = direction(key);
     if (way) {
@@ -380,12 +391,20 @@ static void map_key(uint8_t key)
         press(way);
         return;
     }
+    what = key >= REPORT_LINE(LEAF_TERRAIN) && key <= PEDIA_LINE + 6 ? key - REPORT_LINE(0) : 0;
+    if (key >= KEY_SYM('2') && key <= KEY_SYM('9'))
+        what = report_key[key - KEY_SYM('2')];
+    if (what) {
+        open_leaf(what);
+        return;
+    }
     switch (key) {
     case KEY_SYM('g'): case K_ESC: open_menu(GAME_MENU); return;
     case KEY_SYM('v'): open_menu(VIEW_MENU); return;
     case KEY_SYM('o'): open_menu(ORDERS_MENU); return;
     case KEY_SYM('r'): open_menu(REPORTS_MENU); return;
     case KEY_SYM('t'): open_menu(TRADE_MENU); return;
+    case KEY_SYM('p'): open_menu(PEDIA_MENU); return;
     case CONGRESS_KEY: press(KEY_LOAD); return;
     case POWERS_KEY:
         if (!rebellion)
@@ -507,6 +526,7 @@ static void town_key_of(uint8_t key)
     static uint8_t n;
 
     n = rec[R_POP] - 1;
+    outsider = 255;
     switch (key) {
     case K_ENTER: case K_ESC: press(KEY_OPEN); return;
     case ' ': press(KEY_SELECT); return;
@@ -550,14 +570,69 @@ static void town_down(void)
     from_what = town_spot(0);
     from_spot = spot;
     fresh = 0;
-    if (from_what == A_PERSON && spot != csel) {
+    switch (from_what) {
+    case A_PERSON:
+        if (spot == csel && outsider == 255)
+            return;
         fresh = 1;                                                  /* (chosen only now: the first click does no more) */
         csel = spot;
-        redraw_town();
-    } else if (from_what == A_GOOD && spot != cur_good) {
+        outsider = 255;
+        break;
+    case AN_OUTSIDER:
+        if (spot == outsider)
+            return;
+        fresh = 1;
+        outsider = spot;
+        break;
+    case A_GOOD:                                                    /* (and the header tells what becomes of it) */
+        if (spot == cur_good && outsider == A_GOODS_LINE)
+            return;
         cur_good = spot;
-        redraw_town();
+        outsider = A_GOODS_LINE;
+        break;
+    case THE_SHIP:
+        if (spot == cur_ship)
+            return;
+        cur_ship = spot;
+        break;
+    default:
+        return;
     }
+    redraw_town();
+}
+
+static void load_there(uint8_t what)                                /* the chosen good, let go of over a ship or its holds */
+{
+    if (what == THE_SHIP)
+        cur_ship = spot;
+    press(KEY_LOAD);
+}
+
+/* somebody from outside, let go of over `what` */
+static void bring_in(uint8_t what)
+{
+    static uint8_t there;
+
+    there = spot;
+    if (what == A_GOOD)
+        hand_back(from_spot);
+    else if (what == THE_SHIP || what == A_HOLD)
+        wait_for_ship(from_spot);
+    else if (what == A_SHOP && there == JOB_PREACHER && utype[from_spot] != MISSIONARY)
+        bless(from_spot);
+    else if (what == A_FIELD || what == A_SHOP || what == A_PERSON || what == THE_LINE || what == THE_TOWN) {
+        if (go_inside(from_spot)) {
+            csel = rec[R_POP] - 1;
+            outsider = 255;
+            redraw_town();
+            if (what == A_FIELD && rec[R_FIELD + there] == 255)     /* (unless he has gone there by himself) */
+                press(1 << there);
+            else if (what == A_SHOP)
+                send_to(there);
+            return;
+        }
+    }
+    redraw_town();
 }
 
 static void town_up(void)
@@ -572,26 +647,51 @@ static void town_up(void)
             send_to(spot);
         else if (what == THE_ITEM)
             open_menu(ITEM_MENU);
-        else if (what == THE_SHIP)
-            press(KEY_SHIPS);
         else if (what == A_PERSON && !fresh) {                      /* he is chosen already: the next thing that grows there */
             d = field_of(spot);
             if (d != 255)
                 press(1 << d);
         }
-    } else if (from_what == A_PERSON) {
+        return;
+    }
+    switch (from_what) {
+    case A_PERSON:
         if (what == A_FIELD)
             press(1 << spot);
         else if (what == A_SHOP)
             send_to(spot);
         else if (what == A_PERSON && field_of(spot) == 255)         /* (to where somebody works indoors) */
             send_to(rec[R_FOLK + 2 * spot]);
-        else if (what == THE_TOWN)
+        else if (what == THE_TOWN || what == THE_GATE || what == AN_OUTSIDER)
             press_more(KEY_OUT);
-    } else if (from_what == A_GOOD && what == THE_SHIP)
-        press(KEY_LOAD);
-    else if (from_what == THE_SHIP && what == A_GOOD)
-        press(KEY_UNLOAD);
+        return;
+    case AN_OUTSIDER:
+        bring_in(what);
+        return;
+    case A_GOOD:
+        if (what == THE_SHIP || what == A_HOLD)
+            load_there(what);
+        else if (what == AN_OUTSIDER) {
+            outsider = spot;
+            take_gear(spot, from_spot);
+            redraw_town();
+        } else if (what == A_PERSON) {
+            d = equip(spot, from_spot);
+            if (d)
+                outsider = d - 1;
+            redraw_town();
+        }
+        return;
+    case THE_SHIP:
+        if (what == A_GOOD)
+            press(KEY_UNLOAD);
+        return;
+    case A_HOLD:
+        if (what == A_GOOD && from_spot != 255) {
+            empty_hold(from_spot);
+            redraw_town();
+        }
+    }
 }
 
 /* ---- Europe ---- */
@@ -942,9 +1042,10 @@ static void cut_frame(uint8_t key)                                  /* the woodc
     grab = NONE_YET;
     if (cuts_due)
         return;
-    if (open_col != 255)
+    context = where();
+    if (context == ON_TOWN || context == ON_FOREIGN)
         redraw_town();
-    else
+    else                                                            /* (a question may stand over the town) */
         redraw();
 }
 
@@ -995,6 +1096,25 @@ static void peek_frame(uint8_t key)
             zoom_to(0);
         }
     }
+}
+
+static void leaf_frame(uint8_t key)
+{
+    if (down)
+        grab = context;
+    if (up && grab != context)
+        up = 0;
+    if (right)
+        key = K_ESC;
+    if (up && py < BAR) {
+        up = 0;
+        key = bar_key();
+    }
+    if (!key && !up)
+        return;
+    leaf_key(key, up && !key);
+    if (!leaf)
+        redraw();
 }
 
 /* ---- once a frame ---- */
@@ -1076,6 +1196,10 @@ void ui_frame(void) __banked
     }
     if (peek) {
         peek_frame(key);
+        return;
+    }
+    if (leaf) {
+        leaf_frame(key);
         return;
     }
     if (key) {

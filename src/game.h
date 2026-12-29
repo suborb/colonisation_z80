@@ -114,7 +114,6 @@ void speaker(uint8_t who) __banked;     /* portrait.c (code bank L) */
 const char *country_of(uint8_t n);         /* "the Netherlands" */
 void art_good(uint8_t x, uint8_t y, uint8_t good);
 void art_person(uint8_t x, uint8_t y, uint8_t spec);
-void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step);
 const char *item_name(uint8_t item);
 
 /* ---- world.c (code bank B) ---- */
@@ -431,6 +430,13 @@ void cut(uint8_t n) __banked;
 void next_cut(void) __banked;
 void draw_face(uint8_t who, uint8_t x, uint8_t y);      /* portrait.c, in the same bank */
 
+/* ---- pedia.c and reports.c (code bank N): the Colonizopedia and the advisers' reports, which only ui.c knows of ---- */
+enum { LEAF_TERRAIN = 1, LEAF_RELIGION, LEAF_LABOR, LEAF_TRADE, LEAF_COLONY, LEAF_NAVY, LEAF_INDIAN, LEAF_PEDIA };        /* and six more of the Colonizopedia */
+extern uint8_t leaf;                    /* which is up, 0 none */
+uint8_t open_leaf(uint8_t what) __banked;
+uint8_t leaf_chooses(void) __banked;    /* it is a list to choose from */
+void leaf_key(uint8_t key, uint8_t click) __banked;
+
 /* ---- lane.c (code bank G): "Shall we sail for Europe?" ---- */
 enum { SAIL_HOME = 1, NO_WAY_HOME };    /* sailing: a question, or only told */
 #define SAILS 8
@@ -448,7 +454,7 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 10                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 11                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
@@ -461,7 +467,7 @@ void draw_disk(void) __banked;
 void disk_hint(void) __banked;
 extern uint8_t nc0, vx, vy, news, father_bits[4], price[16], recruits, artillery, unrest, port_x, port_y, entry;
 extern int16_t need, crosses, drift[16], base[16];
-extern int32_t sold[16];
+extern int32_t sold[16], income[16];     /* tons sold in Europe less those bought, and the gold it brought */
 
 /* ---- pioneer.c (code bank F).  The rules, with their sources, are in tools/pioneers.py. ---- */
 #define PIONEER 2                        /* a unit type */
@@ -534,7 +540,8 @@ void draw_claim(void) __banked;
 
 /* the colony screen: colony.c (code bank F), with what it shows, worked out in bank A */
 extern uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short;     /* each colonist's yield and of what; the raw material the selected one lacks, or 255 */
-extern int16_t cs_net[19];
+extern int16_t cs_net[19];               /* what each good grows by in a turn, */
+extern uint8_t cs_used[16];              /* and how much of it is eaten, or used by the workshops: together what is made */
 extern uint16_t cs_hammers, cs_tools;    /* the cost of what is being built */
 extern uint8_t csel;                     /* the selected colonist */
 void colony_facts(uint8_t who) __banked;
@@ -667,7 +674,18 @@ uint8_t next_item(uint8_t i) __banked;            /* what order_build() goes on 
 uint8_t wait_next(uint8_t i) __banked;            /* hands.c: select_next() */
 uint8_t look_at(uint8_t i) __banked;              /* the view on unit i, or 255: on the cursor */
 uint8_t town_spot(uint8_t i) __banked;            /* colony.c: what is under the pointer on a town's screen: */
-enum { NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN };
+enum { NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN, AN_OUTSIDER, THE_GATE, THE_LINE, A_HOLD };       /* (`spot`: which; the last ones are outside the gate, nobody there, nobody
+                                                                                                                                          among those in the town, and a hold: of all the holds, or 255) */
+extern uint8_t outsider;                 /* the one chosen outside the open town's gate, or 255; A_GOODS_LINE: the header tells of the chosen good */
+#define A_GOODS_LINE 254
+uint8_t take_gear(uint8_t i, uint8_t good) __banked;                /* pioneer.c: what is carried by hand on a town's screen: muskets, horses or tools to unit i outside, */
+uint8_t equip(uint8_t i, uint8_t good) __banked;                    /* or to colonist i, who leaves the town with them; */
+void hand_back(uint8_t i) __banked;                                 /* unit i gives all he has back; */
+uint8_t bless(uint8_t i) __banked;                                  /* he goes out as a missionary; */
+uint8_t go_inside(uint8_t i) __banked;                                 /* he joins the town: 0, or how many live there now; */
+void wait_for_ship(uint8_t i) __banked;                             /* he goes aboard the next ship that leaves, or no longer; */
+void empty_hold(uint8_t n) __banked;                                /* hold n into the warehouse */
+void unit_at(uint8_t x, uint8_t y, uint8_t type) __banked;          /* view.c: the map's picture of a unit at pixel (x, y), on the light blue */
 extern uint8_t shop_top;                 /* the first line shown of the docks' list */
 #define LIST_ROWS 9                      /* the docks' list: how much of it is shown, */
 #define BUY_LINES 6                      /* and its guns and ships, after the three who wait, */

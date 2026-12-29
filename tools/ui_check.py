@@ -12,7 +12,8 @@ from game_ref import mv
 
 CODE = {'LEFT': 1, 'RIGHT': 2, 'UP': 3, 'DOWN': 4, 'ENTER': 13, 'SPACE': 32, 'caps+1': 27, 'caps+o': ord('O'), 'sym+3': ord('3') | 128}
 NAME = {v: k for k, v in play_check.game_ref.KEY_DIR.items()}
-NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN = range(8)
+NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN, AN_OUTSIDER, THE_GATE, THE_LINE, A_HOLD = range(12)
+PEOPLE, PORT, STORE = 128, 144, 163                       # where the strips of the town's screen begin (src/colony.c)
 BAR = 16
 
 
@@ -106,12 +107,32 @@ class Player(play_check.Both):
             self.ref('t')
         self.g.recs[self.g.open][:], self.g.sure = was, sure     # (there is no room for him: he stays)
 
+    def fill(self):
+        """a town with a full warehouse, people outside the gate and ships in port, in both games"""
+        g, r, k = self.g, self.rnd, self.g.open
+        rec, x, y = g.recs[k], *g.cols[k][:2]
+        for n in (ec.MUSKETS, ec.HORSES, ec.TOOLS, 0, 5): ec.put16(rec, ec.R_GOODS + 2 * n, r.choice((0, 49, 50, 60, 99, 100, 130, 250)))
+        if r.random() < .5: rec[ec.CHURCH >> 3] |= 1 << (ec.CHURCH & 7)
+        self.arr('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = list(rec)
+        self.c.load_colony(k)
+        for kind in [r.choice((0, 0, 1, 2, 2, 3, 4, 5, 11)) for _ in range(r.randrange(8))] + [r.choice((12, 13, 14, 15, 18)) for _ in range(r.randrange(4))]:
+            i = g.new_unit(kind, x, y, r.choice((19, 19, 3, 20, 24, 27)))
+            assert i == (self.c.new_unit(kind, x, y, g.spec[i - 1]) & 255 if i else 0)
+            if i and kind == 2: g.work[i - 1] = self.arr('uwork', 256)[i - 1] = r.randrange(5) << 4
+            if i and kind > 11:
+                for _ in range(r.randrange(3)):
+                    if g.free_holds(i - 1):
+                        good, tons = r.randrange(16), r.choice((20, 100))
+                        g.stow(i - 1, good, tons); self.c.stow(i - 1, good, tons)
+        self.ref('s'); g.sure = 0
+        self.tap(ord('s'))
+
     def town(self):
         """a click, or somebody or something carried from one place to another"""
         g, r = self.g, self.rnd
         def place():
             if r.random() < .4: return r.randrange(48), r.randrange(16, 64)
-            if r.random() < .3: return r.randrange(200, 256), r.randrange(126, 143)
+            if r.random() < .8: return r.choice(((r.randrange(160), PEOPLE), (r.randrange(160, 256), PEOPLE), (r.randrange(160, 210), PEOPLE), (r.randrange(30), PEOPLE), (r.randrange(88), PORT), (r.randrange(88, 150), PORT), (r.randrange(256), STORE), (8 * 16 + r.choice((0, 6, 6, 7, 7)) * 16 + 5, STORE)))
             return r.randrange(256), r.randrange(192)
         a = place()
         b = place() if r.random() < .6 else a
@@ -119,21 +140,42 @@ class Player(play_check.Both):
         if THE_ITEM in (what, to): return               # (item())
         rec, pop, chosen = g.recs[g.open], g.cols[g.open][3], what == A_PERSON and who != g.csel
         where = lambda i: next((NAME[d] for d in range(8) if rec[ec.R_FIELD + d] == i), None)
+        had = self.val('outsider').value
+        if what == A_PERSON and (chosen or had != 255) or what == AN_OUTSIDER and who != had or what == THE_SHIP and who != g.ship or what == A_GOOD and (who != g.good or had != 254): g.sure = 0
         self.drag(a, b)
         if what == A_PERSON: self.ref(*['space'] * ((who - g.csel) % pop))
         if what == A_GOOD: self.ref(*['g'] * ((who - g.good) % 16))
+        if what == THE_SHIP: g.ship = who
         did = None
         if (what, who) == (to, there):
             if what == A_FIELD: did = 'field', self.ref(NAME[who])
             elif what == A_SHOP: did = 'shop', self.send(who)
-            elif what == THE_SHIP: did = 'next ship', self.ref('s')
-            elif what == A_PERSON and not chosen and where(who): did = 'next crop', self.ref(where(who))
+            elif what == THE_SHIP: did = 'a ship', None
+            elif what == A_PERSON and not chosen and had == 255 and where(who): did = 'next crop', self.ref(where(who))
         elif what == A_PERSON:
             if to == A_FIELD: did = 'carried to a field', self.ref(NAME[there])
             elif to == A_SHOP: did = 'carried to a shop', self.send(there)
             elif to == A_PERSON and not where(there): did = 'carried to somebody', self.send(rec[ec.R_FOLK + 2 * there])
-            elif to == THE_TOWN: did = 'carried out', self.ref('o')
-        elif what == A_GOOD and to == THE_SHIP: did = 'loaded', self.ref('l')
+            elif to in (THE_TOWN, THE_GATE, AN_OUTSIDER): did = 'carried out', self.ref('o')
+        elif what == AN_OUTSIDER:
+            if to == A_GOOD: did = 'gear back', g.by_hand('back', who)
+            elif to in (THE_SHIP, A_HOLD): did = 'waits for a ship', g.by_hand('wait', who)
+            elif to == A_SHOP and there == 16 and g.units[who][2] != 3: did = 'blessed', g.by_hand('bless', who)
+            elif to in (A_FIELD, A_SHOP, A_PERSON, THE_LINE, THE_TOWN):
+                g.by_hand('settle', who)
+                did = 'comes in' if g.cols[g.open][3] > pop else 'stays out', None
+                if did[0] == 'comes in':
+                    if to == A_FIELD and rec[ec.R_FIELD + there] == 255: did = 'comes in to a field', self.ref(NAME[there])
+                    elif to == A_SHOP: did = 'comes in to a shop', self.send(there)
+        elif what == A_GOOD and to in (AN_OUTSIDER, A_PERSON):
+            was = len(g.outside(g.open)), g.units[there][2] if to == AN_OUTSIDER else 0
+            g.by_hand('take' if to == AN_OUTSIDER else 'equip', there, who)
+            did = ('equipped' if to == AN_OUTSIDER else 'leaves equipped') if was != (len(g.outside(g.open)), g.units[there][2] if to == AN_OUTSIDER else 0) else 'no gear', None
+        elif what == A_GOOD and to in (THE_SHIP, A_HOLD):
+            if to == THE_SHIP: g.ship = there
+            did = 'loaded', self.ref('l')
+        elif what == A_HOLD and to == A_GOOD:
+            if who != 255: did = 'a hold unloaded', g.by_hand('empty', who)
         elif what == THE_SHIP and to == A_GOOD: did = 'unloaded', self.ref('u')
         self.seen['in a town: ' + (did[0] if did else 'nothing')] += 1
 
@@ -146,29 +188,40 @@ class Player(play_check.Both):
             c.redraw_town()
             return [tuple(self.arr('drawn', 4096 * 5, ctypes.c_int)[5 * i:5 * i + 5]) for i in range(val('ndrawn', ctypes.c_int).value)]
         was = val('csel').value, val('cur_good').value
+        val('outsider').value = 255
         rec, all_ = g.recs[g.open], draw()
         first, building = len(self.seen), None
         for kind, x, y, n, w in all_:
             if kind: continue
             h = art[5 * n + 4]
             if PORTRAIT <= n < PORTRAIT + 28:
-                what, who = self.spot(x + 1, y + 4)
+                what, who = self.spot(x if y == PEOPLE else x + 1, y + 4)               # (they may stand close)
+                if y == PEOPLE and x > 160:
+                    assert what == AN_OUTSIDER and g.units[who][2] == 0, f'nobody is found outside at {x}'
+                    self.seen['found: one outside'] += 1
+                    continue
                 assert what == A_PERSON, f'nobody is found at {x}, {y}, where one is drawn'
                 val('csel').value = who
-                marks = [(m[1] * 16 + 1, m[2] * 16) if m[0] == 1 else (m[1], m[2] - 15) for m in draw() if m[3] == GOLD and (m[0] == 1 or m[0] == 2 and m[4] == 10)]
-                assert marks == [(x, y)], f'the one at {x}, {y} was clicked, and {marks} marked'
-                if building: building[1].add(rec[ec.R_FOLK + 2 * who])
+                marks = [(m[1] * 16 + 1, m[2] * 16) if m[0] == 1 else (m[1], m[2] - (14 if m[4] == 9 else 15)) for m in draw() if m[3] == GOLD and (m[0] == 1 or m[0] == 2 and m[4] in (9, 10))]
+                assert (x, y) in marks and len(marks) == 1 + (rec[ec.R_FOLK + 2 * who] != ec.IDLE) and sum(m[1] == PEOPLE for m in marks) == 1, f'the one at {x}, {y} was clicked, and {marks} marked'
+                if building and y != PEOPLE: building[1].add(rec[ec.R_FOLK + 2 * who])
                 self.seen['found: a person'] += 1
-            elif GOODS <= n < GOODS + 16 and y >= 145:
-                for dx, dy in ((0, 0), (20, 0), (0, 22), (24, 22)):
-                    assert self.spot(x - 4 + dx, y + dy) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
+            elif GOODS <= n < GOODS + 16 and y >= STORE:
+                for dx, dy in ((0, 0), (15, 0), (0, 26), (15, 26)):
+                    assert self.spot(x - 2 + dx, y + dy) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
                 self.seen['found: a good'] += 1
-            elif GOODS <= n < GOODS + 16: assert self.spot(x + 1, y + 1)[0] == THE_SHIP, 'the hold is not found where it is drawn'
+            elif GOODS <= n < GOODS + 16: assert self.spot(x + 1, y + 1)[0] == A_HOLD and g.holds[self.val('spot').value][1] == n - GOODS, 'the hold is not found where it is drawn'
             elif x >= 64 and (x, y) != (64, 16):
                 if building and building[1]: assert building[1] == {building[0]}, building
                 what, job = self.spot(x + w - 1, y)         # (its top right corner: nobody stands there)
                 building = (job, set()) if what == A_SHOP else None
                 if what == A_SHOP: self.seen['found: a building'] += 1
+        for i in g.outside(g.open):
+            assert any(self.spot(x, PEOPLE + 5) == (AN_OUTSIDER, i) for x in range(160, 256)), f'unit {i} outside is not to be found'
+        for i in g.ships_at(*g.cols[g.open][:2]):
+            val('cur_ship').value = i
+            assert any(self.spot(x, PORT + 5) == (THE_SHIP, i) for x in range(88)), f'ship {i} is not to be found'
+        val('cur_ship').value = g.ship
         val('csel').value, val('cur_good').value = was
         g.sure = 0
 
@@ -252,6 +305,24 @@ def other_keys(p):
     p.seen['key ' + k] += 1
 
 
+def leaves(p):
+    """a report or the Colonizopedia: opened, leafed through at random and left; nothing in the game may change by it (the comparison after this)"""
+    r, leaf = p.rnd, p.val('leaf')
+    if r.random() < .6: p.tap(ord(r.choice('245679')) | 128); assert leaf.value, 'no report'
+    else:
+        p.bar('Pedia')
+        for _ in range(n := r.randrange(7)): p.tap(CODE['DOWN'])
+        p.tap(13); assert leaf.value, f'no list {n}'
+    for _ in range(r.randrange(25)):
+        if not leaf.value: break
+        if r.random() < .6: p.tap(r.choice((1, 2, 3, 4, 13, 13, 32)))
+        else: p.click(r.randrange(256), r.randrange(-16, 192))
+        p.seen['leafed'] += 1
+    for _ in range(4):
+        if leaf.value: p.tap(27)
+    assert not leaf.value, 'the way back is not to be found'
+
+
 def map_mouse(p):
     g, r = p.g, p.rnd
     vx, vy = p.val('vx').value, p.val('vy').value
@@ -302,7 +373,7 @@ def map_mouse(p):
 def menus(p):
     """an order from the pulled down menus: the same as its key"""
     g, r = p.g, p.rnd
-    word, first = r.choice((('Game', 'Save or load'), ('View', 'Move pieces'), ('Reports', 'The Congress'), ('Trade', 'Begin a route')))      # each menu has its own lines, below its word
+    word, first = r.choice((('Game', 'Save or load'), ('View', 'Move pieces'), ('Reports', 'Terrain information'), ('Pedia', 'Cargo Types'), ('Trade', 'Begin a route')))      # each menu has its own lines, below its word
     p.bar(word)
     text = bytes(p.arr('bar', 64, ctypes.c_char)).split(b'\0')[0].decode()
     at = f'|{text}|'.index(f'|{word}|')
@@ -342,6 +413,7 @@ def woodcut(p):
         p.tap(r.choice((13, 27, ord('t'), ord('b')))) if r.random() < .5 else p.click(r.randrange(256), r.randrange(192))
         p.frame()
     assert not due.value
+    if g.open is not None and not g.claim: g.sure = 0                   # (the town is drawn again: a question on it is forgotten)
     p.seen['woodcuts'] += 1
 
 
@@ -400,7 +472,7 @@ def play(a):
         if calm and r.random() < .04: p.gift(); p.frame(); g.look(); p.c.look()
         try:
             if not g.title and r.random() < .02: what = 'woodcut'; woodcut(p)
-            elif r.random() < .5:
+            elif r.random() < (.2 if g.open is not None else .5):
                 what = 'command ' + (k := r.choice('wedcxzaq' + 'ttbbbgluspoln' + 'e' * 3 + 'wx') if r.random() < .8 else r.choice(('space', 'enter', 'enter')))
                 if k in 'glst' and asks: continue
                 p.command(k)
@@ -415,6 +487,7 @@ def play(a):
             elif not calm: p.command(r.choice(('enter', 'b')))
             elif g.open is not None:
                 if g.cols[g.open][2]: p.command('enter')
+                elif r.random() < .06: what = 'fill'; p.fill()
                 elif r.random() < .1: what = 'item'; p.item()
                 elif r.random() < .15: what = 'buy'; p.buy()
                 elif r.random() < .1: what = 'pictures'; p.pictures()
@@ -425,6 +498,7 @@ def play(a):
                 other_keys(p) if r.random() < .15 else europe(p)
                 assert not g.in_europe or p.val('shop_top').value <= g.entry < p.val('shop_top').value + 9, 'the choice is out of sight'
             elif r.random() < .1: what = 'menus'; menus(p)
+            elif r.random() < .1: what = 'leaves'; leaves(p)
             elif r.random() < .1: what = 'far map'; far_map(p)
             else: what = 'map'; map_mouse(p)
         except Exception as e:

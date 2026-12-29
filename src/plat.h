@@ -41,8 +41,9 @@ void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;   /* a 5x5 flag
 void plat_cursor(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;  /* a one pixel outline of palette entry `colour` round view cell (tx, ty) */
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour);   /* a rectangle in pixels (w = 0 means 256) of palette entry `colour` */
 void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel (x, y): desc = page, offset (u16), w, h; pixels of the transparent colour are not drawn; y + h < 256, x + w <= 256 */
+#define SPARE_PAGE 95
 #define SPARE_ROW 154                                    /* ty of a cell that is not on the screen (with tx 0): its page is the scratch page of tools/portraits.py */
-void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc;     /* copies that cell to pixel (x, y), one pixel of every `step` (2, 4 or 8) each way; in view.c's code bank */
+void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc;     /* copies that cell to pixel (x, y), one pixel of every `step` (1, 2, 4 or 8) each way; in view.c's code bank */
 void plat_unpack(uint8_t page, uint16_t off, uint8_t to);  /* unpacks (zx0) what is at offset off of 8 KB page `page` into the page `to` */
 void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len);  /* copy len bytes from 8 KB page `page`, offset off, to dest (which must be below $C000) */
 void plat_poke(uint8_t page, uint16_t off, const uint8_t *src, uint16_t len);   /* and back: len bytes from src (below $C000) to the page */
