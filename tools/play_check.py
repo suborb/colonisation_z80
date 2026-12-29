@@ -127,7 +127,9 @@ class Both:
         self.c_key(k)
 
     def c_key(self, k):
-        if k in 'op': self.c.more_key(1 if k == 'p' else 2)
+        if k == '$':
+            if self.g.open is not None and not self.g.claim and self.g.cols[self.g.open][2] == 0 and self.g.turn <= self.g.last_turn: self.c.buy_item(1); self.val('sure').value = 0
+        elif k in 'op': self.c.more_key(1 if k == 'p' else 2)
         else: self.c.game_key(ctypes.c_uint16(KEYS[k]))
 
     def differs(self, where):
@@ -1141,7 +1143,7 @@ def play(lib, seed, nkeys, seen):
         elif g.in_europe:
             k = r.choice('lluubbttgwxxxdaaxs') if r.random() < .93 else r.choice(('space', 'enter'))
         elif g.open is not None:
-            k = r.choice(('space', 'enter', 's', 'g', 'g', 'l', 'l', 'l', 'u', 't', 't', 'b', r.choice('oppp'), r.choice('wedcxzaq')))
+            k = r.choice(('space', 'enter', 's', 'g', 'g', 'l', 'l', 'l', 'u', 't', 't', 'b', r.choice('oppp$$'), r.choice('wedcxzaq')))
         elif b.bound and g.sel != 255:
             d = tuple(p - q for p, q in zip(b.bound, g.units[g.sel]))
             b.bound = None

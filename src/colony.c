@@ -296,3 +296,32 @@ void draw_colony(uint8_t k)
     if (mine)
         draw_ship(cur_ship, 200, 126, 6);                       /* the chosen ship in port and what is in its holds */
 }
+
+/* MANUAL: gold completes what is being built, at the end of the turn.  PORT, as no file gives the price: 10 gold and 2 more a level of difficulty for a hammer that is missing, twice that when there is
+   none yet, and for a ton of tools that is missing its price in Europe */
+uint8_t buy_item(uint8_t pay)
+{
+    static uint16_t n;
+
+    if (rec[R_ITEM] >= NITEMS || (rec[R_ITEM] < UNIT_ITEM && has_building(rec[R_ITEM])))
+        return 0;
+    n = get16(R_HAMMERS);
+    buy_cost = n < cs_hammers ? (cs_hammers - n) * (10 + 2 * DIFFICULTY) : 0;
+    if (!n)
+        buy_cost *= 2;
+    if (stock(G_TOOLS) < cs_tools)
+        buy_cost += (cs_tools - stock(G_TOOLS)) * price[G_TOOLS];
+    if (!buy_cost)
+        return 0;
+    if (pay) {
+        if (gold < buy_cost)
+            return 0;
+        gold -= buy_cost;
+        if (n < cs_hammers)
+            put16(R_HAMMERS, cs_hammers);
+        if (stock(G_TOOLS) < cs_tools)
+            put16(R_GOODS + 2 * G_TOOLS, cs_tools);
+        save_colony();
+    }
+    return 1;
+}

@@ -167,6 +167,27 @@ class Player(play_check.Both):
         val('csel').value, val('cur_good').value = was
         g.sure = 0
 
+    def buy(self):
+        """the dialog: what it asks, and that only its last line pays"""
+        g, r = self.g, self.rnd
+        cost = g.buy_cost()
+        if r.random() < .5: g.gold = self.val('gold', ctypes.c_uint32).value = r.choice((cost, max(0, cost - 1), cost + 1, 70000))
+        had = g.gold
+        self.tap(ord('b')) if r.random() < .5 else self.click(90, -12)
+        lines = [bytes(self.arr('screen', 24 * 33, ctypes.c_char)).decode('latin1')[33 * n + 9:33 * n + 32] for n in range(5)]
+        assert ('Cost to finish' in lines[1]) == bool(cost), f'cost {cost}, dialog {lines}'
+        if not cost: return
+        g.sure = 0
+        assert lines[1].split()[-1] == str(cost) and lines[2].split()[-1] == str(min(had, 60000)), (lines, cost, had)
+        yes, how = r.random() < .6, r.random()
+        if how < .4: self.click(100, (4 if yes and had >= cost else 3) * 8 + 4)
+        elif how < .8:
+            if not yes: self.tap(r.choice((3, 4))) if had >= cost else None
+            self.tap(13)
+        else: yes = self.tap(27)
+        if yes: self.ref('$')
+        self.seen['bought' if g.gold != had else 'not bought'] += 1
+
     def item(self):
         """the menu of buildings: a line of it"""
         g, r = self.g, self.rnd
@@ -320,6 +341,7 @@ def play(a):
             elif g.open is not None:
                 if g.cols[g.open][2]: p.command('enter')
                 elif r.random() < .1: what = 'item'; p.item()
+                elif r.random() < .15: what = 'buy'; p.buy()
                 elif r.random() < .1: what = 'pictures'; p.pictures()
                 elif r.random() < .1: what = 'keys'; other_keys(p)
                 else: what = 'town'; p.town()

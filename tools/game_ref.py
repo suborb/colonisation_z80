@@ -41,6 +41,7 @@ import land as native_land
 PLAYER = 0
 MAXU = 160
 MAXC = 64
+PER_HAMMER = 10         # gold for a missing hammer, and 2 more a level of difficulty; twice that when there is none yet
 KING = revolution.KING # nation of the King's units in the War of Independence
 DEAD = 7                # nation of a unit that no longer exists (it keeps its slot; it is off the map)
 NATIVE = 4              # nation of the natives' units
@@ -291,6 +292,28 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         else:
             self.sure = int(c.spec(self.csel) < economy.SERVANT and c.spec(self.csel) != economy.IDLE)
 
+    def buy(self):
+        """MANUAL: gold completes what a town is building, at the end of the turn.  PORT, as no file gives the price: see PER_HAMMER; a ton of tools that is missing costs its price in Europe.
+        On the Next it is a dialog (src/ui.c): B, then Enter"""
+        if self.open is None or self.claim or self.cols[self.open][2] != PLAYER or self.turn > self.last_turn: return 0
+        self.sure = 0
+        cost = self.buy_cost()
+        if not cost or self.gold < cost: return 0
+        r = self.recs[self.open]
+        hammers, tools = economy.item_cost(r[economy.R_ITEM])
+        self.gold -= cost
+        economy.put16(r, economy.R_HAMMERS, max(hammers, economy.u16(r, economy.R_HAMMERS)))
+        economy.put16(r, economy.R_GOODS + 2 * economy.TOOLS, max(tools, economy.u16(r, economy.R_GOODS + 2 * economy.TOOLS)))
+        return cost
+
+    def buy_cost(self):
+        c = self.colony(self.open)
+        item = c.r[economy.R_ITEM]
+        if item >= economy.NITEMS or item < economy.UNIT_ITEM and c.has(item): return 0
+        hammers, tools = economy.item_cost(item)
+        have = economy.u16(c.r, economy.R_HAMMERS)
+        return max(0, hammers - have) * (PER_HAMMER + 2 * self.hard) * (1 if have else 2) + max(0, tools - c.stock(economy.TOOLS)) * self.price[economy.TOOLS]
+
     def abandon(self, c):
         """TABLE (@ABANDON): the last colonist leaves, and there is no town any more.  PORT: 'o' twice; not while a ship is in port"""
         k = self.open
@@ -458,6 +481,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         if k == 'n' and (self.aim != 255 or self.busy()): return
         if k == 'o' and self.aim == 255 and not self.busy(): return self.open_orders()
         if k in ('o', 'p'): return self.more_key(k)
+        if k == '$': return self.buy()
         if self.turn > self.last_turn or self.scoring:
             if k in ('b', 'enter') and (self.rebellion or self.scoring): self.scoring ^= 1
             return

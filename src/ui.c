@@ -12,7 +12,7 @@ enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX
 static const char *const bar_text[] = {                             /* two rows of 32; a word is a button (_ is a space inside one) ... */
     "GAME  VIEW  ORDERS REPORTS TRADEEUROPE  WAIT  CENTRE   NEXT_TURN",
     "SET_THE_PLACE            CANCEL                                 ",
-    "EXIT  BUILD  INDOORS  SEND_OUT   GOODS SHIP LOAD UNLOAD RETRAIN ",
+    "EXIT BUILD BUY INDOORS SEND_OUT  GOODS SHIP LOAD UNLOAD RETRAIN ",
     "EXIT    RECRUIT  BUY  TRAIN      PAY   SHIP  LOAD  SELL   SAIL  ",
     "OK                                                              ",
     "OK   BACK                                                       ",
@@ -25,7 +25,7 @@ static const char *const bar_text[] = {                             /* two rows 
 static const uint8_t bar_keys[][10] = {                              /* ... which does what this key does */
     { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), 'e', 'w', 'c', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { K_ESC, 'c', 'j', 'o', 'g', 's', 'l', 'u', 'p', 0 },
+    { K_ESC, 'c', 'b', 'j', 'o', 'g', 's', 'l', 'u', 'p' },
     { K_ESC, 'r', 'p', 't', K_ENTER, ' ', 'l', 'u', 's', 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -36,7 +36,8 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 };
 
 /* the menus: each line is its key and its words */
-enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITEM_MENU };
+enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITEM_MENU, BUY_MENU };
+#define BUY_TEXT 3                                                  /* BUY_MENU: lines that only tell, before those to choose */
 #define SAVE_LOAD   0x91                                            /* (lines without a key of their own) */
 #define LIBERTY     0x92
 #define CONGRESS_KEY KEY_SYM('3')                                   /* the Amiga's F3, F8 and F10 */
@@ -55,7 +56,7 @@ static const char *const menu_line[] = {
 #define MENU_WIDTH 23
 #define MOST_LINES 21
 static const uint8_t menu_from[] = { 0, 0, 4, 9, 25, 29 };          /* where each begins in menu_line */
-static const uint8_t menu_col[] = { 0, 0, 5, 8, 8, 8, 9 };
+static const uint8_t menu_col[] = { 0, 0, 5, 8, 8, 8, 9, 9 };
 
 static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_key[MOST_LINES];
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
@@ -163,8 +164,15 @@ static void menu_row(uint8_t i)
     static uint8_t p;
 
     blank(line, MENU_WIDTH);
-    if (menu == ITEM_MENU)
-        p = put_str(line, 1, item_name(menu_key[i]));
+    if (menu == ITEM_MENU || (menu == BUY_MENU && !i))
+        p = put_str(line, 1, item_name(menu == ITEM_MENU ? menu_key[i] : rec[R_ITEM]));
+    else if (menu == BUY_MENU) {
+        p = put_str(line, 1, i == 1 ? "Cost to finish " : i == 2 ? "Treasury " : i == 3 ? "Never mind" : "Complete it");
+        if (i == 1)
+            put_num(line, p, buy_cost);
+        if (i == 2)
+            put_num(line, p, gold > 60000 ? 60000 : (uint16_t)gold);
+    }
     else {
         for (p = menu_from[menu]; (uint8_t)menu_line[p][0] != menu_key[i]; p++)
             ;
@@ -177,9 +185,14 @@ static void open_menu(uint8_t which)
 {
     static uint8_t i, first;
 
+    if (which == BUY_MENU && !call_in(5, buy_item, 0, 11))
+        return;
     menu = which;
     menu_n = menu_pick = 0;
-    if (which == ITEM_MENU) {                                       /* all that this town may build, from what it is building on */
+    if (which == BUY_MENU) {
+        menu_n = BUY_TEXT + 1 + (gold >= buy_cost);
+        menu_pick = menu_n - 1;
+    } else if (which == ITEM_MENU) {                                       /* all that this town may build, from what it is building on */
         first = i = rec[R_ITEM];
         do {
             menu_key[menu_n++] = i;
@@ -414,6 +427,7 @@ static void town_key_of(uint8_t key)
     case 'j': press(KEY_ENDTURN); return;
     case 'n': press(KEY_BUILD); return;
     case 'c': open_menu(ITEM_MENU); return;
+    case 'b': open_menu(BUY_MENU); return;
     case 's': press(KEY_SHIPS); return;
     case 'l': press(KEY_LOAD); return;
     case 'u': press(KEY_UNLOAD); return;
@@ -610,6 +624,12 @@ static void take_line(void)
 {
     static uint8_t key;
 
+    if (menu == BUY_MENU) {
+        if (menu_pick > BUY_TEXT)
+            call_in(5, buy_item, 1, 11);
+        close_menu();
+        return;
+    }
     key = menu_key[menu_pick];
     if (menu == ITEM_MENU) {
         for (; menu_pick; menu_pick--)
@@ -625,6 +645,8 @@ static void menu_to(uint8_t i)
 {
     static uint8_t was;
 
+    if (menu == BUY_MENU && i < BUY_TEXT)
+        i = i ? menu_n - 1 : BUY_TEXT;
     was = menu_pick;
     if (i == was)
         return;
@@ -653,7 +675,7 @@ static void menu_frame(uint8_t key)
 {
     static uint8_t in, i;
 
-    in = line_y < menu_n && px >= menu_col[menu] * 8 && px < (menu_col[menu] + MENU_WIDTH) * 8;
+    in = line_y < menu_n && !(menu == BUY_MENU && line_y < BUY_TEXT) && px >= menu_col[menu] * 8 && px < (menu_col[menu] + MENU_WIDTH) * 8;
     if (moved && in)
         menu_to(line_y);
     if (key == K_UP)
@@ -675,7 +697,7 @@ static void menu_frame(uint8_t key)
                 map_key(key);                                       /* (another menu) */
         }
         grab = NONE_YET;
-    } else if (key && menu != ITEM_MENU)                            /* the key of one of its lines */
+    } else if (key && menu < ITEM_MENU)                            /* the key of one of its lines */
         for (i = 0; i < menu_n; i++)
             if (menu_key[i] == key) {
                 menu_pick = i;

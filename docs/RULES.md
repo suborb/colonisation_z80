@@ -57,6 +57,9 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
 - MANUAL: silver, ore and mineral deposits are used up by mining. SAVE: a silver mine is left as a depleted one, of the others nothing. PORT: 1 chance in 512 a turn for each ton mined.
 - Not in: upkeep; the natives' land: see tools/land.py below; the computer's colonies: see rivals below.
 
+- MANUAL, TABLE (@BUYME0, @BUYME1): gold completes what a town is building; a dialog tells the price and the treasury, and offers it only when there is enough. PORT, as no file gives the price: 10 gold and 2 more a level of
+  difficulty for each missing hammer, twice that when there is none yet, and Europe's price for each missing ton of tools; the town gets them at once and has the building at the end of the turn. (buy() in tools/game_ref.py, buy_item() in src/colony.c)
+
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.
 - KNOWN, verified on every map: regions are **8-neighbour connected** (steps may be diagonal, even between two squares touching at a corner). The saved ocean and
@@ -303,4 +306,4 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - MANUAL: the Amiga's keys on the map: W wait, Space no orders, F fortify, S sentry, B found or join, P clear or plow, R road, G go to, T trade route, O overboard, E Europe, V view, M move, C centre, A activate, Shift P pillage,
   Shift D disband, the number pad moves; the mouse: a click beside the unit moves it, a held button is go to, the right button looks round; in a town and in Europe people and goods are carried.
 - PORT: Sym Shift 3, 8 and 0 for the reports, as there are no function keys; N ends the turn; Q takes up gear; the letters in a town and in Europe; what a click on a colonist or a list does; the bar in the border.
-- Not in: the advisers' other reports, the Colonizopedia, find colony, show hidden terrain, zoom, the player's name, the hall of fame, retiring; L and U on the map; "Buy" in a town (gold to finish what is being built).
+- Not in: the advisers' other reports, the Colonizopedia, find colony, show hidden terrain, zoom, the player's name, the hall of fame, retiring; L and U on the map.

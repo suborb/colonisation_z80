@@ -155,6 +155,55 @@ def economy_session(turns=70, colonies=3):
     return keys
 
 
+def buy_session():
+    """The keys of a game in which gold finishes a building: the King's gift, then a town whose one colonist fells trees and turns carpenter until the gold is enough for the rest"""
+    g, keys = new_game(), []
+    for k in king_session():
+        g.key(k)
+        keys.append(k)
+        if g.gold >= 250 and g.open is None and not g.in_europe and not g.in_congress and not g.busy(): break
+    name = {v: n for n, v in game_ref.KEY_DIR.items()}
+
+    def press(*ks):
+        for k in ks:
+            g.key(k)
+            keys.append(k)
+            assert len(keys) < 600 and g.turn < 190, 'the session is stuck'
+            while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea:
+                g.key('b')
+                keys.append('b')
+
+    def visit(k):
+        if g.sel != 255: press('enter')
+        while g.cur != g.cols[k][:2]:
+            press(name[game_ref.mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(g.cols[k], g.cur)))])
+        press('enter')
+
+    def best(k):
+        c = g.colony(k)
+        return max((c.field_yield(d, economy.LUMBERJACK, c.spec(0)), d) for d in range(8) if c.r[economy.R_FIELD + d] in (economy.NOBODY, 0) and g.free(k)(d))
+
+    town = max((k for k, c in enumerate(g.cols) if c[2] == game_ref.PLAYER), key=lambda k: best(k)[0])
+    visit(town)
+    d = best(town)[1]
+    for _ in range(9):
+        if g.colony(town).job(0) != economy.LUMBERJACK: press(name[d])
+    press('enter', *['t'] * 8)
+    visit(town)
+    for _ in range(20):
+        if g.colony(town).job(0) != economy.CARPENTER: press('t')
+    while g.buy_cost() > g.gold:
+        press('enter', 't')
+        visit(town)
+    had, cost = g.gold, g.buy_cost()
+    item = g.recs[town][economy.R_ITEM]
+    press('$')
+    assert g.gold == had - cost, 'nothing was bought'
+    press('enter', 't', 't')
+    print(f'  bought item {item} in town {town} for {cost} of {had} gold, turn {g.turn}; the town has it: {g.colony(town).has(item)}')
+    return keys
+
+
 def natives_session():
     """The keys of a game of visits: pioneers learn from the villages near them (and the tribes are met), a town turns out goods for the ship, and it trades with a village on the coast"""
     import natives
@@ -1507,7 +1556,7 @@ def main(keys):
         if k == 'off':
             ref = switch_off(ref)
             continue
-        keys.append(ref.keyboard(k))
+        keys += ['b', 'ENTER'] if k == '$' else [ref.keyboard(k)]         # (Buy is a dialog)
         ref.key(k)
         if ref.turn != before:
             log += [(before, *e) for e in ref.events]
@@ -1622,4 +1671,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else leave_session() if keys == ['leave'] else last_session() if keys == ['last'] else cargo_session() if keys == ['cargo'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else buy_session() if keys == ['buy'] else leave_session() if keys == ['leave'] else last_session() if keys == ['last'] else cargo_session() if keys == ['cargo'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else sight_session() if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

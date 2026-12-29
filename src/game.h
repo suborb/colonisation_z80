@@ -627,6 +627,8 @@ extern uint8_t shop_top;                 /* the first line shown of the docks' l
 #define LIST_ROWS 9                      /* the docks' list: how much of it is shown, */
 #define BUY_LINES 6                      /* and its guns and ships, after the three who wait, */
 #define SHOP_LINES 26                    /* and all of it */
+uint8_t buy_item(uint8_t pay);           /* colony.c: `buy_cost` gold to finish what the open town is building (0: nothing to buy, or not enough gold to pay) */
+extern uint16_t buy_cost;
 extern uint8_t spot;                     /* which colonist, direction, job or good */
 
 #endif
