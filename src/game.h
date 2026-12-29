@@ -81,6 +81,10 @@ uint8_t put_num(char *line, uint8_t pos, uint16_t n);
 uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k);
 void blank(char *line, uint8_t len);
 void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper);
+void para(uint8_t row);                 /* a paragraph in the small letters, black on BG_HEAD: where it begins, */
+void para_add(const char *text);        /* its pieces, */
+void para_num(uint16_t n);
+uint8_t para_end(void);                 /* and the row after it */
 void art_good(uint8_t x, uint8_t y, uint8_t good);
 void art_person(uint8_t x, uint8_t y, uint8_t spec);
 void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step);
@@ -203,6 +207,9 @@ void king_turn(void) __banked;                   /* king.c */
 void king_key(void);
 uint8_t missions_to(uint8_t who) __banked;       /* natives.c, for king.c */
 void draw_king(void);
+#define TAX_PAY_ROW 13                  /* where the two answers are, for the mouse */
+#define TAX_PARTY_ROW 15
+void draw_tax(void) __banked;
 extern uint8_t crown[5];                /* bits: the powers that are free (1 << power); that are said to be nearly so; is the succession over; the frigate he gave, + 1; the turn he may offer one again */
 #define FREED crown[0]
 #define NEARLY crown[1]

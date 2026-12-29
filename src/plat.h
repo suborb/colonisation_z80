@@ -70,7 +70,8 @@ extern uint8_t mouse_x, mouse_y, mouse_b;                /* (without a mouse the
 void plat_pointer_start(void) __banked;
 void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* the arrow; y counts from the top of the bar */
 void plat_bar(const char *text);                         /* two rows of 32 characters over the picture */
-extern uint8_t quiet;                                    /* 1: plat_char, plat_fill and plat_blit do nothing */
+void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc; /* the same with the small letters, in the 4x8 cell (col 0-63, row 0-23) */
+extern uint8_t quiet;                                    /* 1: plat_char, plat_small, plat_fill and plat_blit do nothing */
 void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */
 
 #endif

@@ -24,6 +24,7 @@ static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 409
 void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
  char screen[24][33]; int off_screen;
 void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
+void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[];
@@ -38,7 +39,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41)
-BANK = dict(economy='A', hands='L', raid='M', anger='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
+BANK = dict(economy='A', hands='L', raid='M', anger='M', tax='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
 
 
 def check_banks():
@@ -79,7 +80,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'

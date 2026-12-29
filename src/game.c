@@ -368,6 +368,60 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
         plat_char(col + c, row, text[c], ink, paper);
 }
 
+/* ---- a paragraph in the small letters: para(row), then its pieces, then para_end(), which gives the row after it ---- */
+#define PARA_WIDTH 62
+
+static char para_line[PARA_WIDTH + 1];
+static uint8_t para_at, para_row;
+
+static void para_show(uint8_t n)
+{
+    uint8_t c;
+
+    for (c = 0; c < n; c++)
+        plat_small(c + 1, para_row, para_line[c], BLACK, BG_HEAD);
+    para_row++;
+}
+
+void para(uint8_t row)
+{
+    para_row = row;
+    para_at = 0;
+}
+
+void para_add(const char *text)
+{
+    uint8_t n, i;
+
+    while (*text) {
+        para_line[para_at++] = *text++;
+        if (para_at > PARA_WIDTH) {                     /* the last word goes to the next line */
+            for (n = PARA_WIDTH; n && para_line[n] != ' '; n--)
+                ;
+            para_show(n);
+            while (n < para_at && para_line[n] == ' ')
+                n++;
+            for (i = 0; n < para_at; i++, n++)
+                para_line[i] = para_line[n];
+            para_at = i;
+        }
+    }
+}
+
+void para_num(uint16_t n)
+{
+    char digits[6];
+
+    digits[put_num(digits, 0, n)] = 0;
+    para_add(digits);
+}
+
+uint8_t para_end(void)
+{
+    para_show(para_at);
+    return para_row;
+}
+
 void art(uint8_t x, uint8_t y, uint8_t id)
 {
     plat_blit(x, y, art_tab + 5 * id);
@@ -433,7 +487,7 @@ static void draw_all(void)                       /* the map and the status line 
     draw_status();
 }
 
-/* the map, or the question that has come up (the King's is on the status line) */
+/* the map, or the question that has come up */
 static void draw_map(void)
 {
     if (title)
@@ -442,7 +496,9 @@ static void draw_map(void)
         draw_score();
     else if (turn > last_turn)
         draw_end();
-    else if (choosing && !tax_rise && turn <= last_turn)
+    else if (tax_rise)
+        draw_tax();
+    else if (choosing)
         draw_congress();
     else if (declaring)
         draw_declare();

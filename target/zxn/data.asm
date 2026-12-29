@@ -38,6 +38,9 @@ _seen_bits:     BINARY "build/zxn/data/seen.bin"
 ; which continent or ocean each square belongs to (page 64: src/natives.c), what is under its forest and whether it was bought (src/pioneer.c)
         SECTION BANK_32
         BINARY "build/zxn/data/regions.bin"
+        DEFS    0x2000 - $
+; page 65: the small letters, z88dk's font_4x8_default (libsrc/font/font_4x8): 8 bytes a character from 32 on, the pixels in the high four bits (and again in the low four)
+        BINARY "target/zxn/font_4x8.bin"
 
 ; what is only read once is in the second code bank
         SECTION BANK_24

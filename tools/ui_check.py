@@ -328,7 +328,7 @@ def play(a):
                 p.command(k)
             elif g.asked:
                 what, pay = 'tax', r.random() < .5
-                p.click(50, 180 if pay else 188)
+                p.click(50, 13 * 8 + 4 if pay else 15 * 8 + 4)
                 p.ref('enter' if pay else 'b')
             elif asks or g.scoring:
                 if g.turn > g.last_turn and not g.rebellion: break

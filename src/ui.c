@@ -932,8 +932,8 @@ void ui_frame(void) __banked
             europe_up();
         return;
     case ON_TAX:
-        if (down && line_y >= 22)
-            press(line_y == 22 ? KEY_OPEN : KEY_BUILD);
+        if (down && (line_y == TAX_PAY_ROW || line_y == TAX_PARTY_ROW))
+            press(line_y == TAX_PAY_ROW ? KEY_OPEN : KEY_BUILD);
         return;
     case ON_CONGRESS: case ON_FOREIGN:
         if (right)

@@ -87,7 +87,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the back taxes (500 x the asking price) are the Windows version's.
 - Differences on purpose: the King asks after the colonies' turn, not before it; a party cannot ring more bells than the town can count; our random numbers; loading is up to 100 tons at a time; all who wait board the next ship; people go
   ashore when their ship enters a town; the other powers do not trade.
-- The King's wars and gifts: tools/king.py below. The Royal University (@KINGRECRUIT) is the training list. Not in: selling units; the reasons he gives for a tax (@KINGWIFE, @KINGNAVACT and so on), which change nothing.
+- The King's wars and gifts: tools/king.py below. The Royal University (@KINGRECRUIT) is the training list. Not in: selling units.
+- The reasons he gives for a tax (@KINGWIFE, @KINGWAR, @KINGNAVACT, @KINGSTAMPACT) are only words: draw_tax() in src/tax.c picks one by the turn and the rebels.
 
 ## Implemented: tools/congress.py = src/congress.c (the Continental Congress)
 - SAVE: a power's block has the fathers it has as bits at 7-10 (they add up to the count at 20 in every save), its bells at 12, and the father it is working towards at 18 (-1 none).

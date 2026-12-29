@@ -111,13 +111,7 @@ void draw_status(void) __banked
         if (cnation[c] == PLAYER)
             pop += cpop[c];
     blank(line, 32);
-    if (tax_rise) {
-        p = put_str(line, 0, "Tax up ");
-        p = put_num(line, p, tax_rise);
-        p = put_str(line, p, " to ");
-        p = put_num(line, p, tax);
-        put_str(line, p, "%. Enter: pay");
-    } else if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
+    if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
         p = 0;
         if (ev_col != 255) {
             p = put_colony_name(line, 0, ev_col);
@@ -200,13 +194,4 @@ void draw_status(void) __banked
         put_num(line, p, pop);
     }
     show_on(0, 22, line, 32, INK, PAPER);
-    blank(line, 32);
-    if (tax_rise && turn <= last_turn) {
-        p = put_str(line, 0, "P: ");
-        p = put_colony_name(line, p, party_col);
-        p = put_str(line, p, " ");
-        p = put_str(line, p, good_name[party_good]);
-        put_str(line, p, " Party");
-        show_on(0, 23, line, 32, INK, PAPER);
-    }
 }

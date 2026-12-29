@@ -106,7 +106,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Schools: somebody with a trade can teach it in a schoolhouse (farmers, fishermen, trappers, lumberjacks, miners, carpenters, pioneers, scouts), a college (planters, the other craftsmen, soldiers) or a university (preachers,
   statesmen, missionaries): one, two or three teachers. It takes 4, 6 or 8 turns on end; then the first criminal, servant or free colonist of the town becomes a servant, free, or learns the trade. With nobody to teach, the teacher
   starts again. Free colonists who grow sugar, tobacco or cotton or trap furs sometimes learn that by themselves; criminals and servants very seldom.
-- Europe: you start with no gold. Selling a good lowers its price in time, buying raises it; the King takes his tax from every sale, and from turn 30 on he changes it now and then. When he raises it, Enter pays; P holds a
+- Europe: you start with no gold. Selling a good lowers its price in time, buying raises it; the King takes his tax from every sale, and from turn 30 on he changes it now and then. When he raises it he says why, and asks: Enter pays; P holds a
   tea party instead: up to 100 tons of the good named go into the sea, that town rings as many bells, the tax stays as it was, and Europe stops trading that good. Churches,
   preachers and time bring emigrants for nothing: each needs more crosses than the last as you grow, and people left on the docks keep others away. A person takes a hold, like 100 tons
   of a good. A voyage takes a turn, sometimes two with three ships or more; ships come back where the last one left.

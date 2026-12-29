@@ -348,8 +348,6 @@ void draw_where(void) __banked
     uint8_t c, p, i;
     uint16_t at;
 
-    if (tax_rise && turn <= last_turn)
-        return;
     blank(line, 32);
     if (sel != 255) {
         p = put_str(line, 0, unit_name[utype[sel]]);

@@ -373,11 +373,21 @@ pc_bottom:
 ; void plat_char(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc
 ; The ROM's character set (8 bytes a character from $3D00 for character 32, bit 7 the left pixel) drawn in ink and paper into the 8x8 cell (col, row) of Layer 2.
 ; Row r is line 8r: page ZXN_SCREEN_PAGE + r/4, line 8*(r&3) of the page.  Uses all registers.
+; void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc: the same with the small letters (target/zxn/font_4x8.bin), in the 4x8 cell (col 0-63, row)
         PUBLIC  _plat_char
+        PUBLIC  _plat_small
+        defc    FONT_PAGE = 65
+_plat_small:
+        ld      e,4
+        jr      pch_start
 _plat_char:
+        ld      e,8
+pch_start:
         ld      a,(_quiet)              ; (ui.c steps through a list without showing it)
         or      a
         ret     nz
+        ld      a,e
+        ld      (pch_width),a
         ld      hl,2
         add     hl,sp
         ld      a,(hl)                  ; paper
@@ -407,11 +417,15 @@ _plat_char:
         rlca                            ; 8 * (row & 3): the line in the page, so the high byte of the offset
         add     a,$E0
         ld      d,a
+        ld      a,(pch_width)
+        cp      8
         ld      a,b
+        jr      nz,pch_narrow
+        rlca
+pch_narrow:
         rlca
         rlca
-        rlca
-        ld      e,a                     ; de = $E000 + 256 * 8 * (row & 3) + 8 * col
+        ld      e,a                     ; de = $E000 + 256 * 8 * (row & 3) + 8 (or 4) * col
         ld      a,c
         sub     32
         jr      c,pch_space
@@ -425,15 +439,23 @@ pch_glyph:
         add     hl,hl
         add     hl,hl
         add     hl,hl                   ; 8 * (ch - 32)
-        ld      bc,$3D00
-        add     hl,bc                   ; hl = the glyph in the ROM
+        ld      bc,$3D00                ; the ROM's
+        ld      a,(pch_width)
+        cp      8
+        jr      z,pch_font
+        ld      a,FONT_PAGE
+        nextreg $56,a
+        ld      bc,$C000
+pch_font:
+        add     hl,bc                   ; hl = the glyph
         ld      c,8                     ; lines
 pch_line:
         ld      a,(hl)
         inc     hl
         ld      (pch_byte),a
         push    de
-        ld      b,8
+        ld      a,(pch_width)
+        ld      b,a
 pch_bit:
         ld      a,(pch_byte)
         rlca
@@ -451,6 +473,7 @@ pch_put:
         jr      nz,pch_line
         jp      pages_back
 
+pch_width:      defb    0
 pch_ink:        defb    0
 pch_paper:      defb    0
 pch_byte:       defb    0
