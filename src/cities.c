@@ -1,5 +1,5 @@
 /* The lost cities: what the player's people find in one.  The rules are in tools/cities.py: tools/play_check.py compares this with it.
-   In code bank G (bank 35): call it through IN_CODE_G.  Only `rumor` (which screen it is) and `fountain` are in the main memory. */
+   In code bank G (bank 35).  Only `rumor` (which screen it is) and `fountain` are in the main memory. */
 #include "game.h"
 
 uint8_t rumor, fountain;
@@ -54,14 +54,14 @@ static void come_upon(uint8_t what)
     } else if (what == SURVIVORS)
         new_unit(0, x, y, NO_SPECIALTY);
     else if (what == VANISHED)
-        sink(r_unit);
+        lose_unit(r_unit);
     else if (what == SHRINES)
-        enrage(r_tribe, SHRINE_ANGER);
+        offend(r_tribe, SHRINE_ANGER);
     else if (what == SACRED)
-        enrage(r_tribe, GRAVE_ANGER);
+        offend(r_tribe, GRAVE_ANGER);
 }
 
-void explore(uint8_t i)                                 /* the player's unit i has just moved: into a lost city? */
+void explore(uint8_t i) __banked                                 /* the player's unit i has just moved: into a lost city? */
 {
     static uint8_t v, d, e, best;
 
@@ -87,7 +87,7 @@ void explore(uint8_t i)                                 /* the player's unit i h
     come_upon(NOTHING + draw_lot(city_chance + 9 * d, city_bad[d]));
 }
 
-void rumor_key(uint16_t keys)
+void rumor_key(uint16_t keys) __banked
 {
     if (rumor == MOUNDS && (keys & (DIR_N | DIR_S)))
         r_pick ^= 1;
@@ -105,7 +105,7 @@ void rumor_key(uint16_t keys)
     }
 }
 
-void draw_rumor(void)
+void draw_rumor(void) __banked
 {
     static uint8_t i;
     static const char *p;

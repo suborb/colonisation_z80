@@ -291,7 +291,7 @@ static uint8_t fill_docks(uint8_t pool)
     return NO_SPECIALTY;
 }
 
-void new_docks(void)                                    /* a new game: who waits */
+void new_docks(void) __banked                                    /* a new game: who waits */
 {
     recruit[0] = recruit[1] = recruit[2] = NO_SPECIALTY;
     recruit[0] = fill_docks(0);
@@ -315,7 +315,7 @@ static void arrive(uint8_t who)
     new_unit(type, IN_PORT, 0, who);
 }
 
-void emigrate(uint8_t n)                                /* the one the player chose */
+void emigrate(uint8_t n) __banked                                /* the one the player chose */
 {
     arrive(recruit[n]);
     recruit[n] = fill_docks(0);
@@ -389,7 +389,7 @@ static void voyage(uint8_t ship, uint8_t where)         /* one turn; one time in
         }
 }
 
-void sail_to_europe(uint8_t ship)
+void sail_to_europe(uint8_t ship) __banked
 {
     port_x = ux[ship];
     port_y = uy[ship];
@@ -425,7 +425,7 @@ static uint8_t landfall(uint8_t *px, uint8_t *py)
     return 0;
 }
 
-void port_call(uint8_t ship)                            /* on a trade route: sell r_out, buy r_load, and back */
+void port_call(uint8_t ship) __banked                            /* on a trade route: sell r_out, buy r_load, and back */
 {
     static uint8_t g, n, more;
     static uint32_t was;
@@ -525,7 +525,7 @@ static uint8_t find_party(void)
 }
 
 /* the player refuses: up to 100 tons are lost, as many bells rung, the tax is as before and Europe will not trade the good */
-void hold_party(void)
+void hold_party(void) __banked
 {
     uint16_t n, bells, cap;
 
@@ -545,7 +545,7 @@ void hold_party(void)
     news = 1;
 }
 
-void taxes(void)                                        /* every 18 turns (15 after 1600) from turn 30 the King may change the tax */
+void taxes(void) __banked                                        /* every 18 turns (15 after 1600) from turn 30 the King may change the tax */
 {
     uint8_t i;
     uint16_t people = 0;
@@ -584,7 +584,7 @@ void taxes(void)                                        /* every 18 turns (15 af
         tax_rise = tax - was;
 }
 
-void europe_turn(void)
+void europe_turn(void) __banked
 {
     uint8_t i, who, waiting = 0;
     uint16_t people = 0, mine = 0;
@@ -730,7 +730,7 @@ static void draw_europe(void)
     }
 }
 
-void open_europe(void)
+void open_europe(void) __banked
 {
     in_europe = 1;
     cur_ship = 255;
@@ -739,7 +739,7 @@ void open_europe(void)
 }
 
 /* Space the next ship, west and east (or G) the good, north and south the docks' list, B buys the entry, L loads 100 tons of the good, U sells a hold, T sails, S or Enter leaves */
-void europe_key(uint16_t keys)
+void europe_key(uint16_t keys) __banked
 {
     uint16_t cost;
 

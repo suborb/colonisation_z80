@@ -6,51 +6,6 @@
 uint8_t orders, aim = 255, at_order = 255, end_order;
 uint16_t r_out, r_load;
 
-uint8_t call_in(uint8_t bank, uint8_t (*f)(uint8_t), uint8_t i, uint8_t back)           /* f(i) in another code bank, for the one with number `back` */
-{
-    plat_code(bank);
-    i = f(i);
-    plat_code(back);
-    return i;
-}
-
-static void j_look(void)
-{
-    plat_code(2);
-    look();
-    plat_code(9);
-}
-
-static void j_explore(uint8_t i)
-{
-    plat_code(6);
-    explore(i);
-    plat_code(9);
-}
-
-static void j_europe(uint8_t i, uint8_t call)           /* sail there; or trade there, and back */
-{
-    plat_code(1);
-    if (call)
-        port_call(i);
-    else
-        sail_to_europe(i);
-    plat_code(9);
-}
-
-static void j_america(uint8_t i)
-{
-    r_out = r_load = 0;
-    j_europe(i, 1);
-}
-
-void no_orders(void)                                    /* from code bank F */
-{
-    plat_code(9);
-    memset(book, 0, BOOK);
-    plat_code(5);
-}
-
 #pragma codeseg BANK_38
 #pragma constseg BANK_38
 #pragma bssseg BANK_38
@@ -199,13 +154,13 @@ static uint8_t walk(uint8_t i, uint8_t gx, uint8_t gy)  /* towards (gx, gy) as f
                 uflag[i] &= ~ROUTED;
             return 0;
         }
-        j_look();
-        if (ship && under_fire(i, 9))
+        look();
+        if (ship && fort_fire(i))
             return 0;
-        if (call_in(5, treasure_home, i, 9))
+        if (treasure_home(i))
             return 0;
         if (!ship) {
-            j_explore(i);
+            explore(i);
             if (rumor)
                 return 0;
         }
@@ -304,7 +259,7 @@ static void obey(uint8_t i)
         if (to == EUROPE) {
             if (ux[i] == IN_PORT) {
                 if (next_stop(i))
-                    j_europe(i, 1);
+                    port_call(i);
                 return;
             }
             if (rebellion) {
@@ -324,11 +279,12 @@ static void obey(uint8_t i)
             }
             if (o == GO_EUROPE)
                 uflag[i] &= ~ROUTED;
-            j_europe(i, 0);
+            sail_to_europe(i);
             return;
         }
         if (ux[i] == IN_PORT) {                         /* (its stop is on this side) */
-            j_america(i);
+            r_out = r_load = 0;
+            port_call(i);
             return;
         }
         to--;
@@ -356,7 +312,7 @@ static uint8_t wake_sentries(void)                      /* somebody else's unit 
     return woke;
 }
 
-uint8_t carry_on(void)                                  /* what is still to be done, until there is a question: 1 when something was */
+uint8_t carry_on(void) __banked                                  /* what is still to be done, until there is a question: 1 when something was */
 {
     static uint8_t did;
 
@@ -385,7 +341,7 @@ static uint8_t can_pillage(uint8_t i)
     static uint8_t k, n;
     static uint16_t at;
 
-    if (is_ship(utype[i]) || uboard[i] || !umoves[i] || colony_at(ux[i], uy[i]) != NONE || !call_in(4, armed, i, 9))
+    if (is_ship(utype[i]) || uboard[i] || !umoves[i] || colony_at(ux[i], uy[i]) != NONE || !armed(i))
         return 0;
     for (k = 0; k < nc; k++) {
         n = cnation[k];
@@ -518,19 +474,19 @@ static void list_of(uint8_t screen)
     add(NONE);
 }
 
-void open_orders(void)
+void open_orders(void) __banked
 {
     o_edit = sel == NONE;
     list_of(sel == NONE ? ROUTES_S : MENU_S);
 }
 
-void go_to(void)                                        /* G with a ship or wagon train */
+void go_to(void) __banked                                        /* G with a ship or wagon train */
 {
     o_edit = 0;
     list_of(TOWNS_S);
 }
 
-uint8_t order_now(uint8_t what)
+uint8_t order_now(uint8_t what) __banked
 {
     static uint8_t i;
 
@@ -556,7 +512,7 @@ static void give(uint8_t i, uint8_t what)
     orders = 0;
 }
 
-void aim_here(void)
+void aim_here(void) __banked
 {
     uhx[aim] = curx;
     uhy[aim] = cury;
@@ -725,7 +681,7 @@ static void one_key(uint16_t keys)
         choose();
 }
 
-uint8_t orders_key(uint16_t keys)
+uint8_t orders_key(uint16_t keys) __banked
 {
     o_found = 0;
     one_key(keys);
@@ -873,7 +829,7 @@ static void draw_list(void)
     }
 }
 
-uint8_t order_row(uint8_t row)
+uint8_t order_row(uint8_t row) __banked
 {
     if (orders == EDIT_S || orders == CARGO_S)
         return 0;
@@ -886,7 +842,7 @@ uint8_t order_row(uint8_t row)
     return 1;
 }
 
-void draw_orders(void)
+void draw_orders(void) __banked
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
     blank(line, 32);
@@ -899,4 +855,13 @@ void draw_orders(void)
         draw_list();
     put(choose_hint);
     show(23, 0);
+}
+
+/* ---- for disk.c: this bank's variables ---- */
+void no_orders(void) __banked { memset(book, 0, BOOK); }
+
+void j_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked
+{
+    while (n--)
+        *to++ = *from++;
 }

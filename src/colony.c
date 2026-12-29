@@ -45,7 +45,7 @@ static uint8_t standing(uint8_t i)
 }
 
 /* the same places as draw_colony() draws at */
-uint8_t town_spot(uint8_t i)
+uint8_t town_spot(uint8_t i) __banked
 {
     static uint8_t x, y, d, j, p, w, h, top, left, shop;
     static const uint8_t *c;
@@ -118,7 +118,7 @@ static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
 
 /* The screen is the Amiga's: a light blue frame (the header, the left panel, the warehouse along the bottom) round a green field with the buildings on it, thin black rules
    between them.  Header 0-15, left panel x 0-63, field x 64-255 y 16-143, warehouse y 144-191. */
-void draw_colony(uint8_t k)
+void draw_colony(uint8_t k) __banked
 {
     char line[32];
     uint8_t d, i, j, tx, ty, p, st, hy, w, h, spr, job, mine = cnation[k] == PLAYER;
@@ -178,7 +178,7 @@ void draw_colony(uint8_t k)
     show_on(0, 1, line, 32, BLACK, BG_HEAD);
 
     /* the land: the eight squares round the colony, on each one worked the colonist and what he makes there */
-    show_land(k);
+    draw_land(k);
     for (d = 0; d < 8; d++) {
         tx = 1 + DX[d];
         ty = 2 + DY[d];
@@ -299,7 +299,7 @@ void draw_colony(uint8_t k)
 
 /* MANUAL: gold completes what is being built, at the end of the turn.  PORT, as no file gives the price: 10 gold and 2 more a level of difficulty for a hammer that is missing, twice that when there is
    none yet, and for a ton of tools that is missing its price in Europe */
-uint8_t buy_item(uint8_t pay)
+uint8_t buy_item(uint8_t pay) __banked
 {
     static uint16_t n;
 

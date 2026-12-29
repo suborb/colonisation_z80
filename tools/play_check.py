@@ -16,7 +16,7 @@ DATA = ROOT / 'build/zxn/data'
 INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', seen_bits='seen.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin')
 STUBS = '''#include <stdint.h>
 #include <string.h>
-uint8_t page[8192], code_bank;
+uint8_t page[8192];
 void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} void plat_bar(const char *t) { memcpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
@@ -25,7 +25,6 @@ void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } void 
  char screen[24][33]; int off_screen;
 void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); }
-void plat_code(uint8_t b) { code_bank = b; }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, (p == 64 ? regions : page) + off, len); }
@@ -38,7 +37,34 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
+BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40)
 BANK = dict(economy='A', hands='A', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='G', battle='C', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
+
+
+def check_banks():
+    """What the compiler does not say: a function that is called from outside its code bank must be __banked, in its prototype and where it is written, and be given no pointers but those we know of,
+    as the caller's constants and variables are gone while it runs"""
+    plain = lambda s: re.sub(r'/\*.*?\*/|"(?:\\.|[^"\\])*"', '', s, flags=re.S)
+    parts, home, pointers = {}, {}, {}
+    for f in (ROOT / 'src').glob('*.c'):
+        s = plain(f.read_text())
+        main_part, _, rest = s.partition('#pragma codeseg ')
+        parts[f.stem] = [('main', main_part), (rest[:7], rest)]
+        assert rest[:7] in ('', *(f'BANK_{n}' for n in BANK_NUMBER.values())) and (not rest or BANK_NUMBER[BANK[f.stem]] == int(rest[5:7])), f'{f.name}: which bank is it in?'
+        for where, text in parts[f.stem]:
+            for static, name, args, banked in re.findall(r'^(static )?(?:const )?\w+ \*?(\w+)\(([^;{}]*?)\)( __banked)?\s*\{', text, re.M):
+                if not static: home[name], pointers[name] = (where, bool(banked)), '*' in args
+    headers = ''.join(plain(f.read_text()) for f in (ROOT / 'src').glob('*.h')) + ''.join(t for p in parts.values() for _, t in p)
+    protos = {n: b for n, b in re.findall(r'(?:^|; )(?:extern )?(?:const )?\w+ \*?(\w+)\([^{};=]*\)( __banked)?;', headers, re.M) if n in home}
+    for f, two in parts.items():
+        own = set(re.findall(r'^static (?:const )?\w+ \*?(\w+)\(', two[0][1] + two[1][1], re.M))
+        for where, text in two:
+            for name in set(re.findall(r'\b(\w+)\(', text)) & set(home) - own:
+                there, banked = home[name]
+                if there in ('main', where): continue
+                assert banked and protos.get(name) == ' __banked', f'{f}.c (in {where}) calls {name}(), which is in {there} and not __banked'
+                assert not pointers[name] or name in ('d_get', 'd_get16', 'd_put', 'd_put16', 'd_copy', 'j_copy', 'put_father'), f'{name}() is given a pointer by {f}.c, from another bank'
+    assert sum(b for _, b in home.values()) > 100
 
 
 def build(tmp):
@@ -53,32 +79,11 @@ def build(tmp):
             src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M).replace('static uint8_t anger_by(', 'uint8_t anger_by(').replace('static void colony_worths(', 'void colony_worths('))
         # `static` is taken away so that the state can be read; __smallc is z88dk's
         flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'hands', 'europe', 'congress', 'voyages', 'view') else []
-        subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
+        subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', '-D__banked=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
         objs.append(str(o))
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
         syms[name] = {l[-1] for l in nm if l[-2] == 'T'}, {l[-1] for l in nm if l[-2] == 'U'}
-    for a, b in ((a, b) for a in BANK for b in BANK if BANK[a] != BANK[b]):
-        crossed = syms[a][1] & syms[b][0]
-        main_code = {'_' + n for n in re.findall(r'^\w+ \*?(\w+)\(', (ROOT / f'src/{b}.c').read_text().split('#pragma codeseg BANK_')[0], re.M)}
-        crossed -= main_code | {n[1:] for n in main_code}
-        parts = (ROOT / f'src/{a}.c').read_text().split('#pragma codeseg BANK_', 1)        # (a file's part in the main code may, with plat_code())
-        if len(parts) > 1: crossed = {n for n in crossed if re.search(rf'\b{n.lstrip("_")}\(', parts[1])}
-        assert not crossed, f'{a}.c calls {b}.c, which is in the other code bank: {crossed}'
-    back = {}                                               # a function of the main code that ends by bringing in bank n is for that bank only
-    for f in (ROOT / 'src').glob('*.c'):
-        for name, body in re.findall(r'^(?:\w+ )+\*?(\w+)\([^;{]*\)[^;\n]*\n\{(.*?)^\}', f.read_text().split('#pragma codeseg BANK_')[0], re.M | re.S):
-            ends = re.findall(r'plat_code\((\w+)\)', body)
-            if ends and ends[-1].isdigit(): back[name] = 'ABCDEFGHIJKL'[int(ends[-1])]
-    assert back.get('d_get') == 'E' and len(back) > 10, back
-    for a in BANK:
-        parts = (ROOT / f'src/{a}.c').read_text().split('#pragma codeseg BANK_', 1)
-        wrong = {n for n in back if back[n] != BANK[a] and re.search(rf'(?<!\w ){n}\(', re.sub(r'/\*.*?\*/', '', parts[-1], flags=re.S))} if len(parts) > 1 else set()
-        assert not wrong, f'{a}.c (bank {BANK[a]}) calls {({n: back[n] for n in wrong})}, which bring another bank back in'
-    for a in BANK:                                          # call_in(bank, function, argument, back): the function's bank, and the caller's
-        for args in re.findall(r'\bcall_in\((\d.*?)\)(?:;|\)| [=!<>*?&|+-])', re.sub(r'\(uint8_t \(\*\)\(uint8_t\)\)', '', (ROOT / f'src/{a}.c').read_text())):
-            to, f, *_, home = [x.strip() for x in args.split(',')]
-            there = [b for b in BANK if re.search(rf'^\w+ \*?{f}\(', (ROOT / f'src/{b}.c').read_text().split('#pragma codeseg BANK_', 1)[-1], re.M)]
-            assert home.isdigit() and 'ABCDEFGHIJKL'[int(home)] == BANK[a] and BANK[there[0]] == 'ABCDEFGHIJKL'[int(to)], f'{a}.c (bank {BANK[a]}): call_in({args}), and {f} is in {there}'
+    check_banks()
     for b in BANK:                                          # and a bank's own variables are only there while it is (natives.c's are fetched with d_get and the like)
         parts = (ROOT / f'src/{b}.c').read_text().split('#pragma bssseg BANK_', 1)
         own = {v for l in re.findall(r'^u?int\d+_t ([^()=]*);', parts[-1] if len(parts) > 1 else '', re.M) for v in re.findall(r'(\w+)(?:\[[^]]*\])*(?:,|$)', l)} if b != 'natives' else set()
@@ -97,7 +102,7 @@ class Both:
         self.rnd, self.seed = random.Random(seed), seed
         page = (DATA / 'colonies.bin').read_bytes()
         self.arr('page', 8192)[:len(page)] = page
-        c.congress_start(); c.start_game(); c.natives_start(); self.val('code_bank').value = 0
+        c.congress_start(); c.start_game(); c.natives_start()
         self.g.rng = self.rnd.randrange(1, 65536)
         self.val('rng', ctypes.c_uint16).value = self.g.rng
         self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150)))
@@ -394,7 +399,7 @@ class Both:
             self.c = c = ctypes.CDLL(str(other))
             page = (DATA / 'colonies.bin').read_bytes()
             self.arr('page', 8192)[:len(page)] = page
-            c.congress_start(); c.start_game(); c.natives_start(); self.val('code_bank').value = 0
+            c.congress_start(); c.start_game(); c.natives_start()
             self.arr('files', 120000)[:], self.arr('file_len', 3, ctypes.c_int)[:] = files, lens
             self.val('ev_count').value = len(g.events)
             if r.random() < .5:                         # (by way of the title)
@@ -1052,7 +1057,6 @@ class Both:
         yield 'port', [v('port_x'), v('port_y')], list(g.port)
         yield 'events', v('ev_count'), len(g.events)
         yield 'text off the screen', v('off_screen', ctypes.c_int), 0
-        yield 'code bank', v('code_bank'), 0
 
 
 def play(lib, seed, nkeys, seen):
@@ -1615,12 +1619,11 @@ def check_tribes(lib, seed, count=2500):
             k = r.randrange(6)
             g.cols[k][2] = b.arr('cnation', 64)[k] = 0
             g.brave_meets(i, k)
-            c.brave_meets(i, k)
+            c.brave_in_town(i, k)
         elif what == 'raid':
             did = int(g.brave_turn(i))
             extra = [('his turn', c.brave_fights(i) & 255, did)]
         for k in keys: b.key(k)
-        b.val('code_bank').value = 0
         for name, got, want in extra + list(b.state()):
             if got != want:
                 if isinstance(want, (list, bytes)) and len(want) == len(got) and len(want) > 4:
@@ -2064,14 +2067,12 @@ def check_war(lib, seed, count=700):
                         print(f'war {seed}, state {n}: only one of the two has moved warship {i}')
                         return False
                 else: g.fort_fire(i); b.c.fort_fire(i)
-                val('code_bank').value = 0
             beside = [p for p in ocean if max(abs(p[0] - g.cols[k][0]), abs(p[1] - g.cols[k][1])) == 1 and not g.blocked_for(5, *p)]
             free = [i for i, u in enumerate(g.units) if u[3] == 7]
             if beside and len(free) > 1 and g.cols[k][2] < 4:       # a warship in port, who lets an enemy pass
                 b.put_unit(free[0], *g.cols[k][:2], 17, 28, g.cols[k][2], 6)
                 b.put_unit(free[1], *r.choice(beside), 14, 28, R.KING if g.cols[k][2] == 0 else 0, 9)
                 g.fort_fire(free[1]); b.c.fort_fire(free[1])
-                val('code_bank').value = 0
         elif what == 'rally':
             g.levy = arr('cause', 7)[2] = r.choice((0, 0, 40))
             g.force = [r.randrange(9) for _ in range(4)]
@@ -2081,7 +2082,6 @@ def check_war(lib, seed, count=700):
             for i in [i for i, u in enumerate(g.units) if u[3] == 0 and u[2] in (0, 1, 4) and not g.board[i]]:
                 b.put_unit(i, *(g.cols[k][:2] if r.random() < .5 else g.units[i][:2]), r.choice((0, 1, 4)), r.choice((21, 21, 28)), 0, 3)
             g.rally(); b.c.rally()
-            val('code_bank').value = 0
         elif what == 'storm':
             town(k, r.choice((0, 33, 50, 77, 100)))
             i = next((i for i, u in enumerate(g.units) if u[3] == 7), None)
@@ -2106,7 +2106,6 @@ def check_war(lib, seed, count=700):
                         return False
                     g.fight = val('fight').value = 0
                 g.cols[k][2] = arr('cnation', 64)[k] = 0
-            val('code_bank').value = 0
         elif what == 'fleet':
             for j in (1, 2, 3): g.purse[j] = arr('purse', 4, u16)[j] = r.choice((699, 700, 2000))
             nation = r.randint(1, 3)
@@ -2129,7 +2128,6 @@ def check_war(lib, seed, count=700):
                 x, y = r.choice(ocean)
                 if not g.blocked_for(R.KING, x, y): b.put_unit(i, x, y, r.choice((18, 18, 18, 17)), 28, R.KING, 6)
             g.revolution_turn(); b.c.revolution_turn()
-            val('code_bank').value = 0
         else:
             good, tons = r.randrange(1, 16), r.choice((1, 7, 50))
             g.earn(good, tons); b.c.earn(good, tons)    # (to smugglers)
@@ -2202,7 +2200,6 @@ def check_king(lib, seed, count=1200):
         g.talk = val('talk').value = r.choice((0,) * 20 + (3,))
         had = g.talk
         g.king_turn(); b.c.king_turn()
-        val('code_bank').value = 0
         if b.differs(f'king {seed}, state {n}, turn {g.turn}, talk {g.talk}'): return False
         if g.talk and not had:
             keys = r.choice(('b', 'xb', 'xxb'))
@@ -2287,7 +2284,7 @@ def check_leftovers(lib, seed, count=250):
         for name in ('talk', 'rumor', 'fight', 'plea', 'claim', 'visit', 'choosing', 'orders', 'scoring'): setattr(g, name, 0); val(name).value = 0
         g.asked = None; val('tax_rise').value = 0
         g.at_order = val('at_order').value = 255
-        g.look(); b.c.look(); val('code_bank').value = 0
+        g.look(); b.c.look()
         mine = [k for k, c in enumerate(g.cols) if c[2] == 0]
         if mine and r.random() < .7:
             k = r.choice(mine)

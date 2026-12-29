@@ -27,10 +27,7 @@ class Player(play_check.Both):
         self.frame()
 
     def frame(self):
-        self.val('code_bank').value = 11
         self.c.ui_frame()
-        assert self.val('code_bank').value == 11, 'the front end lost its bank'
-        self.val('code_bank').value = 0
 
     def tap(self, code):
         self.val('the_key').value = code
@@ -138,7 +135,7 @@ class Player(play_check.Both):
         art = self.arr('art_tab', 5 * 255)
         def draw():
             val('ndrawn', ctypes.c_int).value = 0
-            c.redraw_town(); val('code_bank').value = 0
+            c.redraw_town()
             return [tuple(self.arr('drawn', 4096 * 5, ctypes.c_int)[5 * i:5 * i + 5]) for i in range(val('ndrawn', ctypes.c_int).value)]
         was = val('csel').value, val('cur_good').value
         rec, all_ = g.recs[g.open], draw()
@@ -354,7 +351,7 @@ def play(a):
         except Exception as e:
             import traceback; traceback.print_exc()
             print(f'seed {seed}, event {n}, {what}'); return False, p.seen
-        g.look(); p.c.look(); p.val('code_bank').value = 0                    # (a screen that is drawn again looks round too)
+        g.look(); p.c.look()                    # (a screen that is drawn again looks round too)
         now = [k for k in p.seen if p.seen[k] != before[k]]
         if p.differs(f'seed {seed}, event {n}, {what}, {now}'): return False, p.seen
         if p.val('off_screen', ctypes.c_int).value: print(f'seed {seed}, {what}: drawn off the screen'); return False, p.seen

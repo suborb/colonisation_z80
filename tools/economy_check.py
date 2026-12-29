@@ -30,7 +30,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i] == x && cy[i] == y) return i; return 255; }
 uint8_t coastal(uint8_t x, uint8_t y) { for (int d = 0; d < 8; d++) { int at = (y + diry[d]) * MAP_W + x + dirx[d]; if (ocean_bits[at >> 3] >> (at & 7) & 1) return 1; } return 0; }
 uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
-uint8_t native_land(uint8_t x, uint8_t y) { return 0; } uint8_t field_objection(uint8_t x, uint8_t y, uint8_t d) { return 0; }
+uint8_t claimed(uint8_t x, uint8_t y) { return 0; } uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) { return 0; }
 uint8_t csel, price[16]; void pay_in(uint8_t n, uint16_t m) { }
 uint8_t embattled(uint8_t n) { return 0; } uint8_t free_slot(void) { return nu; }
 void turn_of_town(void) { one_turn(); save_colony(); }
@@ -50,7 +50,7 @@ class Rng:
 def build(tmp):
     src, lib = Path(tmp) / 'harness.c', Path(tmp) / 'economy.so'
     src.write_text(HARNESS)
-    subprocess.run(['cc', '-shared', '-fPIC', '-O1', '-Wall', '-Wno-unknown-pragmas', '-Wno-unused-function', f'-I{ROOT}/src', f'-I{DATA}', '-o', str(lib), str(src)], check=True)
+    subprocess.run(['cc', '-shared', '-fPIC', '-O1', '-Wall', '-Wno-unknown-pragmas', '-Wno-unused-function', '-D__banked=', f'-I{ROOT}/src', f'-I{DATA}', '-o', str(lib), str(src)], check=True)
     return ctypes.CDLL(str(lib))
 
 

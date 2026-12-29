@@ -1,5 +1,5 @@
 /* What the natives ask of the player, his missionaries in their villages, the other powers' missions, and the tribes' quarrels with those powers.  The rules are in tools/tribes.py: tools/play_check.py
-   compares this with it.  In code bank H (bank 36): call it through IN_CODE_H.  The first part is in the main code and memory: the villages' variables are in bank D. */
+   compares this with it.  In code bank H (bank 36).  The first part is in the main code and memory: the villages' variables are in bank D. */
 #include "game.h"
 #include "tribes.h"
 
@@ -9,33 +9,6 @@ int8_t p_delta;                         /* what temper() (natives.c) shall do to
 /* natives.c, in bank D */
 extern uint8_t v_mission[], v_size[], t_met[], t_count[];
 extern int16_t t_anger[];
-
-static uint8_t h_get(const uint8_t *p)
-{
-    uint8_t n;
-
-    plat_code(3);
-    n = *p;
-    plat_code(7);
-    return n;
-}
-
-static uint8_t h_anger(uint8_t t)
-{
-    uint8_t n;
-
-    plat_code(3);
-    n = t_anger[t];
-    plat_code(7);
-    return n;
-}
-
-static void h_put(uint8_t *p, uint8_t n)
-{
-    plat_code(3);
-    *p = n;
-    plat_code(7);
-}
 
 #pragma codeseg BANK_36
 #pragma constseg BANK_36
@@ -72,7 +45,7 @@ uint8_t town_near(uint8_t power, uint8_t v)
 static uint8_t expert(void) { return uspec[p_unit] == JESUIT || has_father(BREBEUF); }
 
 /* ---- the end of a turn ---- */
-void rival_missions(void)                               /* before the braves move */
+void rival_missions(void) __banked                               /* before the braves move */
 {
     static uint8_t m, t, j, start, won;
 
@@ -84,17 +57,17 @@ void rival_missions(void)                               /* before the braves mov
     if (wx[p_village] == 255 || !town_near(p_who, p_village))
         return;
     p_pick = 0;
-    m = h_get(v_mission + p_village);
+    m = d_get(v_mission + p_village);
     t = wtribe[p_village];
     if (m == NONE) {
         j = p_who;
         if (!(rnd() & 3))
             j += EXPERT;
-        h_put(v_mission + p_village, j);
+        d_put(v_mission + p_village, j);
     } else if ((m & 15) != p_who) {
         won = (rnd() & 15) < (m & EXPERT ? 4 : 8);
         if (won)
-            h_put(v_mission + p_village, p_who);
+            d_put(v_mission + p_village, p_who);
         if (!(m & 15)) {
             plea = HERESY;
             p_say = won;
@@ -109,14 +82,14 @@ void rival_missions(void)                               /* before the braves mov
                 tribe_foe[t] = p_foe + 4 * LASTS;
             else
                 p_delta = 8;
-            if (h_get(t_met + t) & 1)
+            if (d_get(t_met + t) & 1)
                 plea = COUNCIL;
             return;
         }
     }
 }
 
-void smite(void)                                        /* a power at war with a tribe strikes back; p_lost: the village that burns */
+void smite(void) __banked                                        /* a power at war with a tribe strikes back; p_lost: the village that burns */
 {
     static uint8_t t, b, v, size, att;
     static uint16_t n;
@@ -135,11 +108,11 @@ void smite(void)                                        /* a power at war with a
     att = n > 60 ? 60 : n;
     if (!att)
         return;
-    size = h_get(v_size + v);
+    size = d_get(v_size + v);
     if (rnd() % (uint8_t)(att + 2 * size + 2 * tribe_level[t] + 2) >= att)
         return;
     if (size > 1) {
-        h_put(v_size + v, size - 1);
+        d_put(v_size + v, size - 1);
         return;
     }
     p_lost = v;
@@ -192,7 +165,7 @@ static void what_they_want(uint8_t begs)
         plea = COMPLAIN;
 }
 
-void natives_ask(void)                                  /* after the braves have moved: what is it that they ask for?  And who declares war? */
+void natives_ask(void) __banked                                  /* after the braves have moved: what is it that they ask for?  And who declares war? */
 {
     static uint8_t t, angry, b;
 
@@ -206,7 +179,7 @@ void natives_ask(void)                                  /* after the braves have
     }
     angry = 0;
     for (t = 0, b = 1; t < 8; t++, b <<= 1)
-        if (h_get(t_met + t) & 1 && h_anger(t) >= 75 && h_get(t_count + t))
+        if (d_get(t_met + t) & 1 && (uint8_t)d_get16(t_anger + t) >= 75 && d_get(t_count + t))
             angry |= b;
     tribe_foe[MAD] &= angry;
     angry &= ~tribe_foe[MAD];
@@ -232,14 +205,14 @@ static uint8_t speak(uint8_t pick)                      /* a missionary: 1 to fo
     static uint8_t m, chance;
 
     if (pick == 1) {
-        if (h_anger(wtribe[p_village]) >= 75)
+        if ((uint8_t)d_get16(t_anger + wtribe[p_village]) >= 75)
             answer(NOT_LISTEN);
         else
             plea = WHOM_TO;
     }
     if (pick)
         return 0;
-    m = h_get(v_mission + p_village);
+    m = d_get(v_mission + p_village);
     if (m == NONE || !(m & 15))
         return 1;
     chance = expert() ? 12 : 8;
@@ -248,7 +221,7 @@ static uint8_t speak(uint8_t pick)                      /* a missionary: 1 to fo
     p_who = m & 15;
     m = (rnd() & 15) < chance;
     if (m)
-        h_put(v_mission + p_village, expert() ? EXPERT : 0);
+        d_put(v_mission + p_village, expert() ? EXPERT : 0);
     remove_unit(p_unit);
     answer(m ? CONVERTED : SCORCHED);
     return 0;
@@ -270,13 +243,13 @@ static void ask_price(void)
         answer(TOO_FAR);
         return;
     }
-    p_sum = 100 * (DIFFICULTY + 1) * (tribe_level[t] + 1) + 10 * h_anger(t);
+    p_sum = 100 * (DIFFICULTY + 1) * (tribe_level[t] + 1) + 10 * (uint8_t)d_get16(t_anger + t);
     if (expert())
         p_sum >>= 1;
     plea = FOR_GOLD;
 }
 
-uint8_t plea_key(uint16_t keys)                         /* 1: a missionary founds a mission; p_delta: how the tribe takes the answer */
+uint8_t plea_key(uint16_t keys) __banked                         /* 1: a missionary founds a mission; p_delta: how the tribe takes the answer */
 {
     static uint8_t was, last, pick;
 
@@ -393,7 +366,7 @@ static void draw_answer(const char *tribe)
     }
 }
 
-void draw_plea(void)
+void draw_plea(void) __banked
 {
     char line[32];
     static const char *tribe;
@@ -410,7 +383,7 @@ void draw_plea(void)
     }
     row = 3;
     if (plea == MISSIONS) {
-        m = h_get(v_mission + p_village);
+        m = d_get(v_mission + p_village);
         if (m != NONE) {
             row = 1;
             text("with a mission of ", nation_name[m & 15], "");

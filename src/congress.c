@@ -1,5 +1,5 @@
 /* The Continental Congress: liberty bells elect founding fathers.  The rules and where they come from are in tools/congress.py: tools/play_check.py compares this with it.
-   The first part is in the main code, the rest in code bank C (bank 23): call it through IN_CODE_C, and call nothing in the other two banks from here. */
+   The first part is in the main code, the rest in code bank C (bank 23). */
 #pragma constseg BANK_23
 #include "game.h"
 #include "congress.h"
@@ -12,18 +12,9 @@ static uint8_t cand[NCAT], ncand;                       /* who can be chosen now
 
 uint8_t has_father(uint8_t f) { return father_bits[f >> 3] >> (f & 7) & 1; }
 
-/* a father's name, for the status line: only from code bank B, which is put back */
-uint8_t put_father(char *line, uint8_t pos, uint8_t f)
-{
-    plat_code(2);
-    pos = put_str(line, pos, father_name[f]);
-    plat_code(1);
-    return pos;
-}
-
 #pragma codeseg BANK_23
 
-void congress_start(void)
+void congress_start(void) __banked
 {
     uint8_t i;
 
@@ -34,7 +25,7 @@ void congress_start(void)
     joined = NO_FATHER;
 }
 
-void freedom_level(void)                                /* the bells the next father costs */
+void freedom_level(void) __banked                                /* the bells the next father costs */
 {
     uint8_t f, n = 0;
     uint16_t v = (DIFFICULTY * 2 + 6) * 8;
@@ -121,7 +112,7 @@ static void join(uint8_t f)
     }
 }
 
-void congress_turn(void)                                /* after the colonies' turn */
+void congress_turn(void) __banked                                /* after the colonies' turn */
 {
     if (rebellion)
         return;
@@ -159,7 +150,7 @@ static void effect(uint8_t row, uint8_t f, uint8_t paper)
         line_of(row, p, 1, paper);
 }
 
-void draw_congress(void)
+void draw_congress(void) __banked
 {
     char line[32];
     uint8_t i, p, row, paper;
@@ -212,7 +203,7 @@ void draw_congress(void)
 }
 
 /* a key while there is a question: returns the emigrant chosen (0-2; the caller sends for him), else 255 */
-uint8_t congress_key(uint16_t keys)
+uint8_t congress_key(uint16_t keys) __banked
 {
     uint8_t n = choosing & CHOOSE_FATHER ? ncand : 3, i = 255;
 
@@ -231,4 +222,10 @@ uint8_t congress_key(uint16_t keys)
         pick = 0;
     }
     return i;
+}
+
+/* a father's name, for the status line */
+uint8_t put_father(char *line, uint8_t pos, uint8_t f) __banked
+{
+    return put_str(line, pos, father_name[f]);
 }

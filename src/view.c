@@ -1,5 +1,4 @@
-/* The map view: terrain with its forests, hills, mountains and rivers, and what stands on it.  All of it, with its variables, is in code bank C (bank 23): call it
-   through IN_CODE_C.  The pictures are the atlas of tools/terrain.py, whose numbers atlas.h (made by tools/mkdata.py) gives. */
+/* The map view: terrain with its forests, hills, mountains and rivers, and what stands on it.  All of it, with its variables, is in code bank C (bank 23).  The pictures are the atlas of tools/terrain.py, whose numbers atlas.h (made by tools/mkdata.py) gives. */
 #pragma codeseg BANK_23
 #pragma constseg BANK_23
 #pragma bssseg BANK_23
@@ -132,7 +131,7 @@ static uint8_t vis_over[VIEW_W * VIEW_H], vis_pri[VIEW_W * VIEW_H];
 #define WATCHED 0x80                    /* in vis_pri: the square is in somebody's sight now */
 
 /* sight (tools/sight.py): the squares next to (x, y), and as far as r those of its own element (what: SEE_LAND, SEE_SEA), or all */
-void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what)
+void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked
 {
     static uint8_t a, b, x0, x1, y1, near_y;
     static uint16_t at;
@@ -156,7 +155,7 @@ void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what)
 
 #define SCOUT 5
 #define DE_SOTO 7
-void look(void)
+void look(void) __banked
 {
     static uint8_t i, r, what, more;
 
@@ -291,7 +290,7 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
     }
 }
 
-void draw_view(void)
+void draw_view(void) __banked
 {
     uint8_t tx, ty;
     uint16_t at = (uint16_t)vy * MAP_W + vx;
@@ -310,7 +309,7 @@ void draw_view(void)
 }
 
 /* the land round colony k, on the colony screen: its square is view cell (1, 2) */
-void draw_land(uint8_t k)
+void draw_land(uint8_t k) __banked
 {
     uint8_t d, x, y;
 
@@ -343,7 +342,7 @@ static uint8_t in_sight(uint8_t x, uint8_t y)           /* (the map cursor is al
     return vis_pri[(y - vy) * VIEW_W + (x - vx)] & WATCHED;
 }
 
-void draw_where(void)
+void draw_where(void) __banked
 {
     char line[32];
     uint8_t c, p, i;

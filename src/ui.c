@@ -1,5 +1,5 @@
 /* The front end: the keyboard (the Amiga game's keys: docs/PLAYING.md) and the mouse, turned into what the game proper takes: game_key() and more_key().  Nothing here is a rule.
-   It runs once a frame, in a code bank of its own (L: bank 40); what it calls in the main code brings that bank back in (press() and the like in game.c).
+   It runs once a frame, in a code bank of its own (L: bank 40): it gives the game its commands by press() and the like in game.c.
    A click on a line of a list walks the choice there as the arrows would, without showing it, and does it: no list needs to know about the mouse. */
 #pragma codeseg BANK_40
 #pragma constseg BANK_40
@@ -104,7 +104,7 @@ static void choose_row(uint8_t row)
     static uint8_t first, n;
 
     if (orders) {
-        n = call_in(9, order_row, row, 11);
+        n = order_row(row);
         if (n) {
             if (n == 1)
                 press(KEY_BUILD);
@@ -185,7 +185,7 @@ static void open_menu(uint8_t which)
 {
     static uint8_t i, first;
 
-    if (which == BUY_MENU && !call_in(5, buy_item, 0, 11))
+    if (which == BUY_MENU && !buy_item(0))
         return;
     menu = which;
     menu_n = menu_pick = 0;
@@ -196,7 +196,7 @@ static void open_menu(uint8_t which)
         first = i = rec[R_ITEM];
         do {
             menu_key[menu_n++] = i;
-            i = call_in(0, next_item, 0, 11);
+            i = next_item(0);
         } while (i != first && i != menu_key[0] && menu_n < MOST_LINES && (menu_n < 2 || i != menu_key[1]));
         rec[R_ITEM] = first;
     } else
@@ -218,7 +218,7 @@ static void look_round(void)                                        /* let go of
 
 static void order(uint8_t what)
 {
-    if (call_in(9, order_now, what, 11))
+    if (order_now(what))
         press(KEY_BUILD);
 }
 
@@ -256,7 +256,7 @@ static void next_turn(void)
 static void go_on(void)                                             /* Space, with nobody selected: back to who waits, or the turn is done */
 {
     viewing = 0;
-    if (call_in(0, wait_next, 0, 11) != 255)
+    if (wait_next(0) != 255)
         redraw();
     else
         next_turn();
@@ -326,7 +326,7 @@ static void map_key(uint8_t key)
             press(KEY_SELECT);
         return;
     case 'c':
-        call_in(0, look_at, sel, 11);
+        look_at(sel);
         redraw();
         return;
     case 'f': press(KEY_UNLOAD); return;
@@ -399,7 +399,7 @@ static void send_to(uint8_t job)                                    /* the chose
 {
     static uint8_t n;
 
-    if (rec[R_FOLK + 2 * csel] == job || !call_in(0, can_do, job, 11))
+    if (rec[R_FOLK + 2 * csel] == job || !can_do(job))
         return;
     for (n = 0; n < 12 && rec[R_FOLK + 2 * csel] != job; n++)
         step(KEY_ENDTURN);
@@ -451,7 +451,7 @@ static uint8_t field_of(uint8_t i)                                  /* the squar
 /* a press chooses who or what is there; let go of over something else, it goes there */
 static void town_down(void)
 {
-    from_what = call_in(5, town_spot, 0, 11);
+    from_what = town_spot(0);
     from_spot = spot;
     fresh = 0;
     if (from_what == A_PERSON && spot != csel) {
@@ -468,7 +468,7 @@ static void town_up(void)
 {
     static uint8_t what, d;
 
-    what = call_in(5, town_spot, 0, 11);
+    what = town_spot(0);
     if (what == from_what && spot == from_spot) {                   /* a click */
         if (what == A_FIELD)
             press(1 << spot);
@@ -626,7 +626,7 @@ static void take_line(void)
 
     if (menu == BUY_MENU) {
         if (menu_pick > BUY_TEXT)
-            call_in(5, buy_item, 1, 11);
+            buy_item(1);
         close_menu();
         return;
     }
@@ -769,7 +769,7 @@ static void map_click(void)
         e = cury;
         curx = x;
         cury = y;
-        call_in(0, look_at, 255, 11);
+        look_at(255);
         curx = d;
         cury = e;
         redraw();
@@ -872,7 +872,7 @@ static void set_bar(void)
     plat_bar(text);
 }
 
-void ui_frame(void)
+void ui_frame(void) __banked
 {
     static uint8_t key;
 

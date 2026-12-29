@@ -1,5 +1,5 @@
 /* The War of Independence: the King's army, the declaration, his landings, help from France, and how it ends.  The rules and where they come from are in tools/revolution.py: tools/play_check.py compares this with it.
-   In code bank G (bank 35): call it through IN_CODE_G.  Its variables are in the main memory, as the other banks ask about them. */
+   In code bank G (bank 35).  Its variables are in the main memory, as the other banks ask about them. */
 #include "game.h"
 
 uint8_t cause[CAUSE], declaring;
@@ -44,7 +44,7 @@ static uint8_t biggest_port(void)                       /* the first of equals; 
 
 static uint8_t to_land(void) { return force[0] + force[1] + force[2]; }
 
-uint8_t ready(void) { return !rebellion && rebels >= MAJORITY && biggest_port() != NONE; }
+uint8_t ready(void) __banked { return !rebellion && rebels >= MAJORITY && biggest_port() != NONE; }
 
 /* ---- the declaration ---- */
 static void declare(void)
@@ -64,12 +64,12 @@ static void declare(void)
     }
     for (i = 0; i < nu; i++)
         if (unation[i] && unation[i] < 4)               /* the other powers' people go home: they stay out of it */
-            sink(i);
+            lose_unit(i);
         else if (unation[i] == PLAYER && ux[i] >= OFF_MAP)
-            sink(i);
+            lose_unit(i);
 }
 
-uint8_t declare_key(uint16_t keys)                      /* 1: it is war, and the turn ends */
+uint8_t declare_key(uint16_t keys) __banked                      /* 1: it is war, and the turn ends */
 {
     if (keys & (DIR_N | DIR_S))
         w_pick ^= 1;
@@ -83,7 +83,7 @@ uint8_t declare_key(uint16_t keys)                      /* 1: it is war, and the
     return 0;
 }
 
-void ask_liberty(void)
+void ask_liberty(void) __banked
 {
     declaring = 1;
     w_pick = 0;
@@ -138,7 +138,7 @@ static uint8_t invade(uint8_t k)                        /* a wave near town k: 0
         y = cy[k] + DY[at];
         if (bit(ocean_bits, (uint16_t)y * MAP_W + x) && !blocked_for(KING, x, y)) {
             force[3]--;
-            under_fire(arrive(MAN_O_WAR, x, y), 6);
+            fort_fire(arrive(MAN_O_WAR, x, y));
             break;
         }
     }
@@ -146,7 +146,7 @@ static uint8_t invade(uint8_t k)                        /* a wave near town k: 0
     return 1;
 }
 
-void revolution_turn(void)                              /* after the rivals' ships */
+void revolution_turn(void) __banked                              /* after the rivals' ships */
 {
     static uint8_t i, k, here;
 
@@ -167,7 +167,7 @@ void revolution_turn(void)                              /* after the rivals' shi
     here = 0;                                           /* men-o-war go back: those not needed here, and one when all are here and there are more men to bring */
     for (i = 0; i < nu; i++)
         if (unation[i] == KING && utype[i] == MAN_O_WAR && (++here > PATROL || (!force[3] && to_land()))) {
-            sink(i);
+            lose_unit(i);
             force[3]++;
         }
     if (turn & 1 && force[3] && to_land()) {
@@ -192,7 +192,7 @@ static uint8_t count_king(uint8_t ships)
     return n;
 }
 
-void tide(void)                                         /* how the war stands, when everybody has moved */
+void tide(void) __banked                                         /* how the war stands, when everybody has moved */
 {
     static uint8_t k;
     static uint16_t ours, his, left;
@@ -228,7 +228,7 @@ static void count_line(uint8_t row, const char *a, uint16_t n, const char *b)
         words(row, a, 0, "no", b, BG_HEAD);
 }
 
-void draw_cause(void)                                   /* on the Congress screen, in peace */
+void draw_cause(void) __banked                                   /* on the Congress screen, in peace */
 {
     count_line(3, "Independence is for ", rebels, "% of us");
     if (ready())
@@ -237,7 +237,7 @@ void draw_cause(void)                                   /* on the Congress scree
         count_line(22, "It needs ", MAJORITY, "%, and a port.");
 }
 
-void draw_war(void)                                     /* in its place, at war */
+void draw_war(void) __banked                                     /* in its place, at war */
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
     line(0, "The War of Independence");
@@ -260,7 +260,7 @@ void draw_war(void)                                     /* in its place, at war 
     line(18, "Custom houses sell to smugglers");
 }
 
-void draw_declare(void)
+void draw_declare(void) __banked
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
     line(1, "Shall we declare our");
@@ -276,7 +276,7 @@ void draw_declare(void)
     line(23, choose_hint);
 }
 
-void draw_end(void)
+void draw_end(void) __banked
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (rebellion == VICTORY) {

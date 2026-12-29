@@ -1,5 +1,5 @@
 /* The player's ships and wagon trains in the towns of the other powers.  The rules are in tools/merchants.py: tools/play_check.py compares this with it.
-   In code bank G (bank 35): call it through IN_CODE_G.  Only `barter`, which screen it is, is in the main memory: a quarrel or a bargain cannot be saved half way. */
+   In code bank G (bank 35).  Only `barter`, which screen it is, is in the main memory: a quarrel or a bargain cannot be saved half way. */
 #include "game.h"
 #include "visit.h"
 
@@ -37,7 +37,7 @@ static uint8_t wares(void)                              /* how many holds of the
     return n;
 }
 
-uint8_t enter_market(uint8_t i, uint8_t d)              /* does a step that way take a trader to a foreign town? */
+uint8_t enter_market(uint8_t i, uint8_t d) __banked              /* does a step that way take a trader to a foreign town? */
 {
     m_town = colony_at(ux[i] + DX[d], uy[i] + DY[d]);
     if (!umoves[i] || utype[i] < WAGON || utype[i] > 18 || m_town == 255 || !cnation[m_town] || cnation[m_town] > 3)
@@ -117,7 +117,7 @@ static void strike(void)                                /* the bargain is made *
     umoves[m_unit] = 0;
 }
 
-void barter_key(uint16_t keys)
+void barter_key(uint16_t keys) __banked
 {
     static uint8_t n, go;
 
@@ -167,7 +167,7 @@ void words(uint8_t row, const char *a, uint16_t n, const char *b, const char *c,
     show_on(0, row, line, 32, BLACK, paper);
 }
 
-void draw_barter(void)
+void draw_barter(void) __banked
 {
     char line[32];
     static uint8_t i, n, h;

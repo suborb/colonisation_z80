@@ -1,6 +1,6 @@
 /* The natives: visits to their villages, how angry a tribe is, what braves bring to the player's towns.  The rules and where they come from are in tools/natives.py:
-   tools/play_check.py compares this with it.  All of it, with its variables, is in code bank D (bank 31): call it through IN_CODE_D (bank B: brave_meets in game.c), and call
-   nothing in the other banks from here.  (A file's variables all go to its last bssseg: what others use of them is in visit.c, which draws the visits; combat.c gets at the villages and tribes with d_get() ...)
+   tools/play_check.py compares this with it.  All of it, with its variables, is in code bank D (bank 31).
+   (A file's variables all go to its last bssseg: what others use of them is in visit.c, which draws the visits; combat.c gets at the villages and tribes with d_get() ...)
    Many variables are static because that makes much smaller code on the Z80. */
 #pragma codeseg BANK_31
 #pragma constseg BANK_31
@@ -9,6 +9,7 @@
 #include "visit.h"
 #include "tribes.h"
 #include "natives.h"
+#include "sight.h"
 
 #define PAID 16                         /* v_flags: it has paid tribute lately */
 #define TAUGHT 2                        /* v_flags */
@@ -356,7 +357,7 @@ static uint8_t anger_by(uint8_t v)                      /* which power most trou
     return by;
 }
 
-void offend(uint8_t tribe, int16_t delta)        /* the tribe is angrier (or, below 0, less) */
+void offend(uint8_t tribe, int16_t delta) __banked        /* the tribe is angrier (or, below 0, less) */
 {
     uint8_t v;
     int16_t was = t_anger[tribe], now, top;
@@ -427,7 +428,7 @@ static void village_turn(uint8_t v, uint8_t t)
     }
 }
 
-void natives_turn(void)
+void natives_turn(void) __banked
 {
     uint8_t t, v, i, step;
     int16_t pop, *d;
@@ -488,13 +489,13 @@ static void asks(uint8_t what, uint8_t i, uint8_t k)    /* tribes.c finds out fo
     umoves[i] = 0;
 }
 
-void temper(void)                                       /* how a tribe takes what tribes.c says has happened: p_delta */
+void temper(void) __banked                                       /* how a tribe takes what tribes.c says has happened: p_delta */
 {
     offend(wtribe[p_village], p_delta);
     v_anger[p_village] = p_delta < 0 ? 0 : v_anger[p_village] + 32;
 }
 
-void brave_in_town(uint8_t i, uint8_t k)
+void brave_in_town(uint8_t i, uint8_t k) __banked
 {
     static uint8_t v, t, level, angry, at, g;
     static int16_t cap, n, anger;
@@ -584,7 +585,7 @@ static uint8_t what_can(uint8_t type)
     return type == 0 || type == 2 ? LIVE : type == 5 ? CHIEF : type == 3 ? FOUND : type == 12 || is_ship(type) ? TRADE : 0;
 }
 
-void enter_village(uint8_t i, uint8_t v)
+void enter_village(uint8_t i, uint8_t v) __banked
 {
     uint8_t t = wtribe[v];
 
@@ -862,7 +863,7 @@ static void see_chief(void)
         say(CHIEF_GUIDES, n);
     } else if (k < 3) {
         say(CHIEF_TALES, n);
-        tell_tales(wx[n_vil], wy[n_vil]);
+        see(wx[n_vil], wy[n_vil], TALES, SEE_ALL);
     } else {
         n_price = range(1, 10 - DIFFICULTY);
         n_price += range(1, 10 - DIFFICULTY);
@@ -941,7 +942,7 @@ static void extort(void)                                /* tribute: goods, to th
     say(TRIBUTE_PAID, k);
 }
 
-void demand_of(uint8_t i, uint8_t x, uint8_t y)         /* a soldier asks for tribute instead of attacking */
+void demand_of(uint8_t i, uint8_t x, uint8_t y) __banked         /* a soldier asks for tribute instead of attacking */
 {
     static uint8_t v;
 
@@ -954,7 +955,7 @@ void demand_of(uint8_t i, uint8_t x, uint8_t y)         /* a soldier asks for tr
     extort();
 }
 
-void found_mission(void)                                /* the missionary stays */
+void found_mission(void) __banked                                /* the missionary stays */
 {
     uint8_t v, t = wtribe[n_vil], mood = factor(t), n = 0;
     int16_t alarm;
@@ -981,7 +982,7 @@ void found_mission(void)                                /* the missionary stays 
     say(MISSION_SAID + mood, 0);
 }
 
-void native_key(uint16_t keys)                          /* the last line is always to leave */
+void native_key(uint16_t keys) __banked                          /* the last line is always to leave */
 {
     uint8_t last = n_pick == n_lines - 1, what;
 
@@ -1014,7 +1015,7 @@ void native_key(uint16_t keys)                          /* the last line is alwa
     }
 }
 
-void grudges(void)                                      /* the War of Independence: the angry tribes side with the King, who arms them */
+void grudges(void) __banked                                      /* the War of Independence: the angry tribes side with the King, who arms them */
 {
     uint8_t i;
 
@@ -1025,7 +1026,7 @@ void grudges(void)                                      /* the War of Independen
         }
 }
 
-void natives_father(uint8_t f)                          /* what a father who joins changes at once */
+void natives_father(uint8_t f) __banked                          /* what a father who joins changes at once */
 {
     uint8_t i;
 
@@ -1042,7 +1043,7 @@ void natives_father(uint8_t f)                          /* what a father who joi
                 v_mission[i] = EXPERT;
 }
 
-uint8_t missions_to(uint8_t who)                        /* the missions of power who & 15 are now those of who >> 4 */
+uint8_t missions_to(uint8_t who) __banked                        /* the missions of power who & 15 are now those of who >> 4 */
 {
     static uint8_t i, n;
 
@@ -1052,4 +1053,29 @@ uint8_t missions_to(uint8_t who)                        /* the missions of power
             v_mission[i] = (n & 240) | who >> 4;
     }
     return 0;
+}
+
+/* ---- for the other banks: this one's variables (their addresses are only good here) ---- */
+uint8_t d_get(const uint8_t *p) __banked { return *p; }
+int16_t d_get16(const int16_t *p) __banked { return *p; }
+void d_put(uint8_t *p, uint8_t n) __banked { *p = n; }
+void d_put16(int16_t *p, int16_t n) __banked { *p = n; }
+
+void d_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked                         /* (the other end is in the main memory) */
+{
+    while (n--)
+        *to++ = *from++;
+}
+
+void tribe_facts(uint8_t tribe, uint8_t village) __banked                /* for pioneer.c, as the next */
+{
+    o_met = t_met[tribe];
+    o_anger = t_anger[tribe];
+    o_capital = v_flags[village] & CAPITAL;
+}
+
+void land_sold(uint8_t tribe) __banked
+{
+    if (t_met[tribe] < 254)
+        t_met[tribe] += 2;
 }

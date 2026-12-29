@@ -1,5 +1,5 @@
 /* How a game starts: the title menu, the difficulty, the player's nation, the questions about a new world (made in newland.c), and 1492.  The rules and where they come from are in tools/start.py: tools/play_check.py compares this with it.
-   In code bank I (bank 37): call it through IN_CODE_I.  What every bank asks about is in the main memory. */
+   In code bank I (bank 37).  What every bank asks about is in the main memory. */
 #include <string.h>
 #include "game.h"
 #include "saves.h"
@@ -44,7 +44,7 @@ void no_setup(void)
 uint8_t t_level;                        /* the difficulty chosen, while he chooses his nation */
 static const uint8_t last_line[7] = { 4, 4, 3, 2, 2, 2, 2 };
 
-void discover(void)                     /* a new game: the natives are there already, and nobody else */
+void discover(void) __banked                     /* a new game: the natives are there already, and nobody else */
 {
     static uint8_t i, x, y;
     static uint16_t off;
@@ -77,7 +77,7 @@ void discover(void)                     /* a new game: the natives are there alr
     sel = 255;
 }
 
-uint8_t title_key(uint16_t keys)
+uint8_t title_key(uint16_t keys) __banked
 {
     if (keys & DIR_S)
         title_pick = title_pick == last_line[title - 1] ? 0 : title_pick + 1;
@@ -127,7 +127,7 @@ static void say(uint8_t row, uint8_t col, const char *a, uint8_t paper)
 
 static const char *const menu_word[5] = { "A new game in America", "A new game in a New World", "Customise a New World", "An America already settled", "Load a game" };
 
-void draw_title(void)
+void draw_title(void) __banked
 {
     static uint8_t i;
 

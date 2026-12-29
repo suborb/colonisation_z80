@@ -1,4 +1,4 @@
-/* The screen of a fight (the rules are in combat.c), and the variables the two share.  Those are in the main memory, the rest in code bank C (bank 23): call it through IN_CODE_C. */
+/* The screen of a fight (the rules are in combat.c), and the variables the two share.  Those are in the main memory, the rest in code bank C (bank 23). */
 #pragma constseg BANK_23
 #include "game.h"
 #include "combat.h"
@@ -29,7 +29,7 @@ static void three(uint8_t row, const char *a, const char *b, uint16_t n, const c
     show_on(0, row, line, 32, BLACK, BG_HEAD);
 }
 
-void draw_fight(void)
+void draw_fight(void) __banked
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
     if (f_end == CASHED && fight == RESULT) {

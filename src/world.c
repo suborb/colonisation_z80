@@ -1,5 +1,5 @@
 /* The world outside the player's hands: setting the game up from the scenario, the computer's units, and the status line under the map.  All of it is in the second code
-   bank (bank 24): call it through IN_CODE_B, and call nothing in bank 25 (economy.c, the colony screen) from here. */
+   bank (bank 24). */
 #include "game.h"
 #pragma codeseg BANK_24
 #pragma constseg BANK_24
@@ -40,7 +40,7 @@ static void init_game(void)
                 }
 }
 
-void start_game(void)
+void start_game(void) __banked
 {
     cause_start();
     DIFFICULTY = CONQUISTADOR;
@@ -57,7 +57,7 @@ void start_game(void)
 #define LEASH_NATIVE 2
 #define LEASH_EURO 4
 
-void ai_turn(void)
+void ai_turn(void) __banked
 {
     uint8_t i, n, d, ship, leash, nx, ny, dx, dy;
 
@@ -80,7 +80,7 @@ void ai_turn(void)
                 if (unation[i] == NATIVE) {
                     nx = colony_at(nx, ny);
                     if (nx != 255 && cnation[nx] == PLAYER) {
-                        brave_meets(i, nx);
+                        brave_in_town(i, nx);
                         continue;
                     }
                 }
@@ -88,7 +88,7 @@ void ai_turn(void)
             if (!try_move(i, d))
                 continue;
             if (ship) {
-                if (under_fire(i, 1))
+                if (fort_fire(i))
                     break;
             } else if (unation[i] < 4 && raze_city((uint16_t)uy[i] * MAP_W + ux[i]))
                 pay_in(unation[i], 100 + 100 * (uint16_t)(rnd() & 7));          /* (a lost city of theirs, for gold) */
@@ -101,7 +101,7 @@ static const char *const fort_word[3] = { "fires, misses", "ship damaged!", "our
 static const char *const war_word[21] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " for the King", "a mine is worked out", "a convert goes home" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
-void draw_status(void)
+void draw_status(void) __banked
 {
     char line[32];
     uint8_t c, p;

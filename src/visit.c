@@ -1,5 +1,5 @@
 /* The screen of a visit to a native village (the rules are in natives.c), and the variables the two share.  The first part is in the main code and memory, the rest in code
-   bank C (bank 23), like the Congress: call it through IN_CODE_C. */
+   bank C (bank 23), like the Congress. */
 #pragma constseg BANK_23
 #include "game.h"
 #include "visit.h"
@@ -82,7 +82,7 @@ static void draw_wants(void)
     two_words(10, "and ", good_name[n_wants[2]], "");
 }
 
-void draw_village(void)
+void draw_village(void) __banked
 {
     char line[32];
     uint8_t i, p;

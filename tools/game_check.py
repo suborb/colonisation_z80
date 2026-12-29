@@ -1597,6 +1597,11 @@ def main(keys):
     for i, c in enumerate(ref.cols[:nc]):
         if (cxs[i], cys[i], cn[i], cp[i]) != tuple(c):
             bad.append(f'colony {i}: game (x, y, nation, pop) {(cxs[i], cys[i], cn[i], cp[i])}, reference {tuple(c)}')
+    calls = mem(int(re.search(r'^calls\s*= \$([0-9A-F]+)', MAP.read_text(), re.M)[1], 16), 72)                       # banked_call's stack: three bytes a call, the last of them a page, so never 0 where one has been
+    deep = max((i + 1 for i in range(24) if calls[3 * i + 2]), default=0)
+    print(f'  __banked calls inside one another: {deep} at most, of 24')
+    if not 0 < deep < 20:
+        bad.append(f'__banked calls went {deep} deep: there is room for 24 (MOST_CALLS in plat_zxn.asm)')
     page = int(re.search(r'REC_PAGE (\d+)', (DATA / 'econ.h').read_text()).group(1))          # the colonies' records, in their own 8 KB page
     recs = sna[RAM_BASE + page * 8192: RAM_BASE + (page + 1) * 8192]
     for i, r in enumerate(ref.recs):

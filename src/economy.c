@@ -94,7 +94,7 @@ uint8_t sons(void)
     return n > 100 ? 100 : (uint8_t)n;
 }
 
-uint8_t rebels_in(uint8_t k)                            /* town k's Sons of Liberty: per cent (for call_in) */
+uint8_t rebels_in(uint8_t k) __banked                            /* town k's Sons of Liberty: per cent */
 {
     load_colony(k);
     return sons();
@@ -384,7 +384,7 @@ uint8_t short_of(uint8_t good)
 /* what the colony screen (another bank) shows of the loaded colony; `who` is the selected colonist */
 static uint8_t teaching(uint8_t i);
 
-void colony_facts(uint8_t who)
+void colony_facts(uint8_t who) __banked
 {
     uint8_t i;
 
@@ -501,7 +501,7 @@ static void place(uint8_t i)
     find_morale();
     leave_field(i);
     for (d = 0; d < 8; d++) {
-        if (rec[R_FIELD + d] != NOBODY || !square_free(d) || (cnation[rec_col] == PLAYER && native_land(cx[rec_col] + dirx[d], cy[rec_col] + diry[d])))
+        if (rec[R_FIELD + d] != NOBODY || !square_free(d) || (cnation[rec_col] == PLAYER && claimed(cx[rec_col] + dirx[d], cy[rec_col] + diry[d])))
             continue;
         for (job = 0; job <= JOB_FISHERMAN; job += JOB_FISHERMAN) {
             n = field_yield(d, job, spec);
@@ -530,7 +530,7 @@ static void add_colonist(uint8_t spec)
     place(i);
 }
 
-void remove_colonist(uint8_t i)
+void remove_colonist(uint8_t i) __banked
 {
     uint8_t j, d, at, last = rec[R_POP] - 1;
     uint16_t cap = get16(R_BELLS_CAP);
@@ -603,7 +603,7 @@ void hand_in(uint8_t type)                              /* what a unit of this t
     put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) + p[2]);
 }
 
-void join_colony(uint8_t k, uint8_t type, uint8_t spec)
+void join_colony(uint8_t k, uint8_t type, uint8_t spec) __banked
 {
     load_colony(k);
     hand_in(type);
@@ -614,7 +614,7 @@ void join_colony(uint8_t k, uint8_t type, uint8_t spec)
 }
 
 /* ---- the player's orders on the colony screen ---- */
-void order_field(uint8_t i, uint8_t d, uint8_t sure)                 /* to the square in direction d; if he is there already, on to the next crop that grows there */
+void order_field(uint8_t i, uint8_t d, uint8_t sure) __banked                 /* to the square in direction d; if he is there already, on to the next crop that grows there */
 {
     uint8_t job = rec[R_FOLK + 2 * i], spec = rec[R_FOLK + 1 + 2 * i], j, n, best = 0, at = 0;
 
@@ -640,7 +640,7 @@ void order_field(uint8_t i, uint8_t d, uint8_t sure)                 /* to the s
     }
     if (!best)
         return;
-    if (!sure && field_objection(cx[rec_col] + dirx[d], cy[rec_col] + diry[d], d))
+    if (!sure && object(CLAIM_FIELD, cx[rec_col] + dirx[d], cy[rec_col] + diry[d], d))
         return;                                         /* (the natives' land: he goes there when they have been answered) */
     if (job > JOB_FISHERMAN || !field_yield(d, job, spec))
         job = at;                                       /* (he keeps his trade if there is work for it) */
@@ -670,7 +670,7 @@ static uint8_t may_work(uint8_t i, uint8_t job)         /* is there room for him
     return teach_level[rec[R_FOLK + 1 + 2 * i]] <= n && count(JOB_TEACHER) < n;
 }
 
-uint8_t can_do(uint8_t job) { return may_work(csel, job); }
+uint8_t can_do(uint8_t job) __banked { return may_work(csel, job); }
 
 void order_indoors(uint8_t i)                          /* to the next indoor job that has its building and a place */
 {
@@ -708,7 +708,7 @@ void order_build(void)
     }
 }
 
-uint8_t next_item(uint8_t i)
+uint8_t next_item(uint8_t i) __banked
 {
     order_build();
     return rec[R_ITEM];
@@ -948,7 +948,7 @@ static void one_turn(void)
         put16(R_GOODS, GROWTH_FOOD);
 }
 
-void colony_turn(void)
+void colony_turn(void) __banked
 {
     uint8_t k;
     uint16_t people = 0;
@@ -1183,7 +1183,7 @@ static void improve_land(uint8_t power)                 /* their pioneers: a fie
     }
 }
 
-void rivals_turn(void)
+void rivals_turn(void) __banked
 {
     static uint8_t k, i, n, hired;
     static int16_t people;

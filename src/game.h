@@ -30,19 +30,9 @@ extern const char *const open_name[8], *const forest_name[8], *const other_name[
 extern const char *nation_name[6];        /* by power: the player's nation has changed places with England (name_nations) */
 extern const char new_colony_name[], nothing_name[];
 
-/* The program has eleven code banks for the same addresses.  Bank A (economy.c, hands.c) is there except while the main code runs something of bank B
-   (world.c, europe.c's rules and screen) in IN_CODE_B() or of bank C (congress.c, visit.c, view.c, battle.c) in IN_CODE_C() or bank D (natives.c) in IN_CODE_D() or bank E (combat.c) in IN_CODE_E(), or of bank F (colony.c, pioneer.c, disk.c) in IN_CODE_F(), or of bank G (voyages.c, merchant.c, cities.c) in IN_CODE_G(), or of bank H (envoy.c, tribes.c) in IN_CODE_H(), or of bank I (powers.c, start.c) in IN_CODE_I(), or of bank J (orders.c) in IN_CODE_J(), or of bank K (newland.c) in IN_CODE_K(), or of bank L (ui.c) in IN_CODE_L(). None may call another. */
-#define IN_CODE_B(call) do { plat_code(1); call; plat_code(0); } while (0)
-#define IN_CODE_C(call) do { plat_code(2); call; plat_code(0); } while (0)
-#define IN_CODE_D(call) do { plat_code(3); call; plat_code(0); } while (0)
-#define IN_CODE_E(call) do { plat_code(4); call; plat_code(0); } while (0)
-#define IN_CODE_F(call) do { plat_code(5); call; plat_code(0); } while (0)
-#define IN_CODE_G(call) do { plat_code(6); call; plat_code(0); } while (0)
-#define IN_CODE_H(call) do { plat_code(7); call; plat_code(0); } while (0)
-#define IN_CODE_I(call) do { plat_code(8); call; plat_code(0); } while (0)
-#define IN_CODE_J(call) do { plat_code(9); call; plat_code(0); } while (0)
-#define IN_CODE_L(call) do { plat_code(11); call; plat_code(0); } while (0)
-#define IN_CODE_K(call) do { plat_code(10); call; plat_code(0); } while (0)
+/* The program has twelve code banks for the same addresses, $C000-$FFFF; each file says in its `#pragma codeseg` which is its own, and what comes before that is in the main code, which is always there.
+   A function that is called from outside its bank is __banked: the compiler then calls it by way of banked_call (plat_zxn.asm), which brings its bank in and the caller's back.
+   What a pointer points to must be in the main memory (or in the function's own bank): the caller's constants and variables are gone meanwhile.  tools/play_check.py's build() checks both. */
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
@@ -97,9 +87,9 @@ void draw_ship(uint8_t ship, uint8_t x, uint8_t y, uint8_t step);
 const char *item_name(uint8_t item);
 
 /* ---- world.c (code bank B) ---- */
-void start_game(void);
-void ai_turn(void);
-void draw_status(void);
+void start_game(void) __banked;
+void ai_turn(void) __banked;
+void draw_status(void) __banked;
 
 /* ---- europe.c.  The rules, with their sources, are in tools/europe.py: the C is tested against it. ---- */
 #define MAX_HOLDS 64
@@ -123,16 +113,16 @@ uint8_t bid(uint8_t good);               /* what Europe pays */
 void earn(uint8_t good, uint16_t tons);  /* sold in Europe: the money, less the tax, and the market's reaction */
 void note(uint8_t kind, uint8_t arg);    /* something happened (EV_*), not in a colony */
 void europe_start(void);                 /* in code bank B */
-void emigrate(uint8_t n);
-void europe_turn(void);
-void taxes(void);
-void hold_party(void);
-void open_europe(void);
-void europe_key(uint16_t keys);
-void sail_to_europe(uint8_t ship);
+void emigrate(uint8_t n) __banked;
+void europe_turn(void) __banked;
+void taxes(void) __banked;
+void hold_party(void) __banked;
+void open_europe(void) __banked;
+void europe_key(uint16_t keys) __banked;
+void sail_to_europe(uint8_t ship) __banked;
 uint8_t put_gold(char *line, uint8_t pos);
 
-void new_docks(void);
+void new_docks(void) __banked;
 int16_t market(uint16_t n, uint8_t g);
 
 /* ---- congress.c.  The rules, with their sources, are in tools/congress.py. ---- */
@@ -159,12 +149,12 @@ extern uint8_t choosing, in_congress;    /* a question to the player on the Cong
 #define CHOOSE_EMIGRANT 2
 
 uint8_t has_father(uint8_t f);           /* in the main code */
-uint8_t put_father(char *line, uint8_t pos, uint8_t f);          /* only from code bank B */
-void congress_start(void);               /* in code bank C */
-void freedom_level(void);
-void congress_turn(void);
-void draw_congress(void);
-uint8_t congress_key(uint16_t keys);
+uint8_t put_father(char *line, uint8_t pos, uint8_t f) __banked;
+void congress_start(void) __banked;               /* in code bank C */
+void freedom_level(void) __banked;
+void congress_turn(void) __banked;
+void draw_congress(void) __banked;
+uint8_t congress_key(uint16_t keys) __banked;
 
 /* ---- natives.c (code bank D), visit.c (C).  The rules, with their sources, are in tools/natives.py. ---- */
 #define CORONADO 6                       /* more fathers */
@@ -174,22 +164,20 @@ extern uint8_t visit;                    /* a unit of the player's is in a villa
 extern uint16_t rng;
 
 void line_of(uint8_t row, const char *text, uint8_t at, uint8_t paper);          /* congress.c */
-void natives_start(void);                /* newland.c, in bank K */
-void natives_turn(void);
-void natives_father(uint8_t f);
-void enter_village(uint8_t i, uint8_t v);
-void native_key(uint16_t keys);
-void draw_village(void);
-void look(void);                                     /* the player's units and towns see what is round them */
+void natives_start(void) __banked;                /* newland.c, in bank K */
+void natives_turn(void) __banked;
+void natives_father(uint8_t f) __banked;
+void enter_village(uint8_t i, uint8_t v) __banked;
+void native_key(uint16_t keys) __banked;
+void draw_village(void) __banked;
+void look(void) __banked;                                     /* the player's units and towns see what is round them */
 enum { SEE_LAND, SEE_SEA, SEE_ALL };
-void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what);
-void tell_tales(uint8_t x, uint8_t y);               /* game.c: a chief's, from bank D */
-void draw_view(void);                                /* the map: view.c, bank C */
-void draw_land(uint8_t k);
-void draw_where(void);                               /* the status line's second row */
+void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked;
+void draw_view(void) __banked;                                /* the map: view.c, bank C */
+void draw_land(uint8_t k) __banked;
+void draw_where(void) __banked;                               /* the status line's second row */
 extern uint8_t vx, vy;                               /* the map square at the view's top left */
-void brave_in_town(uint8_t i, uint8_t k);
-void brave_meets(uint8_t i, uint8_t k);  /* the same, from code bank B */
+void brave_in_town(uint8_t i, uint8_t k) __banked;
 void remove_unit(uint8_t i);
 uint8_t free_slot(void);
 
@@ -203,17 +191,17 @@ uint8_t free_slot(void);
 #define HURT 2                           /* a damaged gun */
 extern uint8_t uflag[MAXU];
 extern uint8_t fight;                    /* the screen of a fight: 0 none */
-void draw_fight(void);
-uint8_t can_attack(uint8_t i, uint8_t d);
-void ask_fight(uint8_t i, uint8_t d);
-void fight_key(uint16_t keys);
-uint8_t treasure_home(uint8_t i);
-void dig_in(void);
-uint8_t call_in(uint8_t bank, uint8_t (*f)(uint8_t), uint8_t i, uint8_t back);
-uint8_t rebels_in(uint8_t k);
-void king_turn(void);                   /* king.c */
+void draw_fight(void) __banked;
+uint8_t can_attack(uint8_t i, uint8_t d) __banked;
+void ask_fight(uint8_t i, uint8_t d) __banked;
+void fight_key(uint16_t keys) __banked;
+uint8_t treasure_home(uint8_t i) __banked;
+void dig_in(void) __banked;
+
+uint8_t rebels_in(uint8_t k) __banked;
+void king_turn(void) __banked;                   /* king.c */
 void king_key(void);
-uint8_t missions_to(uint8_t who);       /* natives.c, for king.c: by way of call_in */
+uint8_t missions_to(uint8_t who) __banked;       /* natives.c, for king.c */
 void draw_king(void);
 extern uint8_t crown[5];                /* bits: the powers that are free (1 << power); that are said to be nearly so; is the succession over; the frigate he gave, + 1; the turn he may offer one again */
 #define FREED crown[0]
@@ -225,26 +213,25 @@ extern uint8_t crown[5];                /* bits: the powers that are free (1 << 
 #define MIGHT 15
 #define LESS 16
 #define GRANTED 17
-void rally(void);                       /* rally.c */
+void rally(void) __banked;                       /* rally.c */
 #define HUNT 6                          /* how far a warship sees */
 #define LIES_OFF 255                    /* look_out: nobody, but she is beside an enemy's port */
 extern uint8_t p_x, p_y;
 uint8_t hunts(uint8_t i, uint8_t j);    /* warship.c */
-uint8_t look_out(uint8_t i);
-void gear(void);
-void raise_braves(void);
-uint8_t brave_turn(uint8_t i);
-uint8_t rival_turn(uint8_t i);           /* a unit of another power */
+uint8_t look_out(uint8_t i) __banked;
+void gear(void) __banked;
+void raise_braves(void) __banked;
+uint8_t brave_turn(uint8_t i) __banked;
+uint8_t rival_turn(uint8_t i) __banked;           /* a unit of another power */
 uint8_t brave_fights(uint8_t i);         /* either, from code bank B; and for bank E: */
-uint8_t d_get(const uint8_t *p);         /* a variable of natives.c (bank D) */
-int16_t d_get16(const int16_t *p);
-void d_put(uint8_t *p, uint8_t n);
-void d_put16(int16_t *p, int16_t n);
-void anger_tribe(uint8_t tribe, int16_t delta);
-void anger_owners(uint8_t tribe, int16_t delta);                 /* for bank F */
-void offend(uint8_t tribe, int16_t delta);                       /* natives.c */
-void kill_colonist(uint8_t i);           /* of the loaded colony */
-void remove_colonist(uint8_t i);
+uint8_t d_get(const uint8_t *p) __banked;         /* a variable of natives.c (bank D) */
+int16_t d_get16(const int16_t *p) __banked;
+void d_put(uint8_t *p, uint8_t n) __banked;
+void d_put16(int16_t *p, int16_t n) __banked;
+void d_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked;
+void j_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked;      /* the same for orders.c */
+void offend(uint8_t tribe, int16_t delta) __banked;                       /* natives.c */
+void remove_colonist(uint8_t i) __banked;
 void clear_trade(uint8_t i);              /* he forgets his trade */
 extern uint8_t sure;                     /* 1: P has been pressed once; 2: O, for the last colonist */
 
@@ -270,24 +257,24 @@ extern uint16_t pact_until[6], t_gold;
 uint8_t pact_of(uint8_t a, uint8_t b);   /* these three are in the main code */
 uint8_t embattled(uint8_t n);            /* is power n at war with anybody? */
 void set_pact(uint8_t a, uint8_t b, uint8_t what);
-void powers_turn(void);
-void talk_key(uint16_t keys);
-void draw_talk(void);
+void powers_turn(void) __banked;
+void talk_key(uint16_t keys) __banked;
+void draw_talk(void) __banked;
 #define EV_TAKEN 24                      /* another power has taken the town */
 
 /* ---- merchant.c (code bank G).  The rules are in tools/merchants.py. ---- */
 /* ---- tribes.c (code bank H): what the natives ask for, missionaries, the tribes' quarrels with the other powers ---- */
 extern uint8_t plea, p_unit, p_town, p_village, p_say, p_first, tribe_foe[9];         /* the screen (tribes.h), 0 when there is none; the missionary, the town, the village it is about */
 extern int8_t p_delta;
-uint8_t plea_key(uint16_t keys);
-void draw_plea(void);
-void rival_missions(void);
-void natives_ask(void);
-void smite(void);
+uint8_t plea_key(uint16_t keys) __banked;
+void draw_plea(void) __banked;
+void rival_missions(void) __banked;
+void natives_ask(void) __banked;
+void smite(void) __banked;
 extern uint8_t p_lost;                  /* smite(): a village burns, */
-void lose_village(uint8_t n, uint8_t ours);              /* combat.c: and is gone; `ours`: the player did it */
-void temper(void);                      /* natives.c: p_delta */
-void found_mission(void);
+void lose_village(uint8_t n, uint8_t ours) __banked;              /* combat.c: and is gone; `ours`: the player did it */
+void temper(void) __banked;                      /* natives.c: p_delta */
+void found_mission(void) __banked;
 
 /* ---- envoy.c (code bank H): scouts at foreign towns, and the Foreign Affairs report. ---- */
 extern uint8_t envoy, e_unit, e_town, e_dir;            /* the screen, 0 when there is none; the scout, the town and the way to it */
@@ -296,11 +283,11 @@ enum { WITHDRAWN, NOT_WITHDRAWN, NOTHING_THERE, LAUGHED, GIFT, ALREADY, NO_CONTA
 #define GO_MEET 1                                       /* envoy_key(): what the main code must do */
 #define GO_LOOK 2
 #define GO_FIGHT 3
-uint8_t at_gates(uint8_t i, uint8_t d);
-uint8_t envoy_key(uint16_t keys);
-void received(void);
-void draw_envoy(void);
-void parley(uint8_t b);                                 /* powers.c */
+uint8_t at_gates(uint8_t i, uint8_t d) __banked;
+uint8_t envoy_key(uint16_t keys) __banked;
+void received(void) __banked;
+void draw_envoy(void) __banked;
+void parley(uint8_t b) __banked;                                 /* powers.c */
 
 /* ---- orders.c (code bank J): go to, sentry, trade routes.  The rules are in tools/orders.py. ---- */
 #define SENTRY 16                        /* uflag: on sentry, */
@@ -308,38 +295,35 @@ void parley(uint8_t b);                                 /* powers.c */
 #define PASSED (FORT | SENTRY | ROUTED)  /* whoever is not asked for orders */
 extern uint8_t orders, aim, at_order, end_order;                 /* the screen; who waits for a place from the cursor; whose orders are to be carried out: NONE nobody's */
 extern uint16_t r_out, r_load;           /* for port_call(): the goods to sell and to buy */
-void open_orders(void);
-void go_to(void);
-uint8_t orders_key(uint16_t keys);                       /* 1: the chosen unit founds a town */
-void draw_orders(void);
-void aim_here(void);
-uint8_t carry_on(void);
-void no_orders(void);
-void port_call(uint8_t ship);            /* europe.c: a ship on a trade route is in Europe */
+void open_orders(void) __banked;
+void go_to(void) __banked;
+uint8_t orders_key(uint16_t keys) __banked;                       /* 1: the chosen unit founds a town */
+void draw_orders(void) __banked;
+void aim_here(void) __banked;
+uint8_t carry_on(void) __banked;
+void no_orders(void) __banked;
+void port_call(uint8_t ship) __banked;            /* europe.c: a ship on a trade route is in Europe */
 #define BOOK 412                         /* what is saved of it */
 extern uint8_t book[BOOK];               /* (in its bank) */
 
 extern uint8_t barter;                   /* the screen, 0 when there is none */
-uint8_t enter_market(uint8_t i, uint8_t d);
-void barter_key(uint16_t keys);
-void draw_barter(void);
+uint8_t enter_market(uint8_t i, uint8_t d) __banked;
+void barter_key(uint16_t keys) __banked;
+void draw_barter(void) __banked;
 
 /* ---- cities.c (code bank G).  The rules are in tools/cities.py. ---- */
 #define LOST_CITY 14                     /* in resource_map */
 extern uint8_t rumor;                    /* the screen of what was found, 0 when there is none */
 extern uint8_t fountain;                 /* so many more are to be chosen on the docks */
-void explore(uint8_t i);
-void rumor_key(uint16_t keys);
-void draw_rumor(void);
+void explore(uint8_t i) __banked;
+void rumor_key(uint16_t keys) __banked;
+void draw_rumor(void) __banked;
 uint8_t raze_city(uint16_t at);          /* a lost city there?  It is gone: 1.  (main code) */
-void enrage(uint8_t tribe, int16_t delta);       /* offend(), from bank G */
 
 /* ---- voyages.c (code bank G).  The rules are in tools/voyages.py. ---- */
-void voyages_turn(void);
-uint8_t armed(uint8_t i);               /* combat.c: can it attack?  (for call_in) */
-void lose_unit(uint8_t i);               /* combat.c */
-void sink(uint8_t i);                    /* the same, from bank G */
-void found_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);             /* from bank G */
+void voyages_turn(void) __banked;
+uint8_t armed(uint8_t i) __banked;               /* combat.c: can it attack?  */
+void lose_unit(uint8_t i) __banked;               /* combat.c */
 #define EV_LANDED 25                     /* enemies have come ashore near the town */
 
 /* ---- revolution.c (code bank G).  The rules are in tools/revolution.py. ---- */
@@ -368,22 +352,22 @@ extern uint8_t cause[CAUSE];             /* saved as it is: */
 #define EV_INVASION 27                   /* the King's men have landed near it */
 extern uint8_t declaring;                /* the question is on the screen */
 void cause_start(void);                  /* (main code) */
-uint8_t ready(void);                     /* may we declare our independence? */
-void ask_liberty(void);
-uint8_t declare_key(uint16_t keys);
-void grudges(void);                      /* natives.c, in bank D */
-void revolution_turn(void);
-void tide(void);
-void draw_cause(void);
-void draw_war(void);
-void draw_declare(void);
-void draw_end(void);
+uint8_t ready(void) __banked;                     /* may we declare our independence? */
+void ask_liberty(void) __banked;
+uint8_t declare_key(uint16_t keys) __banked;
+void grudges(void) __banked;                      /* natives.c, in bank D */
+void revolution_turn(void) __banked;
+void tide(void) __banked;
+void draw_cause(void) __banked;
+void draw_war(void) __banked;
+void draw_declare(void) __banked;
+void draw_end(void) __banked;
 
 /* ---- score.c (code bank G).  The rules are in tools/score.py. ---- */
-void demand_of(uint8_t i, uint8_t x, uint8_t y);         /* natives.c: unit i asks the village there for tribute */
+void demand_of(uint8_t i, uint8_t x, uint8_t y) __banked;         /* natives.c: unit i asks the village there for tribute */
 extern uint8_t burned;                   /* the villages the player has destroyed */
 extern uint8_t scoring;                  /* the score is on the screen */
-void draw_score(void);
+void draw_score(void) __banked;
 
 #define EV_SLOWED 29                     /* a warship of type ev_arg has slowed the player's ship */
 #define EV_EVADED 30                     /* the player's ship of type ev_arg slipped away from a warship */
@@ -398,8 +382,7 @@ void minor_news(uint8_t kind, uint8_t k, uint8_t arg);
 #define EV_FORT 28                       /* a fort has fired on the player's ship: */
 enum { FORT_MISSED, FORT_HIT, FORT_SUNK };
 #define OUR_GUNS 255                     /* EV_SHIP_HIT: an enemy's, by the guns of the town */
-uint8_t fort_fire(uint8_t i);            /* combat.c */
-uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code or any bank but E, whose number is given */
+uint8_t fort_fire(uint8_t i) __banked;            /* combat.c */
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
 #define SAVE_VERSION 9                   /* raise it when the list in disk.c, or the size of anything in it, changes */
@@ -409,10 +392,10 @@ uint8_t under_fire(uint8_t i, uint8_t bank);     /* the same, from the main code
 #define MESSAGE 2
 enum { NOT_SAID, SAVED, FAILED, NO_GAME, DAMAGED_GAME, BROKEN };         /* disk_said */
 extern uint8_t disk, disk_pick, disk_said, slot_turn[SLOTS];     /* the turn each saved game is at, 0: none */
-void open_disk(void);
-void disk_key(uint16_t keys);
-void draw_disk(void);
-void disk_hint(void);
+void open_disk(void) __banked;
+void disk_key(uint16_t keys) __banked;
+void draw_disk(void) __banked;
+void disk_hint(void) __banked;
 extern uint8_t nc0, vx, vy, news, father_bits[4], price[16], recruits, artillery, unrest, port_x, port_y, entry;
 extern int16_t need, crosses, drift[16], base[16];
 extern int32_t sold[16];
@@ -426,8 +409,8 @@ extern int32_t sold[16];
 #define LAND_PLOWED 1
 #define LAND_ROAD 2
 extern uint8_t uwork[MAXU];              /* a pioneer: turns at the job in the low 4 bits, jobs done with his tools in the high ones */
-uint8_t order_work(uint8_t i, uint8_t job);
-void pioneers_turn(void);
+uint8_t order_work(uint8_t i, uint8_t job) __banked;
+void pioneers_turn(void) __banked;
 /* the natives' land (the rules: tools/land.py) */
 #define CLAIM_FIELD 1                    /* claim: what they object to */
 #define CLAIM_FOREST 2
@@ -440,14 +423,12 @@ extern uint16_t c_price;
 extern uint8_t o_met;                    /* (main code) of the tribe asked about: met, and from bit 1 up the squares it has sold */
 extern int16_t o_anger;
 extern uint8_t o_capital;
-void tribe_facts(uint8_t tribe, uint8_t village);
-void land_sold(uint8_t tribe);
-uint8_t claimed(uint8_t x, uint8_t y);
-uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d);
-void claim_key(uint16_t keys);
-void draw_claim(void);
-uint8_t native_land(uint8_t x, uint8_t y);                       /* claimed() and object() for a field, from bank A */
-uint8_t field_objection(uint8_t x, uint8_t y, uint8_t d);
+void tribe_facts(uint8_t tribe, uint8_t village) __banked;
+void land_sold(uint8_t tribe) __banked;
+uint8_t claimed(uint8_t x, uint8_t y) __banked;
+uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) __banked;
+void claim_key(uint16_t keys) __banked;
+void draw_claim(void) __banked;
 
 /* ---- economy.c (code bank A).  The rules, with their sources, are in tools/economy.py: the C is tested against it. ---- */
 
@@ -493,9 +474,8 @@ extern uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short;     /* each colonis
 extern int16_t cs_net[19];
 extern uint16_t cs_hammers, cs_tools;    /* the cost of what is being built */
 extern uint8_t csel;                     /* the selected colonist */
-void colony_facts(uint8_t who);
-void draw_colony(uint8_t k);
-void show_land(uint8_t k);               /* only from code bank F */
+void colony_facts(uint8_t who) __banked;
+void draw_colony(uint8_t k) __banked;
 uint8_t portrait(uint8_t spec);
 void art(uint8_t x, uint8_t y, uint8_t id);
 const uint8_t *art_size(uint8_t id);     /* width, height */
@@ -507,7 +487,7 @@ void load_colony(uint8_t k);
 void save_colony(void);
 void new_colony(uint8_t k, uint8_t spec);              /* colony k (its cx, cy, cnation are set and nc counts it) has just been founded by one colonist */
 void hand_in(uint8_t type);
-void join_colony(uint8_t k, uint8_t type, uint8_t spec);   /* a unit of type 0-5 settles in it, handing in what he carries */
+void join_colony(uint8_t k, uint8_t type, uint8_t spec) __banked;   /* a unit of type 0-5 settles in it, handing in what he carries */
 void compute_colony(void);               /* work out what rec makes in a turn, for the functions below */
 int16_t colony_net(uint8_t good);        /* the change in a good (or the hammers, crosses, bells made) */
 uint8_t worker_yield(uint8_t i, uint8_t *good);                  /* what colonist i makes, and of what */
@@ -519,11 +499,11 @@ void add_stock(uint8_t good, int16_t n);
 void put16(uint8_t at, uint16_t v);
 uint16_t get16(uint8_t at);
 uint16_t item_cost(uint8_t item, uint16_t *tools);               /* hammers */
-void order_field(uint8_t i, uint8_t d, uint8_t sure);  /* the player's orders on the colony screen */
+void order_field(uint8_t i, uint8_t d, uint8_t sure) __banked;  /* the player's orders on the colony screen */
 void order_indoors(uint8_t i);
 void order_build(void);
-void colony_turn(void);                  /* a turn for all the player's colonies, */
-void rivals_turn(void);                  /* and for the other powers' (tools/rivals.py) */
+void colony_turn(void) __banked;                  /* a turn for all the player's colonies, */
+void rivals_turn(void) __banked;                  /* and for the other powers' (tools/rivals.py) */
 extern int16_t pilgrims[4];
 extern uint16_t purse[4];                /* the rivals' gold */
 #define FULL_PURSE 60000u
@@ -560,13 +540,13 @@ extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255:
 
 /* ---- hands.c (code bank A): the player's hand on the map and in a town ---- */
 extern uint8_t open_col;                 /* the colony whose screen is open, or 255 */
-void center_on(uint8_t x, uint8_t y);
-void select_next(void);
-void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec);
-void found_colony(uint8_t i);
-uint8_t colony_key(uint16_t keys);
-void move_cursor(uint8_t d);
-void town_key(uint8_t keys);             /* O and P on the colony screen */
+void center_on(uint8_t x, uint8_t y) __banked;
+void select_next(void) __banked;
+void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec) __banked;
+void found_colony(uint8_t i) __banked;
+uint8_t colony_key(uint16_t keys) __banked;
+void move_cursor(uint8_t d) __banked;
+void town_key(uint8_t keys) __banked;             /* O and P on the colony screen */
 
 /* ---- start.c (code bank I): how a game starts.  The rules are in tools/start.py. ---- */
 #define SETUP (2 + MAXC)
@@ -595,39 +575,39 @@ void name_nations(void);
 extern uint8_t world_kind[5];            /* 1: a new world, and the answers: */
 enum { MASS, FORM, TEMPERATURE, CLIMATE };
 extern uint8_t uncharted;                /* a game has been loaded: chart() must run */
-void make_world(void);
-void chart(void);
+void make_world(void) __banked;
+void chart(void) __banked;
 void name_tribes(void);
 void no_setup(void);                     /* what a saved game from before there was a choice does not say */
-uint8_t title_key(uint16_t keys);
-void draw_title(void);
-void discover(void);
+uint8_t title_key(uint16_t keys) __banked;
+void draw_title(void) __banked;
+void discover(void) __banked;
 
 /* ---- ui.c (code bank L): the keys and the mouse, turned into what game_key() and more_key() take ---- */
 extern uint8_t px, py;                   /* the pointer: py - BAR is the picture's line */
 extern uint8_t gold_top, gold_end;       /* the rows that were last written on GOLD (the choice in a list): the first, 255 none, and the last */
 extern uint8_t viewing;                  /* nobody is selected because the player looks round the map, and not because the turn is done */
-void ui_frame(void);
+void ui_frame(void) __banked;
 extern const char choose_hint[], go_hint[];                      /* the last line of a screen with a list, and without */
 /* these are for ui.c only: they bring its bank back in */
 void press(uint16_t keys);
 void press_more(uint8_t keys);
 void redraw(void);
 void redraw_town(void);
-uint8_t order_now(uint8_t what);         /* orders.c, by way of call_in: the menu of orders with this chosen; 0 when it is not on it */
-uint8_t order_row(uint8_t row);          /* the line of the list that stands there; 0 when it is not a plain list, 2 when there is nothing */
+uint8_t order_now(uint8_t what) __banked;         /* orders.c,: the menu of orders with this chosen; 0 when it is not on it */
+uint8_t order_row(uint8_t row) __banked;          /* the line of the list that stands there; 0 when it is not a plain list, 2 when there is nothing */
 enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND, DO_PILLAGE, DO_DUMP, DO_DISBAND };
-uint8_t can_do(uint8_t job);             /* economy.c: may the chosen colonist work there? */
-uint8_t next_item(uint8_t i);            /* what order_build() goes on to */
-uint8_t wait_next(uint8_t i);            /* hands.c: select_next() */
-uint8_t look_at(uint8_t i);              /* the view on unit i, or 255: on the cursor */
-uint8_t town_spot(uint8_t i);            /* colony.c: what is under the pointer on a town's screen: */
+uint8_t can_do(uint8_t job) __banked;             /* economy.c: may the chosen colonist work there? */
+uint8_t next_item(uint8_t i) __banked;            /* what order_build() goes on to */
+uint8_t wait_next(uint8_t i) __banked;            /* hands.c: select_next() */
+uint8_t look_at(uint8_t i) __banked;              /* the view on unit i, or 255: on the cursor */
+uint8_t town_spot(uint8_t i) __banked;            /* colony.c: what is under the pointer on a town's screen: */
 enum { NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN };
 extern uint8_t shop_top;                 /* the first line shown of the docks' list */
 #define LIST_ROWS 9                      /* the docks' list: how much of it is shown, */
 #define BUY_LINES 6                      /* and its guns and ships, after the three who wait, */
 #define SHOP_LINES 26                    /* and all of it */
-uint8_t buy_item(uint8_t pay);           /* colony.c: `buy_cost` gold to finish what the open town is building (0: nothing to buy, or not enough gold to pay) */
+uint8_t buy_item(uint8_t pay) __banked;           /* colony.c: `buy_cost` gold to finish what the open town is building (0: nothing to buy, or not enough gold to pay) */
 extern uint16_t buy_cost;
 extern uint8_t spot;                     /* which colonist, direction, job or good */
 

@@ -8,7 +8,7 @@
 
 #define MAX_COLONISTS 32
 
-void center_on(uint8_t x, uint8_t y)
+void center_on(uint8_t x, uint8_t y) __banked
 {
     vx = x < VIEW_W / 2 ? 0 : x - VIEW_W / 2;
     if (vx > MAP_W - VIEW_W)
@@ -33,7 +33,7 @@ static uint8_t at_sea(uint8_t i)                        /* aboard a ship with no
     return 1;
 }
 
-void select_next(void)                      /* the next of the player's units that still has movement, after the selected one */
+void select_next(void) __banked                      /* the next of the player's units that still has movement, after the selected one */
 {
     uint8_t n, i = sel == 255 ? nu - 1 : sel;
 
@@ -51,13 +51,13 @@ void select_next(void)                      /* the next of the player's units th
     sel = 255;
 }
 
-uint8_t wait_next(uint8_t i)
+uint8_t wait_next(uint8_t i) __banked
 {
     select_next();
     return sel;
 }
 
-uint8_t look_at(uint8_t i)
+uint8_t look_at(uint8_t i) __banked
 {
     if (i == 255)
         center_on(curx, cury);
@@ -84,7 +84,7 @@ static void name_town(uint8_t k)                        /* the next name on its 
     }
 }
 
-void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)
+void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec) __banked
 {
     raze_city((uint16_t)y * MAP_W + x);
     cx[nc] = x; cy[nc] = y; cnation[nc] = nation;
@@ -93,7 +93,7 @@ void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec)
     new_colony(nc - 1, spec);
 }
 
-void found_colony(uint8_t i)
+void found_colony(uint8_t i) __banked
 {
     uint8_t x = ux[i], y = uy[i], used = uwork[i] >> 4;
 
@@ -107,7 +107,7 @@ void found_colony(uint8_t i)
 
 /* an order on the colony screen: Space the next colonist, a direction sends him to that square (again: the next crop), T the next indoor job, B the next thing to build; S the next ship in port, G the next good,
    L loads it, U unloads a hold */
-uint8_t colony_key(uint16_t keys)
+uint8_t colony_key(uint16_t keys) __banked
 {
     uint8_t d;
     uint16_t n;
@@ -151,7 +151,7 @@ uint8_t colony_key(uint16_t keys)
 }
 
 /* move the map cursor one square in direction d, keeping it on the map and in view (the view scrolls when it gets within a square of the edge) */
-void move_cursor(uint8_t d)
+void move_cursor(uint8_t d) __banked
 {
     uint8_t x = curx + DX[d], y = cury + DY[d];
 
@@ -169,7 +169,7 @@ void move_cursor(uint8_t d)
         vy++;
 }
 
-void town_key(uint8_t keys)                     /* O and P on the colony screen */
+void town_key(uint8_t keys) __banked                     /* O and P on the colony screen */
 {
     static uint8_t was, i;
 

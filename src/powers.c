@@ -262,7 +262,7 @@ static void negotiate(uint8_t p)
     set_pact(0, b, WAR);
 }
 
-void powers_turn(void)
+void powers_turn(void) __banked
 {
     uint8_t p = turn % 6;
 
@@ -281,7 +281,7 @@ void powers_turn(void)
         negotiate(p);
 }
 
-void parley(uint8_t b)                                  /* a scout has gone to one of their mayors: a peace that still holds is not talked about */
+void parley(uint8_t b) __banked                                  /* a scout has gone to one of their mayors: a peace that still holds is not talked about */
 {
     if (turn >= pact_until[b - 1] || pact[b - 1] != PEACE)
         negotiate(b - 1);
@@ -340,7 +340,7 @@ static void settle(void)                                /* t_say: 0 yes, 1 no */
         hire();
 }
 
-void talk_key(uint16_t keys)
+void talk_key(uint16_t keys) __banked
 {
     p_delta = 0;
     if (keys & (DIR_N | DIR_S)) {
@@ -425,7 +425,7 @@ static void draw_matter(void)                           /* what they have come a
     }
 }
 
-void draw_talk(void)
+void draw_talk(void) __banked
 {
     if (talk > MERCS) {
         draw_king();

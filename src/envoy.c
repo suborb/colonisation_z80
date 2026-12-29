@@ -1,5 +1,5 @@
 /* The player's scouts at the towns of the other powers, and the Foreign Affairs report.  The rules are in tools/envoys.py: tools/play_check.py compares this with it.
-   In code bank H (bank 36): call it through IN_CODE_H.  What the main code asks about is in the main memory; no conversation can be saved half way. */
+   In code bank H (bank 36).  What the main code asks about is in the main memory; no conversation can be saved half way. */
 #include "game.h"
 
 uint8_t envoy, e_unit, e_town, e_dir;
@@ -35,7 +35,7 @@ uint16_t muster(uint8_t n)                       /* the attack of a power's sold
     return sum;
 }
 
-uint8_t at_gates(uint8_t i, uint8_t d)                  /* does a step that way take a scout to a foreign town? */
+uint8_t at_gates(uint8_t i, uint8_t d) __banked                  /* does a step that way take a scout to a foreign town? */
 {
     e_town = colony_at(ux[i] + DX[d], uy[i] + DY[d]);
     if (rebellion || utype[i] != SCOUT || !umoves[i] || e_town == 255 || !cnation[e_town] || cnation[e_town] > 3)
@@ -111,7 +111,7 @@ static uint8_t other(uint8_t line)                      /* the powers but Englan
     return line >= cnation[e_town] ? line + 1 : line;
 }
 
-void received(void)                                     /* the mayor's door, after powers.c parley(): is there peace? */
+void received(void) __banked                                     /* the mayor's door, after powers.c parley(): is there peace? */
 {
     e_pick = 0;
     envoy = MAYOR;
@@ -232,7 +232,7 @@ static void against(void)                               /* what would a war on e
     envoy = PRICE;
 }
 
-uint8_t envoy_key(uint16_t keys)                        /* returns what the main code must do: GO_... or 0 */
+uint8_t envoy_key(uint16_t keys) __banked                        /* returns what the main code must do: GO_... or 0 */
 {
     static uint8_t was, last, go;
 
@@ -376,7 +376,7 @@ static void draw_report(void)
 
 static const char *enemy_word(void) { return e_enemy < 4 ? nation_name[e_enemy] : tribe_word[e_enemy - 4]; }
 
-void draw_envoy(void)
+void draw_envoy(void) __banked
 {
     char line[32];
     static uint8_t i;

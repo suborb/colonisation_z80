@@ -17,7 +17,7 @@ uint8_t hunts(uint8_t i, uint8_t j)                     /* would warship i attac
 
 static uint8_t off_by(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
 
-uint8_t look_out(uint8_t i)                             /* the nearest ship at sea for warship i, the first of equals: how far, at (p_x, p_y); LIES_OFF, or HUNT + 1: none */
+uint8_t look_out(uint8_t i) __banked                             /* the nearest ship at sea for warship i, the first of equals: how far, at (p_x, p_y); LIES_OFF, or HUNT + 1: none */
 {
     static uint8_t j, n, k, least;
 

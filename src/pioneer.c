@@ -1,5 +1,5 @@
 /* Pioneers: clearing forest, plowing and building roads.  The rules and where they come from are in tools/pioneers.py: tools/play_check.py compares this with it.
-   In code bank F (bank 34): call it through IN_CODE_F.  The map itself is in bank 5; what a square turns into and whose land it is are in REGION_PAGE. */
+   In code bank F (bank 34).  The map itself is in bank 5; what a square turns into and whose land it is are in REGION_PAGE. */
 #pragma codeseg BANK_34
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
@@ -102,7 +102,7 @@ static uint8_t whose_land(uint8_t x, uint8_t y)         /* 1 if it is the land o
 static void trespass(uint8_t base)                      /* angers the owners of the land, if it has any */
 {
     if (whose_land(w_x, w_y))
-        anger_owners(wtribe[o_village], o_dist <= 1 ? base * 3 : o_dist == 2 ? base * 2 : base);
+        offend(wtribe[o_village], o_dist <= 1 ? base * 3 : o_dist == 2 ? base * 2 : base);
 }
 
 static uint8_t toil(uint8_t i)                          /* a turn's work: 255, or what is finished */
@@ -167,7 +167,7 @@ static uint8_t land_jobs(uint8_t i)
 /* ---- the natives' land: the rules are in tools/land.py ---- */
 static uint8_t c_village, c_dist, c_x, c_y;
 
-uint8_t claimed(uint8_t x, uint8_t y)                   /* do its owners, whom we have met, still hold it? */
+uint8_t claimed(uint8_t x, uint8_t y) __banked                   /* do its owners, whom we have met, still hold it? */
 {
     if (!whose_land(x, y))
         return 0;
@@ -200,7 +200,7 @@ static uint16_t land_price(void)                        /* of the square claimed
     return o_capital ? (uint16_t)(((uint32_t)price * i * 3 >> 1) >> 1) : (uint16_t)((uint32_t)price * i >> 1);
 }
 
-uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d)          /* they come to us about it: 0 when it is not their land */
+uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) __banked          /* they come to us about it: 0 when it is not their land */
 {
     if (!claimed(x, y))
         return 0;
@@ -222,7 +222,7 @@ static void begin(uint8_t i, uint8_t job)
     toil(i);
 }
 
-void claim_key(uint16_t keys)                           /* claim becomes 0 when it is answered; a field is left to the colony screen */
+void claim_key(uint16_t keys) __banked                           /* claim becomes 0 when it is answered; a field is left to the colony screen */
 {
     static uint8_t kind, base, b;
     static uint16_t off;
@@ -245,7 +245,7 @@ void claim_key(uint16_t keys)                           /* claim becomes 0 when 
     } else if (c_say == C_TAKE && kind == CLAIM_FIELD) {
         base = DIFFICULTY + 5;
         base = c_dist <= 1 ? base * 3 : c_dist == 2 ? base * 2 : base;
-        anger_owners(wtribe[c_village], prime(w_at) ? base * 2 : base);
+        offend(wtribe[c_village], prime(w_at) ? base * 2 : base);
     }
     if (c_say == C_PAY || (c_say == C_TAKE && kind == CLAIM_FIELD)) {
         off = BOUGHT_AT + (w_at >> 3);
@@ -281,7 +281,7 @@ static const char *const protest[3][3] = {
 static const char *const leave[3] = { "We shall respect your wishes.", "Let these trees stand, friend.", "Then we shall not build it." };
 static const char *const take[3] = { "This is OUR land now!", "Timmmmmbeeeeerrrrrr!", "Sorry, this road is necessary." };
 
-void draw_claim(void)
+void draw_claim(void) __banked
 {
     char number[6], have[11];
     uint8_t k = claim - 1;
@@ -304,7 +304,7 @@ void draw_claim(void)
 }
 
 /* ---- orders ---- */
-uint8_t order_work(uint8_t i, uint8_t job)              /* 1 when he has begun, or the natives object (claim) */
+uint8_t order_work(uint8_t i, uint8_t job) __banked              /* 1 when he has begun, or the natives object (claim) */
 {
     if (!(land_jobs(i) & job))
         return 0;
@@ -314,7 +314,7 @@ uint8_t order_work(uint8_t i, uint8_t job)              /* 1 when he has begun, 
     return 1;
 }
 
-void pioneers_turn(void)
+void pioneers_turn(void) __banked
 {
     static uint8_t i, done;
 
@@ -331,7 +331,7 @@ void pioneers_turn(void)
 }
 
 /* ---- orders on the map ---- */
-uint8_t treasure_home(uint8_t i)                        /* treasure in a port: the King's galleon takes it to Europe, for his share */
+uint8_t treasure_home(uint8_t i) __banked                        /* treasure in a port: the King's galleon takes it to Europe, for his share */
 {
     static uint16_t n, pct;
 
@@ -347,7 +347,7 @@ uint8_t treasure_home(uint8_t i)                        /* treasure in a port: t
         pct = 90;
     n = uspec[i] * (100 - pct);                         /* (hundreds of gold, and hundredths) */
     gold += n;
-    call_in(4, (uint8_t (*)(uint8_t))lose_unit, i, 5);
+    lose_unit(i);
     fight = RESULT;
     f_end = CASHED;
     f_sum = n;
@@ -355,7 +355,7 @@ uint8_t treasure_home(uint8_t i)                        /* treasure in a port: t
     return 1;
 }
 
-void dig_in(void)                                       /* U: the chosen soldier digs in, and is passed over until he is woken: U again with the cursor on him */
+void dig_in(void) __banked                                       /* U: the chosen soldier digs in, and is passed over until he is woken: U again with the cursor on him */
 {
     uint8_t i;
 
@@ -376,7 +376,7 @@ static const uint8_t gear_order[6] = { 0, 1, 4, 5, 2, MISSIONARY };
 static const uint8_t gear_good[3] = { G_MUSKETS, G_HORSES, G_TOOLS };
 static const uint8_t gear_kit[18] = { 0, 0, 0,  50, 0, 0,  0, 0, 100,  0, 0, 0,  50, 50, 0,  0, 50, 0 };        /* muskets, horses, tools of unit types 0-5 */
 
-void gear(void)                                         /* G: the chosen person in one of the player's towns takes up the next trade there is gear for */
+void gear(void) __banked                                         /* G: the chosen person in one of the player's towns takes up the next trade there is gear for */
 {
     static uint8_t i, k, at, g, ok;
     static const uint8_t *p;

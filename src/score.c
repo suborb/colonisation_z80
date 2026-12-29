@@ -1,5 +1,5 @@
 /* The Colonization score, with what is named after the player.  The rules and where they come from are in tools/score.py: tools/play_check.py compares this with it.
-   In code bank G (bank 35): call it through IN_CODE_G. */
+   In code bank G (bank 35). */
 #include "game.h"
 
 uint8_t burned, scoring;
@@ -60,7 +60,7 @@ static void item(uint8_t row, const char *what, uint16_t n, const char *sign)
     show_on(0, row, line, 32, BLACK, BG_HEAD);
 }
 
-void draw_score(void)
+void draw_score(void) __banked
 {
     static const char *p;
     static uint8_t k;

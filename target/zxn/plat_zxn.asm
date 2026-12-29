@@ -9,10 +9,6 @@
 
         defc    ZXN_SCREEN_PAGE = 18
         defc    ZXN_ATLAS_PAGE = 40     ; the atlas's first 8 KB page: banks 20 to 22 (tools/mkdata.py, target/zxn/data.asm)
-        defc    CODE_PAGE_G = 70        ; (and G: bank 35)
-        defc    CODE_PAGE_F = 68        ; (and F: bank 34)
-        defc    CODE_PAGE_E = 66        ; (and of code bank E: bank 33)
-        defc    CODE_PAGE_D = 62        ; (the first page of code bank D: bank 31)
         defc    CODE_PAGE = 50          ; slots 6 and 7 hold a code bank, assembled at $C000: A is bank 25 (pages 50 and 51: the colony screen and the economy), B bank 24
                                         ; (pages 48 and 49: Europe, the status line, the computer's units), C bank 23 (46 and 47: the Congress), D bank 31 (62 and 63: the natives).  code_page is the one there now.  The atlas, art and screen pages are mapped over it only inside the routines here, which are below $C000
         defc    TRANSPARENT = $E3       ; the pixel value of a sprite's transparent pixels (tools/mknext.py)
@@ -137,27 +133,53 @@ find_none:
         ld      hl,255
         ret
 
-; void plat_code(uint8_t b): code bank A (0), B (1), C (2), D (3), E (4), F (5), G (6), H (7), I (8) or J (9), K (10) or L (11) in slots 6 and 7 from now on
-        PUBLIC  _plat_code
-_plat_code:
-        ld      hl,2
-        add     hl,sp
+; A call of a __banked function: the compiler makes it `call banked_call` with the function's address and the first of its bank's two pages after it, four bytes, and the arguments on the stack above.
+; This takes the place of z88dk's own (libsrc/target/zxn/far/zxn_banked_call.asm), which enables interrupts and does not know of code_page.
+; Who called and the page that was there go to a stack of their own, so that the function finds its arguments where it expects them.
+        PUBLIC  banked_call
+        defc    MOST_CALLS = 24         ; __banked calls inside one another (tools/game_check.py measures it)
+banked_call:
+        pop     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      c,(hl)
+        inc     hl
+        inc     hl                      ; hl = where to go on, de = the function, c = its page
+        push    de
+        ex      de,hl
+        ld      hl,(calls_top)
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        inc     hl
+        ld      a,(code_page)
+        ld      (hl),a
+        inc     hl
+        ld      (calls_top),hl
+        ld      a,c
+        call    code_set
+        pop     hl
+        call    call_hl
+        push    hl                      ; (the result is in hl, or dehl)
+        ld      hl,(calls_top)
+        dec     hl
         ld      a,(hl)
-        cp      3
-        jr      z,code_d
-        jr      nc,code_efg             ; (and H and I, banks 36 and 37, after G)
-        add     a,a
-        neg
-        add     a,CODE_PAGE
-        jr      code_set
-code_efg:                               ; (E, F, G, H, I and J are one after the other)
-        add     a,a
-        add     a,CODE_PAGE_E - 8
-        jr      code_set
-code_d: ld      a,CODE_PAGE_D
+        dec     hl
+        ld      b,(hl)
+        dec     hl
+        ld      c,(hl)
+        ld      (calls_top),hl
+        call    code_set
+        pop     hl
+        push    bc
+        ret
+call_hl:
+        jp      (hl)
+
 code_set:
         ld      (code_page),a
-
 ; Puts the code bank back in slots 6 and 7.
 pages_back:
         ld      a,(code_page)
@@ -167,6 +189,11 @@ pages_back:
         ret
 
 code_page:      defb    CODE_PAGE
+calls_top:      defw    calls
+        SECTION bss_user
+        PUBLIC  calls
+calls:  defs    3 * MOST_CALLS
+        SECTION code_user
 
 ; void plat_tile(uint8_t tx, uint8_t ty, uint8_t pic) __smallc: atlas picture `pic`, opaque
         PUBLIC  _plat_tile

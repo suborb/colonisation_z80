@@ -142,7 +142,7 @@ static uint8_t succession(void)
     for (i = 0; i < nu; i++)
         if (unation[i] == weak)
             unation[i] = strong;
-    call_in(3, missions_to, strong << 4 | weak, 8);
+    missions_to(strong << 4 | weak);
     for (i = 0; i < 8; i++)
         if ((tribe_foe[i] & 3) == weak)
             tribe_foe[i] += strong - weak;
@@ -165,7 +165,7 @@ static uint8_t next_free(uint8_t n)                     /* does power n become i
     all = 0;
     for (k = 0; k < nc; k++)
         if (cnation[k] == n)
-            all += (uint16_t)cpop[k] * call_in(0, rebels_in, k, 8);
+            all += (uint16_t)cpop[k] * rebels_in(k);
     all /= 100;
     k = 2 * (uint16_t)(turn - 100) / 5;
     all += (uint16_t)people * k / 100;
@@ -184,7 +184,7 @@ static uint8_t next_free(uint8_t n)                     /* does power n become i
     return tell(near_it ? MIGHT : LESS, n, all, 0);
 }
 
-void king_turn(void)                                    /* after the powers have talked, if none has */
+void king_turn(void) __banked                                    /* after the powers have talked, if none has */
 {
     if (turn >= UTRECHT && !rebellion && !folk_of(PLAYER))
         last_turn = 0;                                  /* (without a town the game ends from 1600 on) */

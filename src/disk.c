@@ -12,14 +12,6 @@ static uint8_t head[DISK_HEAD];
 extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], v_refused[], v_sold[], v_bought[], t_met[], t_count[];     /* natives.c, in bank D */
 extern int16_t v_anger[], t_muskets[], t_herds[], t_horses[], t_drift[], t_calm[], t_anger[];
 
-static void d_copy(uint8_t *to, const uint8_t *from, uint8_t n, uint8_t bank)         /* to or from bank D or J */
-{
-    plat_code(bank);
-    while (n--)
-        *to++ = *from++;
-    plat_code(5);
-}
-
 #pragma codeseg BANK_34
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
@@ -85,7 +77,10 @@ static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when 
             n = left > CHUNK ? CHUNK : left;
             if (what == SAVE) {
                 if (b->where == IN_MAIN || b->where == IN_D || b->where == IN_J)
-                    d_copy(rec, p, n, b->where == IN_J ? 9 : 3);
+                    if (b->where == IN_J)
+                        j_copy(rec, p, n);
+                    else
+                        d_copy(rec, p, n);
                 else
                     plat_peek(b->where == IN_RECS ? REC_PAGE : REGION_PAGE, off, rec, n);
                 add_up(rec, n);
@@ -97,7 +92,10 @@ static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when 
                 add_up(rec, n);
                 if (what == TAKE) {
                     if (b->where == IN_MAIN || b->where == IN_D || b->where == IN_J)
-                        d_copy(p, rec, n, b->where == IN_J ? 9 : 3);
+                        if (b->where == IN_J)
+                            j_copy(p, rec, n);
+                        else
+                            d_copy(p, rec, n);
                     else
                         plat_poke(b->where == IN_RECS ? REC_PAGE : REGION_PAGE, off, rec, n);
                 }
@@ -173,7 +171,7 @@ static uint8_t load_game(uint8_t slot)
     return ok ? 0 : BROKEN;                             /* (it was whole a moment ago: the card is failing) */
 }
 
-void open_disk(void)
+void open_disk(void) __banked
 {
     uint8_t s;
 
@@ -188,7 +186,7 @@ void open_disk(void)
     disk_pick = 0;
 }
 
-void disk_key(uint16_t keys)
+void disk_key(uint16_t keys) __banked
 {
     if (disk == MESSAGE) {
         if (keys & (KEY_BUILD | KEY_OPEN) && disk_said != BROKEN)
@@ -227,7 +225,7 @@ static void text(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
     show_on(0, row, line, 32, BLACK, paper);
 }
 
-void disk_hint(void) { text(23, "S:save B:score G:powers Esc:back", 0, BG_HEAD); }
+void disk_hint(void) __banked { text(23, "S:save B:score G:powers Esc:back", 0, BG_HEAD); }
 
 static const char *const said_word[5] = { "The game is saved.", "The card cannot be written.", "Nothing is saved there.", "That saved game is damaged.", "The card failed: start again." };
 
@@ -240,7 +238,7 @@ static void say_error(void)
     show_on(0, 6, line, 32, BLACK, BG_HEAD);
 }
 
-void draw_disk(void)
+void draw_disk(void) __banked
 {
     uint8_t i;
 

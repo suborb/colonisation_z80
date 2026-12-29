@@ -1,5 +1,5 @@
 /* The rivals' ships from Europe, with settlers or, in a war, soldiers.  The rules are in tools/voyages.py: tools/play_check.py compares this with it.
-   In code bank G (bank 35): call it through IN_CODE_G.  A ship's errand is its specialty (uspec), its goal is its home (uhx, uhy), and uwork counts its turns: so it is all in a saved game. */
+   In code bank G (bank 35).  A ship's errand is its specialty (uspec), its goal is its home (uhx, uhy), and uwork counts its turns: so it is all in a saved game. */
 #pragma codeseg BANK_35
 #pragma constseg BANK_35
 #pragma bssseg BANK_35
@@ -231,7 +231,7 @@ static uint8_t ashore(uint8_t i)                        /* what ship i came for,
         if (apart(ux[i], uy[i]) > 1)
             return 0;
         if (nc < TOWNS && is_site()) {
-            found_town(g_x, g_y, g_nation, NO_SPECIALTY);
+            add_town(g_x, g_y, g_nation, NO_SPECIALTY);
             put_ashore(g_x, g_y, FORT);
         }
         return 1;
@@ -271,7 +271,7 @@ static void sail(uint8_t i)
     uwork[i]++;
     for (;;) {
         if (uwork[i] > PATIENCE || ashore(i)) {
-            sink(i);
+            lose_unit(i);
             return;
         }
         if (!umoves[i])
@@ -284,12 +284,12 @@ static void sail(uint8_t i)
             ;
         if (s == 6)
             umoves[i] = 0;
-        else if (under_fire(i, 6))
+        else if (fort_fire(i))
             return;
     }
 }
 
-void voyages_turn(void)
+void voyages_turn(void) __banked
 {
     static uint8_t i;
 

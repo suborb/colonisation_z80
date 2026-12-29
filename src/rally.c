@@ -1,5 +1,5 @@
 /* The War of Independence: who takes up arms.  The rules and where they come from are in tools/revolution.py: tools/play_check.py compares this with it.
-   In code bank I (bank 37): call it through IN_CODE_I. */
+   In code bank I (bank 37). */
 #pragma codeseg BANK_37
 #pragma constseg BANK_37
 #pragma bssseg BANK_37
@@ -26,7 +26,7 @@ static void mobilise(uint8_t k)                         /* the Continental Army:
 {
     static uint8_t i, n, left;
 
-    n = call_in(0, rebels_in, k, 8);
+    n = rebels_in(k);
     if (n < MAJORITY)
         return;
     left = (uint16_t)cpop[k] * (uint8_t)(n - 40) / 60;
@@ -44,7 +44,7 @@ static void mobilise(uint8_t k)                         /* the Continental Army:
             i++;
             continue;
         }
-        call_in(0, (uint8_t (*)(uint8_t))remove_colonist, i, 8);
+        remove_colonist(i);
         add_stock(G_MUSKETS, -50);
         save_colony();
         new_unit(CONT_ARMY, cx[k], cy[k], VETERAN);
@@ -59,7 +59,7 @@ static void uprising(void)                              /* loyalists, near a tow
     static uint8_t k, d, x, y, i;
 
     k = rnd() % nc;
-    if (rnd() & 3 || cnation[k] != PLAYER || free_slot() >= WAR_ROOM || call_in(0, rebels_in, k, 8) >= MILITIA)
+    if (rnd() & 3 || cnation[k] != PLAYER || free_slot() >= WAR_ROOM || rebels_in(k) >= MILITIA)
         return;
     for (d = 0; d < 8; d++) {
         x = cx[k] + DX[d];
@@ -74,7 +74,7 @@ static void uprising(void)                              /* loyalists, near a tow
     }
 }
 
-void rally(void)                                        /* before the King's ships */
+void rally(void) __banked                                        /* before the King's ships */
 {
     static uint8_t k;
 

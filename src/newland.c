@@ -1,16 +1,9 @@
 /* Making a new world, and what is worked out from any world's terrain: its regions and where ships may sail.  The rules, with their sources, are in tools/newland.py: tools/play_check.py compares
-   this with it.  In code bank K (bank 39) with its buffers: call it through IN_CODE_K. */
+   this with it.  In code bank K (bank 39) with its buffers. */
 #include <string.h>
 #include "game.h"
 
 uint8_t wtribe[MAXV];
-
-static void k_put(void *p, uint8_t n)                   /* into a variable of natives.c (bank D) */
-{
-    plat_code(3);
-    *(uint8_t *)p = n;
-    plat_code(10);
-}
 
 #pragma codeseg BANK_39
 #pragma constseg BANK_39
@@ -59,14 +52,14 @@ static uint8_t count[8];
 
 static void begin_village(uint8_t i, uint8_t flags, uint8_t size, uint8_t growth, uint8_t anger)
 {
-    k_put(v_flags + i, flags);
-    k_put(v_size + i, size);
-    k_put(v_growth + i, growth);
-    k_put(v_anger + i, anger);                          /* (their high bytes are 0) */
-    k_put(v_mission + i, NOWHERE);
-    k_put(v_refused + i, NOWHERE);
-    k_put(v_sold + i, NOWHERE);
-    k_put(v_bought + i, NOWHERE);
+    d_put(v_flags + i, flags);
+    d_put(v_size + i, size);
+    d_put(v_growth + i, growth);
+    d_put((uint8_t *)(v_anger + i), anger);                          /* (their high bytes are 0) */
+    d_put(v_mission + i, NOWHERE);
+    d_put(v_refused + i, NOWHERE);
+    d_put(v_sold + i, NOWHERE);
+    d_put(v_bought + i, NOWHERE);
     count[wtribe[i]]++;
 }
 
@@ -75,14 +68,14 @@ static void begin_tribes(uint8_t fresh)
     uint8_t i;
 
     for (i = 0; i < 8; i++) {
-        k_put(t_count + i, count[i]);
-        k_put(t_anger + i, fresh ? 0 : t_anger0[i]);
-        k_put(t_met + i, fresh ? 0 : t_met0[i]);
+        d_put(t_count + i, count[i]);
+        d_put((uint8_t *)(t_anger + i), fresh ? 0 : t_anger0[i]);
+        d_put(t_met + i, fresh ? 0 : t_met0[i]);
         count[i] = 0;
     }
 }
 
-void natives_start(void)                                /* America, as the scenario has it */
+void natives_start(void) __banked                                /* America, as the scenario has it */
 {
     uint8_t i, n = 0;
 
@@ -109,7 +102,7 @@ static void new_tribes(void)
     begin_tribes(1);
 }
 
-void chart(void)
+void chart(void) __banked
 {
     static uint16_t s, a, b, from, to;
     static uint8_t n, d, x, y, nx, ny, water, lane;
@@ -488,7 +481,7 @@ static void hide_cities(void)
     }
 }
 
-void make_world(void)
+void make_world(void) __banked
 {
     static uint8_t i;
     static uint16_t land;
