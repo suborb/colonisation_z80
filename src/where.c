@@ -1,0 +1,99 @@
+/* What the status line says of the selected unit, or of the square under the map cursor.  In code bank B (bank 24). */
+#include "game.h"
+
+#pragma codeseg BANK_24
+#pragma constseg BANK_24
+#pragma bssseg BANK_24
+
+/* ---- the status line's second row: the selected unit, or what is under the map cursor (the first row, and the King's question over both, is draw_status) ---- */
+static uint8_t terr_open(uint8_t v) { v >>= 5; return v == 0 || v == 2 || v == 6; }      /* no hills or mountains */
+
+static const char *terrain_name(uint8_t v)
+{
+    uint8_t k = v & 31, f = v >> 5;
+
+    if (k >= 24)
+        return other_name[k - 24];
+    if (f == 5)
+        return other_name[3];
+    if (f == 1 || f == 3)
+        return other_name[4];
+    return (k & 8) ? forest_name[k & 7] : open_name[k & 7];
+}
+
+void draw_where(void) __banked
+{
+    uint8_t c, i;
+    uint16_t at;
+
+    status(23);
+    if (sel != 255) {
+        para_add(unit_name[utype[sel]]);
+        para_add("  moves ");
+        para_num((umoves[sel] + 2) / 3);
+        if (uboard[sel])
+            para_add("  aboard");
+        if (utype[sel] != PIONEER && can_found(sel))
+            para_add("  B: colony");
+        else if (can_join(sel))
+            para_add("  B: join");
+        else if (utype[sel] == PIONEER && !uboard[sel]) {
+            para_add("  tools ");
+            para_num(100 - 20 * (uwork[sel] >> 4));
+            i = terrain_map[at = (uint16_t)uy[sel] * MAP_W + ux[sel]];
+            if ((i & 31) >= 8 && (i & 31) < 16 && terr_open(i))
+                para_add("  P: clear");
+            else if (!bit(plow_bits, at))
+                para_add("  P: plow");
+            if (!bit(road_bits, at))
+                para_add("  R: road");
+        }
+        else if (is_ship(utype[sel])) {
+            para_add("  ");
+            para_num(free_holds(sel));
+            para_add(" holds free");
+            if (can_sail(sel))
+                para_add("  R: Europe");
+        }
+    } else if (!viewing)
+        para_add("End of turn. Space: the next");
+    else if (turn <= last_turn) {                       /* nothing selected: say what is under the cursor */
+        c = colony_at(curx, cury);
+        if (!bit(seen_bits, (uint16_t)cury * MAP_W + curx))
+            para_add("Unexplored");
+        else if (c != 255) {
+            para_town(c);
+            para_add(" (");
+            para_add(nation_name[cnation[c]]);
+            para_add(")  population ");
+            para_num(cpop[c]);
+            if (cnation[c] == PLAYER)
+                para_add("  Enter: go in");
+        } else {
+            for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
+                ;
+            if (i < nv)
+                para_add("Native village");
+            else {
+                for (i = 0; i < nu && !(ux[i] == curx && uy[i] == cury && (unation[i] == PLAYER || in_sight(curx, cury))); i++)
+                    ;
+                if (i < nu) {
+                    para_add(unit_name[utype[i]]);
+                    para_add(" (");
+                    para_add(nation_name[unation[i]]);
+                    para_add(")");
+                    if (uflag[i] & (PLOWING | ROADWORK | SENTRY | ROUTED))
+                        para_add("  A: wake");
+                } else {
+                    at = (uint16_t)cury * MAP_W + curx;
+                    para_add(terrain_name(terrain_map[at]));
+                    if (bit(plow_bits, at))
+                        para_add(", plowed");
+                    if (bit(road_bits, at))
+                        para_add(", road");
+                }
+            }
+        }
+    }
+    status_end();
+}

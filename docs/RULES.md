@@ -375,3 +375,12 @@ never mentions it, so it was probably dropped from the original, and the saves c
 ## Implemented: src/lane.c (reference: tools/lane.py)
 - WINDOWS, TABLE (@SAILHOME): a ship on the sea lane that goes on east along it, or off the map, is asked "Shall we sail for Europe?"; "no" and it makes its move. A ship under standing orders is not asked. In the War of Independence it
   is told that nobody sails (@EUROPENOTLEAVE).
+
+## How the map is drawn (tools/terrain.py square(), src/view.c)
+- TABLE (the Amiga's program, hunk 73): a square is its ground, the fringes of its neighbours' ground over its four edges (12 pictures for each kind of terrain, of which these four are used), then forest, plowing, hills or mountains, river, coast, what grows there, road, and who is there.
+- TABLE: the coast is drawn on the sea's squares, not the land's. A sea square with land beside it has that land's ground (without its trees), and over it the sea: four quarters, each by the two sides and the corner it lies between, or one of four large bays where the land is on two sides. A land square's fringe towards the sea is that of the land on the sea's other sides.
+- TABLE: hills join hills and mountains mountains, not each other; rivers join squares with a river, and a sea square at a river's mouth has the river's bits, and a mouth. A river that joins nothing is drawn as a crossing. A desert's trees are scrub, a tile of its own, and forests do not join it.
+- TABLE: what nobody has seen has a picture of its own, a darker sea, with the fringes of the seen land over it. As on the Amiga the edges of what is seen tell a little of what is next to it.
+- PORT: the rivers of new worlds mark the sea square they end in, as all of America's do.
+- tools/ss.py: a sheet's picture may leave out planes: code 2 is a plane that is always set, 3 one that is never. (These were the wrong way round until 2026-12-29: orange hills, light squares in the sea, a blue and white tobacco leaf.)
+- tools/map_check.py compares the two on every square of America and six new worlds.

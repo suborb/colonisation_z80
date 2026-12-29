@@ -6,65 +6,20 @@
 #include "atlas.h"
 #include <string.h>
 
-/* terrain (low 5 bits) -> base tile: 0-7 the land types, 8-15 the forested ones (the land type under the trees), 24 arctic, 25 ocean, 26 sea lane */
-static const uint8_t base_tile[32] = {
+/* TABLE (the Amiga program's hunk 73): how a square is drawn.  tools/terrain.py square() is the same, and tools/map_check.py compares them. */
+/* terrain (low 5 bits) -> base tile: 0-7 the land types, 8-15 the forested ones (the land type under the trees, but a desert's are scrub), 24 arctic, 25 ocean, 26 sea lane */
+static const uint8_t base_tile[27] = {
     0, 1, 2, 3, 4, 5, 6, 7,
-    0, 1, 2, 3, 4, 5, 6, 7,
-    2, 2, 2, 2, 2, 2, 2, 2,
-    9, 10, 11, 10, 10, 10, 10, 10,
+    0, 8, 2, 3, 4, 5, 6, 7,
+    0, 8, 2, 3, 4, 5, 6, 7,
+    9, 10, 11,
 };
 
-/* what a neighbour must be to join the square being drawn */
-#define JOIN_FOREST   0
-#define JOIN_MOUNTAIN 1
-#define JOIN_HILLS    2
-#define JOIN_RIVER    3
-
-/* feature (the terrain byte's top 3 bits) */
-#define OCEAN_TILE 10
-#define F_HILLS    1
-#define F_MINOR    2
-#define F_HILLS_RIVER 3
-#define F_MOUNTAIN 5
-#define F_MAJOR    6
-
-static uint8_t joins(uint8_t kind, uint8_t v)
+static uint8_t ground(uint8_t v)                        /* the kind of terrain without its trees */
 {
-    uint8_t f = v >> 5, k = v & 31;
-
-    switch (kind) {
-    case JOIN_FOREST:   return k >= 8 && k <= 15;
-    case JOIN_MOUNTAIN: return f == F_MOUNTAIN;
-    case JOIN_HILLS:    return f == F_HILLS || f == F_HILLS_RIVER || f == F_MOUNTAIN;
-    default:            return f == F_MINOR || f == F_MAJOR || f == F_HILLS_RIVER || k == 25 || k == 26;   /* rivers join rivers and water */
-    }
+    v &= 31;
+    return v < 24 ? v & 7 : v;
 }
-
-/* which neighbours of map square (x, y) at terrain_map[at] join it: E 1, W 2, S 4, N 8 (squares off the map do not) */
-static uint8_t join_mask(uint8_t x, uint8_t y, uint16_t at, uint8_t kind)
-{
-    uint8_t m = 0;
-
-    if (x + 1 < MAP_W && joins(kind, terrain_map[at + 1]))
-        m |= 1;
-    if (x > 0 && joins(kind, terrain_map[at - 1]))
-        m |= 2;
-    if (y + 1 < MAP_H && joins(kind, terrain_map[at + MAP_W]))
-        m |= 4;
-    if (y > 0 && joins(kind, terrain_map[at - MAP_W]))
-        m |= 8;
-    return m;
-}
-
-/* The coast (tools/terrain.py coast_pieces): a land square lets the sea into the quadrants (TL TR BL BR) that face it, and a sea square next to a
-   land corner gets a land corner piece.  Pieces are numbered 0-27; each side has four variants, chosen by position. */
-static const uint8_t coast_east[4]  = { 0, 8, 15, 23 };
-static const uint8_t coast_south[4] = { 1, 9, 12, 20 };
-static const uint8_t coast_west[4]  = { 2, 10, 13, 21 };
-static const uint8_t coast_north[4] = { 3, 11, 14, 22 };
-static const uint8_t coast_outer[4] = { 4, 5, 7, 6 };       /* a sea square, land at the quadrant's corner */
-static const uint8_t coast_inner[4] = { 18, 19, 17, 16 };   /* a land square, water on both sides of the quadrant */
-static const uint8_t coast_diag[4]  = { 26, 27, 25, 24 };   /* a land square, water only at the quadrant's corner */
 
 static uint8_t is_water(uint16_t at)
 {
@@ -73,53 +28,107 @@ static uint8_t is_water(uint16_t at)
     return k == 25 || k == 26;
 }
 
-static void draw_coast(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t sea)
+static uint8_t has_trees(uint8_t v)
 {
-    uint8_t n = 0, s = 0, w = 0, e = 0, nw = 0, ne = 0, sw = 0, se = 0;
-    uint8_t q, vert, horiz, diag, variant, piece;
+    v &= 31;
+    return v >= 8 && v < 24 && (v & 7) != 1;
+}
 
-    if (y > 0) {
-        n = is_water(at - MAP_W);
-        if (x > 0)
-            nw = is_water(at - MAP_W - 1);
-        if (x + 1 < MAP_W)
-            ne = is_water(at - MAP_W + 1);
-    }
-    if (y + 1 < MAP_H) {
-        s = is_water(at + MAP_W);
-        if (x > 0)
-            sw = is_water(at + MAP_W - 1);
-        if (x + 1 < MAP_W)
-            se = is_water(at + MAP_W + 1);
-    }
-    if (x > 0)
-        w = is_water(at - 1);
-    if (x + 1 < MAP_W)
-        e = is_water(at + 1);
-    if (!(n | s | w | e | nw | ne | sw | se))
-        return;
-    for (q = 0; q < 4; q++) {
-        vert = q < 2 ? n : s;
-        horiz = (q & 1) ? e : w;
-        diag = q == 0 ? nw : q == 1 ? ne : q == 2 ? sw : se;
-        variant = (x * 7 + y * 13 + q) & 3;
-        if (sea) {
-            if (!(vert && horiz && !diag))
-                continue;
-            if (!bit(seen_bits, at + (q < 2 ? -MAP_W : MAP_W) + ((q & 1) ? 1 : -1)))
-                continue;                       /* (land nobody has seen yet) */
-            piece = coast_outer[q];
-        } else if (vert && horiz)
-            piece = coast_inner[q];
-        else if (horiz)
-            piece = (q & 1) ? coast_east[variant] : coast_west[variant];
-        else if (vert)
-            piece = q < 2 ? coast_north[variant] : coast_south[variant];
-        else if (diag)
-            piece = coast_diag[q];
-        else
+static uint16_t next_to(uint16_t at, uint8_t d)         /* the neighbour in direction d (of a square that has one) */
+{
+    return at + DY[d] * MAP_W + DX[d];
+}
+
+/* which neighbours of map square (x, y) at terrain_map[at] are like it: E 1, W 2, S 4, N 8 (squares off the map are not); mask: the bits that must be the same as in `want`, or 0: has it trees? */
+static const uint8_t side_bit[4] = { 8, 1, 4, 2 };
+static uint8_t join_mask(uint8_t x, uint8_t y, uint16_t at, uint8_t mask, uint8_t want)
+{
+    static uint8_t m, d, v;
+
+    m = 0;
+    for (d = 0; d < 8; d += 2) {
+        if ((uint8_t)(x + DX[d]) >= MAP_W || (uint8_t)(y + DY[d]) >= MAP_H)
             continue;
-        plat_quad(tx, ty, piece | (q << 5));
+        v = terrain_map[next_to(at, d)];
+        if (mask) {
+            if ((v & mask) != want)
+                continue;
+        } else if (!has_trees(v))
+            continue;
+        m |= side_bit[d >> 1];
+    }
+    return m;
+}
+
+#define inside(x, y) ((uint8_t)((x) - 1) < MAP_W - 2 && (uint8_t)((y) - 1) < MAP_H - 2)
+#define HIDDEN 1                        /* how: the square itself has not been seen */
+#define SEA 2
+#define OPEN_SEA 4                      /* no land beside it */
+static void fringes(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint8_t own, uint8_t how)      /* the neighbours' ground over the square's edges */
+{
+    static uint8_t d, e, a, b, p, q, n, m, unseen;
+    static uint16_t at;
+
+    for (d = 0; d < 8; d += 2) {
+        a = x + DX[d];
+        b = y + DY[d];
+        if (a >= MAP_W || b >= MAP_H)
+            continue;
+        at = (uint16_t)b * MAP_W + a;
+        n = ground(terrain_map[at]);
+        unseen = !inside(a, b) || !bit(seen_bits, at);
+        if (unseen && how & HIDDEN)
+            continue;
+        if (n > 24 && !(how & SEA)) {                   /* the shore: land by that sea */
+            for (e = 8; e && n > 24; ) {
+                e -= 2;
+                p = a + DX[e];
+                q = b + DY[e];
+                if (p < MAP_W && q < MAP_H)
+                    n = ground(terrain_map[(uint16_t)q * MAP_W + p]);
+            }
+            if (n > 24)
+                continue;
+        }
+        m = n == own || (n > 24 && !(how & OPEN_SEA));
+        if (m && !unseen && !(how & HIDDEN))
+            continue;
+        plat_piece(tx, ty, PIECE_FRINGE + (base_tile[n] << 2) + (d >> 1));
+    }
+}
+
+/* a sea square with land beside it: bit d of `land` is the neighbour in direction d.  The square has the land's ground, and over it the sea */
+static void draw_shore(uint8_t tx, uint8_t ty, uint16_t at, uint8_t land)
+{
+    static uint8_t q, v, w;
+    static uint16_t round;
+
+    q = land & 0xDD;
+    v = land & 0x77;
+    if (q == 0xC1)
+        plat_sprite(tx, ty, PIC_BAY);
+    else if (q == 0x1C)
+        plat_sprite(tx, ty, PIC_BAY + 3);
+    else if (v == 0x70)
+        plat_sprite(tx, ty, PIC_BAY + 2);
+    else if (v == 0x07)
+        plat_sprite(tx, ty, PIC_BAY + 1);
+    else {
+        round = (uint16_t)land << 2 | land >> 6;        /* three bits for each quarter: the side before its corner, the corner, the side after it */
+        for (q = 0; q < 4; q++) {
+            plat_piece(tx, ty, PIECE_COAST + (((uint8_t)round & 7) << 2) + q);
+            round >>= 2;
+        }
+    }
+    v = terrain_map[at];
+    if (!(v & 0x40))
+        return;
+    v = v & 0x80 ? PIECE_MOUTH : PIECE_MOUTH + 4;
+    for (q = 0; q < 4; q++) {                           /* a river ends here */
+        round = next_to(at, q << 1);
+        w = terrain_map[round];
+        if (w & 0x40 && !is_water(round))
+            plat_piece(tx, ty, v + q);
     }
 }
 
@@ -271,7 +280,7 @@ static void draw_roads(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at
     if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2)
         return;
     for (d = 0; d < 8; d++) {
-        to = at + DY[d] * MAP_W + DX[d];
+        to = next_to(at, d);
         if (bit(road_bits, to))
             ways |= 1 << d;
     }
@@ -285,9 +294,9 @@ static void draw_roads(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at
         return;
     for (d = 0; d < 8; d++)
         if (ways & (1 << d))
-            plat_sprite(tx, ty, PIC_ROAD + 1 + d);
+            plat_piece(tx, ty, PIECE_ROAD + 1 + d);
     if (!ways)
-        plat_sprite(tx, ty, PIC_ROAD);
+        plat_piece(tx, ty, PIECE_ROAD);
 }
 
 /* draw view cell (tx, ty), which is map square (x, y) */
@@ -295,38 +304,61 @@ static uint8_t bare, coarse;                               /* "Show Hidden Terra
 
 static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t over, uint8_t flag)
 {
-    uint8_t v = terrain_map[at], f = v >> 5, k = v & 31, m, res;
+    static uint8_t v, k, g, res, d, land, sea;
+    static uint16_t to;
+    static const uint8_t *p;
 
+    v = terrain_map[at];
+    k = v & 31;
+    sea = k > 24;
     if (!bit(seen_bits, at)) {                          /* unexplored: "one large ocean" */
-        plat_tile(tx, ty, OCEAN_TILE);
+        plat_tile(tx, ty, PIC_UNEXPLORED);
+        if (coarse || !inside(x, y))
+            return;
+        p = seen_bits + (at >> 3);                      /* (most often there is nothing near it that has been seen, which is soon found) */
+        if (p[-1] | p[0] | p[1] | seen_bits[(at - MAP_W) >> 3] | seen_bits[(at + MAP_W) >> 3])
+            fringes(tx, ty, x, y, 255, sea ? SEA | HIDDEN : HIDDEN);
         return;
     }
+    g = ground(v);
+    if (bare)
+        k = g;
+    land = 0;
+    if (sea && !coarse && inside(x, y))
+        for (d = 0; d < 8; d++) {
+            to = next_to(at, d);
+            if (!is_water(to)) {
+                land |= 1 << d;
+                if (!(d & 1))
+                    g = k = ground(terrain_map[to]);
+            }
+        }
     plat_tile(tx, ty, base_tile[k]);
-    if (bit(plow_bits, at))
-        plat_sprite(tx, ty, PIC_PLOWED);
-    if (f == F_MOUNTAIN)
-        plat_sprite(tx, ty, PIC_MOUNTAIN + join_mask(x, y, at, JOIN_MOUNTAIN));
-    else if (f == F_HILLS || f == F_HILLS_RIVER)
-        plat_sprite(tx, ty, PIC_HILLS + join_mask(x, y, at, JOIN_HILLS));
-    else if (k >= 8 && k <= 15 && !bare) {
-        m = join_mask(x, y, at, JOIN_FOREST);
-        /* a forest all round has eight lighter pictures, by position (tools/terrain.py forest_interior) */
-        plat_sprite(tx, ty, m == 15 ? PIC_FOREST_INTERIOR + ((x * 3 + y * 5 + x * y) & 7) : PIC_FOREST + m);
-    }
-    if (f == F_MINOR || f == F_MAJOR || f == F_HILLS_RIVER) {
-        m = join_mask(x, y, at, JOIN_RIVER);
-        if (m)
-            plat_sprite(tx, ty, (f == F_MAJOR ? PIC_RIVER_MAJOR : PIC_RIVER_MINOR) + m);
-    }
+    if (!coarse)
+        fringes(tx, ty, x, y, g, !sea ? 0 : land ? SEA : SEA | OPEN_SEA);
+    if (!sea) {
+        if (has_trees(k))
+            plat_sprite(tx, ty, PIC_FOREST + join_mask(x, y, at, 0, 0));
+        if (bit(plow_bits, at))
+            plat_sprite(tx, ty, PIC_PLOWED);
+        if (v & 0x20)
+            plat_sprite(tx, ty, (v & 0x80 ? PIC_MOUNTAIN : PIC_HILLS) + join_mask(x, y, at, 0xA0, v & 0xA0));
+        if (v & 0x40) {
+            d = join_mask(x, y, at, 0x40, 0x40);
+            plat_sprite(tx, ty, (v & 0x80 ? PIC_RIVER_MAJOR : PIC_RIVER_MINOR) + (d ? d : 15));
+        }
+    } else if (land)
+        draw_shore(tx, ty, at, land);
     if (coarse)
         return;
-    draw_coast(tx, ty, x, y, at, k == 25 || k == 26);
     res = resource_map[at >> 1];
     if (at & 1)
         res >>= 4;
     res &= 15;
-    if (res)
-        plat_sprite(tx, ty, res == LOST_CITY ? PIC_LOST_CITY : PIC_RESOURCE + res - 1);
+    if (res == LOST_CITY)
+        plat_sprite(tx, ty, PIC_LOST_CITY);
+    else if (res)
+        plat_piece(tx, ty, PIECE_RESOURCE + res - 1);
     draw_roads(tx, ty, x, y, at);
     if (over && !bare) {
         plat_sprite(tx, ty, over);
@@ -481,7 +513,7 @@ void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
     plat_fill(0, 0, 0, 192, BLACK);
     for (sea = 2; sea--; ) {                            /* first what nobody has seen, all the same */
         if (sea)
-            plat_tile(0, SPARE_ROW, OCEAN_TILE);
+            plat_tile(0, SPARE_ROW, PIC_UNEXPLORED);
         for (y = 0; y < z_h; y++) {
             at = (uint16_t)(y0 + y) * MAP_W + x0;
             px0 = z_left;
@@ -528,102 +560,9 @@ void draw_land(uint8_t k) __banked
     draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, cnation[k] + 1);
 }
 
-/* ---- the status line's second row: the selected unit, or what is under the map cursor (the first row, and the King's question over both, is draw_status) ---- */
-static uint8_t terr_open(uint8_t v) { v >>= 5; return v == 0 || v == 2 || v == 6; }      /* no hills or mountains */
-
-static const char *terrain_name(uint8_t v)
-{
-    uint8_t k = v & 31, f = v >> 5;
-
-    if (k >= 24)
-        return other_name[k - 24];
-    if (f == 5)
-        return other_name[3];
-    if (f == 1 || f == 3)
-        return other_name[4];
-    return (k & 8) ? forest_name[k & 7] : open_name[k & 7];
-}
-
-static uint8_t in_sight(uint8_t x, uint8_t y)           /* (the map cursor is always in the view) */
+uint8_t in_sight(uint8_t x, uint8_t y) __banked           /* (the map cursor is always in the view) */
 {
     return vis_pri[(y - vy) * VIEW_W + (x - vx)] & WATCHED;
-}
-
-void draw_where(void) __banked
-{
-    uint8_t c, i;
-    uint16_t at;
-
-    status(23);
-    if (sel != 255) {
-        para_add(unit_name[utype[sel]]);
-        para_add("  moves ");
-        para_num((umoves[sel] + 2) / 3);
-        if (uboard[sel])
-            para_add("  aboard");
-        if (utype[sel] != PIONEER && can_found(sel))
-            para_add("  B: colony");
-        else if (can_join(sel))
-            para_add("  B: join");
-        else if (utype[sel] == PIONEER && !uboard[sel]) {
-            para_add("  tools ");
-            para_num(100 - 20 * (uwork[sel] >> 4));
-            i = terrain_map[at = (uint16_t)uy[sel] * MAP_W + ux[sel]];
-            if ((i & 31) >= 8 && (i & 31) < 16 && terr_open(i))
-                para_add("  P: clear");
-            else if (!bit(plow_bits, at))
-                para_add("  P: plow");
-            if (!bit(road_bits, at))
-                para_add("  R: road");
-        }
-        else if (is_ship(utype[sel])) {
-            para_add("  ");
-            para_num(free_holds(sel));
-            para_add(" holds free");
-            if (can_sail(sel))
-                para_add("  R: Europe");
-        }
-    } else if (!viewing)
-        para_add("End of turn. Space: the next");
-    else if (turn <= last_turn) {                       /* nothing selected: say what is under the cursor */
-        c = colony_at(curx, cury);
-        if (!bit(seen_bits, (uint16_t)cury * MAP_W + curx))
-            para_add("Unexplored");
-        else if (c != 255) {
-            para_town(c);
-            para_add(" (");
-            para_add(nation_name[cnation[c]]);
-            para_add(")  population ");
-            para_num(cpop[c]);
-            if (cnation[c] == PLAYER)
-                para_add("  Enter: go in");
-        } else {
-            for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
-                ;
-            if (i < nv)
-                para_add("Native village");
-            else {
-                for (i = 0; i < nu && !(ux[i] == curx && uy[i] == cury && (unation[i] == PLAYER || in_sight(curx, cury))); i++)
-                    ;
-                if (i < nu) {
-                    para_add(unit_name[utype[i]]);
-                    para_add(" (");
-                    para_add(nation_name[unation[i]]);
-                    para_add(")");
-                    if (uflag[i] & (PLOWING | ROADWORK | SENTRY | ROUTED))
-                        para_add("  A: wake");
-                } else {
-                    at = (uint16_t)cury * MAP_W + curx;
-                    para_add(terrain_name(terrain_map[at]));
-                    if (bit(plow_bits, at))
-                        para_add(", plowed");
-                    if (bit(road_bits, at))
-                        para_add(", road");
-                }
-            }
-        }
-    }
-    status_end();
 }
 
 /* a unit's picture at any pixel, over what is there: by way of the cell off the screen */

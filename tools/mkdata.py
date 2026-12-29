@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Export the data the Next prototype embeds: usage mkdata.py SAVE OUTDIR
-  atlas_0.bin, atlas_1.bin, atlas_2.bin   the picture atlas, 192 pictures of 16x16 8bpp (256 bytes) in three 16 KB banks: the 12 base terrain tiles, the
+  atlas_0.bin, atlas_1.bin, atlas_2.bin   the picture atlas, 160 pictures of 16x16 8bpp (256 bytes) and a page of smaller pieces, in three 16 KB banks: the 12 base terrain tiles, the
                mountain, hill, forest and river pictures, the colony, village and unit pictures, the resource pictures (tools/terrain.py)
   resource_map.bin   2088 bytes, a nibble a square (low nibble the even square): the prime resource there, terrain.RES_* or 0
-  atlas.h, atlas.inc   the picture numbers for C and for the assembler
+  atlas.h     the picture numbers
   terrain.bin  the save's terrain layer, 58x72 raw bytes (low 5 bits = terrain, high bits = flags)
   sprites.bin  16x16 8bpp sprites, 256 bytes each, transparent = 0xE3: 0 colony, 1 native village, 2 + type the units
   scenario.bin the game's starting state: colonies, villages and units from the save (see make_scenario); the runtime builds its lists from it
@@ -110,6 +110,25 @@ def placed16(sheet, n):
     return b''.join(bytes(r) for r in canvas)
 
 
+def make_pieces():
+    """the atlas's last page: for each piece 6 bytes (its place in the square: across, down; its width, its height; where its pixels are, from $C000), then the pixels"""
+    pieces = [sheet_picture('Terrain', 12 + 8 * n + d) for n in range(12) for d in range(4)]
+    for n in range(32):                                     # (each quarter always at its own place)
+        w, h, x, y, px = sheet_picture('Phys0', 108 + n)
+        pieces.append((w, h, x + (8 if n & 3 in (1, 2) else 0), y + (8 if n & 3 > 1 else 0), px))
+    pieces += [sheet_picture('Phys0', n) for n in list(range(140, 148)) + list(range(80, 89)) + [terrain.PHYS0_FOR_RESOURCE[r] for r in range(1, 14)]]
+    assert len(pieces) == terrain.NPIECES
+    table, pixels = b'', b''
+    for w, h, x, y, px in pieces:
+        assert x + w <= 16 and y + h <= 16
+        at = pixels.find(px)
+        if at < 0: at, pixels = len(pixels), pixels + px
+        table += bytes((x, y, w, h)) + (0xC000 + 6 * len(pieces) + at).to_bytes(2, 'little')
+    page = table + pixels
+    assert len(page) <= 8192, f'the pieces have {len(page)} bytes'
+    return page.ljust(8192, b'\0')
+
+
 def make_atlas(out):
     pics = [bytes([mknext.TRANSPARENT]) * 256] * terrain.NPICS
     for n in range(12):                                     # the base tiles are opaque 16x16 pictures at 0,0
@@ -119,55 +138,21 @@ def make_atlas(out):
     for first, phys, count in terrain.ATLAS_FROM_PHYS0:
         for i in range(count):
             pics[first + i] = placed16('Phys0', phys + i)
-    for i, (phys, mirror, flip) in enumerate(terrain.FOREST_INTERIOR_FROM):
-        rows = [placed16('Phys0', phys)[r * 16:r * 16 + 16] for r in range(16)]
-        if mirror:
-            rows = [r[::-1] for r in rows]
-        if flip:
-            rows = rows[::-1]
-        pics[terrain.PIC_FOREST_INTERIOR + i] = b''.join(rows)
-    for slot in range(7):                                   # the 28 coast pieces, four 8x8 pieces (64 bytes each) to a picture
-        block = b''
-        for i in range(4):
-            n = slot * 4 + i
-            w, h, ex, ey, px = sheet_picture('Phys0', terrain.COAST_PHYS0 + n)
-            assert (w, h, ex, ey) == (8, 8, 0, 0) or (w, h) == (8, 7), f'coast piece {n}: {w}x{h} at {ex},{ey}'
-            canvas = [mknext.TRANSPARENT] * 64
-            for y in range(h):
-                for x in range(w):
-                    canvas[(ey + y) * 8 + ex + x] = px[y * w + x]
-            if n in terrain.COAST_ROTATED:                  # made from another piece, turned through 180 degrees
-                src = terrain.COAST_ROTATED[n]
-                w2, h2, ex2, ey2, px2 = sheet_picture('Phys0', terrain.COAST_PHYS0 + src)
-                other = [mknext.TRANSPARENT] * 64
-                for y in range(h2):
-                    for x in range(w2):
-                        other[(ey2 + y) * 8 + ex2 + x] = px2[y * w2 + x]
-                canvas = other[::-1]
-            if n in terrain.COAST_FIXED:
-                canvas = [terrain.COAST_PALETTE_FIX.get(v, v) for v in canvas]
-            block += bytes(canvas)
-        pics[terrain.PIC_COAST + slot] = block
     icons = [ICON_COLONY] + ICON_VILLAGE_LEVEL + ICON_FOR_TYPE
-    assert terrain.PIC_UNITS + len(icons) <= terrain.PIC_RESOURCE
-    for res, phys in terrain.PHYS0_FOR_RESOURCE.items():
-        pic = placed16('Phys0', phys)
-        fix = terrain.PALETTE_FIX.get(res)
-        pics[terrain.PIC_RESOURCE + res - 1] = bytes(fix.get(v, v) for v in pic) if fix else pic
+    assert terrain.PIC_UNITS + len(icons) <= terrain.PIC_LOST_CITY
     for i, icon in enumerate(icons):
         pics[terrain.PIC_UNITS + i] = icon16(icon)
     for n in range(28): pics[terrain.PIC_TRADE + n] = icon16(PERSON[n])
     for i, icon in enumerate((74, 73, 77, 76, 75)): pics[terrain.PIC_ORDINARY + i] = icon16(icon)
     pics[terrain.PIC_HURT] = icon16(65)
-    atlas = b''.join(pics)
-    for bank in range(terrain.NPICS // 64):
+    atlas = b''.join(pics) + make_pieces()
+    for bank in range(3):
         (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
     (out / 'atlas.h').write_text(
         '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py) */\n'
-        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST', 'PIC_ROAD', 'PIC_PLOWED', 'PIC_LOST_CITY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT'))
+        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNEXPLORED', 'PIC_PLOWED', 'PIC_UNITS', 'PIC_LOST_CITY', 'PIC_BAY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT', 'PIECE_FRINGE', 'PIECE_COAST', 'PIECE_MOUTH', 'PIECE_ROAD', 'PIECE_RESOURCE'))
         + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
         + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')
-    (out / 'atlas.inc').write_text(f'; made by tools/mkdata.py\n        defc    PIC_COAST = {terrain.PIC_COAST}\n')
     return len(icons)
 
 

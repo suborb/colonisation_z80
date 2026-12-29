@@ -1,88 +1,110 @@
 #!/usr/bin/env python3
-"""Terrain pictures for a map square, and the picture atlas layout the Next build uses.
+"""How a map square is drawn, and the picture atlas of the Next build.
 
-The save's terrain byte: low 5 bits the terrain (0-7 land, 8-15 the forested version of land type n-8, 24 arctic, 25 ocean, 26 sea lane); the
-high bits a feature: 0x20 hills, 0xA0 mountains, 0x40 minor river, 0xC0 major river, 0x60 hills with a river (seen once).
-A square is its base tile, then a feature picture, then a river picture.  Each feature has 16 pictures chosen by which of the four neighbours
-join it: picture = first + E*1 + W*2 + S*4 + N*8 (checked against where each picture's art meets the tile's edges in Phys0.ss).
+The save's terrain byte: low 5 bits the terrain (0-7 land, 8-15 the forested version of land type n-8, 24 arctic, 25 ocean, 26 sea lane); the high bits: 0x20 hills, 0xA0 mountains, 0x40 a river,
+0xC0 a great river.  A sea square at a river's mouth has the river's bits too.
 
-The atlas is 192 pictures of 16x16 pixels (256 bytes) in six 8 KB pages (three 16 KB banks); a picture's number is its position.  src/game.c is written to
-the same layout and gets the numbers from the atlas.h that tools/mkdata.py writes.
+TABLE: square() is what the Amiga's program does (hunk 73 from +$7F4; the fringes +$552, the land round a sea square +$1D4).  Terrain.ss has the 12 tiles, then for each tile the fringes it lays over the
+edges of its neighbours; Phys0.ss the rest.  src/view.c is the same in C (tools/map_check.py).
+
+The atlas is 192 pictures of 16x16 pixels (256 bytes) in six 8 KB pages (three 16 KB banks); a picture's number is its position.  The last page has the pieces instead: what is smaller than a square,
+each with its size and its place in the square (tools/mkdata.py make_pieces()).
 """
 # atlas picture numbers
-PIC_MOUNTAIN, PIC_HILLS, PIC_FOREST = 12, 28, 44        # 16, 16 and 15 pictures (forest has no all-four-neighbours picture)
-PIC_RIVER_MAJOR, PIC_RIVER_MINOR = 59, 75               # 16 each (mask 0 is unused)
-PIC_UNITS = 91                                          # the colony, the four village levels and a picture for each unit type (tools/mkdata.py)
-PIC_RESOURCE = 119                                      # one picture for each of the 13 resources below (resource n is picture PIC_RESOURCE + n - 1)
-PIC_FOREST_INTERIOR = 132                               # 8 lighter pictures for a forest square whose four neighbours are all forest (FOREST_INTERIOR_FROM)
-PIC_COAST = 140                                         # 7 pictures, each holding four 8x8 coast pieces (64 bytes each, row by row): see coast_pieces
-PIC_ROAD = 147                                          # 9: a road on its own, then one towards each neighbour that has one (N NE E SE S SW W NW)
-PIC_PLOWED = 156
-PIC_LOST_CITY = 157                                     # Phys0.ss 103, the picture after the resources (number 14 in the resource map: tools/cities.py)
-PIC_TRADE = 158                                         # 28: a colonist, by his trade (TABLE, the Amiga program's hunk 31: tools/mkdata.py PERSON)
-PIC_ORDINARY = 186                                      # 5: a soldier, pioneer, missionary, dragoon and scout who is no expert at it
-PIC_HURT = 191                                          # a damaged gun.  (No room is left)
-NPICS = 192
+PIC_MOUNTAIN, PIC_HILLS, PIC_FOREST = 12, 28, 44        # 16 each, by which neighbours are the same
+PIC_RIVER_MAJOR, PIC_RIVER_MINOR = 60, 76               # 16 each; no river has the first (one without neighbours is drawn as with all four), so they are:
+PIC_UNEXPLORED, PIC_PLOWED = 60, 76
+PIC_UNITS = 92                                          # the colony, the four village levels and a picture for each unit type (tools/mkdata.py)
+PIC_LOST_CITY = 120                                     # (number 14 in the resource map: tools/cities.py)
+PIC_BAY = 121                                           # 4: sea with land on two sides
+PIC_TRADE = 125                                         # 28: a colonist, by his trade (TABLE, the Amiga program's hunk 31: tools/mkdata.py PERSON)
+PIC_ORDINARY = 153                                      # 5: a soldier, pioneer, missionary, dragoon and scout who is no expert at it
+PIC_HURT = 158                                          # a damaged gun
+NPICS = 160                                             # (one is free)
 # Phys0.ss pictures the atlas overlays come from: (first atlas picture, first Phys0 picture, count)
-ATLAS_FROM_PHYS0 = [(PIC_MOUNTAIN, 32, 16), (PIC_HILLS, 48, 16), (PIC_FOREST, 64, 15), (PIC_RIVER_MAJOR, 0, 16), (PIC_RIVER_MINOR, 16, 16),
-                    (PIC_ROAD, 80, 9), (PIC_PLOWED, 149, 1), (PIC_LOST_CITY, 103, 1)]
-# Forest picture 79 (all four neighbours) is not a forest but a texture template the game recolours (Remap.dat), and every other forest picture leaves
-# at least one edge open, which shows as a seam inside a forest.  A forest square whose four neighbours are all forest therefore uses one of these
-# eight lighter pictures, by position: the two-tree picture (Phys0 64) and its mirror images, and three gentle edge pictures.  (The user chose this
-# over the dense pictures I used first, which looked too dark and dense and, picked by (x + y) & 3, repeated in diagonal stripes.)
-# Each entry: (Phys0 picture, mirror left-right, mirror top-bottom)
-FOREST_INTERIOR_FROM = [(64, False, False), (64, True, False), (70, False, False), (66, False, False),
-                        (64, False, True), (65, False, False), (64, True, True), (68, False, False)]
-
-
-def forest_interior(x, y):
-    """which of the eight interior forest pictures (0-7) square (x, y) uses"""
-    return (x * 3 + y * 5 + x * y) & 7
+ATLAS_FROM_PHYS0 = [(PIC_MOUNTAIN, 32, 16), (PIC_HILLS, 48, 16), (PIC_FOREST, 64, 16), (PIC_RIVER_MAJOR, 0, 16), (PIC_RIVER_MINOR, 16, 16), (PIC_LOST_CITY, 103, 1), (PIC_BAY, 150, 4), (PIC_UNEXPLORED, 148, 1),
+                    (PIC_PLOWED, 149, 1)]
+# pieces
+PIECE_FRINGE = 0                                        # 48: tile * 4 + the side (N E S W)
+PIECE_COAST = 48                                        # 32: a quarter of a sea square: 4 * (its land: 1 the side before it, 2 its corner, 4 the side after it, clockwise) + the quarter (TL TR BR BL)
+PIECE_MOUTH = 80                                        # 8: a river's mouth: the side, and 4 for a small river
+PIECE_ROAD = 88                                         # 9: a road on its own, then one towards each neighbour that has one (N NE E SE S SW W NW)
+PIECE_RESOURCE = 97                                     # 13: resource n is PIECE_RESOURCE + n - 1
+NPIECES = 110
 
 
 ARCTIC, OCEAN, SEALANE = 24, 25, 26
-BASE_TILE = {ARCTIC: 9, OCEAN: 10, SEALANE: 11}         # Terrain.ss tiles (0-7 are the land types themselves)
-FEATURE_HILLS, FEATURE_MOUNTAIN, FEATURE_MINOR, FEATURE_MAJOR, FEATURE_HILLS_RIVER = 1, 5, 2, 6, 3
 
 
-def is_forest(v): return 8 <= (v & 31) <= 15
+def is_mountain(v): return v & 0xA0 == 0xA0
+def is_hills(v): return v & 0xA0 == 0x20
 def is_water(v): return (v & 31) in (OCEAN, SEALANE)
-def feature(v): return v >> 5
-def is_mountain(v): return feature(v) == FEATURE_MOUNTAIN
-def is_hills(v): return feature(v) in (FEATURE_HILLS, FEATURE_HILLS_RIVER)
-def is_river(v): return feature(v) in (FEATURE_MINOR, FEATURE_MAJOR, FEATURE_HILLS_RIVER)
+def low(k): return k & 7 if k < 24 else k               # the ground: without its trees
+def tile(k): return 8 if k in (9, 17) else k & 7 if k < 24 else k - 15      # the tile of a kind of terrain: a desert's trees are scrub
 
 
-def base_tile(v):
-    k = v & 31
-    return BASE_TILE.get(k, k & 7)
+DX, DY = (0, 1, 1, 1, 0, -1, -1, -1), (-1, -1, 0, 1, 1, 1, 0, -1)
 
 
-def mask(terrain, w, h, x, y, test):
-    """E=1 W=2 S=4 N=8: which neighbours satisfy test (squares off the map do not)"""
-    def nb(dx, dy):
-        nx, ny = x + dx, y + dy
-        return 0 <= nx < w and 0 <= ny < h and test(terrain[ny * w + nx])
-    return nb(1, 0) * 1 + nb(-1, 0) * 2 + nb(0, 1) * 4 + nb(0, -1) * 8
+def square(t, w, h, x, y, seen, prime, plowed):
+    """What is drawn on map square (x, y), without its road and who is there: ('tile' or 'sprite', the atlas picture) and ('piece', its number).
+    seen(x, y): has the player seen the square?  prime: the resource there; plowed."""
+    at = lambda a, b: t[b * w + a]
+    inside = lambda a, b: 1 <= a < w - 1 and 1 <= b < h - 1
+    v = at(x, y)
+    k, wet, out = v & 31, is_water(v), []
 
+    def fringes(own, hidden=False, open_sea=False):
+        """the neighbours' ground over the edges"""
+        for d in range(0, 8, 2):
+            a, b = x + DX[d], y + DY[d]
+            if not (0 <= a < w and 0 <= b < h): continue
+            n, unseen = low(at(a, b) & 31), not inside(a, b) or not seen(a, b)
+            if hidden and unseen: continue
+            if is_water(n) and not wet:                 # the shore: land by that sea
+                near = [low(at(a + DX[e], b + DY[e]) & 31) for e in (6, 4, 2, 0) if 0 <= a + DX[e] < w and 0 <= b + DY[e] < h]
+                near = [m for m in near if not is_water(m)]
+                if not near: continue
+                n = near[0]
+            if not hidden and not unseen and (n == own or is_water(n) and not open_sea): continue
+            out.append(('piece', PIECE_FRINGE + 4 * tile(n) + d // 2))
 
-def pictures(terrain, w, h, x, y):
-    """(base tile, feature picture or None, river picture or None) as atlas picture numbers"""
-    v = terrain[y * w + x]
-    feat = river = None
-    if is_mountain(v):
-        feat = PIC_MOUNTAIN + mask(terrain, w, h, x, y, is_mountain)
-    elif is_hills(v):
-        feat = PIC_HILLS + mask(terrain, w, h, x, y, lambda n: is_hills(n) or is_mountain(n))
-    elif is_forest(v):
-        m = mask(terrain, w, h, x, y, is_forest)
-        feat = PIC_FOREST_INTERIOR + forest_interior(x, y) if m == 15 else PIC_FOREST + m
-    if is_river(v):
-        m = mask(terrain, w, h, x, y, lambda n: is_river(n) or is_water(n))
-        if m:
-            river = (PIC_RIVER_MAJOR if feature(v) == FEATURE_MAJOR else PIC_RIVER_MINOR) + m
-    return base_tile(v), feat, river
-
+    if not seen(x, y):
+        out.append(('tile', PIC_UNEXPLORED))
+        if inside(x, y): fringes(None, hidden=True)
+        return out
+    land, ground = [], low(k)
+    if wet and inside(x, y):
+        for d in range(8):
+            n = at(x + DX[d], y + DY[d]) & 31
+            land.append(not is_water(n))
+            if land[d] and d % 2 == 0: ground = low(n)
+    if wet and not any(land):
+        out.append(('tile', tile(k)))
+        fringes(k, open_sea=True)
+    else:
+        out.append(('tile', tile(ground if wet else k)))
+        fringes(ground)
+        joined = lambda test: sum(bit for bit, d in ((1, 2), (2, 6), (4, 4), (8, 0)) if 0 <= x + DX[d] < w and 0 <= y + DY[d] < h and test(at(x + DX[d], y + DY[d])))
+        trees = lambda n: 8 <= n & 31 < 24 and n & 7 != 1
+        if trees(v): out.append(('sprite', PIC_FOREST + joined(trees)))
+        if plowed and not wet: out.append(('sprite', PIC_PLOWED))
+        if not wet and v & 0x20: out.append(('sprite', (PIC_MOUNTAIN if v & 0x80 else PIC_HILLS) + joined(lambda n: n & 0xA0 == v & 0xA0)))
+        if not wet and v & 0x40: out.append(('sprite', (PIC_RIVER_MAJOR if v & 0x80 else PIC_RIVER_MINOR) + (joined(lambda n: n & 0x40) or 15)))
+        if wet:
+            is_ = lambda *want: all(land[d] == (d in want) for d in range(8) if d not in skip)
+            bay = None
+            for n, (want, skip) in enumerate((((0, 6, 7), (1, 5)), ((0, 1, 2), (3, 7)), ((4, 5, 6), (3, 7)), ((2, 3, 4), (1, 5)))):
+                if is_(*want): bay = n
+            if bay is not None: out.append(('sprite', PIC_BAY + bay))
+            else:
+                for q in range(4): out.append(('piece', PIECE_COAST + 4 * (land[2 * q - 2] + 2 * land[2 * q - 1] + 4 * land[2 * q]) + q))
+            if v & 0x40:
+                for q in range(4):
+                    n = at(x + DX[2 * q], y + DY[2 * q])
+                    if n & 0x40 and not is_water(n): out.append(('piece', PIECE_MOUTH + (0 if v & 0x80 else 4) + q))
+    if prime: out.append(('sprite', PIC_LOST_CITY) if prime == 14 else ('piece', PIECE_RESOURCE + prime - 1))
+    return out
 
 
 # --- prime resources (see tools/pattern.py for where they are) ---
@@ -94,9 +116,6 @@ PHYS0_FOR_RESOURCE = {RES_DEPLETED: 89, RES_OASIS: 90, RES_WHEAT: 91, RES_COTTON
 # What a prime resource site is, by terrain type 0-7: tundra, desert, plains, prairie, grassland, savannah, marsh, swamp (forested: boreal, scrub, mixed, broadleaf, conifer,
 # tropical, wetland, rain).  From the Windows version (OpenCol, g_terrain_bonus); the silver two colonies mine between Colony04.sav and Colony09.sav confirms minerals in wetland
 # and rain forest on the Amiga (tools/save_pair_check.py).
-# Pictures whose palette slots 2 (white) and 3 (blue) are not the colours the game shows (the tobacco leaf is drawn in them, the user says it
-# should not be blue and white): palette entry -> palette entry.  The user chose a brown leaf with a tan rib (20 ccbb99, 22 aa7744).
-PALETTE_FIX = {RES_TOBACCO: {3: 22, 2: 20}}
 RESOURCE_UNFORESTED = [RES_MINERALS, RES_OASIS, RES_WHEAT, RES_COTTON, RES_TOBACCO, RES_SUGAR, RES_MINERALS, RES_MINERALS]
 RESOURCE_FOREST = [RES_GAME, RES_OASIS, RES_BEAVER, RES_GAME, RES_TIMBER, RES_TIMBER, RES_MINERALS, RES_MINERALS]
 
@@ -126,54 +145,6 @@ def resource(terrain, mask, w, h, x, y, trans, is_site):
     if mask_byte & 4:
         return RES_DEPLETED if res == RES_SILVER else 0
     return res
-
-
-# --- the coast ---
-# Phys0.ss 112-139 are 28 pieces of 8x8, drawn in the four quadrants (TL TR BL BR) of a map square.  The game puts the coastline through the MIDDLE of
-# the land squares next to the sea: a land square lets the sea into the quadrants that face it (the pieces are transparent on their land side), and
-# the sea square next to a land corner gets an opaque piece with the land corner in it.  (Read from the pieces' shapes and the real screenshot, where the
-# shore runs at about x = 8 inside the land square.)  A piece is numbered Phys0 picture - 112 (0-27).
-COAST_PHYS0 = 112
-COAST_WATER_EAST = (0, 8, 15, 23)       # Phys0 112 120 127 135: water on the piece's right      (land square, water to its east: right quadrants)
-COAST_WATER_SOUTH = (1, 9, 12, 20)      # 113 121 124 132
-COAST_WATER_WEST = (2, 10, 13, 21)      # 114 122 125 133
-COAST_WATER_NORTH = (3, 11, 14, 22)     # 115 123 126 134
-COAST_OUTER = (4, 5, 7, 6)              # 116 117 119 118: opaque, land corner at TL TR BL BR (a sea square whose only land neighbour is diagonal)
-COAST_INNER = (18, 19, 17, 16)          # 130 131 129 128: water in the NW NE SW SE corner (a land square with water on both orthogonal sides)
-COAST_DIAG = (26, 27, 25, 24)           # 138 139 137 136: water notch NW NE SW SE (a land square with water only on that diagonal)
-# Phys0 136 is lavender (an ice shore, not a water notch), so the south-east notch (piece 24) is made from the north-west one (26) turned through 180 degrees
-COAST_ROTATED = {24: 26}
-
-
-# The four opaque corner pieces (Phys0 116-119) are drawn in palette slot 3 (a bright UI blue); the game recolours it to the ocean blue, 11 (Remap.dat row 0
-# maps 3 -> 11).  Without it they show as light squares in open sea.  Their white corner (slot 2) is drawn as sand.
-COAST_PALETTE_FIX = {3: 11, 2: 20}      # and slot 2 (white) is the beach: 20 is sand
-COAST_FIXED = (4, 5, 6, 7)
-
-
-def coast_pieces(terrain, w, h, x, y):
-    """the coast piece (0-27) for each quadrant TL TR BL BR of map square (x, y), or None"""
-    def water(dx, dy):
-        nx, ny = x + dx, y + dy
-        return 0 <= nx < w and 0 <= ny < h and (terrain[ny * w + nx] & 31) in (OCEAN, SEALANE)
-    sea = (terrain[y * w + x] & 31) in (OCEAN, SEALANE)
-    out = []
-    for q, (sv, sh) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
-        vert, horiz, diag = water(0, sv), water(sh, 0), water(sh, sv)
-        variant = (x * 7 + y * 13 + q) & 3
-        if sea:
-            out.append(COAST_OUTER[q] if vert and horiz and not diag else None)
-        elif vert and horiz:
-            out.append(COAST_INNER[q])
-        elif horiz:
-            out.append((COAST_WATER_WEST if sh < 0 else COAST_WATER_EAST)[variant])
-        elif vert:
-            out.append((COAST_WATER_NORTH if sv < 0 else COAST_WATER_SOUTH)[variant])
-        elif diag:
-            out.append(COAST_DIAG[q])
-        else:
-            out.append(None)
-    return out
 
 
 EXPERT_AT = {1: 21, 2: 20, 3: 24, 4: 21, 5: 22}         # who is an expert at what a unit of this type does

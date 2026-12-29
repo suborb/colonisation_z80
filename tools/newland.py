@@ -183,7 +183,9 @@ class Newland:
                 n += 1
                 at = y * W + x
                 v = t[at]
+                if mv.is_water(v) and n > 1: t[at] = v | t[was] & 0xC0      # (its mouth)
                 if mv.is_water(v) or v == te.ARCTIC or v >> 5 not in (0, HILLS): break
+                was = at
                 t[at] = v | (RIVER if v >> 5 or n < 6 else MAJOR) << 5
                 r = self.rnd() & 7
                 d = way + 2 & 7 if r == 0 else way - 2 & 7 if r == 1 else way
@@ -197,7 +199,7 @@ class Newland:
         b = y + self.moved[1]
         if not SITE[a + 3 * b & 63] >> (b & 3) & 1: return 0
         if rough: return te.RES_SILVER if k >> 5 == MOUNTAINS else te.RES_ORE
-        if k == te.OCEAN:
+        if k & 31 == te.OCEAN:
             near = any(0 <= x + dx < W and 0 <= y + dy < H and not mv.is_water(t[(y + dy) * W + x + dx]) for dy in range(-2, 3) for dx in range(-2, 3))
             return te.RES_FISH if near else 0
         return te.RESOURCE_FOREST[k & 7] if k & 8 else te.RESOURCE_UNFORESTED[k & 7]

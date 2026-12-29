@@ -355,13 +355,13 @@ static void sample(void)                                            /* a little 
     for (y = 0; y < 3; y++)
         for (x = 0; x < 3; x++) {
             m = (x < 2) + (x ? 2 : 0) + (y < 2 ? 4 : 0) + (y ? 8 : 0);          /* (its neighbours of the same kind: terrain.py) */
-            plat_tile(x, y + 1, item < 16 ? item & 7 : item < 19 ? item - 7 : 4);
+            plat_tile(x, y + 1, item == 9 ? 8 : item < 16 ? item & 7 : item < 19 ? item - 7 : 4);
             if (item == 19)
                 plat_sprite(x, y + 1, PIC_MOUNTAIN + m);
             else if (item == 20)
                 plat_sprite(x, y + 1, PIC_HILLS + m);
-            else if (item >= 8 && item < 16)
-                plat_sprite(x, y + 1, m == 15 ? PIC_FOREST_INTERIOR : PIC_FOREST + m);
+            else if (item >= 8 && item < 16 && item != 9)
+                plat_sprite(x, y + 1, PIC_FOREST + m);
         }
 }
 
@@ -433,7 +433,7 @@ static uint8_t terrain_page(void)
     }
     sample();
     if (prime_of[item])
-        plat_sprite(0, row >> 1, PIC_RESOURCE + prime_of[item] - 1);
+        plat_piece(0, row >> 1, PIECE_RESOURCE + prime_of[item] - 1);
     return row + 4;
 }
 

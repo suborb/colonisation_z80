@@ -2,18 +2,21 @@
 #define PIC_MOUNTAIN 12
 #define PIC_HILLS 28
 #define PIC_FOREST 44
-#define PIC_RIVER_MAJOR 59
-#define PIC_RIVER_MINOR 75
-#define PIC_UNITS 91
-#define PIC_RESOURCE 119
-#define PIC_FOREST_INTERIOR 132
-#define PIC_COAST 140
-#define PIC_ROAD 147
-#define PIC_PLOWED 156
-#define PIC_LOST_CITY 157
-#define PIC_TRADE 158
-#define PIC_ORDINARY 186
-#define PIC_HURT 191
+#define PIC_RIVER_MAJOR 60
+#define PIC_RIVER_MINOR 76
+#define PIC_UNEXPLORED 60
+#define PIC_PLOWED 76
+#define PIC_UNITS 92
+#define PIC_LOST_CITY 120
+#define PIC_BAY 121
+#define PIC_TRADE 125
+#define PIC_ORDINARY 153
+#define PIC_HURT 158
+#define PIECE_FRINGE 0
+#define PIECE_COAST 48
+#define PIECE_MOUTH 80
+#define PIECE_ROAD 88
+#define PIECE_RESOURCE 97
 #define PIC_COLONY (PIC_UNITS + 0)
 #define PIC_VILLAGE(level) (PIC_UNITS + 1 + (level))
 #define PIC_UNIT(type) (PIC_UNITS + 5 + (type))

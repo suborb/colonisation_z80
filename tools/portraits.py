@@ -44,10 +44,10 @@ def pixels(name):
 
 
 def woodcut(name):
-    """in palette entries from CUT_COLOURS on.  The eleventh is drawn with the upper half of the 32 colours, which are the same browns"""
+    """in palette entries from CUT_COLOURS on: the browns are entries 20 to 31, 16 more than in CUT_RGB"""
     d = (ROOT / 'build/unpacked' / f'{name}.ss').read_bytes()
     img = ss.decode_record(d, ss.entries(d)[0][0], [(i, 0, 0) for i in range(32)])[0]
-    own, same = list(CUT_RGB), {29: 13, **{20 + k: 4 + k for k in range(8)}} if name.endswith('11') else {}
+    own, same = list(CUT_RGB), {29: 13, 31: 15, **{20 + k: 4 + k for k in range(8)}}
     return img.width, img.height, bytes(CUT_COLOURS + own.index(same.get(v, v)) for v in img.getchannel('R').tobytes())
 
 

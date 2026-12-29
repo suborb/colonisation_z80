@@ -48,7 +48,7 @@ def decode_record(d, off, pal):
             for dst, (src, mode) in enumerate(pairs):
                 if mode == 1:
                     bit = 1 if planes[src][bi] & bm else 0
-                elif mode == 3:
+                elif mode == 2:                     # (2: always on, 3: always off)
                     bit = 1
                 else:
                     bit = 0

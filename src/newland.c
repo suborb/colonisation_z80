@@ -344,11 +344,14 @@ static void draw_rivers(uint8_t rivers)
         at = a_at;
         for (n = 1; n <= 16; n++) {
             v = terrain_map[at];
+            if (is_water_sq(v) && n > 1)
+                terrain_map[at] = v | r & 0xC0;         /* (its mouth) */
             if (is_water_sq(v) || v == ARCTIC || (v >> 5 && v >> 5 != HILLS))
                 break;
             terrain_map[at] = v | (v >> 5 || n < 6 ? RIVER << 5 : MAJOR << 5);
             r = rnd() & 7;
             d = r == 0 ? (way + 2) & 7 : r == 1 ? (way - 2) & 7 : way;
+            r = terrain_map[at];
             at += DY[d] * MAP_W + DX[d];
         }
     }

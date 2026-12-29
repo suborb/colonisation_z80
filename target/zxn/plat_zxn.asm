@@ -13,7 +13,6 @@
                                         ; (pages 48 and 49: Europe, the status line, the computer's units), C bank 23 (46 and 47: the Congress), D bank 31 (62 and 63: the natives).  code_page is the one there now.  The atlas, art and screen pages are mapped over it only inside the routines here, which are below $C000
         defc    TRANSPARENT = $E3       ; the pixel value of a sprite's transparent pixels (tools/mknext.py)
 
-        INCLUDE "assets/zxn/atlas.inc"     ; PIC_COAST (tools/mkdata.py)
         EXTERN  _quiet
         EXTERN  _palette                ; 256 palette entries, two bytes each (data.asm)
 
@@ -394,62 +393,47 @@ ps_line:
         jp      nz,ps_line
         jp      pages_back
 
-; void plat_quad(uint8_t tx, uint8_t ty, uint8_t pq) __smallc
-; pq = coast piece (0-27) + 32 * quadrant (0 TL, 1 TR, 2 BL, 3 BR).  The 28 pieces are four to an atlas picture from PIC_COAST, 64 bytes (8 lines of 8) each;
-; the 8x8 goes to the quadrant of the cell, pixels of TRANSPARENT are not drawn.
-        PUBLIC  _plat_quad
-_plat_quad:
+; void plat_piece(uint8_t tx, uint8_t ty, uint8_t piece) __smallc: a piece of the atlas's last page (tools/mkdata.py make_pieces()), its pixels of TRANSPARENT not drawn
+        PUBLIC  _plat_piece
+_plat_piece:
         call    cell_dest
-        ld      a,c
-        rlca
-        rlca
-        rlca
-        and     3                       ; the quadrant
-        ld      b,a
-        and     1
-        jr      z,pq_left
-        ld      a,e
-        add     a,8                     ; the right half: 8 columns on
+        nextreg $56,ZXN_ATLAS_PAGE + 5
+        ld      l,c
+        ld      h,0
+        add     hl,hl
+        ld      b,h
+        ld      c,l
+        add     hl,hl
+        add     hl,bc                   ; 6 bytes each
+        ld      a,h
+        add     a,$C0
+        ld      h,a
+        ld      a,(hl)
+        inc     hl
+        add     a,e
         ld      e,a
-pq_left:
-        bit     1,b
-        jr      z,pq_top
-        ld      a,d
-        add     a,8                     ; the bottom half: 8 lines (8 * 256 bytes) on
-        ld      d,a
-pq_top:
-        ld      a,c
-        and     31                      ; the piece
-        ld      b,a
-        and     3
-        rrca
-        rrca                            ; (piece & 3) * 64
-        push    af
-        ld      a,b
-        srl     a
-        srl     a                       ; piece / 4: the picture it is in
-        add     a,PIC_COAST
-        ld      c,a
-        call    pic_src                 ; hl = the start of that picture (l = 0)
-        pop     af
-        ld      l,a                     ; hl = the piece
-        ld      bc,64
-pq_line:
+        ld      a,(hl)
+        inc     hl
+        add     a,d
+        ld      d,a                     ; its place
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)
+        inc     hl
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a                     ; its pixels
+pp_line:
+        push    bc
         push    de
+        ld      b,0
         ld      a,TRANSPARENT
-        ldix
-        ldix
-        ldix
-        ldix
-        ldix
-        ldix
-        ldix
-        ldix
+        ldirx
         pop     de
+        pop     bc
         inc     d
-        ld      a,b
-        or      c
-        jr      nz,pq_line
+        djnz    pp_line
         jp      pages_back
 
 ; void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc: a 5x5 flag in the cell's top left corner: an edge of palette entry 1 (black)
