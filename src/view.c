@@ -430,6 +430,81 @@ static void compare(void)
     }
 }
 
+/* The view has moved: what is on the screen is moved along, and what is remembered of it, and only the squares that come into view are new */
+static uint8_t left_by, right_by, up_by, down_by;       /* how far the picture goes, in squares: one of each two is 0 */
+
+static void move_table(uint8_t *p, uint8_t w, uint8_t h)
+{
+    static uint8_t n;
+    static uint8_t *from, *to;
+
+    n = h - up_by - down_by;
+    from = p + (uint16_t)up_by * w + left_by;
+    to = p + (uint16_t)down_by * w + right_by;
+    if (down_by) {                                      /* (the last line first) */
+        from += (uint16_t)(n - 1) * w;
+        to += (uint16_t)(n - 1) * w;
+    }
+    while (n--) {
+        memmove(to, from, w - left_by - right_by);
+        if (down_by) {
+            from -= w;
+            to -= w;
+        } else {
+            from += w;
+            to += w;
+        }
+    }
+}
+
+static void scroll(void)
+{
+    static uint8_t x, y, n, from, to;
+    static uint8_t *p;
+
+    left_by = right_by = up_by = down_by = 0;
+    if (vx > was_vx)
+        left_by = vx - was_vx;
+    else
+        right_by = was_vx - vx;
+    if (vy > was_vy)
+        up_by = vy - was_vy;
+    else
+        down_by = was_vy - vy;
+    if (left_by + right_by >= VIEW_W / 2 || up_by + down_by >= VIEW_H / 2) {
+        memset(anew, 1, sizeof anew);
+        return;
+    }
+    from = up_by << 4;
+    to = down_by << 4;
+    n = VIEW_H * 16 - from - to;
+    x = left_by << 4;
+    y = right_by << 4;
+    if (to)
+        while (n--)
+            plat_line(x, n, y, to + n);
+    else
+        for (to = 0; to < n; to++)
+            plat_line(x, from + to, y, to);
+    move_table(land_was, EDGE_W, EDGE_H);
+    move_table(more_was, EDGE_W, EDGE_H);
+    move_table(over_was, VIEW_W, VIEW_H);
+    move_table(flag_was, VIEW_W, VIEW_H);
+    p = anew + 2 * SPOT_W + 2;
+    for (y = 0; y < VIEW_H; y++) {
+        for (x = 0; x < VIEW_W; x++, p++)
+            if (x < right_by || x >= VIEW_W - left_by || y < down_by || y >= VIEW_H - up_by)
+                *p = 1;
+        p += SPOT_W - VIEW_W;
+    }
+    if (frame_x != 255) {                               /* (off the screen: below 0 is above the greatest) */
+        frame_x += right_by - left_by;
+        frame_y += down_by - up_by;
+        if (frame_x >= VIEW_W || frame_y >= VIEW_H)
+            frame_x = 255;
+    }
+}
+
 static void frame(uint8_t x, uint8_t y, uint8_t colour)
 {
     if (x < vx || x - vx >= VIEW_W || y < vy || y - vy >= VIEW_H)
@@ -449,7 +524,10 @@ void draw_view(void) __banked
     build_overlay();
     if (quiet)
         return;
-    memset(anew, !view_on || vx != was_vx || vy != was_vy || nc != was_nc || nv != was_nv, sizeof anew);
+    k = !view_on || nc != was_nc || nv != was_nv;
+    memset(anew, k, sizeof anew);
+    if (!k && (vx != was_vx || vy != was_vy))
+        scroll();
     was_vx = vx;
     was_vy = vy;
     was_nc = nc;

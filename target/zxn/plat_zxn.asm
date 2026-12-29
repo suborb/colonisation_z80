@@ -436,6 +436,62 @@ pp_line:
         djnz    pp_line
         jp      pages_back
 
+; void plat_line(uint8_t from_x, uint8_t from_y, uint8_t to_x, uint8_t to_y) __smallc: moves 256 - from_x - to_x pixels of a line of Layer 2; from_x or to_x is 0
+        PUBLIC  _plat_line
+_plat_line:
+        ld      hl,2
+        add     hl,sp
+        ld      b,(hl)                  ; to_y
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; to_x
+        inc     hl
+        inc     hl
+        ld      c,(hl)                  ; from_y
+        inc     hl
+        inc     hl
+        ld      l,(hl)                  ; from_x
+        ld      a,b
+        and     31
+        or      $E0
+        ld      d,a
+        ld      a,c
+        and     31
+        or      $C0
+        ld      h,a
+        ld      a,b
+        call    line_page
+        nextreg $57,a
+        ld      a,c
+        call    line_page
+        nextreg $56,a
+        ld      bc,256
+        ld      a,e
+        add     a,l
+        jr      z,pl_whole
+        neg
+        ld      c,a
+        ld      b,0
+pl_whole:
+        ld      a,e
+        or      a
+        jr      z,pl_left
+        ld      e,255                   ; to the right: the last pixel first
+        ld      l,c
+        dec     l
+        lddr
+        jp      pages_back
+pl_left:
+        ldir
+        jp      pages_back
+line_page:
+        rlca
+        rlca
+        rlca
+        and     7
+        add     a,ZXN_SCREEN_PAGE
+        ret
+
 ; void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc: a 5x5 flag in the cell's top left corner: an edge of palette entry 1 (black)
 ; round three lines of `colour`.  The five columns never leave the cell's 256-byte line (16*tx + 4 is at most 244), so only l changes along a line.
         PUBLIC  _plat_flag
