@@ -7,27 +7,33 @@
 #pragma codeseg BANK_40
 #pragma constseg BANK_40
 
-void speaker(uint8_t who) __banked
+void draw_face(uint8_t who, uint8_t x, uint8_t y)       /* one of the pictures, its corner at (x, y) */
 {
-    static uint8_t w, h, y, n, left, what[5];
+    static uint8_t n, left, what[5];
 
-    w = face_tab[4 * who];
-    h = face_tab[4 * who + 1];
-    n = face_tab[4 * who + 2];
-    y = who < MAYORS || who >= FATHERS ? 192 - h : h > 80 ? 8 : 16;
-    para_width = who >= FATHERS ? 34 : 62 - ((uint8_t)(w + 3) >> 2);         /* (the fathers take turns beside one list) */
     if (quiet)
         return;
+    n = face_tab[4 * who + 2];
     what[0] = SCRATCH_PAGE;
     what[1] = what[2] = 0;
-    what[3] = w;
+    what[3] = face_tab[4 * who];
     for (left = face_tab[4 * who + 3]; left; left--) {
         plat_unpack(strip_page[n], strip_at[n], SCRATCH_PAGE);
         what[4] = strip_rows[n];
-        plat_blit(0 - w, y, what);
+        plat_blit(x, y, what);
         y += what[4];
         n++;
     }
+}
+
+void speaker(uint8_t who) __banked
+{
+    static uint8_t w, h;
+
+    w = face_tab[4 * who];
+    h = face_tab[4 * who + 1];
+    para_width = who >= FATHERS ? 34 : 62 - ((uint8_t)(w + 3) >> 2);         /* (the fathers take turns beside one list) */
+    draw_face(who, 0 - w, who < MAYORS || who >= FATHERS ? 192 - h : h > 80 ? 8 : 16);
 }
 
 void purse_note(uint8_t row) __banked

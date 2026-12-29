@@ -96,6 +96,7 @@ void found_colony(uint8_t i) __banked
 {
     uint8_t x = ux[i], y = uy[i], used = uwork[i] >> 4;
 
+    cut(CUT_TOWN);
     remove_unit(i);                                 /* the colonist is now the colony */
     add_town(x, y, PLAYER, uspec[i]);
     load_colony(nc - 1);                            /* and what he carried is in its store, but the tools a pioneer has used */

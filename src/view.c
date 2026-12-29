@@ -155,6 +155,28 @@ void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked
 
 #define SCOUT 5
 #define DE_SOTO 7
+static void sights(uint8_t x, uint8_t y, uint8_t ship)  /* a unit of the player's is at (x, y): does it see land for the first time, or the Pacific, which has no land to the west of it? (tools/woodcuts.py) */
+{
+    static uint8_t a, b, n, west;
+    static uint16_t at;
+
+    west = x > 2 ? x - 1 : 1;
+    for (b = y - 1, n = 3; n; n--, b++) {
+        if (b < 1 || b > MAP_H - 2)                     /* (or 255) */
+            continue;
+        at = (uint16_t)b * MAP_W;
+        if (ship)
+            for (a = west; a <= x + 1 && a < MAP_W - 1; a++)
+                if (!is_water(at + a))
+                    cut(CUT_LAND);
+        for (a = 1; a <= west && is_water(at + a); a++)
+            ;
+        if (a > west)
+            cut(CUT_PACIFIC);
+    }
+}
+
+#define SIGHTS (1 << CUT_LAND | 1 << CUT_PACIFIC)
 void look(void) __banked
 {
     static uint8_t i, r, what, more;
@@ -170,6 +192,8 @@ void look(void) __banked
         if (is_ship(utype[i]) || utype[i] == SCOUT)
             r++;
         see(ux[i], uy[i], r, what);
+        if ((cuts_seen & SIGHTS) != SIGHTS)
+            sights(ux[i], uy[i], is_ship(utype[i]));
     }
     for (i = 0; i < nc; i++)
         if (cnation[i] == PLAYER)
@@ -250,6 +274,8 @@ static void draw_roads(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at
 }
 
 /* draw view cell (tx, ty), which is map square (x, y) */
+static uint8_t bare, coarse;                               /* "Show Hidden Terrain": what is under the forests, and nobody there; coarse: no coasts, roads and resources, which are too small to see */
+
 static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t over)
 {
     uint8_t v = terrain_map[at], f = v >> 5, k = v & 31, m, res;
@@ -265,7 +291,7 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
         plat_sprite(tx, ty, PIC_MOUNTAIN + join_mask(x, y, at, JOIN_MOUNTAIN));
     else if (f == F_HILLS || f == F_HILLS_RIVER)
         plat_sprite(tx, ty, PIC_HILLS + join_mask(x, y, at, JOIN_HILLS));
-    else if (k >= 8 && k <= 15) {
+    else if (k >= 8 && k <= 15 && !bare) {
         m = join_mask(x, y, at, JOIN_FOREST);
         /* a forest all round has eight lighter pictures, by position (tools/terrain.py forest_interior) */
         plat_sprite(tx, ty, m == 15 ? PIC_FOREST_INTERIOR + ((x * 3 + y * 5 + x * y) & 7) : PIC_FOREST + m);
@@ -275,6 +301,8 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
         if (m)
             plat_sprite(tx, ty, (f == F_MAJOR ? PIC_RIVER_MAJOR : PIC_RIVER_MINOR) + m);
     }
+    if (coarse)
+        return;
     draw_coast(tx, ty, x, y, at, k == 25 || k == 26);
     res = resource_map[at >> 1];
     if (at & 1)
@@ -283,7 +311,7 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
     if (res)
         plat_sprite(tx, ty, res == LOST_CITY ? PIC_LOST_CITY : PIC_RESOURCE + res - 1);
     draw_roads(tx, ty, x, y, at);
-    if (over) {
+    if (over && !bare) {
         plat_sprite(tx, ty, PIC_UNITS + (over & 31) - 1);
         if (over >> 5)
             plat_flag(tx, ty, power_of((over >> 5) - 1) + FLAG_COLOUR_0);
@@ -306,6 +334,77 @@ void draw_view(void) __banked
             plat_cursor(ux[sel] - vx, uy[sel] - vy, 4);        /* the selected unit: a gold frame */
     } else if (curx >= vx && curx - vx < VIEW_W && cury >= vy && cury - vy < VIEW_H)
         plat_cursor(curx - vx, cury - vy, INK);                /* the map cursor: a white frame */
+}
+
+void draw_bare(void) __banked
+{
+    bare = 1;
+    draw_view();
+    bare = 0;
+}
+
+/* ---- the zoomed out map: every square is drawn in a cell off the screen, and copied smaller ---- */
+#include "zoom.h"
+
+static uint8_t z_size, z_left, z_top, z_x, z_y, z_w, z_h;
+
+static void dot(uint8_t x, uint8_t y, uint8_t edge, uint8_t colour)     /* somebody is there */
+{
+    if (x < z_x || y < z_y || x - z_x >= z_w || y - z_y >= z_h || !bit(seen_bits, (uint16_t)y * MAP_W + x))
+        return;
+    plat_fill(z_left + (x - z_x) * z_size + edge, z_top + (y - z_y) * z_size + edge, z_size - 2 * edge, z_size - 2 * edge, colour);
+}
+
+void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
+{
+    static uint8_t x, y, i, px0, py0, step, edge, sea, k, last;             /* (last: the kind of sea that is in the cell already) */
+    static uint16_t at;
+
+    z_size = zoom_size[level];
+    z_left = zoom_left[level];
+    z_top = zoom_top[level];
+    z_w = zoom_w[level];
+    z_h = zoom_h[level];
+    z_x = x0;
+    z_y = y0;
+    step = 16 / z_size;
+    coarse = z_size < 8;
+    last = 0;
+    plat_fill(0, 0, 0, 192, BLACK);
+    for (sea = 2; sea--; ) {                            /* first what nobody has seen, all the same */
+        if (sea)
+            plat_tile(0, SPARE_ROW, OCEAN_TILE);
+        for (y = 0; y < z_h; y++) {
+            at = (uint16_t)(y0 + y) * MAP_W + x0;
+            px0 = z_left;
+            py0 = z_top + y * z_size;
+            for (x = 0; x < z_w; x++, at++, px0 += z_size) {
+                if (sea) {
+                    if (bit(seen_bits, at))
+                        continue;
+                } else {
+                    if (!bit(seen_bits, at))
+                        continue;
+                    k = terrain_map[at] & 31;
+                    if (z_size == 8 || (k != 25 && k != 26)) {
+                        draw_square(0, SPARE_ROW, x0 + x, y0 + y, at, 0);
+                        last = 0;
+                    } else if (k != last)
+                        plat_tile(0, SPARE_ROW, base_tile[last = k]);
+                }
+                plat_shrink(px0, py0, step);
+            }
+        }
+    }
+    coarse = 0;
+    edge = z_size >> 2;                                 /* the player's own people (the others may have gone), under the villages and towns */
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER)
+            dot(ux[i], uy[i], edge, FLAG_COLOUR_0 + power_of(0));
+    for (i = 0; i < nv; i++)
+        dot(wx[i], wy[i], edge, FLAG_COLOUR_0 + power_of((wflag[i] & 7) - 1));
+    for (i = 0; i < nc; i++)
+        dot(cx[i], cy[i], z_size == 8, FLAG_COLOUR_0 + power_of(cnation[i]));
 }
 
 /* the land round colony k, on the colony screen: its square is view cell (1, 2) */

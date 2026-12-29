@@ -223,6 +223,7 @@ static void negotiate(uint8_t p)
         set_pact(a, b, war);
         return;
     }
+    cut(CUT_POWERS);
     war = pact[p] == WAR;
     more = power[b] > power[0] ? power[b] - power[0] : 0;
     leads = turn >= 80 && towns > 3 && people[0] > people[1] && people[0] > people[2] && people[0] > people[3];

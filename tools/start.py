@@ -80,6 +80,7 @@ class Start:
         for i, u in enumerate(self.units):
             if u[3] != 4 or self.world_kind: self.remove_unit(i)
             if self.world_kind: u[2] = 0                # (no place is kept for the braves of the other world)
+        self.cuts = 0
         self.cols.clear(); self.recs.clear(); self.town_name.clear()
         self.world.colonies.clear()
         for bits in (self.land.road, self.land.plow, self.seen): bits[:] = bytes(len(bits))

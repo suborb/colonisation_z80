@@ -1,0 +1,5 @@
+/* the zoomed out map (view.c draws it, ui.c moves it), as the Amiga's levels: 0 is the view itself, then 8, 4 and 2 pixels a square.  The last shows all of the map */
+#define ZOOMS 3
+static const uint8_t zoom_size[ZOOMS + 1] = { 16, 8, 4, 2 };
+static const uint8_t zoom_w[ZOOMS + 1] = { 16, 32, 58, 58 }, zoom_h[ZOOMS + 1] = { 11, 22, 44, 72 };         /* squares */
+static const uint8_t zoom_left[ZOOMS + 1] = { 0, 0, 12, 70 }, zoom_top[ZOOMS + 1] = { 0, 0, 0, 16 };         /* pixels */

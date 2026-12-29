@@ -75,6 +75,7 @@ uint8_t declare_key(uint16_t keys) __banked                      /* 1: it is war
     else if (keys & (KEY_BUILD | KEY_OPEN)) {
         declaring = 0;
         if (w_pick) {
+            cut(CUT_FREEDOM);
             declare();
             return 1;
         }

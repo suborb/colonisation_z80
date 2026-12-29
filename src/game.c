@@ -613,6 +613,8 @@ static void draw_map(void)
         draw_congress();
     else if (declaring)
         draw_declare();
+    else if (sailing)
+        draw_sail();
     else if (plea)
         draw_plea();
     else if (visit)
@@ -714,6 +716,17 @@ static void act(uint16_t keys)
         if (d) {
             grudges();
             end_turn();
+        }
+        draw_map();
+        return;
+    }
+    if (sailing) {
+        d = sail_key(keys);
+        if (!sailing && d != SAILS)
+            goto step;                              /* (sel is not 255) */
+        if (!sailing) {
+            sail_to_europe(sel);
+            select_next();
         }
         draw_map();
         return;
@@ -986,11 +999,12 @@ static void act(uint16_t keys)
                     draw_map();
                     return;
                 }
-            k = enter_market(sel, d);
+            k = enter_market(sel, d) || ask_sail(sel, d);
             if (k) {
                 draw_map();
                 return;
             }
+step:
             if (try_move(sel, d)) {
                 if (ux[sel] <= vx || ux[sel] >= vx + VIEW_W - 1 || uy[sel] <= vy || uy[sel] >= vy + VIEW_H - 1)
                     center_on(ux[sel], uy[sel]);
@@ -1015,7 +1029,7 @@ static void act(uint16_t keys)
 
 static uint8_t busy(void)                               /* is there a question or a screen? */
 {
-    return title || turn > last_turn || (scoring | tax_rise | choosing | declaring | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
+    return title || turn > last_turn || (scoring | tax_rise | choosing | declaring | sailing | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
 }
 
 void game_key(uint16_t keys)

@@ -853,6 +853,65 @@ _plat_file_close:
         jr      file_end
 
 ; ---- The front end's part (src/ui.c), in its code bank L with it: the keyboard, the mouse, the pointer and the bar over the picture.
+        SECTION BANK_23
+
+; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc: the cell off the screen (SPARE_ROW, the start of page 95) to pixel (x, y), one pixel of `step` each way.
+; This is in a code bank, so the pages go where the ROM is (interrupts are off, as they always are)
+        PUBLIC  _plat_shrink
+_plat_shrink:
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)                  ; step
+        ld      (ks_col+1),a
+        ld      (ks_row+1),a
+        srl     a
+        ld      (ks_first+1),a
+        ld      c,a
+        inc     hl
+        inc     hl
+        ld      b,(hl)                  ; y
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; x
+        ld      h,c                     ; hl = line step / 2 of the cell: a line is 256 bytes
+        nextreg $50,95
+ks_line:
+        ld      a,b
+        rlca
+        rlca
+        rlca
+        and     7
+        add     a,ZXN_SCREEN_PAGE
+        nextreg $51,a
+        ld      a,b
+        and     31
+        or      $20
+        ld      d,a                     ; de = the pixel, in $2000-$3FFF
+        push    de
+ks_first:
+        ld      a,0
+ks_pixel:
+        ld      l,a
+        ld      c,(hl)
+        ex      af,af'
+        ld      a,c
+        ld      (de),a
+        ex      af,af'
+        inc     e
+ks_col: add     a,0
+        cp      16
+        jr      c,ks_pixel
+        pop     de
+        inc     b
+        ld      a,h
+ks_row: add     a,0
+        ld      h,a
+        cp      16
+        jr      c,ks_line
+        nextreg $50,$FF
+        nextreg $51,$FF
+        ret
+
         SECTION BANK_40
 
 ; uint8_t plat_key(void): the key held now, as in plat.h; 0 for none

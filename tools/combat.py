@@ -13,6 +13,7 @@ MANUAL: in the War of Independence the King's troops attack towns with 50% more,
 MANUAL ("Forts and Fortresses"): those of a coastal town open fire on enemy ships that pass beside it and slow them, harder with artillery in the town and when it is a fortress.  PORT: 8 for a fort, 16 for a fortress and
 7 for each gun there, against the ship's defence; a hit sinks or damages her as a warship's would; each passing costs a point of movement."""
 import economy as ec
+import woodcuts
 import europe
 import movement as mv
 import natives as na
@@ -663,7 +664,9 @@ class Combat:
             won, forced = False, True
         self.moves[i] = anger = 0
         ours = (self.units[d][3] if d is not None else self.cols[k][2]) == 0        # the player's?
-        if ours: v['anger'] = 0
+        if ours:
+            v['anger'] = 0
+            if k is not None: self.cut(woodcuts.RAID)
         tell = self.events.append if ours else lambda e: None
         kind = self.units[d][2] if d is not None else TOWNSMEN
         if won and d is not None:
@@ -691,6 +694,7 @@ class Combat:
                 t['muskets'] += ec.u16(r, ec.R_GOODS + 2 * ec.MUSKETS) > 0
                 self.lose_town(k)
                 tell((k, 'destroyed', 0))
+                if ours: self.cut(woodcuts.FIRE)
                 if not ours: self.spies(k, i, tribes.RAZED)
                 anger, k = -50, None
         if won and k is not None or not won:

@@ -15,6 +15,7 @@
 """
 import combat, europe
 import economy as ec
+import woodcuts
 
 STRANGERS, PEACE, WAR = range(3)
 OFFER, DEMAND, DECLARED, PIRATES, SIEGE, HEATHENS, APOSTATES, STUFF, CASH, MERCS = range(1, 11)       # self.talk: the screens
@@ -72,6 +73,7 @@ class Powers:
             if self.pact[p] != war: self.events.append((None, 'rivals at war' if war == WAR else 'rivals at peace', a * 4 + b))        # TABLE (@DECLAREWAR, @SIGNTREATY)
             self.settle_pact(a, b, war)
             return
+        self.cut(woodcuts.POWERS)
         war, more = self.pact[p] == WAR, max(0, power[b] - power[0])
         leads = self.turn >= 80 and towns[0] > 3 and people[0] > max(people[1:])
         self.them, self.reply = b, 0

@@ -6,6 +6,7 @@
   * PORT: where they are (tools/mkdata.py places them: the saves are from late in a game, with nearly every square visited).  A lost city is number CITY among the prime resources of the map, and is no use to a farmer.
     Only the player explores them; one that another power builds a town on is gone.
 """
+import woodcuts
 import movement as mv
 
 CITY = 14                                                       # in the resource map
@@ -66,6 +67,7 @@ class Cities:
         elif what == VANISHED: self.lose_unit(f['unit'])
         elif what in (SHRINES, SACRED): self.offend(f['tribe'], SHRINE_ANGER if what == SHRINES else GRAVE_ANGER)
         self.rumor = what
+        if what == FOUNTAIN: self.cut(woodcuts.FOUNTAIN)
 
     def rumor_key(self, k):
         f = self.found_there

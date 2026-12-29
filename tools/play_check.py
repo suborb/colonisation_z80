@@ -21,7 +21,7 @@ void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
 static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
-void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) {} void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
+void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) { if (x + 16 / step > 256 || y + 16 / step > 192) off_screen++; } void plat_unpack(uint8_t p, uint16_t off, uint8_t to) {} void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
  char small[24][65]; int off_screen;
 void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet) for (int r = (y + 7) / 8; r < (y + h) / 8 && r < 24; r++) for (int q = (x + 3) / 4; q < (x + (w ? w : 256)) / 4 && q < 64; q++) small[r][q] = 0; }
@@ -38,7 +38,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41)
-BANK = dict(economy='A', hands='L', portrait='L', raid='M', anger='M', tax='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
+BANK = dict(economy='A', hands='L', portrait='L', woodcut='L', lane='G', raid='M', anger='M', tax='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
 
 
 def check_banks():
@@ -79,7 +79,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'portrait', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'portrait', 'woodcut', 'lane', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -160,12 +160,12 @@ class Both:
         if self.differs(f'game {self.seed}, new'): return False
         for _ in range(r.choice((0, 3, 20, 70))):
             for n in range(60):
-                if not (g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit): break
+                if not (g.asked or g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea or g.fight or g.visit): break
                 self.key('enter' if g.asked else r.choice('xbb'))
             self.key('t')
             if self.differs(f'game {self.seed}, the first turns, {g.turn}'): return False
         for n in range(60):
-            if not (g.asked or g.choosing or g.talk or g.claim or g.rumor or g.plea or g.fight or g.visit): break
+            if not (g.asked or g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea or g.fight or g.visit): break
             self.key('enter' if g.asked else r.choice('xbb'))
         sites = [(x, y) for x in range(2, 56) for y in range(2, 70) if g.is_site(0, x, y)]
         for n in range(r.randint(4, 8)):
@@ -1065,6 +1065,8 @@ class Both:
         yield 'war', self.arr('cause', 7)[:], [g.rebellion, g.last_turn, g.levy] + g.force
         if g.sel != 255 and g.units[g.sel][0] < 240: yield 'can sail, found', (self.c.can_sail(g.sel) & 255, self.c.can_found(g.sel) & 255), (int(g.can_sail(g.sel)), int(g.can_found(g.sel)))
         yield 'declaration', (v('declaring'),) + ((v('w_pick'),) if g.declaring else ()), (g.declaring,) + ((g.liberty_or_death,) if g.declaring else ())
+        yield 'sailing', (v('sailing'),) + ((v('l_pick'), v('l_dir')) if g.sailing else ()), (g.sailing,) + ((g.sail_pick, g.sail_dir) if g.sailing else ())
+        yield 'woodcuts', (v('cuts_seen', ctypes.c_uint16), v('cuts_due', ctypes.c_uint16)), (g.cuts, g.due)
         if not g.rebellion and g.open is None and not g.in_europe: yield 'ready', self.c.ready() & 255, int(g.ready())
         yield 'port', [v('port_x'), v('port_y')], list(g.port)
         yield 'events', v('ev_count'), len(g.events)
@@ -1083,7 +1085,7 @@ def play(lib, seed, nkeys, seen):
         if over > 8: break                              # (the war is over, and so is the game: the keys do nothing)
         if over:
             b.plan, b.toward = [], None
-        quiet = g.open is None and g.aim == 255 and not (g.orders or g.asked or g.choosing or g.visit or g.plea or g.fight or g.talk or g.claim or g.barter or g.envoy or g.rumor or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= g.last_turn
+        quiet = g.open is None and g.aim == 255 and not (g.orders or g.asked or g.choosing or g.visit or g.plea or g.fight or g.talk or g.claim or g.barter or g.envoy or g.rumor or g.sailing or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress) and b.toward is None and g.turn <= g.last_turn
         if quiet and r.random() < .02:
             b.disks(lib, seen)
             log.append('(disks)')
@@ -1115,7 +1117,7 @@ def play(lib, seed, nkeys, seen):
             b.native_gift()
         if quiet and g.sel != 255 and g.units[g.sel][3] != 0:       # (a set-up took the chosen unit away: the game itself never leaves one that is gone chosen)
             g.sel = b.val('sel').value = 255
-        if b.plan and not (g.asked or g.choosing or g.visit or g.plea or g.fight or g.talk or g.claim or g.barter or g.envoy or g.rumor or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress):
+        if b.plan and not (g.asked or g.choosing or g.visit or g.plea or g.fight or g.talk or g.claim or g.barter or g.envoy or g.rumor or g.sailing or g.declaring or g.scoring or g.disk or g.in_europe or g.in_congress):
             k = b.plan.pop(0)
         elif g.asked:
             k = r.choice('bbt') if r.random() < .8 else 'enter'
@@ -1144,6 +1146,8 @@ def play(lib, seed, nkeys, seen):
             k = r.choice(('w', 'x', 'x', 'b', 'b', 'enter', 't')) if g.barter < 3 else r.choice(('b', 'enter', 'x'))
         elif g.scoring:
             k = r.choice(('b', 'enter', 't', 'x'))
+        elif g.sailing:
+            k = r.choice(('w', 'x', 'x', 'b', 'enter', 't'))
         elif g.declaring:
             k = r.choice(('w', 'x', 'x', 'b', 'enter', 't'))
         elif g.rumor:
@@ -1197,6 +1201,11 @@ def play(lib, seed, nkeys, seen):
                     got, want = zip(*((( i, x), (i, y)) for i, (x, y) in enumerate(zip(got, want)) if x != y))
                 print(f'game {seed}, key {n} ({k}), turn {g.turn}: {name}: C {got}, reference {want}\n  last keys {" ".join(log[-12:])}')
                 return False
+        for n in range(13):
+            if g.due >> n & 1: seen[f'woodcut {n}'] += 1
+        g.cuts_shown()
+        b.val('cuts_due', ctypes.c_uint16).value = 0
+        if g.sailing: seen['the way home'] += 1
         if g.rebellion != uprising: seen[f'war {uprising} -> {g.rebellion}'] += 1
         for e in g.events if g.turn != before[0] else ():
             if e[1] == 'friends': seen['France helps'] += 1

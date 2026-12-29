@@ -1,28 +1,43 @@
 #!/usr/bin/env python3
 """The Amiga game's portraits for the Next: the chiefs (Ind<tribe>a<0 at peace, 3 angry>.ss), the mayors (Myr<power>.ss) and the messengers (Mss<n>.ss) and the founding
-fathers (CC-<n>.ss), as palette entries, cut into strips of
+fathers (CC-<n>.ss), and the woodcuts (WdCut<nn>.ss), as palette entries, cut into strips of
 at most 8 KB which are packed with zx0.  mkdata.py calls make(); src/portrait.c draws them.  Which text shows which portrait is read from the Amiga program (hunk 14 +$2EB0 a chief, +$2EF6 a messenger,
 +$2F28 a mayor); the King has none there."""
 import os, shutil, subprocess, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import mknext, ss
 
 ROOT = Path(__file__).resolve().parent.parent
-BANKS = [44, 45, 46, 47, 16, 17, 18]       # (Layer 2 is in 9 to 11, the game from 20 on)
+BANKS = [44, 45, 46, 47, 16, 17, 18, 12, 13, 14, 15, 19, 43]       # (Layer 2 is in 9 to 11, the game from 20 on; the first page of 43 is the texts')
+TEXTS = 86
 SCRATCH = 95                            # the last page of bank 47: strips are unpacked there
 FATHER_COLOURS = 64                     # where the 32 colours of the founding fathers go in the palette: they have their own, at the end of the Congress backdrop
 FATHERS_WIDEST = 112                    # Franklin is 128: he loses some papers
 WIDEST = 128                            # the angry Sioux chief is 144: he loses the end of his spear
-NAMES = [f'Ind{t}a{m}' for t in range(8) for m in (0, 3)] + [f'Myr{n}' for n in range(4)] + [f'Mss{n}' for n in (1, 2, 3, 4, 0)] + [f'CC-{n:02d}' for n in range(25)]
+CUTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 11, 14]      # by number (src/game.h CUT_...): a raid before the fire it may end with.  The Amiga never shows the twelfth
+CUT_COLOURS = 96
+CUT_RGB = {4: (192, 176, 144), 5: (176, 160, 96), 6: (160, 112, 64), 7: (128, 80, 48), 8: (112, 64, 32), 9: (96, 48, 16), 10: (64, 32, 0), 11: (48, 16, 0), 13: (0, 0, 0), 15: (16, 32, 16)}
+NAMES = [f'Ind{t}a{m}' for t in range(8) for m in (0, 3)] + [f'Myr{n}' for n in range(4)] + [f'Mss{n}' for n in (1, 2, 3, 4, 0)] + [f'CC-{n:02d}' for n in range(25)] + [f'WdCut{n:02d}' for n in CUTS]
 
 
 def pixels(name):
+    if name.startswith('Wd'):
+        return woodcut(name)
     if name.startswith('CC'):
         return father(name)
     idx, px = ((ROOT / 'build/next' / f'{name}.{e}').read_bytes() for e in ('idx', 'bin'))
     w, h = idx[5], idx[6]
     cut = max(0, w - WIDEST)
     return w - cut, h, b''.join(px[y * w + cut:(y + 1) * w] for y in range(h))
+
+
+def woodcut(name):
+    """in palette entries from CUT_COLOURS on.  The eleventh is drawn with the upper half of the 32 colours, which are the same browns"""
+    d = (ROOT / 'build/unpacked' / f'{name}.ss').read_bytes()
+    img = ss.decode_record(d, ss.entries(d)[0][0], [(i, 0, 0) for i in range(32)])[0]
+    own, same = list(CUT_RGB), {29: 13, **{20 + k: 4 + k for k in range(8)}} if name.endswith('11') else {}
+    return img.width, img.height, bytes(CUT_COLOURS + own.index(same.get(v, v)) for v in img.getchannel('R').tobytes())
 
 
 def father(name):
@@ -40,6 +55,9 @@ def father_palette(pal):
         c = tuple(own[4 * i + 1:4 * i + 4])
         r, g, b = mknext.rgb333(ss.UI_COLOURS.get(i, c) if c == (255, 82, 255) else c)          # (magenta: not used by them)
         pal = pal[:2 * (FATHER_COLOURS + i)] + bytes([r << 5 | g << 2 | b >> 1, b & 1]) + pal[2 * (FATHER_COLOURS + i) + 2:]
+    for i, c in enumerate(CUT_RGB.values()):
+        r, g, b = mknext.rgb333(c)
+        pal = pal[:2 * (CUT_COLOURS + i)] + bytes([r << 5 | g << 2 | b >> 1, b & 1]) + pal[2 * (CUT_COLOURS + i) + 2:]
     return pal
 
 
@@ -53,13 +71,16 @@ def make(out):
         for name in NAMES:
             w, h, px = pixels(name)
             rows, first = 8192 // w, len(strips)
-            for y in range(0, h, rows):
-                f = Path(tmp) / f'{len(strips)}'
-                f.write_bytes(px[y * w:(y + rows) * w])
-                subprocess.run([zx0(), '-f', str(f), f'{f}.zx0'], check=True, capture_output=True)
-                strips.append(((min(rows, h - y)), Path(f'{f}.zx0').read_bytes()))
+            strips += [(min(rows, h - y), px[y * w:(y + rows) * w]) for y in range(0, h, rows)]
             head.append((w, h, first, len(strips) - first))
-    numbers = [p for b in BANKS for p in (2 * b, 2 * b + 1) if p != SCRATCH]
+
+        def pack(n):
+            f = Path(tmp) / str(n)
+            f.write_bytes(strips[n][1])
+            subprocess.run([zx0(), '-f', str(f), f'{f}.zx0'], check=True, capture_output=True)
+            return strips[n][0], Path(f'{f}.zx0').read_bytes()
+        with ThreadPoolExecutor(6) as pool: strips = list(pool.map(pack, range(len(strips))))
+    numbers = [p for b in BANKS for p in (2 * b, 2 * b + 1) if p not in (SCRATCH, TEXTS)]
     pages = [bytearray() for _ in numbers]
     where = [None] * len(strips)
     for n in sorted(range(len(strips)), key=lambda n: -len(strips[n][1])):              # the largest first, each where it fits
@@ -70,9 +91,10 @@ def make(out):
     page = {n: bytes(p.ljust(8192, b'\0')) for n, p in zip(numbers, pages)}
     inc = '; made by tools/portraits.py\n'
     for b in BANKS:
-        (out / f'portraits_{b}.bin').write_bytes(page[2 * b] + page.get(2 * b + 1, b''))
+        (out / f'portraits_{b}.bin').write_bytes(page.get(2 * b, b'') + page.get(2 * b + 1, b''))
         inc += f'        SECTION BANK_{b}\n        BINARY "build/zxn/data/portraits_{b}.bin"\n\n'
     (out / 'portraits.inc').write_text(inc)
+    (out / 'faces.h').write_text(f'/* made by tools/portraits.py */\n#define WOODCUTS {len(NAMES) - len(CUTS)}\n')
     (out / 'portraits.h').write_text(
         f'/* made by tools/portraits.py */\n#define SCRATCH_PAGE {SCRATCH}\n'
         'static const uint8_t face_tab[] = {           /* width, height, first strip, strips */\n    ' + ', '.join(f'{a}, {b}, {c}, {d}' for a, b, c, d in head) + '\n};\n'

@@ -462,6 +462,9 @@ static void ships_turn(void)
             at = IN_PORT;
             y = 0;
             note(EV_PORT, utype[i]);
+            for (j = 0; j < nhold; j++)
+                if (hold_ship[j] == i)
+                    cut(CUT_CARGO);
         } else
             landfall(&at, &y);                          /* (or it waits a turn more) */
         for (j = 0; j < nu; j++)

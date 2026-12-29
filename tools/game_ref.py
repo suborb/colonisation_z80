@@ -28,6 +28,8 @@ import disk
 import newland
 import voyages
 import merchants
+import lane
+import woodcuts
 import cities
 import revolution
 import score
@@ -51,7 +53,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, king.King, orders.Orders, beginning.Start, newland.Newland):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, king.King, orders.Orders, beginning.Start, newland.Newland, woodcuts.Woodcuts, lane.Lane):
     def __init__(self, scenario, terrain, mask, records, land, start, seen, town_names):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -99,6 +101,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.disk_start()
         self.europe_start(start)                                                                        # tools/europe.py's state
         self.sight_start(seen)
+        self.woodcuts_start(start['cuts'])
+        self.lane_start()
         self.envoys_start()
         self.tribes_start()
         self.orders_start()
@@ -340,7 +344,20 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.units[i][3] = DEAD
         self.moves[i] = self.board[i] = self.flag[i] = self.work[i] = 0
 
+    def step(self, d):
+        """the selected unit moves, or cannot"""
+        if self.try_move(self.sel, d):
+            if self.fort_fire(self.sel):
+                self.select_next()
+                return
+            home = self.treasure_home(self.sel)
+            if not self.explore(self.sel) and not home and self.moves[self.sel] == 0: self.select_next()
+        elif self.is_ship(self.sel):                        # against the shore: whoever sleeps aboard wakes
+            for j in range(len(self.units)):
+                if self.board[j] == self.sel + 1: self.flag[j] &= ~orders.SENTRY
+
     def found(self, i):
+        self.cut(woodcuts.TOWN)
         x, y = self.units[i][:2]
         who_founds, kind, used = self.spec[i], self.units[i][2], self.tools_used(i)
         self.remove_unit(i)
@@ -448,7 +465,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         if self.title and not self.disk: return dict(up_down, b='ENTER', enter=esc).get(k)
         if self.turn > self.last_turn or self.scoring: return dict(b='ENTER', enter='ENTER').get(k)
         if self.asked: return dict(enter='ENTER', b='p').get(k)
-        if self.choosing or self.declaring or self.plea or self.visit or self.fight or self.talk or self.envoy or self.claim or self.barter or self.rumor or self.disk:
+        if self.choosing or self.declaring or self.sailing or self.plea or self.visit or self.fight or self.talk or self.envoy or self.claim or self.barter or self.rumor or self.disk:
             return dict(up_down, b='ENTER', enter='ENTER').get(k)
         if self.in_congress: return dict(b='b', g='g', t='t', s='s', enter=esc, l=esc).get(k)
         if self.open is not None:
@@ -491,6 +508,8 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.congress_key(k)
         elif self.declaring:
             self.declare_key(k)
+        elif self.sailing:
+            self.sail_key(k)
         elif self.plea:                                 # the natives ask for something, or a missionary speaks to them: tools/tribes.py
             self.plea_key(k)
             if not self.plea and not self.visit and (self.sel == 255 or not self.moves[self.sel]):
@@ -596,15 +615,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             self.enter_village(self.sel, self.village_beside(self.sel, KEY_DIR[k]))
         elif k in KEY_DIR and self.sel != 255 and self.enter_market(self.sel, KEY_DIR[k]):
             pass
+        elif k in KEY_DIR and self.sel != 255 and self.ask_sail(self.sel, KEY_DIR[k]):
+            pass
         elif k in KEY_DIR and self.sel != 255:
-            if self.try_move(self.sel, KEY_DIR[k]):
-                if self.fort_fire(self.sel):
-                    self.select_next()
-                    return
-                home = self.treasure_home(self.sel)
-                if not self.explore(self.sel) and not home and self.moves[self.sel] == 0: self.select_next()
-            elif self.is_ship(self.sel):                    # against the shore: whoever sleeps aboard wakes
-                for j in range(len(self.units)):
-                    if self.board[j] == self.sel + 1: self.flag[j] &= ~orders.SENTRY
+            self.step(KEY_DIR[k])
         elif k in KEY_DIR:
             self.move_cursor(KEY_DIR[k])

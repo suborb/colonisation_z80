@@ -53,6 +53,7 @@ void discover(void) __banked                     /* a new game: the natives are 
         if (unation[i] != NATIVE)
             remove_unit(i);
     nc = nc0 = 0;
+    cuts_seen = 0;
     memset(town_name, NO_NAME, MAXC);
     memset(road_bits, 0, BITS);
     memset(plow_bits, 0, BITS);

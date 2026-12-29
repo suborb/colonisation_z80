@@ -303,11 +303,24 @@ never mentions it, so it was probably dropped from the original, and the saves c
   our people are rebels, the smallest power to the biggest. Whole games have one or two of his wars.
 - PORT: the others' support is the rebels in their towns (only 10 to 20% in our trials, as their Congresses are not followed) and as many per cent more as 2/5 of the turns after 100; it takes half the people and 10 more. The first
   warning comes about turn 180, the grants after turn 200, so they matter to who is still at war. A free power gets no more ships from Europe.
-- Saved games are of version 9; older ones can still be loaded, and then nobody is free yet.
+- In saved games of before version 9 nobody is free yet.
 - Not in: an audience with the King (@KINGFUND, @KINGLOWER ...): the game has messages for it but no way to ask for one.
 
 ## Implemented: src/ui.c (the mouse, the menus and the keys; checked by tools/ui_check.py and tools/mouse_check.py)
 - MANUAL: the Amiga's keys on the map: W wait, Space no orders, F fortify, S sentry, B found or join, P clear or plow, R road, G go to, T trade route, O overboard, E Europe, V view, M move, C centre, A activate, Shift P pillage,
   Shift D disband, the number pad moves; the mouse: a click beside the unit moves it, a held button is go to, the right button looks round; in a town and in Europe people and goods are carried.
 - PORT: Sym Shift 3, 8 and 0 for the reports, as there are no function keys; N ends the turn; Q takes up gear; the letters in a town and in Europe; what a click on a colonist or a list does; the bar in the border.
-- Not in: the advisers' other reports, the Colonizopedia, find colony, show hidden terrain, zoom, the player's name, the hall of fame, retiring; L and U on the map.
+- TABLE (MenuENG.txt): the zoom levels are 15, 30, 60 and 120 squares wide, Z in and X out, H for the hidden terrain, and a list to find a colony. PORT: ours are 16, 32, 58 and 58 (all of the map) wide; the zoomed out map is only
+  to look at (Esc: back, a click: look there), and the two farthest levels leave out coasts, roads and resources. Towns, villages and the player's units are squares in their nation's colour.
+- Not in: the advisers' other reports, the Colonizopedia, the player's name, the hall of fame, retiring; L and U on the map.
+
+## Implemented: src/woodcut.c (reference: tools/woodcuts.py)
+- WINDOWS (the Amiga's program): a picture the first time that: a ship is next to land; a colony is founded; a tribe is met (the Aztecs and the Inca have their own); the Pacific is sighted; a village is entered; the Fountain of
+  Youth is found; a ship reaches Europe with cargo; another power is met; a colony is raided; a colony burns; and at the declaration of independence. The file has one more (COLONY DESTROYED) that nothing shows.
+- SAVE: the word at 0x9A has a bit for each that has been seen. The settled America begins with four seen, as in its save.
+- SAVE: the Pacific is the water with no land to the west of it in its row, but for the edge of the map (1309 of 1309 squares in Colony00, 01 and 04, and no others). PORT: it is sighted from a square beside it.
+- Saved games are of version 10; in an older one those four count as seen.
+
+## Implemented: src/lane.c (reference: tools/lane.py)
+- WINDOWS, TABLE (@SAILHOME): a ship on the sea lane that goes on east along it, or off the map, is asked "Shall we sail for Europe?"; "no" and it makes its move. A ship under standing orders is not asked. In the War of Independence it
+  is told that nobody sails (@EUROPENOTLEAVE).

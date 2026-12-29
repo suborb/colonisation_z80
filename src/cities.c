@@ -41,6 +41,8 @@ static void come_upon(uint8_t what)
     if (free_slot() >= MAXU)                            /* no room for more units */
         what = what == SURVIVORS || what == CIBOLA || what == FOUNTAIN ? RUINS : what == HOARD ? TRINKETS : what;
     rumor = what;
+    if (what == FOUNTAIN)
+        cut(CUT_FOUNTAIN);
     n = sum_most[what];
     if (n) {
         n = sum_least[what] + rnd() % (uint8_t)(n - sum_least[what] + 1);

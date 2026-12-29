@@ -343,6 +343,7 @@ static uint8_t meet(uint8_t t)                          /* the first meeting: pe
 {
     if (t_met[t])
         return 0;
+    cut(t ? t == 1 ? CUT_AZTEC : CUT_NATIVES : CUT_INCA);
     t_met[t] = 1;
     if (t_anger[t] > 20)
         t_anger[t] = 20;
@@ -473,6 +474,7 @@ void enter_village(uint8_t i, uint8_t v) __banked
     umoves[i] = 0;
     n_unit = i;
     n_vil = v;
+    cut(CUT_VILLAGE);
     if (is_ship(utype[i])) {
         if (!t_met[t]) {
             say(NOT_MET, 0);

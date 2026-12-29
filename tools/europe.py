@@ -8,6 +8,7 @@ import json
 import struct
 from pathlib import Path
 import economy
+import woodcuts
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = json.loads((ROOT / 'build/rules.json').read_text())
@@ -44,9 +45,9 @@ def read_power(block):
 
 def start_state(d, info):
     """what Europe starts from: England's block and the world's sales in a save (d, info from sav.load)"""
-    import sav, congress, natives
+    import sav, congress, natives, woodcuts
     o = sav.HDR_COLONY0 + info['colonies'] * sav.COLONY_SIZE + info['units'] * sav.UNIT_SIZE
-    return dict(read_power(d[o:o + 316]), **congress.read_congress(d[o:o + 316]), natives=natives.read_natives(d, info), base=list(struct.unpack_from('<16h', d, 0x7a)))
+    return dict(read_power(d[o:o + 316]), **congress.read_congress(d[o:o + 316]), natives=natives.read_natives(d, info), cuts=woodcuts.start_cuts(d), base=list(struct.unpack_from('<16h', d, 0x7a)))
 
 
 def sign(n): return (n > 0) - (n < 0)
@@ -250,6 +251,7 @@ class Europe:
             elif u[0] == TO_EUROPE:
                 turns, at = 0, IN_PORT
                 self.events.append((None, 'port', u[2]))
+                if any(h[0] == i for h in self.holds): self.cut(woodcuts.CARGO)
             else:
                 at, turns = self.landfall(i) or (TO_AMERICA, 1)
             for j, v in enumerate(self.units):

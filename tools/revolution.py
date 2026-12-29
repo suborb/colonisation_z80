@@ -14,6 +14,7 @@
     stay out of it: their units go home and their towns stand still, which also makes room for the King's in the table of units.  France helps, after six times the bells of a first father, with FRIENDS; there are no more fathers.  The war must be won in 50 turns after the game's last ordinary one.
 """
 import combat, economy as ec, europe, movement as mv, powers
+import woodcuts
 
 KING = 5                                        # the nation of his units, and of the towns he takes
 REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY, MAN_O_WAR = 6, 7, 8, 9, 18
@@ -46,6 +47,7 @@ class Revolution:
         elif k in ('b', 'enter'):
             self.declaring = 0
             if self.liberty_or_death:
+                self.cut(woodcuts.FREEDOM)
                 self.declare()
                 self.end_turn()
 

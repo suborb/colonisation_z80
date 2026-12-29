@@ -23,6 +23,7 @@ class Player(play_check.Both):
     def __init__(self, lib, seed):
         super().__init__(lib, seed)
         self.seen = Counter()
+        self.g.cuts = self.val('cuts_seen', ctypes.c_uint16).value = 0x1FFF         # (woodcut() shows them)
         self.frame()
         self.frame()
 
@@ -326,6 +327,66 @@ def menus(p):
     p.seen['menu: ' + lines[n][1:9]] += 1
 
 
+def woodcut(p):
+    """one or two come up over whatever there is; a key or a click takes each away, and nothing else happens"""
+    g, r = p.g, p.rnd
+    which = r.sample(range(13), r.randint(1, 2))
+    due = p.val('cuts_due', ctypes.c_uint16)
+    p.val('cuts_seen', ctypes.c_uint16).value &= ~sum(1 << n for n in which)
+    for n in which: p.c.cut(n)
+    assert due.value == sum(1 << n for n in which)
+    p.frame()
+    for n in sorted(which):
+        assert not due.value >> n & 1, f'woodcut {n} is still due'
+        p.button(0)
+        p.tap(r.choice((13, 27, ord('t'), ord('b')))) if r.random() < .5 else p.click(r.randrange(256), r.randrange(192))
+        p.frame()
+    assert not due.value
+    p.seen['woodcuts'] += 1
+
+
+def far_map(p):
+    """the zoomed out map, the hidden terrain and the list of towns: back, or a look somewhere"""
+    g, r = p.g, p.rnd
+    v = lambda n: p.val(n).value
+    was, what = (v('vx'), v('vy'), v('curx'), v('cury')), r.randrange(3)
+    if what == 0:
+        p.tap(ord('h'))
+        p.tap(r.choice((13, 27, ord('t')))) if r.random() < .5 else p.click(r.randrange(256), r.randrange(192))
+    elif what == 1:
+        p.tap(ord('x'))
+        size, wide, high, left, top = 8, 32, 22, 0, 0
+        for _ in range(r.randrange(3)):
+            p.tap(ord('x'))
+            size, wide, high, left, top = {8: (4, 58, 44, 12, 0)}.get(size, (2, 58, 72, 70, 16))
+        for _ in range(r.randrange(4)): p.tap(r.choice((1, 2, 3, 4)))
+        if r.random() < .5: p.tap(r.choice((13, 27)))
+        else:
+            p.click(left + r.randrange(wide * size), top + r.randrange(high * size))
+            was = None
+    else:
+        p.bar('View')
+        lines = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 5:65 * n + 29] for n in range(22)]
+        n = next(n for n, l in enumerate(lines) if l[1:].startswith('Find a town'))
+        p.click(40, 8 * n + 4)
+        lines = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 5:65 * n + 29] for n in range(22)]
+        assert lines[0].startswith(' Where the heck is'), lines[0]
+        ours = [i for i, c in enumerate(g.cols) if c[2] == 0]
+        if not ours or r.random() < .2: p.tap(27)
+        else:
+            n = r.randrange(min(len(ours), 19))
+            if r.random() < .5: p.click(40, 8 * (n + 1) + 4)
+            else:
+                for _ in range(n): p.tap(4)
+                p.tap(13)
+            c = g.cols[ours[n]]
+            assert 0 <= c[0] - v('vx') < 16 and 0 <= c[1] - v('vy') < 11, 'the town is not in the view'
+            if g.sel == 255: g.cur = c[:2]
+            was = None
+    if was: assert was == (v('vx'), v('vy'), v('curx'), v('cury')), 'the view has moved'
+    p.seen[f'far map {what}'] += 1
+
+
 def play(a):
     lib, seed, count = a
     copy = f'{lib}.{seed}.so'
@@ -333,12 +394,13 @@ def play(a):
     p = Player(copy, seed)
     g, r = p.g, p.rnd
     for n in range(count):
-        asks = g.asked or g.choosing or g.declaring or g.plea or g.visit or g.fight or g.talk or g.envoy or g.claim or g.barter or g.rumor or g.disk or g.orders
+        asks = g.asked or g.choosing or g.declaring or g.sailing or g.plea or g.visit or g.fight or g.talk or g.envoy or g.claim or g.barter or g.rumor or g.disk or g.orders
         calm = not asks and g.turn <= g.last_turn and not g.scoring and not g.in_congress and g.aim == 255
         what, before = '', Counter(p.seen)
         if calm and r.random() < .04: p.gift(); p.frame(); g.look(); p.c.look()
         try:
-            if r.random() < .5:
+            if not g.title and r.random() < .02: what = 'woodcut'; woodcut(p)
+            elif r.random() < .5:
                 what = 'command ' + (k := r.choice('wedcxzaq' + 'ttbbbgluspoln' + 'e' * 3 + 'wx') if r.random() < .8 else r.choice(('space', 'enter', 'enter')))
                 if k in 'glst' and asks: continue
                 p.command(k)
@@ -363,6 +425,7 @@ def play(a):
                 other_keys(p) if r.random() < .15 else europe(p)
                 assert not g.in_europe or p.val('shop_top').value <= g.entry < p.val('shop_top').value + 9, 'the choice is out of sight'
             elif r.random() < .1: what = 'menus'; menus(p)
+            elif r.random() < .1: what = 'far map'; far_map(p)
             else: what = 'map'; map_mouse(p)
         except Exception as e:
             import traceback; traceback.print_exc()

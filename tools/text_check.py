@@ -43,7 +43,7 @@ def main(show):
             f()
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe|town|disk|title|map|orders', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe|town|disk|title|map|orders|no way', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
                     if rows[r][x0 // 4:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
@@ -159,6 +159,9 @@ def main(show):
             for reb in (20, 80): put(rebels=reb); draw(f'congress {name} {f}, {reb}% rebels', lambda: (c.draw_congress(), c.draw_cause(), c.disk_hint()), 24)
         for f in (255, 25): put(next_father=f); draw(f'war {f}', lambda: (c.draw_war(), c.disk_hint()), 22)
         for w in (0, 1): put(w_pick=w); draw(f'declare {w}', c.draw_declare, 13)
+        for w in (0, 1): put(sailing=1, l_pick=w); draw(f'sail {w}', c.draw_sail, 13)
+        put(sailing=2); draw('no way home', c.draw_sail, 24); put(sailing=0)
+        for n in range(13): val('cuts_due', u16).value = 1 << n; draw(f'woodcut {n}', c.next_cut, 24)
         for w in (2, 3): cu('cause')[0] = w; draw(f'end {w}', c.draw_end, 22); draw(f'score {w}', c.draw_score, 24)
         cu('cause')[0] = 0; draw('score 0', c.draw_score, 24)
         for good in (0, 13):

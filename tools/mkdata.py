@@ -24,6 +24,7 @@ import cities, sight
 import revolution
 import texts
 import portraits
+import woodcuts
 import score
 import json, struct, sys, zlib
 from pathlib import Path
@@ -471,7 +472,7 @@ def main(save, out):
     scenario = make_scenario(d, info)
     (out / 'scenario.bin').write_bytes(scenario)
     (out / 'saves.h').write_text('/* made by tools/mkdata.py: what src/disk.c saves of the map, and which map this is */\n'
-        f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n')
+        f'#define SCENARIO_SIG {zlib.crc32(scenario) & 0xFFFF}\n#define REGION_PAGE 64\n#define LAND_AT {sav.LAYER}\n#define LAND_LEN {sav.LAYER // 2 + sav.LAYER // 8}\n#define BITS {sav.LAYER // 8}\n#define SCENARIO_CUTS {woodcuts.start_cuts(d)}\n')
     (out / 'sight.h').write_text(f'/* made by tools/mkdata.py from tools/sight.py */\n#define TALES {sight.TALES}\n')
     make_start_h(out, [c['name'] for c in sav.colonies(d, info['colonies'])])
     make_newland_h(out)

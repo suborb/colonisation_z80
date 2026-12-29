@@ -12,6 +12,7 @@ import sight
 import struct
 import tribes
 import economy as ec
+import woodcuts
 import europe
 import movement as mv
 import sav
@@ -327,6 +328,7 @@ class Natives:
         t = self.tribe[tribe]
         if not t['met']:
             t['met'], t['anger'] = 1, min(t['anger'], 20)
+            self.cut({0: woodcuts.INCA, 1: woodcuts.AZTEC}.get(tribe, woodcuts.NATIVES))
             return True
 
     # --- a brave comes to one of the player's towns
@@ -388,6 +390,7 @@ class Natives:
         t = self.tribe[v['tribe']]
         self.moves[i] = 0
         self.nat.update(unit=i, v=n)
+        self.cut(woodcuts.VILLAGE)
         if kind in mv.SHIPS:
             if not t['met']:
                 return self.say(NOT_MET)

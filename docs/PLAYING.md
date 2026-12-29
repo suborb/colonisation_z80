@@ -41,11 +41,14 @@ On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same)
 | O / Shift P / Shift D | throw cargo overboard / pillage / disband |
 | E | Europe |
 | V / M / C | look round with the cursor / back to moving pieces / centre the view |
+| X | zoom out: three steps, the last with all of the map. There Z goes closer, the arrows move, a click looks at that place, Esc goes back |
+| H | hidden terrain: the land without its forests and people, until the next key |
 | Enter | open the town under the cursor |
 | Esc, or Sym Shift with G V O R T | the menus: Game, View, Orders, Reports, Trade (arrows, Enter, Esc) |
 | Sym Shift with 3, 8, 0 | the Congress, the other powers, the score |
 
-Nobody is asked for orders while aboard a ship at sea.
+Nobody is asked for orders while aboard a ship at sea. A ship that goes on east along the sea lane, or off the map, is asked whether it sails for Europe.
+**Find a town** in the View menu lists your towns and shows the one you take. The first time something important happens there is a picture; any key or click goes on.
 
 On the colony screen (your own colonies; others can only be looked at):
 

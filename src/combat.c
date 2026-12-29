@@ -719,8 +719,11 @@ void fight_key(uint16_t keys) __banked
 
 static void tell_raid(uint8_t foe, uint8_t v, uint8_t k, uint8_t what)           /* a town has lost people, or is gone: the player's, or spies report it */
 {
-    if (!foe)
+    if (!foe) {
         news_of(what == RAZED ? EV_DESTROYED : EV_KILLED, k, 0);
+        if (what == RAZED)
+            cut(CUT_FIRE);
+    }
     else if (!plea) {
         plea = SPIES;
         p_village = v;
@@ -747,8 +750,11 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
         won = 0;
     umoves[i] = 0;
     foe = d != NONE ? unation[d] : cnation[k];
-    if (!foe)
+    if (!foe) {
         e_put16(v_anger + v, 0);
+        if (k != NONE)
+            cut(CUT_RAID);
+    }
     less = 0;
     over = k == NONE;                                   /* a brave who fights his way into a town does not come back */
     if (won && d != NONE) {

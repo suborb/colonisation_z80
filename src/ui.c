@@ -5,9 +5,10 @@
 #pragma constseg BANK_40
 #pragma bssseg BANK_40
 #include "game.h"
+#include "zoom.h"
 #include "combat.h"
 
-enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX, ON_OVER, ON_FOREIGN, NONE_YET = 255 };
+enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX, ON_OVER, ON_FOREIGN, ON_ZOOM, ON_BARE, NONE_YET = 255 };
 
 static const char *const bar_text[] = {                             /* the bar: a line of 64 small letters.  Its buttons, a | between them ... */
     "Game|View|Orders|Reports|Trade|Europe|Wait|Centre|Next turn",
@@ -19,7 +20,9 @@ static const char *const bar_text[] = {                             /* the bar: 
     "Back|Save|Score|Powers|Independence",
     "Pay the tax|Hold a party",
     "OK",
-    "Exit"
+    "Exit",
+    "Closer|Farther|Back",
+    "Back"
 };
 #define KEY_SYM(c) ((c) | SYM)
 static const uint8_t bar_keys[][10] = {                              /* ... which do what these keys do */
@@ -32,11 +35,13 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
     { K_ESC, 's', 'b', 'g', 't', 0, 0, 0, 0, 0 },
     { K_ENTER, 'p', 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { K_ESC, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { 'z', 'x', K_ESC, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 
 /* the menus: each line is its key and its words */
-enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITEM_MENU, BUY_MENU };
+enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITEM_MENU, BUY_MENU, FIND_MENU };
 #define BUY_TEXT 3                                                  /* BUY_MENU: lines that only tell, before those to choose */
 #define SAVE_LOAD   0x91                                            /* (lines without a key of their own) */
 #define LIBERTY     0x92
@@ -45,7 +50,7 @@ enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, ITE
 #define SCORE_KEY   KEY_SYM('0')
 static const char *const menu_line[] = {
     "\x91" "Save or load a game", "\x92" "Declare independence", "nEnd the turn        N", 0,
-    "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", 0,
+    "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", "\x94" "Find a town", "xZoom out            X", "hHidden terrain      H", 0,
     "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
     "rBuild a road        R", "RSail to Europe      R", "qTake up gear        Q", "gGo to a town        G", "GGo to a place shift G", "tTrade route         T", "PPillage       shift P",
     "oThrow overboard     O", "DDisband       shift D", " No orders       space", 0,
@@ -53,23 +58,30 @@ static const char *const menu_line[] = {
     "tBegin a route       T", "\x93" "The trade routes", 0
 };
 #define ROUTES_LINE 0x93
+#define FIND_LINE   0x94
 #define MENU_WIDTH 24                                               /* small letters */
 #define MOST_LINES 21
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 5, 11 };   /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 5, 11, 5 };   /* below its word in the bar */
 
 static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_from, menu_key[MOST_LINES];  /* (menu_from: where it begins in menu_line) */
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
+static uint8_t cut_up, peek, mid_x, mid_y, zoom_x, zoom_y, find_from;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
+#define BARE (ZOOMS + 1)
 static uint8_t line_y;                                              /* the row of characters under the pointer */
 
 static uint8_t where(void)                                          /* in the order of game.c's act() */
 {
+    if (cut_up)
+        return ON_OVER;
+    if (peek)
+        return peek == BARE ? ON_BARE : ON_ZOOM;
     if (title && !disk)
         return title == TITLE_MENU ? ON_LIST : ON_BACK;
     if (turn > last_turn || scoring)
         return ON_OVER;
     if (tax_rise)
         return ON_TAX;
-    if (choosing | declaring | plea | visit | fight | talk | envoy | barter | rumor | claim | disk)
+    if (choosing | declaring | sailing | plea | visit | fight | talk | envoy | barter | rumor | claim | disk)
         return ON_LIST;
     if (in_congress)
         return ON_CONGRESS;
@@ -127,6 +139,11 @@ static void choose_row(uint8_t row)
 }
 
 /* ---- the menus ---- */
+#define MORE_TOWNS 254
+#define NO_TOWNS 255
+
+static uint8_t first_line(void) { return menu == BUY_MENU ? BUY_TEXT : menu == FIND_MENU ? 1 : 0; }        /* those above it only tell */
+
 static uint8_t offered(uint8_t key)
 {
     static uint8_t t;
@@ -159,13 +176,19 @@ static uint8_t offered(uint8_t key)
 
 static void menu_row(uint8_t i)
 {
-    static char line[MENU_WIDTH];
+    static char line[33];
     static uint8_t p;
 
     blank(line, MENU_WIDTH);
     if (menu == ITEM_MENU || (menu == BUY_MENU && !i))
         p = put_str(line, 1, item_name(menu == ITEM_MENU ? menu_key[i] : rec[R_ITEM]));
-    else if (menu == BUY_MENU) {
+    else if (menu == FIND_MENU) {
+        p = menu_key[i];
+        if (i && p < MAXC)
+            put_colony_name(line, 1, p);
+        else
+            put_str(line, 1, !i ? "Where the heck is . . ." : p == MORE_TOWNS ? "More . . ." : "(You have no towns.)");
+    } else if (menu == BUY_MENU) {
         p = put_str(line, 1, i == 1 ? "Cost to finish " : i == 2 ? "Treasury " : i == 3 ? "Never mind" : "Complete it");
         if (i == 1)
             put_num(line, p, buy_cost);
@@ -189,7 +212,20 @@ static void open_menu(uint8_t which)
         return;
     menu = which;
     menu_n = menu_pick = 0;
-    if (which == BUY_MENU) {
+    if (which == FIND_MENU) {
+        menu_n = menu_pick = 1;
+        for (i = find_from; i < nc; i++)
+            if (cnation[i] == PLAYER) {
+                if (menu_n == MOST_LINES - 1) {
+                    menu_key[menu_n++] = MORE_TOWNS;
+                    find_from = i;
+                    break;
+                }
+                menu_key[menu_n++] = i;
+            }
+        if (menu_n == 1)
+            menu_key[menu_n++] = NO_TOWNS;
+    } else if (which == BUY_MENU) {
         menu_n = BUY_TEXT + 1 + (gold >= buy_cost);
         menu_pick = menu_n - 1;
     } else if (which == ITEM_MENU) {                                       /* all that this town may build, from what it is building on */
@@ -214,6 +250,13 @@ static void open_menu(uint8_t which)
 }
 
 /* ---- the map ---- */
+static void cursor_to(uint8_t x, uint8_t y)
+{
+    sel = 255;
+    curx = x < 1 ? 1 : x > MAP_W - 2 ? MAP_W - 2 : x;
+    cury = y < 1 ? 1 : y > MAP_H - 2 ? MAP_H - 2 : y;
+}
+
 static void look_round(void)                                        /* let go of the unit: the cursor is where it is */
 {
     viewing = 1;
@@ -292,6 +335,29 @@ static uint16_t direction(uint8_t key)                              /* the arrow
     return 0;
 }
 
+/* ---- the map from farther away ---- */
+static uint8_t corner(uint8_t mid, uint8_t n, uint8_t all)          /* where n squares begin round the middle, of `all` */
+{
+    mid = mid > n >> 1 ? mid - (n >> 1) : 0;
+    return mid + n > all ? all - n : mid;
+}
+
+static void zoom_to(uint8_t level)
+{
+    if (!level) {                                                   /* the view, there */
+        peek = 0;
+        center_on(mid_x, mid_y);
+        redraw();
+        return;
+    }
+    if (level > ZOOMS)
+        return;
+    peek = level;
+    zoom_x = corner(mid_x, zoom_w[level], MAP_W);
+    zoom_y = corner(mid_y, zoom_h[level], MAP_H);
+    draw_zoom(level, zoom_x, zoom_y);
+}
+
 static void map_key(uint8_t key)
 {
     static uint16_t way;
@@ -320,6 +386,19 @@ static void map_key(uint8_t key)
     case ROUTES_LINE:
         look_round();
         press_more(KEY_OUT);
+        return;
+    case FIND_LINE:
+        find_from = 0;
+        open_menu(FIND_MENU);
+        return;
+    case 'x':
+        mid_x = vx + VIEW_W / 2;
+        mid_y = vy + VIEW_H / 2;
+        zoom_to(1);
+        return;
+    case 'h':
+        peek = BARE;
+        draw_bare();
         return;
     case 'O': press_more(KEY_OUT); return;
     case 'w': press(KEY_SELECT); return;
@@ -636,6 +715,20 @@ static void take_line(void)
         return;
     }
     key = menu_key[menu_pick];
+    if (menu == FIND_MENU) {
+        close_menu();
+        if (key == MORE_TOWNS)
+            open_menu(FIND_MENU);
+        else if (key != NO_TOWNS) {
+            if (sel == 255) {
+                viewing = 1;
+                cursor_to(cx[key], cy[key]);
+            }
+            center_on(cx[key], cy[key]);
+            redraw();
+        }
+        return;
+    }
     if (menu == ITEM_MENU) {
         for (; menu_pick; menu_pick--)
             step(KEY_BUILD);
@@ -650,8 +743,6 @@ static void menu_to(uint8_t i)
 {
     static uint8_t was;
 
-    if (menu == BUY_MENU && i < BUY_TEXT)
-        i = i ? menu_n - 1 : BUY_TEXT;
     was = menu_pick;
     if (i == was)
         return;
@@ -683,13 +774,13 @@ static void menu_frame(uint8_t key)
 {
     static uint8_t in, i;
 
-    in = line_y < menu_n && !(menu == BUY_MENU && line_y < BUY_TEXT) && px >= menu_col[menu] * 4 && px < (menu_col[menu] + MENU_WIDTH) * 4;
+    in = line_y < menu_n && line_y >= first_line() && px >= menu_col[menu] * 4 && px < (menu_col[menu] + MENU_WIDTH) * 4;
     if (moved && in)
         menu_to(line_y);
     if (key == K_UP)
-        menu_to(menu_pick ? menu_pick - 1 : menu_n - 1);
+        menu_to(menu_pick > first_line() ? menu_pick - 1 : menu_n - 1);
     else if (key == K_DOWN)
-        menu_to(menu_pick == menu_n - 1 ? 0 : menu_pick + 1);
+        menu_to(menu_pick == menu_n - 1 ? first_line() : menu_pick + 1);
     else if (key == K_ESC || right)
         close_menu();
     else if (key == K_ENTER)
@@ -724,13 +815,6 @@ static uint8_t map_square(uint8_t *x, uint8_t *y)
     *x = vx + (px >> 4);
     *y = vy + ((py - BAR) >> 4);
     return 1;
-}
-
-static void cursor_to(uint8_t x, uint8_t y)
-{
-    sel = 255;
-    curx = x < 1 ? 1 : x > MAP_W - 2 ? MAP_W - 2 : x;
-    cury = y < 1 ? 1 : y > MAP_H - 2 ? MAP_H - 2 : y;
 }
 
 static uint8_t ours_at(uint8_t x, uint8_t y)
@@ -824,6 +908,75 @@ static void aim_mouse(void)
     }
 }
 
+/* ---- what covers the screen until it is dismissed ---- */
+static void cut_frame(uint8_t key)                                  /* the woodcuts, one after the other */
+{
+    if (!cut_up) {
+        next_cut();
+        cut_up = 1;
+        return;
+    }
+    if (!key && !down && !right)                                    /* (not when the button that led to it is let go) */
+        return;
+    cut_up = 0;
+    grab = NONE_YET;
+    if (cuts_due)
+        return;
+    if (open_col != 255)
+        redraw_town();
+    else
+        redraw();
+}
+
+static void peek_frame(uint8_t key)
+{
+    static uint8_t x, y;
+    static uint16_t way;
+
+    if (down)
+        grab = context;
+    if (up && grab != context)                                      /* (it went down on the menu) */
+        up = 0;
+    if (up && py < BAR)
+        key = bar_key();
+    if (key == K_ESC || key == K_ENTER || right || (peek == BARE && (key || up))) {
+        peek = 0;
+        redraw();
+        return;
+    }
+    if (key == 'z')
+        zoom_to(peek - 1);
+    else if (key == 'x')
+        zoom_to(peek + 1);
+    else if (key) {
+        way = direction(key);
+        x = zoom_x;
+        y = zoom_y;
+        mid_x = x + (zoom_w[peek] >> 1);
+        mid_y = y + (zoom_h[peek] >> 1);
+        if (way & (DIR_NW | DIR_W | DIR_SW))
+            mid_x -= mid_x > 8 ? 8 : mid_x;
+        if (way & (DIR_NE | DIR_E | DIR_SE))
+            mid_x += 8;
+        if (way & (DIR_NW | DIR_N | DIR_NE))
+            mid_y -= mid_y > 8 ? 8 : mid_y;
+        if (way & (DIR_SW | DIR_S | DIR_SE))
+            mid_y += 8;
+        if (corner(mid_x, zoom_w[peek], MAP_W) != x || corner(mid_y, zoom_h[peek], MAP_H) != y)
+            zoom_to(peek);
+        mid_x = zoom_x + (zoom_w[peek] >> 1);
+        mid_y = zoom_y + (zoom_h[peek] >> 1);
+    } else if (up && py >= BAR && px >= zoom_left[peek] && py - BAR >= zoom_top[peek]) {
+        x = (px - zoom_left[peek]) / zoom_size[peek];
+        y = (uint8_t)(py - BAR - zoom_top[peek]) / zoom_size[peek];
+        if (x < zoom_w[peek] && y < zoom_h[peek]) {
+            mid_x = zoom_x + x;
+            mid_y = zoom_y + y;
+            zoom_to(0);
+        }
+    }
+}
+
 /* ---- once a frame ---- */
 static void read_mouse(void)
 {
@@ -893,6 +1046,14 @@ void ui_frame(void) __banked
         viewing = 0;
     if (menu) {
         menu_frame(key);
+        return;
+    }
+    if (cut_up || cuts_due) {
+        cut_frame(key);
+        return;
+    }
+    if (peek) {
+        peek_frame(key);
         return;
     }
     if (key) {

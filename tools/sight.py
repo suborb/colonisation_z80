@@ -47,6 +47,7 @@ class Sight:
             if u[3] == 0 and u[0] < mv.W:
                 ship = u[2] in mv.SHIPS
                 self.see(u[0], u[1], 1 + (ship or u[2] == SCOUT) + more, SEA if ship or mv.is_water(self.land.t[u[1] * mv.W + u[0]]) else LAND)
+                self.sights(u[0], u[1], ship)
         for c in self.cols:
             if c[2] == 0: self.see(c[0], c[1], 1, LAND)
 

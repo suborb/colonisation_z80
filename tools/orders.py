@@ -37,7 +37,7 @@ class Orders:
 
     def busy(self):
         """is there a question or a screen?"""
-        return bool(self.turn > self.last_turn or self.scoring or self.asked or self.choosing or self.declaring or self.plea or self.visit or self.fight or self.talk or self.envoy or self.claim or self.barter
+        return bool(self.turn > self.last_turn or self.scoring or self.asked or self.choosing or self.declaring or self.sailing or self.plea or self.visit or self.fight or self.talk or self.envoy or self.claim or self.barter
                     or self.rumor or self.disk or self.in_congress or self.open is not None or self.in_europe or self.orders)
 
     # --- the way

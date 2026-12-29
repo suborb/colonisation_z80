@@ -424,8 +424,23 @@ enum { FORT_MISSED, FORT_HIT, FORT_SUNK };
 #define OUR_GUNS 255                     /* EV_SHIP_HIT: an enemy's, by the guns of the town */
 uint8_t fort_fire(uint8_t i) __banked;            /* combat.c */
 
+/* ---- woodcut.c (code bank L): a picture the first time ... ---- */
+enum { CUT_LAND, CUT_TOWN, CUT_NATIVES, CUT_AZTEC, CUT_INCA, CUT_PACIFIC, CUT_VILLAGE, CUT_FOUNTAIN, CUT_CARGO, CUT_POWERS, CUT_RAID, CUT_FIRE, CUT_FREEDOM };
+extern uint16_t cuts_seen, cuts_due;    /* bits; ui.c shows those that are due */
+void cut(uint8_t n) __banked;
+void next_cut(void) __banked;
+void draw_face(uint8_t who, uint8_t x, uint8_t y);      /* portrait.c, in the same bank */
+
+/* ---- lane.c (code bank G): "Shall we sail for Europe?" ---- */
+enum { SAIL_HOME = 1, NO_WAY_HOME };    /* sailing: a question, or only told */
+#define SAILS 8
+extern uint8_t sailing;
+uint8_t ask_sail(uint8_t i, uint8_t d) __banked;
+uint8_t sail_key(uint16_t keys) __banked;
+void draw_sail(void) __banked;
+
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 9                   /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 10                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
@@ -581,6 +596,8 @@ extern uint8_t ev_kind, ev_col, ev_arg, ev_count;                /* (ev_col 255:
 /* ---- hands.c (code bank A): the player's hand on the map and in a town ---- */
 extern uint8_t open_col;                 /* the colony whose screen is open, or 255 */
 void center_on(uint8_t x, uint8_t y) __banked;
+void draw_bare(void) __banked;           /* the view, without forests and people */
+void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked;    /* zoom.h */
 void select_next(void) __banked;
 void add_town(uint8_t x, uint8_t y, uint8_t nation, uint8_t spec) __banked;
 void found_colony(uint8_t i) __banked;

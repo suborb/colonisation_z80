@@ -1,0 +1,51 @@
+/* The woodcuts: a picture for the first time something happens (tools/woodcuts.py; tools/play_check.py compares this with it).  What happens calls cut(); ui.c shows the pictures that are due before anything else.
+   In code bank L (bank 40); which have been seen, and which are due, are in the main memory. */
+#include <string.h>
+#include "plat.h"
+#include "game.h"
+#include "faces.h"
+#include "saves.h"
+
+uint16_t cuts_seen = SCENARIO_CUTS, cuts_due;           /* bit CUT_... */
+
+#pragma codeseg BANK_40
+#pragma constseg BANK_40
+#pragma bssseg BANK_40
+
+void cut(uint8_t n) __banked
+{
+    static uint16_t it;
+
+    it = 1 << n;
+    if (cuts_seen & it)
+        return;
+    cuts_seen |= it;
+    cuts_due |= it;
+}
+
+static const char *const caption[] = {
+    "DISCOVERY OF THE NEW WORLD", "BUILDING A COLONY", "MEETING THE NATIVES", "THE AZTEC EMPIRE", "THE INCA NATION", "DISCOVERY OF THE PACIFIC OCEAN", "ENTERING INDIAN VILLAGE",
+    "THE FOUNTAIN OF YOUTH", "CARGO FROM THE NEW WORLD", "MEETING FELLOW EUROPEANS", "INDIAN RAID", "COLONY BURNING", "DECLARE INDEPENDENCE"
+};
+
+void next_cut(void) __banked                            /* the first that is due */
+{
+    static uint8_t n;
+    static uint16_t it;
+
+    it = 1;
+    for (n = 0; !(cuts_due & it); n++)
+        it += it;
+    cuts_due &= ~it;
+    plat_fill(0, 0, 0, 192, BLACK);
+    draw_face(WOODCUTS + n, 32, 24);
+    para_ink = GOLD;
+    para_paper = BLACK;
+    para_width = 62;
+    it = 31 - ((strlen(caption[n]) + 1) >> 1);
+    para(19);
+    para_to(it);
+    para_add(caption[n]);
+    para_end();
+    para_ink = INK;
+}
