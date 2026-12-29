@@ -371,7 +371,7 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
 
     mark_gold(row, paper);
     for (c = 0; c < len; c++)
-        plat_char(col + c, row, text[c], ink, paper);
+        plat_small(col + c, row, text[c], ink, paper);
 }
 
 /* ---- a paragraph in the small letters: para(row), then its pieces, then para_end(), which gives the row after it ---- */
@@ -380,7 +380,8 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
 static char para_line[PARA_WIDTH + 1];
 uint8_t para_width = PARA_WIDTH;                         /* less beside a portrait */
 uint8_t para_ink = BLACK;
-static uint8_t para_in, para_at, para_row, para_top, para_paper = BG_HEAD;
+uint8_t para_at, para_paper = BG_HEAD;                  /* how much is written of the line */
+static uint8_t para_in, para_row, para_top;
 
 static void para_show(uint8_t n)
 {
@@ -652,7 +653,8 @@ static void new_game(void)
     if (!rng)
         rng = 1;
     if (world_kind[0]) {
-        show_on(0, 23, " A New World rises from the sea ", 32, BLACK, GOLD);
+        small_line(23, "A New World rises from the sea", GOLD);
+        small_end();
         make_world();
     }
     discover();

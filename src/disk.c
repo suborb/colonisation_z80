@@ -207,56 +207,47 @@ void disk_key(uint16_t keys) __banked
     }
 }
 
-static void text(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
+static void slot_line(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
 {
-    char line[32];
-    uint8_t p;
-
-    blank(line, 32);
-    p = put_str(line, 1, a);
-    if (slot) {
-        p = put_num(line, p, slot);
-        if (slot_turn[slot - 1]) {
-            p = put_str(line, p, ": turn ");
-            put_num(line, p, slot_turn[slot - 1]);
-        } else
-            put_str(line, p, ": empty");
-    }
-    show_on(0, row, line, 32, BLACK, paper);
+    small_line(row, a, paper);
+    para_num(slot);
+    if (slot_turn[slot - 1]) {
+        para_add(": turn ");
+        para_num(slot_turn[slot - 1]);
+    } else
+        para_add(": empty");
+    small_end();
 }
 
 void disk_hint(void) __banked { para_text(23, "S:save B:score G:powers Esc:back"); }
 
 static const char *const said_word[5] = { "The game is saved.", "The card cannot be written.", "Nothing is saved there.", "That saved game is damaged.", "The card failed: start again." };
 
-static void say_error(void)
-{
-    char line[32];
-
-    blank(line, 32);
-    put_num(line, put_str(line, 1, "Error "), file_error);
-    show_on(0, 6, line, 32, BLACK, BG_HEAD);
-}
-
 void draw_disk(void) __banked
 {
     uint8_t i;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    text(0, "Save and load", 0, BG_HEAD);
+    para_text(0, "Save and load");
     if (disk == MESSAGE) {
-        text(4, said_word[disk_said - 1], 0, BG_HEAD);
-        if (disk_said == FAILED)
-            say_error();
+        para(4);
+        para_add(said_word[disk_said - 1]);
+        if (disk_said == FAILED) {
+            para_add("  (Error ");
+            para_num(file_error);
+            para_add(")");
+        }
+        para_end();
         if (disk_said != BROKEN)
-            text(23, go_hint, 0, BG_HEAD);
+            para_text(23, go_hint);
         return;
     }
-    text(3, title ? "Back" : "Back to the map", 0, disk_pick ? BG_HEAD : GOLD);
+    small_line(3, title ? "Back" : "Back to the map", disk_pick ? BG_HEAD : GOLD);
+    small_end();
     for (i = 1; i <= SLOTS; i++) {
         if (!title)
-            text(5 + 2 * i, "Save in ", i, disk_pick == i ? GOLD : BG_HEAD);
-        text(6 + 2 * SLOTS + 2 * i, "Load ", i, disk_pick == i + SLOTS ? GOLD : BG_HEAD);
+            slot_line(5 + 2 * i, "Save in ", i, disk_pick == i ? GOLD : BG_HEAD);
+        slot_line(6 + 2 * SLOTS + 2 * i, "Load ", i, disk_pick == i + SLOTS ? GOLD : BG_HEAD);
     }
-    text(23, choose_hint, 0, BG_HEAD);
+    para_text(23, choose_hint);
 }

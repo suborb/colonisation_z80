@@ -29,28 +29,28 @@ def main(show):
             for n, v in k.items():
                 val(n, {'t_gold': u16, 'e_sum': u16, 'n_price': ctypes.c_int16, 'n_limit': ctypes.c_int16, 'gold': ctypes.c_uint32, 'turn': u16}.get(n, u8)).value = v
         bad, count = [], 0
-        small, big = (ctypes.c_char * (24 * 65)).in_dll(c, 'small'), (ctypes.c_char * (24 * 33)).in_dll(c, 'screen')
+        small = (ctypes.c_char * (24 * 65)).in_dll(c, 'small')
+        heads = ''.join(p.read_text() for p in (ROOT / 'src').glob('*.h'))
+        def name_of(k):
+            line = ctypes.create_string_buffer(40); n = c.put_colony_name(line, 0, k) & 255
+            return line.raw[:n]
         def draw(name, f, answers, hint=23):
             nonlocal count
             count += 1
-            ctypes.memset(small, 0, 24 * 65); ctypes.memset(big, 0, 24 * 33)
+            ctypes.memset(small, 0, 24 * 65)
             val('off_screen', ctypes.c_int).value = val('faces', ctypes.c_int).value = 0
             val('para_width').value = 62
             f()
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
-            large = [bytes(big)[33 * r:33 * r + 32].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if any(l.strip() for l in large): bad.append(f'{name}: wide letters')
-            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|europe|town|disk|title|map|orders', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
-                    if rows[r][x0 // 4:].strip() or large[r][x0 // 8:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
-            if show: print(f'--- {name}\n' + '\n'.join(f'{r:2} {large[r] or rows[r]}' for r in range(24) if large[r] or rows[r]))
+                    if rows[r][x0 // 4:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
+            if show: print(f'--- {name}\n' + '\n'.join(f'{r:2} {rows[r]}' for r in range(24) if rows[r]))
             if answers < 24 and (rows[answers - 1] and not (name.startswith('village says') and answers == 20 and not rows[19]) or not rows[answers].strip() and (name.startswith('village') or re.match(r'plea (MISSIONS|WHOM_TO|FOR_GOLD|WANT_G|BEG)', name)) or not rows[3] or val('off_screen', ctypes.c_int).value or any('  ' in l.strip() and not re.search(r'[.!?":]  |  [(]|^\(', l.strip()) for l in rows[3:22])): bad.append(f'{name}, tribe {val("n_tribe").value} feel {val("n_feel").value}')             # (24: a table)
             if val('off_screen', ctypes.c_int).value: bad.append(f'{name}: off the screen')
             bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers if answers < 24 else 0) if rows[r][1:2] == ' ')
-            for r in range(24):
-                if rows[r] and large[r]: bad.append(f'{name}: two texts on row {r}')
         ship = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if 13 <= u <= 18)
         man = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if u < 6)
         them = next(k for k in range(val('nc').value) if 0 < (u8 * 64).in_dll(c, 'cnation')[k] < 4)
@@ -163,6 +163,50 @@ def main(show):
         cu('cause')[0] = 0; draw('score 0', c.draw_score, 24)
         for good in (0, 13):
             for entry in (0, 8, 20): put(cur_good=good, entry=entry, cur_ship=ship); val('boycott', u16).value = 1 << 13; draw(f'europe {good} {entry}', c.draw_europe, 24)
+        town = next(k for k in range(val('nc').value) if cu('cnation')[k] == 0)
+        c.load_colony(town)
+        rec = cu('rec'); R = {n: int(re.search(rf'#define {n} (\d+)', heads)[1]) for n in ('R_ITEM', 'R_HAMMERS')}
+        def show_town(name, k=town):
+            c.draw_colony(k); rows = [bytes(small)[65 * r:65 * r + 15] for r in range(24)]
+            draw(f'town {name}', lambda: c.draw_colony(k), 24)
+        for item in range(256):
+            rec[R['R_ITEM']] = item
+            if item < 48 or item == 255: put(cur_ship=ship); c.colony_facts(0); show_town(f'makes {item}')
+        for man in range(rec[int(re.search(r'#define R_POP (\d+)', heads)[1])]):
+            put(csel=man); c.colony_facts(man); show_town(f'man {man}')
+        for sure in (1, 2): put(sure=sure); show_town(f'sure {sure}')
+        put(sure=0)
+        c.load_colony(them); c.colony_facts(0); show_town('foreign', them)
+        for t in (0, 1): put(title=t, disk=1); [draw(f'disk {t} {p}', c.draw_disk, 24) for p in (0, 1, 4) if not put(disk_pick=p)]
+        for said in range(1, 6): put(disk=2, disk_said=said); draw(f'disk says {said}', c.draw_disk, 24)
+        put(disk=0)
+        for t in range(1, 8):
+            for p in range(5 if t < 3 else 4 if t == 3 else 3): put(title=t, title_pick=p); draw(f'title {t} {p}', c.draw_title, 24)
+        put(title=0, news=0); draw('map', lambda: (c.draw_status(), c.draw_where()), 24)
+        longest = max((k for k in range(val('nc').value)), key=lambda k: len(name_of(k)))
+        for kind in range(1, 38):
+            for arg in (0, 1, 2, 11, 17) if kind not in (EV := {1: (0, 41, 43, 47), 3: (24, 27, 41), 19: (24, 27), 28: (0, 1, 2), 23: (0, 1, 2), 5: (0, 5, 28), 8: (0, 5, 28)}) else EV[kind]:
+                if kind == 4 and arg > 15 or kind in (14, 17) and arg > 15 or kind >= 36 and arg > 11: continue
+                put(news=1, ev_kind=kind, ev_arg=arg, ev_col=longest, ev_count=12); draw(f'map event {kind} {arg}', c.draw_status, 24)
+                if small.raw[65 * 23:].strip(b'\0 '): bad.append(f'map event {kind} {arg}: two lines')
+        put(news=0)
+        mine = [i for i in range(val('nu').value) if cu('unation')[i] == 0]
+        for i in mine: put(sel=i); draw(f'map unit {cu("utype")[i]}', c.draw_where, 24)
+        put(sel=255)
+        book = (u8 * 412).in_dll(c, 'book')
+        for r in range(12):
+            book[160 + r] = r & 1
+            for s in range(4): book[172 + 4 * r + s] = 0 if r > 9 and s > 1 else longest + 1 if s < 3 else 100
+        for s in range(96): (u16 * 96).from_buffer(book, 220)[s] = 0xFFFF if s & 1 else 1 << s % 16
+        names = ('MENU', 'TOWNS', 'ROUTES', 'FIRST', 'EDIT', 'DEST', 'CARGO', 'DUMP', 'SURE')
+        for n, screen in enumerate(names, 1):
+            lists = {'MENU': range(10), 'TOWNS': (100, 0, 1, longest, 255), 'ROUTES': (*range(12), 100, 255), 'FIRST': range(4), 'DEST': (100, 0, longest, 255), 'DUMP': (0, 1, 2, 255), 'SURE': (0, 255)}.get(screen, (0,))
+            put(orders=n, sel=ship, o_n=len(lists), o_route=2, o_stop=0)
+            for i, x in enumerate(lists): cu('o_list')[i] = x
+            for pick in (0, len(lists) - 1):
+                for what in (0, 1): put(o_pick=pick, o_what=what); draw(f'orders {screen} {pick} {what}', c.draw_orders, 24)
+        put(o_n=1); cu('o_list')[0] = 255; draw('orders SURE at sea', c.draw_orders, 24)
+        put(orders=0)
         if bad: print('FAILED:', bad)
         else: print(f'{count} screens: every text ends above its answers')
         return bool(bad)

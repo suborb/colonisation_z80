@@ -100,20 +100,21 @@ uint8_t town_spot(uint8_t i) __banked
     return shop == 255 ? NO_SPOT : A_SHOP;
 }
 
-/* a line of the left panel: a label at the left and a number (signed if `sign`) ending at the right edge of its eight columns */
+/* a line of the left panel: a label at the left and a number (signed if `sign`) ending at the right edge of its fifteen columns */
+#define PANEL 15
 static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
 {
-    char line[8], digits[8];
+    char line[PANEL], digits[8];
     uint8_t p, k, m = 0;
 
-    blank(line, 8);
+    blank(line, PANEL);
     put_str(line, 0, label);
     if (sign)
         digits[m++] = n < 0 ? '-' : '+';
     m = put_num(digits, m, n < 0 ? -n : n);
     for (k = 0; k < m; k++)
-        line[8 - m + k] = digits[k];
-    show_on(0, row, line, 8, BLACK, BG_HEAD);
+        line[PANEL - m + k] = digits[k];
+    show_on(0, row, line, PANEL, BLACK, BG_HEAD);
 }
 
 /* The screen is the Amiga's: a light blue frame (the header, the left panel, the warehouse along the bottom) round a green field with the buildings on it, thin black rules
@@ -130,52 +131,52 @@ void draw_colony(uint8_t k) __banked
     plat_fill(0, 0, 0, 192, BG_HEAD);
     plat_fill(64, 16, 192, 128, BG_FIELD);
     art(64, 16, ART_SKY);                                           /* the sky, hills and grass of the Amiga screen's land panels, ending in the field's green */
-    plat_fill(0, 15, 0, 1, BLACK);                                  /* the rules: under the header, round the field, over the warehouse */
-    plat_fill(63, 16, 1, 128, BLACK);
-    plat_fill(0, 143, 0, 1, BLACK);
+    plat_fill(63, 16, 1, 128, BLACK);                               /* the rules: round the field here, under the header and over the warehouse after the words that touch them */
 
     /* the header: the colony, and the selected colonist, his job and what he makes */
-    blank(line, 32);
-    put_colony_name(line, 1, k);
-    p = put_str(line, 26, "pop ");
-    put_num(line, p, rec[R_POP]);
-    show_on(0, 0, line, 32, BLACK, BG_HEAD);
-    blank(line, 32);
-    if (mine) {
-        p = put_num(line, 1, csel + 1);
+    para_width = 62;
+    para(0);
+    para_town(k);
+    para_to(48);
+    para_add("Population ");
+    para_num(rec[R_POP]);
+    para_end();
+    para(1);
+    if (sure)
+        para_add(sure == 2 ? "Abandon this colony and all of our hard work?  Once more: yes" : "This colonist forgets the trade?  Once more: yes");
+    else if (mine) {
+        para_num(csel + 1);
         job = rec[R_FOLK + 2 * csel];
-        p = put_str(line, p + 1, job_name[job < JOB_IDLE ? job : JOB_IDLE]);
+        para_add(" ");
+        para_add(job_name[job < JOB_IDLE ? job : JOB_IDLE]);
         i = cs_yield[csel];
-        st = cs_good[csel];
-        if (sure) {
-            blank(line, 32);
-            put_str(line, 1, sure == 2 ? "O: abandon this colony?" : "P: he forgets his trade?");
-        } else if (job == 18) {
-            p = put_str(line, p, ": ");
-            p = put_num(line, p, i);
-            put_str(line, p, " turns to go");
+        hy = cs_short;
+        if (job < JOB_IDLE || job == 18)
+            para_add(": ");
+        if (job == 18) {
+            para_num(i);
+            para_add(" turns to go");
         } else if (job < JOB_IDLE) {
-            p = put_str(line, p, ": ");
-            hy = cs_short;
             if (hy != 255) {                                        /* (a workshop with too little raw material) */
-                p = put_str(line, p, "short of ");
-                put_str(line, p, good_name[hy]);
+                para_add("short of ");
+                para_add(good_name[hy]);
             } else {
-                p = put_num(line, p, i);
-                put_str(line, p + 1, good_name[st]);
+                para_num(i);
+                para_add(" ");
+                para_add(good_name[cs_good[csel]]);
             }
         }
-    } else
-    {
-        p = put_str(line, 1, nation_name[cnation[k]]);
+    } else {
+        para_add(nation_name[cnation[k]]);
         st = pact_of(PLAYER, cnation[k]);
-        p = put_str(line, p, st == WAR ? " (war) " : st == PEACE ? " (peace) " : " ");
+        para_add(st == WAR ? " (war)" : st == PEACE ? " (peace)" : "");
         if (cnation[k] < 4) {
-            p = put_num(line, p, purse[cnation[k]]);
-            put_str(line, p, " gold");
+            para_add("  ");
+            para_num(purse[cnation[k]]);
+            para_add(" gold");
         }
     }
-    show_on(0, 1, line, 32, BLACK, BG_HEAD);
+    para_end();
 
     /* the land: the eight squares round the colony, on each one worked the colonist and what he makes there */
     draw_land(k);
@@ -190,7 +191,7 @@ void draw_colony(uint8_t k) __banked
         }
         art(tx * 16 + 1, ty * 16, portrait(rec[R_FOLK + 1 + 2 * i]));
         p = put_num(line, 0, cs_yield[i]);
-        show_on(tx * 2 + 2 - p, ty * 2 + 1, line, p, WHITE, BLACK);
+        show_on(tx * 4 + 4 - p, ty * 2 + 1, line, p, WHITE, BLACK);
         plat_cursor(tx, ty, mine && i == csel ? GOLD : WHITE);
     }
 
@@ -220,76 +221,66 @@ void draw_colony(uint8_t k) __banked
     /* what the colony makes and what it is building */
     net = cs_net[G_FOOD];
     stat(8, "Food", net, 1);
-    blank(line, 8);
+    blank(line, PANEL);
     if (net > 0) {
         n = stock(G_FOOD);
-        p = put_str(line, 0, "Grow ");
-        p = put_num(line, p, n >= GROWTH_FOOD ? 1 : (GROWTH_FOOD - n + net - 1) / net);
-        put_str(line, p, "t");
+        n = n >= GROWTH_FOOD ? 1 : (GROWTH_FOOD - n + net - 1) / net;
+        p = put_str(line, 0, n > 99 ? "Grows:" : "Grows: ");
+        p = put_num(line, p, n);
+        put_str(line, p, n == 1 ? " turn" : " turns");
     } else
-        put_str(line, 0, net < 0 ? "Hungry" : "No grow");
-    show_on(0, 9, line, 8, BLACK, BG_HEAD);
-    stat(10, "Hamrs", cs_net[G_HAMMERS], 1);
+        put_str(line, 0, net < 0 ? "Hungry" : "No growth");
+    show_on(0, 9, line, PANEL, BLACK, BG_HEAD);
+    stat(10, "Hammers", cs_net[G_HAMMERS], 1);
     stat(11, "Bells", cs_net[G_BELLS], 1);
-    stat(12, "Rebel%", cs_sons, 0);
+    stat(12, "Rebels, %", cs_sons, 0);
 
-    show_on(0, 13, "Making: ", 8, BLACK, BG_HEAD);
+    show_on(0, 13, "Making:", 7, BLACK, BG_HEAD);
     st = rec[R_ITEM];
     nm = item_name(st);
-    for (j = 0; nm[j]; j++)
+    for (p = 0; nm[p]; p++)
         ;
-    p = j > 8 ? 8 : j;                                              /* split a long name at its last space in the first nine letters, or with a hyphen */
-    hy = 0;
-    if (j > 8) {
-        for (i = 8; i > 0 && nm[i] != ' '; i--)
+    if (p > PANEL)                                                  /* split a long name at the last space that will do */
+        for (p = PANEL; nm[p] != ' '; p--)
             ;
-        if (i)
-            p = i;
-        else {
-            p = 7;
-            hy = 1;
-        }
+    show_on(0, 14, nm, p, BLACK, BG_HEAD);
+    if (nm[p]) {
+        nm += p + 1;
+        for (p = 0; nm[p]; p++)
+            ;
+        show_on(0, 15, nm, p, BLACK, BG_HEAD);
     }
-    blank(line, 8);
-    for (i = 0; i < p; i++)
-        line[i] = nm[i];
-    if (hy)
-        line[7] = '-';
-    show_on(0, 14, line, 8, BLACK, BG_HEAD);
-    blank(line, 8);
-    if (nm[p] == ' ')
-        p++;
-    for (i = 0; i < 8 && nm[p + i]; i++)
-        line[i] = nm[p + i];
-    show_on(0, 15, line, 8, BLACK, BG_HEAD);
-    blank(line, 32);
     if (st < NITEMS) {
-        n = cs_hammers;
         tools = cs_tools;
-        p = put_num(line, 0, get16(R_HAMMERS));
+        blank(line, PANEL);
+        p = put_str(line, 0, "Hammers ");
+        p = put_num(line, p, get16(R_HAMMERS));
         line[p++] = '/';
-        put_num(line, p, n);
+        put_num(line, p, cs_hammers);
+        show_on(0, 16, line, PANEL, BLACK, BG_HEAD);
         if (tools) {
-            p = put_str(line, 8, "Tools");
-            put_num(line, 16 - (tools > 99 ? 3 : 2), tools);
+            blank(line, PANEL);
+            p = put_str(line, 0, "Tools   ");
+            p = put_num(line, p, stock(G_TOOLS));
+            line[p++] = '/';
+            put_num(line, p, tools);
+            show_on(0, 17, line, PANEL, stock(G_TOOLS) < tools ? RED : BLACK, BG_HEAD);
         }
     }
-    show_on(0, 16, line, 8, BLACK, BG_HEAD);
-    show_on(0, 17, line + 8, 8, stock(G_TOOLS) < tools ? RED : BLACK, BG_HEAD);
 
-    /* the warehouse: the 16 goods, eight to a line, an icon over its amount (right-aligned in three columns; white when it is growing, red when it is shrinking) */
+    plat_fill(0, 15, 0, 1, BLACK);
+    plat_fill(0, 143, 0, 1, BLACK);
+
+    /* the warehouse: the 16 goods, eight to a line, an icon over its amount (under it; white when it is growing, red when it is shrinking) */
     for (i = 0; i < 16; i++) {
         tx = (i & 7) * 4;                                           /* its column, and the line of its icon */
         ty = 145 + (i >> 3) * 23;
         art(tx * 8 + 4, ty, ART_GOODS + i);
         n = stock(i);
-        if (n > 999)
-            n = 999;
-        blank(line, 3);
-        p = n > 99 ? 0 : n > 9 ? 1 : 2;
-        put_num(line, p, n);
+        blank(line, 6);
+        put_num(line, n > 99 ? 1 : 2, n);
         net = cs_net[i];
-        show_on(tx, 20 + (i >> 3) * 3, line, 3, net > 0 ? WHITE : net < 0 ? RED : BLACK, mine && i == cur_good && (cur_ship != 255 || has_building(B_CUSTOM_HOUSE)) ? GOLD : BG_HEAD);
+        show_on(tx * 2, 20 + (i >> 3) * 3, line, 6, net > 0 ? WHITE : net < 0 ? RED : BLACK, mine && i == cur_good && (cur_ship != 255 || has_building(B_CUSTOM_HOUSE)) ? GOLD : BG_HEAD);
         if (mine && has_building(B_CUSTOM_HOUSE) && (get16(R_CUSTOM) >> i & 1))
             plat_fill(tx * 8 + 25, ty + 2, 5, 5, GOLD);             /* the custom house sells it */
     }

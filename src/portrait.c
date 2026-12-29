@@ -38,3 +38,27 @@ void purse_note(uint8_t row) __banked
     para_add(" gold.)");
     para_end();
 }
+
+void para_town(uint8_t k) __banked
+{
+    char name[33];
+
+    name[put_colony_name(name, 0, k)] = 0;
+    para_add(name);
+}
+
+void status(uint8_t row) __banked
+{
+    plat_fill(0, row * 8, 0, 8, PAPER);
+    para_ink = INK;
+    para_paper = PAPER;
+    para_width = 62;
+    para(row);
+}
+
+void status_end(void) __banked
+{
+    para_end();
+    para_ink = BLACK;
+    para_paper = BG_HEAD;
+}

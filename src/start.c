@@ -116,15 +116,6 @@ uint8_t title_key(uint16_t keys) __banked
     return 0;
 }
 
-static void say(uint8_t row, uint8_t col, const char *a, uint8_t paper)
-{
-    char line[32];
-
-    blank(line, 32);
-    put_str(line, col, a);
-    show_on(0, row, line, 32, BLACK, paper);
-}
-
 static const char *const menu_word[5] = { "A new game in America", "A new game in a New World", "Customise a New World", "An America already settled", "Load a game" };
 
 void draw_title(void) __banked
@@ -132,13 +123,21 @@ void draw_title(void) __banked
     static uint8_t i;
 
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    say(1, 10, "COLONISATION", BG_HEAD);
-    say(5, 1, title == TITLE_MENU ? "The New World, 1492" : title == TITLE_LEVEL ? "How hard shall it be?" : title == TITLE_NATION ? "Which nation do you lead?" : ask_word[title - TITLE_WORLD], BG_HEAD);
-    for (i = 0; i <= last_line[title - 1]; i++)
-        say(8 + 2 * i, 2, title == TITLE_MENU ? menu_word[i] : title == TITLE_LEVEL ? level_word[i] : title == TITLE_NATION ? power_name[i] : answer_word[3 * (title - TITLE_WORLD) + i], i == title_pick ? GOLD : BG_HEAD);
-    if (title == TITLE_NATION) {
-        say(18, 1, boon[2 * title_pick], BG_HEAD);
-        say(19, 1, boon[2 * title_pick + 1], BG_HEAD);
+    para(1);
+    para_to(25);
+    para_add("COLONISATION");
+    para_end();
+    para_text(5, title == TITLE_MENU ? "The New World, 1492" : title == TITLE_LEVEL ? "How hard shall it be?" : title == TITLE_NATION ? "Which nation do you lead?" : ask_word[title - TITLE_WORLD]);
+    for (i = 0; i <= last_line[title - 1]; i++) {
+        small_line(8 + 2 * i, title == TITLE_MENU ? menu_word[i] : title == TITLE_LEVEL ? level_word[i] : title == TITLE_NATION ? power_name[i] : answer_word[3 * (title - TITLE_WORLD) + i], i == title_pick ? GOLD : BG_HEAD);
+        small_end();
     }
-    say(23, 1, choose_hint, BG_HEAD);
+    if (title == TITLE_NATION) {
+        para(18);
+        para_add(boon[2 * title_pick]);
+        para_add(" ");
+        para_add(boon[2 * title_pick + 1]);
+        para_end();
+    }
+    para_text(23, choose_hint);
 }

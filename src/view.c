@@ -344,78 +344,77 @@ static uint8_t in_sight(uint8_t x, uint8_t y)           /* (the map cursor is al
 
 void draw_where(void) __banked
 {
-    char line[32];
-    uint8_t c, p, i;
+    uint8_t c, i;
     uint16_t at;
 
-    blank(line, 32);
+    status(23);
     if (sel != 255) {
-        p = put_str(line, 0, unit_name[utype[sel]]);
-        p = put_str(line, p + 1, "moves ");
-        p = put_num(line, p, (umoves[sel] + 2) / 3);
+        para_add(unit_name[utype[sel]]);
+        para_add("  moves ");
+        para_num((umoves[sel] + 2) / 3);
         if (uboard[sel])
-            p = put_str(line, p + 1, "aboard");
+            para_add("  aboard");
         if (utype[sel] != PIONEER && can_found(sel))
-            put_str(line, p + 1, "B: colony");
+            para_add("  B: colony");
         else if (can_join(sel))
-            put_str(line, p + 1, "B: join");
+            para_add("  B: join");
         else if (utype[sel] == PIONEER && !uboard[sel]) {
-            blank(line, 32);
-            p = put_str(line, 0, "Pioneer tools ");
-            p = put_num(line, p, 100 - 20 * (uwork[sel] >> 4));
+            para_add("  tools ");
+            para_num(100 - 20 * (uwork[sel] >> 4));
             i = terrain_map[at = (uint16_t)uy[sel] * MAP_W + ux[sel]];
             if ((i & 31) >= 8 && (i & 31) < 16 && terr_open(i))
-                p = put_str(line, p, " P:clear");
+                para_add("  P: clear");
             else if (!bit(plow_bits, at))
-                p = put_str(line, p, " P:plow");
+                para_add("  P: plow");
             if (!bit(road_bits, at))
-                put_str(line, p, " R:road");
+                para_add("  R: road");
         }
         else if (is_ship(utype[sel])) {
-            p = put_num(line, p + 1, free_holds(sel));
-            p = put_str(line, p, " free");
+            para_add("  ");
+            para_num(free_holds(sel));
+            para_add(" holds free");
             if (can_sail(sel))
-                put_str(line, p + 1, "R: Europe");
+                para_add("  R: Europe");
         }
     } else if (!viewing)
-        put_str(line, 0, "End of turn. Space: the next");
+        para_add("End of turn. Space: the next");
     else if (turn <= last_turn) {                       /* nothing selected: say what is under the cursor */
         c = colony_at(curx, cury);
         if (!bit(seen_bits, (uint16_t)cury * MAP_W + curx))
-            put_str(line, 0, "Unexplored");
+            para_add("Unexplored");
         else if (c != 255) {
-            p = put_colony_name(line, 0, c);
-            p = put_str(line, p, " (");
-            p = put_str(line, p, nation_name[cnation[c]]);
-            p = put_str(line, p, ") pop ");
-            p = put_num(line, p, cpop[c]);
+            para_town(c);
+            para_add(" (");
+            para_add(nation_name[cnation[c]]);
+            para_add(")  population ");
+            para_num(cpop[c]);
             if (cnation[c] == PLAYER)
-                put_str(line, p + 1, "Enter");
+                para_add("  Enter: go in");
         } else {
             for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
                 ;
             if (i < nv)
-                put_str(line, 0, "Native village");
+                para_add("Native village");
             else {
                 for (i = 0; i < nu && !(ux[i] == curx && uy[i] == cury && (unation[i] == PLAYER || in_sight(curx, cury))); i++)
                     ;
                 if (i < nu) {
-                    p = put_str(line, 0, unit_name[utype[i]]);
-                    p = put_str(line, p, " (");
-                    p = put_str(line, p, nation_name[unation[i]]);
-                    p = put_str(line, p, ")");
+                    para_add(unit_name[utype[i]]);
+                    para_add(" (");
+                    para_add(nation_name[unation[i]]);
+                    para_add(")");
                     if (uflag[i] & (PLOWING | ROADWORK | SENTRY | ROUTED))
-                        put_str(line, p, " A: wake");
+                        para_add("  A: wake");
                 } else {
                     at = (uint16_t)cury * MAP_W + curx;
-                    p = put_str(line, 0, terrain_name(terrain_map[at]));
+                    para_add(terrain_name(terrain_map[at]));
                     if (bit(plow_bits, at))
-                        p = put_str(line, p, ", plowed");
+                        para_add(", plowed");
                     if (bit(road_bits, at))
-                        put_str(line, p, ", road");
+                        para_add(", road");
                 }
             }
         }
     }
-    show_on(0, 23, line, 32, INK, PAPER);
+    status_end();
 }

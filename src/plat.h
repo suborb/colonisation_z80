@@ -39,7 +39,6 @@ void plat_sprite(uint8_t tx, uint8_t ty, uint8_t sprite) __smallc; /* draw 16x16
 void plat_quad(uint8_t tx, uint8_t ty, uint8_t pq) __smallc;   /* an 8x8 coast piece (pq = piece | quadrant << 5, quadrant 0-3 = TL TR BL BR) over view cell (tx, ty); its transparent pixels leave the cell */
 void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;   /* a 5x5 flag, black edged, in the top left of view cell (tx, ty): `colour` is a palette entry */
 void plat_cursor(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;  /* a one pixel outline of palette entry `colour` round view cell (tx, ty) */
-void plat_char(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc;  /* character ch (32-127) in the 8x8 cell (col 0-31, row 0-23) of the screen */
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour);   /* a rectangle in pixels (w = 0 means 256) of palette entry `colour` */
 void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel (x, y): desc = page, offset (u16), w, h; pixels of the transparent colour are not drawn; y + h < 256, x + w <= 256 */
 void plat_unpack(uint8_t page, uint16_t off, uint8_t to);  /* unpacks (zx0) what is at offset off of 8 KB page `page` into the page `to` */
@@ -72,7 +71,7 @@ void plat_pointer_start(void) __banked;
 void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* the arrow; y counts from the top of the bar */
 void plat_bar(const char *text);                         /* a line of up to 64 small letters over the picture */
 void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc; /* the same with the small letters, in the 4x8 cell (col 0-63, row 0-23) */
-extern uint8_t quiet;                                    /* 1: plat_char, plat_small, plat_fill and plat_blit do nothing */
+extern uint8_t quiet;                                    /* 1: plat_small, plat_fill and plat_blit do nothing */
 void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */
 
 #endif

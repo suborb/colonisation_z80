@@ -2,6 +2,7 @@
    other banks, is in the main code. */
 #include <string.h>
 #include "game.h"
+#include "texts.h"
 
 uint8_t orders, aim = 255, at_order = 255, end_order;
 uint16_t r_out, r_load;
@@ -688,96 +689,105 @@ uint8_t orders_key(uint16_t keys) __banked
     return o_found;
 }
 
-static char line[32];
-static uint8_t at_col;
-
-static void put(const char *s) { at_col = put_str(line, at_col, s); }
-
-static void show(uint8_t row, uint8_t chosen)           /* the line, and begin the next */
-{
-    show_on(0, row, line, 32, BLACK, chosen ? GOLD : BG_HEAD);
-    blank(line, 32);
-    at_col = 1;
-}
+static void begin(uint8_t row, uint8_t chosen) { small_line(row, "", chosen ? GOLD : BG_HEAD); }
 
 static void put_town(uint8_t t)                         /* as in r_town */
 {
-    if (!t)
-        put("-");
-    else if (t == EUROPE)
-        put("Europe");
+    if (!t || t == EUROPE)
+        para_add(t ? "Europe" : "-");
     else
-        at_col = put_colony_name(line, at_col, t - 1);
+        para_town(t - 1);
 }
 
 static void put_route(uint8_t r)                        /* its number and its stops, as far as there is room */
 {
     static uint8_t s, any;
 
-    at_col = put_num(line, at_col, r + 1);
-    put(r_kind[r] == SEA ? " Sea: " : " Land: ");
+    para_num(r + 1);
+    para_add(r_kind[r] == SEA ? " Sea: " : " Land: ");
     any = 0;
     for (s = r * STOPS; s < r * STOPS + STOPS; s++)
         if (r_town[s]) {
             if (any)
-                put(", ");
+                para_add(", ");
             any = 1;
+            if (para_at > 32) {
+                para_add("...");
+                return;
+            }
             put_town(r_town[s]);
         }
 }
 
 static const char *const do_word[10] = { "Go to a town", "Go to a place on the map", "Sail to Europe", "Sentry", "Trade route", "Change the trade routes", "Found a town here", "Pillage", "Throw cargo overboard", "Disband" };
-static const char *const heading[10] = { "", "Orders for the ", "Go to which town?", "Trade routes", "Which stop first?", "", "Where does it stop?", "", "Throw what overboard?", "Really disband " };
+static const char *const heading[10] = { "", "Orders for the ", "Go to which town?", "Select a trade route:", "Which stop first?", "", "Where does it stop?", "", "", "" };
 
 static void draw_edit(void)
 {
     static uint8_t s, g, w, row;
     static uint16_t mask;
 
-    put("Trade route ");
-    at_col = put_num(line, at_col, o_route + 1);
-    show(0, 0);
-    put(r_kind[o_route] == SEA ? "By sea" : "By land");
-    show(2, !o_pick);
+    para(0);
+    para_add("Trade route ");
+    para_num(o_route + 1);
+    para_end();
+    begin(2, !o_pick);
+    para_add(r_kind[o_route] == SEA ? "By sea" : "By land");
+    small_end();
     row = 4;
     for (s = 0; s < STOPS; s++) {
-        at_col = put_num(line, at_col, s + 1);
-        put(" ");
+        begin(row++, o_pick == 1 + 3 * s);
+        para_num(s + 1);
+        para_add(" ");
         put_town(r_town[o_route * STOPS + s]);
-        show(row++, o_pick == 1 + 3 * s);
+        small_end();
         for (w = 0; w < 2; w++) {
-            put(w ? "  load " : "  unload ");
+            begin(row++, o_pick == 2 + 3 * s + w);
+            para_add(w ? "  load " : "  unload ");
             mask = r_goods[o_route * STOPS + s + (w ? NROUTES * STOPS : 0)];
             for (g = 0; g < 16; g++)
                 if (mask >> g & 1) {
-                    put(good_name[g]);
-                    put(" ");
+                    if (para_at > 44) {
+                        para_add("...");
+                        break;
+                    }
+                    para_add(good_name[g]);
+                    para_add(" ");
                 }
-            show(row++, o_pick == 2 + 3 * s + w);
+            small_end();
         }
     }
-    put("Delete this route");
-    show(17, o_pick == 1 + 3 * STOPS);
-    put("Done");
-    show(19, o_pick == 2 + 3 * STOPS);
+    begin(17, o_pick == 1 + 3 * STOPS);
+    para_add("Delete this route");
+    small_end();
+    begin(19, o_pick == 2 + 3 * STOPS);
+    para_add("Done");
+    small_end();
 }
 
 static void draw_cargo(void)
 {
-    static uint8_t g;
+    char name[33];
+    static uint8_t g, t;
     static uint16_t mask;
 
-    put(o_what ? "Load at " : "Unload at ");
-    put_town(r_town[THE_STOP]);
-    show(0, 0);
+    t = r_town[THE_STOP];
+    told_s[0] = t ? "Europe" : "-";
+    if (t && t != EUROPE) {
+        name[put_colony_name(name, 0, t - 1)] = 0;
+        told_s[0] = name;
+    }
+    tell(0, o_what ? T_CARGOLOAD : T_CARGOUNLOAD);
     mask = r_goods[THE_STOP + (o_what ? NROUTES * STOPS : 0)];
     for (g = 0; g < 16; g++) {
-        put(mask >> g & 1 ? "* " : "  ");
-        put(good_name[g]);
-        show(3 + g, o_pick == g);
+        begin(3 + g, o_pick == g);
+        para_add(mask >> g & 1 ? "* " : "  ");
+        para_add(good_name[g]);
+        small_end();
     }
-    put("Done");
-    show(20, o_pick == 16);
+    begin(20, o_pick == 16);
+    para_add("Done");
+    small_end();
 }
 
 #define ROWS 17
@@ -785,47 +795,45 @@ static void draw_list(void)
 {
     static uint8_t i, top, what;
 
-    put(heading[orders]);
-    if (orders == MENU_S)
-        put(unit_name[utype[sel]]);
     if (orders == SURE_S) {
-        put(unit_name[utype[sel]]);
-        put("?");
-        show(0, 0);
-        if (o_n == 1) {
-            put("Not a ship at sea while she");
-            show(1, 0);
-            put("carries units.");
-        }
-        show(2, 0);
-    } else
-        show(0, 0);
+        told_s[0] = unit_name[utype[sel]];
+        tell(0, o_n == 1 ? T_DISBANDSHIP : T_SUREDISBAND);
+    } else if (orders == DUMP_S)
+        tell(0, T_OVERBOARD);
+    else {
+        para(0);
+        para_add(heading[orders]);
+        if (orders == MENU_S)
+            para_add(unit_name[utype[sel]]);
+        para_end();
+    }
     top = o_pick < ROWS ? 0 : o_pick - ROWS + 1;
     for (i = top; i < o_n && i < top + ROWS; i++) {
         what = o_list[i];
+        begin(3 + i - top, i == o_pick);
         if (what == NONE)
-            put(orders == DEST_S ? "Nowhere" : orders == SURE_S && o_n > 1 ? "No" : o_edit && orders == ROUTES_S ? "Done" : "Never mind");
+            para_add(orders == DEST_S ? "Nowhere" : orders == SURE_S && o_n > 1 ? "No" : o_edit && orders == ROUTES_S ? "Done" : "Never mind");
         else if (orders == MENU_S)
-            put(do_word[what]);
+            para_add(do_word[what]);
         else if (orders == SURE_S)
-            put("Yes");
+            para_add("Yes");
         else if (orders == DUMP_S) {
-            at_col = put_num(line, at_col, hold_tons[what]);
-            put(" ");
-            put(good_name[hold_good[what]]);
+            para_num(hold_tons[what]);
+            para_add(" ");
+            para_add(good_name[hold_good[what]]);
         }
         else if (orders == ROUTES_S) {
             if (what == NEW)
-                put("A new route");
+                para_add("A new route");
             else
                 put_route(what);
         } else if (orders == FIRST_S)
             put_town(r_town[o_route * STOPS + what]);
         else if (what == EUROPE && orders == TOWNS_S)
-            put(home_port);
+            para_add(home_port);
         else
             put_town(what == EUROPE ? EUROPE : what + 1);
-        show(3 + i - top, i == o_pick);
+        small_end();
     }
 }
 
@@ -845,16 +853,13 @@ uint8_t order_row(uint8_t row) __banked
 void draw_orders(void) __banked
 {
     plat_fill(0, 0, 0, 192, BG_HEAD);
-    blank(line, 32);
-    at_col = 1;
     if (orders == EDIT_S)
         draw_edit();
     else if (orders == CARGO_S)
         draw_cargo();
     else
         draw_list();
-    put(choose_hint);
-    show(23, 0);
+    para_text(23, choose_hint);
 }
 
 /* ---- for disk.c: this bank's variables ---- */

@@ -103,95 +103,94 @@ static const char *const war_word[21] = { "attack beaten off", "ship damaged", "
 /* ---- the status line: the bottom two rows of characters ---- */
 void draw_status(void) __banked
 {
-    char line[32];
-    uint8_t c, p;
+    char name[33];
+    uint8_t c;
     uint16_t pop = 0;
 
     for (c = 0; c < nc; c++)
         if (cnation[c] == PLAYER)
             pop += cpop[c];
-    blank(line, 32);
+    status(22);
     if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
-        p = 0;
         if (ev_col != 255) {
-            p = put_colony_name(line, 0, ev_col);
-            p = put_str(line, p, ": ");
+            para_town(ev_col);
+            para_add(": ");
         }
         if (ev_kind == EV_FATHER) {
-            p = put_father(line, p, ev_arg);
-            p = put_str(line, p, " joins us");
+            name[put_father(name, 0, ev_arg)] = 0;
+            para_add(name);
+            para_add(" joins us");
         } else if (ev_kind == EV_PORT) {
-            p = put_str(line, p, unit_name[ev_arg]);
-            p = put_str(line, p, " reaches ");
-            p = put_str(line, p, home_port);
+            para_add(unit_name[ev_arg]);
+            para_add(" reaches ");
+            para_add(home_port);
         } else if (ev_kind == EV_EMIGRANT) {
-            p = put_str(line, p, "Emigrant: ");
-            p = put_str(line, p, ev_arg == NO_SPECIALTY ? "Colonist" : job_name[ev_arg]);
+            para_add("Emigrant: ");
+            para_add(ev_arg == NO_SPECIALTY ? "Colonist" : job_name[ev_arg]);
         } else if (ev_kind == EV_TAX) {
-            p = put_str(line, p, "The King's tax is now ");
-            p = put_num(line, p, ev_arg);
-            p = put_str(line, p, "%");
+            para_add("The King's tax is now ");
+            para_num(ev_arg);
+            para_add("%");
         } else if (ev_kind == EV_PARTY) {
-            p = put_str(line, p, good_name[ev_arg]);
-            p = put_str(line, p, " in the sea!");
+            para_add(good_name[ev_arg]);
+            para_add(" in the sea!");
         } else if (ev_kind == EV_GIFT) {
-            p = put_str(line, p, "braves give ");
-            p = put_str(line, p, good_name[ev_arg]);
+            para_add("braves give ");
+            para_add(good_name[ev_arg]);
         } else if (ev_kind == EV_MET)
-            p = put_str(line, p, "natives, in peace");
+            para_add("natives, in peace");
         else if (ev_kind == EV_LAND)
-            p = put_str(line, p, land_word[ev_arg]);
+            para_add(land_word[ev_arg]);
         else if (ev_kind >= EV_BEATEN) {
             if (ev_kind >= EV_RIVAL_WAR) {
-                p = put_str(line, p, nation_name[ev_arg >> 2]);
-                p = put_str(line, p, " and ");
-                p = put_str(line, p, nation_name[ev_arg & 3]);
+                para_add(nation_name[ev_arg >> 2]);
+                para_add(" and ");
+                para_add(nation_name[ev_arg & 3]);
             } else if (ev_kind == EV_MUSTERED)
-                p = put_num(line, p, ev_arg);
+                para_num(ev_arg);
             else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind < EV_DEPLETED && ev_kind != EV_TORIES))
-                p = put_str(line, p, unit_name[ev_arg]);
+                para_add(unit_name[ev_arg]);
             else if (ev_kind == EV_STOLEN)
-                p = put_str(line, p, good_name[ev_arg]);
+                para_add(good_name[ev_arg]);
             else if (ev_kind == EV_BURNT)
-                p = put_str(line, p, build_name[ev_arg]);
+                para_add(build_name[ev_arg]);
             else if (ev_kind == EV_FORT)
-                p = put_str(line, p, fort_word[ev_arg]);
-            p = put_str(line, p, ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : ev_kind == EV_RIVAL_WAR ? ": war" : ev_kind == EV_RIVAL_PEACE ? ": peace" : war_word[ev_kind - EV_BEATEN]);
+                para_add(fort_word[ev_arg]);
+            para_add(ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : ev_kind == EV_RIVAL_WAR ? ": war" : ev_kind == EV_RIVAL_PEACE ? ": peace" : war_word[ev_kind - EV_BEATEN]);
         } else if (ev_kind == EV_TAUGHT) {
             if (ev_arg == NO_SPECIALTY)
-                p = put_str(line, p, "servant freed");
+                para_add("servant freed");
             else {
-                p = put_str(line, p, "new ");
-                p = put_str(line, p, job_name[ev_arg]);
+                para_add("new ");
+                para_add(job_name[ev_arg]);
             }
         } else if (ev_kind == EV_NO_PUPIL)
-            p = put_str(line, p, "no pupils");
+            para_add("no pupils");
         else if (ev_kind == EV_CONVERT)
-            p = put_str(line, p, "a convert");
+            para_add("a convert");
         else if (ev_kind == EV_STARVED)
-            p = put_str(line, p, "famine!");
+            para_add("famine!");
         else if (ev_kind == EV_COLONIST)
-            p = put_str(line, p, "colonist");
+            para_add("colonist");
         else {
             if (ev_kind == EV_TOOLS)
-                p = put_str(line, p, "no tools for ");
-            p = put_str(line, p, item_name(ev_arg));
+                para_add("no tools for ");
+            para_add(item_name(ev_arg));
             if (ev_kind == EV_BUILT)
-                p = put_str(line, p, " built");
+                para_add(" built");
         }
         if (ev_count > 1) {
-            if (p > 28)
-                p = 28;
-            p = put_str(line, p, " +");
-            put_num(line, p, ev_count - 1);
+            para_add("  (and ");
+            para_num(ev_count - 1);
+            para_add(" more)");
         }
     } else {
-        p = put_str(line, 0, "Turn ");
-        p = put_num(line, p, turn);
-        p = put_str(line, p, "  Gold ");
-        p = put_gold(line, p);
-        p = put_str(line, p, "  Pop ");
-        put_num(line, p, pop);
+        para_add("Turn ");
+        para_num(turn);
+        para_add("  Gold ");
+        para_gold();
+        para_add("  Population ");
+        para_num(pop);
     }
-    show_on(0, 22, line, 32, INK, PAPER);
+    status_end();
 }

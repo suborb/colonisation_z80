@@ -80,7 +80,7 @@ uint8_t put_str(char *line, uint8_t pos, const char *s);
 uint8_t put_num(char *line, uint8_t pos, uint16_t n);
 uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k);
 void blank(char *line, uint8_t len);
-void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper);
+void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper);        /* small letters: col 0-63 */
 void para(uint8_t row);                 /* a paragraph in the small letters, black on BG_HEAD: where it begins, */
 void para_add(const char *text);        /* its pieces, */
 void para_num(uint16_t n);
@@ -97,7 +97,10 @@ const char *people_of(uint8_t n);       /* "Dutch" */
 void para_to(uint8_t col);
 void para_gold(void) __banked;           /* the player's gold, as a number; and a line that tells it: europe.c and portrait.c */
 void purse_note(uint8_t row) __banked;
-extern uint8_t para_ink;
+extern uint8_t para_ink, para_paper, para_at;
+void para_town(uint8_t k) __banked;      /* a colony's name (portrait.c) */
+void status(uint8_t row) __banked;       /* begins a line of the status line, white on black; status_end() ends it */
+void status_end(void) __banked;
 void para_text(uint8_t row, const char *text);        /* a paragraph of one piece: headings, hints */
 extern uint8_t para_width;              /* how many small letters go on a line: 62, or less beside a portrait, until the screen is drawn again */
 #define MAYORS 16                       /* speaker(): a chief is 2 * tribe, + 1 when he is angry; a mayor MAYORS + home_of() */

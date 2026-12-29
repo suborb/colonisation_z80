@@ -22,10 +22,9 @@ void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, u
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
 static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
 void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) {} void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
- char screen[24][33], small[24][65]; int off_screen;
-void plat_char(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 31 || r > 23) off_screen++; else screen[r][c] = ch; }
+ char small[24][65]; int off_screen;
 void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
-void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet && !w && h == 192) { memset(screen, 0, sizeof screen); memset(small, 0, sizeof small); } }
+void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet) for (int r = (y + 7) / 8; r < (y + h) / 8 && r < 24; r++) for (int q = (x + 3) / 4; q < (x + (w ? w : 256)) / 4 && q < 64; q++) small[r][q] = 0; }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
@@ -1373,12 +1372,12 @@ def check_sight(lib, seed, count=300):
             b.val('curx').value, b.val('cury').value = x, y
             b.val('vx').value, b.val('vy').value = clamp(x - r.randrange(16), 58 - 16), clamp(y - r.randrange(11), 72 - 11)
             b.c.draw_view(); b.c.draw_where()
-            line = ctypes.string_at(ctypes.addressof((ctypes.c_char * (24 * 33)).in_dll(b.c, 'screen')) + 23 * 33).decode()
+            line = bytes(((ctypes.c_uint8 * 65) * 24).in_dll(b.c, 'small')[23])[1:64].replace(b'\0', b' ').decode('latin1')
             town = g.town_at(x, y)
             here = next((u for u in g.units if u[:2] == [x, y] and (u[3] == 0 or now[y * 58 + x])), None)
             hidden = here is None and any(u[:2] == [x, y] for u in g.units)
             if not g.has_seen(x, y): what, ok = 'unexplored', line.startswith('Unexplored')
-            elif town is not None: what, ok = 'town', ') p' in line
+            elif town is not None: what, ok = 'town', ')  p' in line
             elif any((v['x'], v['y']) == (x, y) for v in g.village): what, ok = 'village', line.startswith('Native village')
             elif here: what, ok = 'unit', line.startswith(names[here[2]].decode() + ' (')
             else: what, ok = 'hidden unit' if hidden else 'land', '(' not in line and not line.startswith('Unexp')
