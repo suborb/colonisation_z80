@@ -2,6 +2,7 @@
    (colonies, native villages, units).  Platform independent: see plat.h.  The pictures are the atlas of tools/terrain.py, whose numbers
    atlas.h (made by tools/mkdata.py) gives. */
 #include "game.h"
+#include "sounds.h"
 #include "texts.h"
 #include "combat.h"
 #pragma constseg BANK_5
@@ -173,6 +174,8 @@ uint8_t try_move(uint8_t i, uint8_t d)
             }
     } else
         uboard[i] = aboard == 255 ? 0 : aboard + 1;
+    if (t == 12 && !unation[i] && colony_at(x, y) != 255)
+        noise = SND_WAGON;
     return 1;
 }
 
@@ -1058,7 +1061,7 @@ void more_key(uint8_t keys)                             /* on the colony screen:
 /* ---- for the front end (ui.c) ---- */
 #pragma constseg BANK_5
 const char choose_hint[] = "Arrows: choose  Enter: do it", go_hint[] = "Enter: go on";
-uint8_t told_id = 255, music_on = BACKGROUND_MUSIC | EVENT_MUSIC;
+uint8_t told_id = 255, music_on = BACKGROUND_MUSIC | EVENT_MUSIC | SOUND_EFFECTS, noise = 255;
 uint8_t quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot;
 uint16_t buy_cost;                                      /* what buy_item() asks */
 

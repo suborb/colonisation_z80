@@ -190,7 +190,7 @@ class Player(play_check.Both):
         was = val('csel').value, val('cur_good').value
         val('outsider').value = 255
         rec, all_ = g.recs[g.open], draw()
-        first, building = len(self.seen), None
+        first, building, land = len(self.seen), None, []
         for kind, x, y, n, w in all_:
             if kind: continue
             h = art[5 * n + 4]
@@ -210,12 +210,23 @@ class Player(play_check.Both):
                 for dx, dy in ((0, 0), (15, 0), (0, 26), (15, 26)):
                     assert self.spot(x - 2 + dx, y + dy) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
                 self.seen['found: a good'] += 1
+            elif GOODS <= n < GOODS + 16 and y < 64: land.append((x + w, y, n - GOODS))
             elif GOODS <= n < GOODS + 16: assert self.spot(x + 1, y + 1)[0] == A_HOLD and g.holds[self.val('spot').value][1] == n - GOODS, 'the hold is not found where it is drawn'
             elif x >= 64 and (x, y) != (64, 16):
                 if building and building[1]: assert building[1] == {building[0]}, building
                 what, job = self.spot(x + w - 1, y)         # (its top right corner: nobody stands there)
                 building = (job, set()) if what == A_SHOP else None
                 if what == A_SHOP: self.seen['found: a building'] += 1
+        col = g.colony(g.open)                              # what each square makes is on it, and what the town's own does
+        col.compute()
+        makes = [(8 * m + 24, 32, good) for m, (n, good) in enumerate(col.square)] if len(col.square) != 1 else [(24 if col.square[0][1] == 0 else 32, 32, col.square[0][1])]
+        for d in range(8):
+            if rec[ec.R_FIELD + d] != 255:
+                good, n = col.worker_yield(rec[ec.R_FIELD + d])
+                if n: makes.append((16 * (2 + ec.DIRS[d][0]), 16 * (2 + ec.DIRS[d][1]), good))
+        assert sorted(land) == sorted(makes), f'on the land: {sorted(land)}, not {sorted(makes)}'
+        assert [n for n in (val('cs_farm').value, val('cs_crop').value) if n] == [n for n, _ in col.square]
+        self.seen['found: what the land makes'] += len(land)
         for i in g.outside(g.open):
             assert any(self.spot(x, PEOPLE + 5) == (AN_OUTSIDER, i) for x in range(160, 256)), f'unit {i} outside is not to be found'
         for i in g.ships_at(*g.cols[g.open][:2]):

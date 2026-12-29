@@ -56,7 +56,7 @@ void save_colony(void)
     cpop[rec_col] = rec[R_POP];
 }
 
-uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short;
+uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short, cs_farm, cs_crop, cs_kind;
 int16_t cs_net[19];
 uint8_t cs_used[16];
 uint16_t cs_hammers, cs_tools;
@@ -304,7 +304,7 @@ void compute_colony(void)
         n = row >= 8 ? 2 : 3;
     if (res == RES_OASIS || res == RES_WHEAT || res == RES_GAME)
         n += 2;
-    prod[G_FOOD] = n + town + bit(plow_bits, at);
+    prod[G_FOOD] = cs_farm = n + town + bit(plow_bits, at);
     for (i = 1; i < 8; i++) {
         if (i == G_LUMBER)
             continue;
@@ -317,7 +317,9 @@ void compute_colony(void)
         }
     }
     if (best)
-        prod[kind] += best + ((v >> 6) & 1) + ((v >> 6) == 3) + town;
+        prod[kind] = best += ((v >> 6) & 1) + ((v >> 6) == 3) + town;
+    cs_crop = best;
+    cs_kind = kind;
 
     for (i = 0; i < rec[R_POP]; i++) {
         n = worker_yield(i, &good);

@@ -24,6 +24,7 @@ import cities, sight
 import revolution
 import texts
 import music
+import sounds
 import portraits
 import pedia
 import woodcuts
@@ -339,7 +340,9 @@ def make_ocean(d, info, layers):
 
 
 ART_BANK0 = 26                  # the first art bank: 8 KB pages 52, 53, ... (the code bank is 25, page 50: see zpragma.inc)
-ART_GOODS, ART_PORTRAIT, ART_SKY = 48, 64, 92        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37), 64-91 a portrait for each of the 28 specialties (Icons.ss 81 + n)
+ART_GOODS, ART_PORTRAIT, ART_SKY = 48, 64, 92        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37), 64-91 a portrait for each of the 28 specialties
+# TABLE (the Amiga program's hunk 31): Icons.ss 81 + n, but these have others: a pioneer, a soldier, a scout and a missionary without their gear, and a convert
+PERSON = {n: 81 + n for n in range(28)} | {20: 58, 21: 59, 22: 60, 24: 61, 27: 66}
 
 
 def idx_sprite(sheet, n):
@@ -364,14 +367,14 @@ def pik_backdrop():
 
 def make_art(out, d, info):
     """The colony screen's sprites and the colonies' detail records, in 8 KB pages (a sprite never crosses a page: it is mapped into slot 6 to be drawn)."""
-    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', 81 + n) for n in range(28)] + [pik_backdrop()]
+    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', PERSON[n]) for n in range(28)] + [pik_backdrop()]
     pages = [bytearray()]
     table = bytearray()
     for w, h, px in sprites:
-        if len(pages[-1]) + len(px) > 8192:
-            pages.append(bytearray())
-        table += bytes([len(pages) - 1, len(pages[-1]) & 255, len(pages[-1]) >> 8, w, h])
-        pages[-1] += px
+        n = next((n for n, page in enumerate(pages) if len(page) + len(px) <= 8192), len(pages))
+        if n == len(pages): pages.append(bytearray())
+        table += bytes([n, len(pages[n]) & 255, len(pages[n]) >> 8, w, h])
+        pages[n] += px
     detail = bytearray()
     for i in range(info['colonies']):
         o = sav.HDR_COLONY0 + i * sav.COLONY_SIZE
@@ -518,6 +521,7 @@ def main(save, out):
     (out / 'terrain.bin').write_bytes(bytes(layers[0]))
     (out / 'palette.pal').write_bytes((NEXT / 'palette.pal').read_bytes())
     music.make(out)
+    sounds.make(out)
     portraits.make(out)                                # (adds the founding fathers' colours to the palette)
     print('the Colonizopedia:', *pedia.make(out), '(bytes in code bank H; free after it in the pages it shares)')
     print('atlas', terrain.NPICS, 'pictures', 'terrain', len(layers[0]), 'sprites', nsprites, 'occupied squares', sum(1 for b in overlay if b), 'resources', sum(1 for b in res if b), 'translation', trans, 'art sprites/pages/banks', art)

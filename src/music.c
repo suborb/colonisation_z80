@@ -8,6 +8,8 @@
 #pragma bssseg BANK_41
 #include "plat.h"
 #include "game.h"
+#include "combat.h"
+#include "sounds.h"
 #include "texts.h"
 #include "music.h"
 
@@ -96,11 +98,115 @@ static void choose(void)
     start(t);
 }
 
+/* ---- the sound effects.  TABLE (the Amiga program's calls of its hunk 66, most in 86, the fights): which is played for what.  A new one takes the place of the last.
+   PORT: a fight is told at once here, so the shot and what comes of it are played one after the other, the second when the first has had SHOT_FRAMES; of what a turn has brought the most important thing,
+   which is the one that is told, is heard; and the Amiga's two for a unit that enters the place it has taken (68, 69) are left out. ---- */
+#define SHOT 254                        /* muskets, or a cannon when ev_arg is a ship or a gun */
+#define SHOT_FRAMES 60
+#define ARTILLERY 11
+static const uint8_t news_sound[][3] = {
+    { EV_BUILT, SND_HAMMERS, NOTHING }, { EV_PARTY, SND_TEA_PARTY, NOTHING }, { EV_BEATEN, SHOT, NOTHING }, { EV_STOLEN, SND_RAID_STORES, NOTHING }, { EV_LOOTED, SND_RAID_GOLD, NOTHING },
+    { EV_BURNT, SND_FIRE, NOTHING }, { EV_KILLED, SND_MUSKETS, SND_VILLAGE_GONE }, { EV_LOST, SHOT, NOTHING }, { EV_DESTROYED, SND_MUSKETS, SND_FIRE }, { EV_TAKEN, SND_MUSKETS, SND_TOWN_TAKEN },
+    { EV_EVADED, SND_CANNON, NOTHING }
+};
+static uint8_t first = NOTHING, second = NOTHING, shot_left, was_fight;
+
+static uint8_t big(uint8_t type) { return type == ARTILLERY || is_ship(type); }
+
+static void fight_sound(void)
+{
+    static uint8_t k, place, lost;
+
+    first = big(f_kind) || f_who == ARTILLERY ? SND_CANNON : f_kind == 4 || f_kind == 5 || f_kind == 7 || f_kind == 8 ? SND_CAVALRY : SND_MUSKETS;
+    second = NOTHING;
+    if (f_end == EVADED)
+        return;
+    lost = f_kind;
+    if (f_end == WON) {
+        lost = f_who;
+        place = colony_at(f_x, f_y) != NOTHING;
+        for (k = 0; k < nv; k++)
+            if (wx[k] == f_x && wy[k] == f_y)
+                place = 1;
+        second = f_town == TAKEN ? SND_TOWN_TAKEN : f_town == SMALLER ? SND_VILLAGE_HIT : f_town == BURNT ? SND_VILLAGE_GONE : first == SND_CANNON ? SND_CANNON_HIT : place ? SND_STORMED : SND_MUSKETS;
+    }
+    if (is_ship(lost))
+        second = f_fate == DAMAGED ? SND_SHIP_HIT : SND_SHIP_SUNK;
+}
+
+static void told_sound(void)
+{
+    static uint8_t i;
+
+    second = NOTHING;
+    if (ev_kind == EV_FORT) {
+        first = SND_CANNON;
+        if (ev_arg != FORT_MISSED)
+            second = ev_arg == FORT_HIT ? SND_SHIP_HIT : SND_SHIP_SUNK;
+        return;
+    }
+    if (ev_kind == EV_SHIP_HIT) {                                   /* by raiders in the port, by the town's guns, or at sea */
+        first = ev_col != NOTHING && ev_arg != OUR_GUNS ? SND_TOWN_TAKEN : SND_CANNON;
+        second = ev_col != NOTHING ? SND_SHIP_SUNK : SND_SHIP_HIT;
+        return;
+    }
+    for (i = 0; i < sizeof news_sound / 3; i++)
+        if (news_sound[i][0] == ev_kind) {
+            first = news_sound[i][1];
+            second = news_sound[i][2];
+        }
+    if (first != SHOT)
+        return;
+    first = big(ev_arg) ? SND_CANNON : SND_MUSKETS;
+    if (ev_kind == EV_BEATEN && ev_arg == TOWNSMEN)
+        first = SND_RAID_FAILED;
+    else if (ev_kind == EV_LOST && is_ship(ev_arg))
+        second = SND_SHIP_SUNK;
+}
+
+static void sound_frame(void)
+{
+    if (noise != NOTHING) {
+        first = noise;
+        second = noise = NOTHING;
+    }
+    if (told_id != NOTHING) {
+        if (told_id == T_CHIEFKILL)
+            noise = SND_SCOUT_KILLED;
+        if (told_id == T_HERESY1)
+            noise = SND_FIRE;
+        if (told_id == T_WINNING)
+            noise = SND_VICTORY;
+    }
+    if (fight == RESULT && was_fight != RESULT && f_end != CASHED)
+        fight_sound();
+    was_fight = fight;
+    if (news == 1) {
+        news = 2;                                                   /* (heard) */
+        told_sound();
+    }
+    if (shot_left)
+        shot_left--;
+    if (first == NOTHING) {
+        if (shot_left)
+            return;
+        first = second;
+        second = NOTHING;
+    }
+    if (first != NOTHING) {
+        if (music_on & SOUND_EFFECTS)
+            plat_sound(first);
+        shot_left = SHOT_FRAMES;
+    }
+    first = NOTHING;
+}
+
 void music_frame(uint8_t face, uint8_t cut) __banked
 {
     static uint8_t i;
 
     clock = clock * 5 + 1 + px;
+    sound_frame();
     if (told_id != NOTHING) {
         for (i = 0; i < sizeof what_then / 2; i++)
             if (what_then[i][0] == told_id)
@@ -142,14 +248,14 @@ void music_frame(uint8_t face, uint8_t cut) __banked
     }
 }
 
-void music_pick(uint8_t line) __banked                              /* the music menu: its first two lines are switches, then the tunes */
+void music_pick(uint8_t line) __banked                              /* the music menu: its first three lines are switches, then the tunes */
 {
-    if (line < 2) {
+    if (line < 3) {
         music_on ^= 1 << line;
-        if (!(music_on & (BACKGROUND_MUSIC | EVENT_MUSIC)) || (!line && !(music_on & BACKGROUND_MUSIC)))
+        if (line < 2 && (!(music_on & (BACKGROUND_MUSIC | EVENT_MUSIC)) || (!line && !(music_on & BACKGROUND_MUSIC))))
             fade();
     } else {
-        next = line - 2;
+        next = line - 3;
         fade();
     }
 }

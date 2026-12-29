@@ -1,5 +1,5 @@
 /* The woodcuts: a picture for the first time something happens (tools/woodcuts.py; tools/play_check.py compares this with it).  What happens calls cut(); ui.c shows the pictures that are due before anything else.
-   In code bank L (bank 40); which have been seen, and which are due, are in the main memory. */
+   In code bank K (bank 39); which have been seen, and which are due, are in the main memory. */
 #include <string.h>
 #include "plat.h"
 #include "game.h"
@@ -8,9 +8,9 @@
 
 uint16_t cuts_seen = SCENARIO_CUTS, cuts_due;           /* bit CUT_... */
 
-#pragma codeseg BANK_40
-#pragma constseg BANK_40
-#pragma bssseg BANK_40
+#pragma codeseg BANK_39
+#pragma constseg BANK_39
+#pragma bssseg BANK_39
 
 void cut(uint8_t n) __banked
 {

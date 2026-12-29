@@ -284,6 +284,18 @@ static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
     show_on(0, row, line, PANEL, BLACK, BG_HEAD);
 }
 
+static void made(uint8_t col, uint8_t row, uint8_t n, uint8_t good)   /* on the land: a good and how much of it, up to small column col */
+{
+    char line[4];
+    uint8_t p;
+
+    if (!n)
+        return;
+    art_good((col << 2) - art_size(ART_GOODS + good)[0], row << 3, good);
+    p = put_num(line, 0, n);
+    show_on(col - p, row + 1, line, p, WHITE, BLACK);
+}
+
 /* The screen is the Amiga's: a light blue frame (the header, the left panel, the warehouse along the bottom) round a green field with the buildings on it, thin black rules
    between them.  Header 0-15, left panel x 0-63, field x 64-255 y 16-126, the people y 127-143,
    the port y 144-162, the warehouse y 163-191. */
@@ -383,8 +395,10 @@ void draw_colony(uint8_t k) __banked
     }
     para_end();
 
-    /* the land: the eight squares round the colony, on each one worked the colonist and what he makes there */
+    /* the land: what the town's own square makes, and on each of the eight round it that is worked the colonist, and what he makes there */
     draw_land(k);
+    made(6, 4, cs_farm, G_FOOD);
+    made(8, 4, cs_crop, cs_kind);
     for (d = 0; d < 8; d++) {
         tx = 1 + DX[d];
         ty = 2 + DY[d];
@@ -394,10 +408,9 @@ void draw_colony(uint8_t k) __banked
                 plat_fill(tx * 16 + 1, ty * 16 + 1, 4, 4, RED);         /* the natives' land */
             continue;
         }
-        art(tx * 16 + 1, ty * 16, portrait(rec[R_FOLK + 1 + 2 * i]));
-        p = put_num(line, 0, cs_yield[i]);
-        show_on(tx * 4 + 4 - p, ty * 2 + 1, line, p, WHITE, BLACK);
         plat_cursor(tx, ty, mine && i == csel ? GOLD : WHITE);
+        made(tx * 4 + 4, ty * 2, cs_yield[i], cs_good[i]);
+        art(tx * 16 + 1, ty * 16, portrait(rec[R_FOLK + 1 + 2 * i]));
     }
 
     /* the buildings, the highest of each chain standing on its row's baseline, with the colonists who work in them in front */

@@ -4,6 +4,7 @@
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
 #include "game.h"
+#include "sounds.h"
 #include "combat.h"
 #include "pioneer_tab.h"
 #include "texts.h"
@@ -357,8 +358,10 @@ void dig_in(void) __banked                                       /* U: the chose
     uint8_t i;
 
     if (sel != NONE) {
-        if (!is_ship(utype[sel]) && !uboard[sel])
+        if (!is_ship(utype[sel]) && !uboard[sel]) {
             uflag[sel] |= FORT;
+            noise = SND_DIG_IN;
+        }
         return;
     }
     for (i = 0; i < nu; i++)
@@ -397,6 +400,8 @@ static uint8_t change_gear(uint8_t i, uint8_t to)
         return 0;
     for (g = 0; g < 3; g++)
         add_stock(gear_good[g], left[g]);
+    if (left[1] < 0)
+        noise = SND_HORSES;
     uwork[i] = 0;
     utype[i] = to;
     if (umoves[i] > full_moves(i))

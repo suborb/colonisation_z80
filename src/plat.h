@@ -77,6 +77,7 @@ void plat_bar(const char *text);                         /* a line of up to 64 s
 void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc; /* the same with the small letters, in the 4x8 cell (col 0-63, row 0-23) */
 extern uint8_t quiet;                                    /* 1: plat_small, plat_fill and plat_blit do nothing */
 void plat_tune(uint8_t page, uint16_t off);              /* plays a tune (tools/music.py), packed at offset off of 8 KB page `page`, from its beginning, by itself from now on */
+void plat_sound(uint8_t n);                               /* a sound effect (SND_... of tools/sounds.py), instead of the last one; it plays by itself, once.  Nothing when its file is not there */
 extern uint8_t tune_on;                                  /* 0: no tune (it has ended); 1: it plays; set to 2, it fades away in a second */
 void plat_frame(void);                                   /* wait for the next video frame (50 or 60 Hz) */
 

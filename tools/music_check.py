@@ -87,9 +87,9 @@ def choices(lib):
     assert p.val('tune_on').value == 1 and p.last() in moods[3] and p.ends() is None
     p.val('music_on').value = 0
     assert p.tells(T['LOSTCITY2']) == 0 and p.ends() is None
-    for line in range(2, 2 + len(music.NAMES)):     # Pick Music works all the same
+    for line in range(3, 3 + len(music.NAMES)):     # Pick Music works all the same
         p.c.music_pick(line); p.frame()
-        assert p.last() == music.TUNES[line - 2] and p.ends() is None
+        assert p.last() == music.TUNES[line - 3] and p.ends() is None
     p.c.music_pick(0); p.c.music_pick(1)
     assert p.val('music_on').value == 3 and p.ends()
     p.val('cause').value = 1                        # at war for independence

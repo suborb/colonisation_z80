@@ -17,10 +17,10 @@ build/next/palette.pal:
 # appmake packs build/zxn/<name>.bin, so the link output is removed first: a stale one would be packed silently
 ZXN = build/zxn/colonisation.nex
 # data.asm comes first: where its part of bank 5 starts matters
-ZXN_SRC = target/zxn/data.asm src/game.c src/colony.c src/powers.c src/disk.c src/voyages.c src/merchant.c src/cities.c src/revolution.c src/rally.c src/king.c src/tax.c src/music.c src/pedia.c src/reports.c src/warship.c src/score.c src/economy.c src/hands.c src/portrait.c src/woodcut.c src/lane.c src/port.c src/newland.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/raid.c src/anger.c src/pioneer.c src/battle.c src/envoy.c src/tribes.c src/orders.c src/start.c src/names.c src/ui.c target/zxn/plat_zxn.asm target/zxn/player.asm
+ZXN_SRC = target/zxn/data.asm src/game.c src/colony.c src/powers.c src/disk.c src/voyages.c src/merchant.c src/cities.c src/revolution.c src/rally.c src/king.c src/tax.c src/music.c src/pedia.c src/reports.c src/warship.c src/score.c src/economy.c src/hands.c src/portrait.c src/woodcut.c src/lane.c src/port.c src/newland.c src/world.c src/europe.c src/congress.c src/natives.c src/visit.c src/view.c src/combat.c src/raid.c src/anger.c src/pioneer.c src/battle.c src/envoy.c src/tribes.c src/orders.c src/start.c src/names.c src/ui.c target/zxn/plat_zxn.asm target/zxn/player.asm target/zxn/sounds.asm
 
 zxn: $(ZXN)
-build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py tools/natives.py tools/combat.py tools/pioneers.py tools/rivals.py tools/powers.py tools/land.py tools/cities.py tools/revolution.py tools/score.py tools/sight.py tools/tribes.py tools/start.py tools/newland.py tools/texts.py tools/portraits.py tools/woodcuts.py tools/music.py tools/modules.py tools/pedia.py
+build/zxn/data/atlas_0.bin: build/next/palette.pal $(SAVE) tools/mkdata.py tools/terrain.py tools/sav.py tools/pattern.py tools/economy.py tools/europe.py tools/congress.py tools/natives.py tools/combat.py tools/pioneers.py tools/rivals.py tools/powers.py tools/land.py tools/cities.py tools/revolution.py tools/score.py tools/sight.py tools/tribes.py tools/start.py tools/newland.py tools/texts.py tools/portraits.py tools/woodcuts.py tools/music.py tools/sounds.py tools/modules.py tools/pedia.py
 	cd tools && python3 mkdata.py ../$(SAVE) ../build/zxn/data
 # each source is compiled by itself, JOBS at a time, and again only when it, a header or the data have changed
 JOBS ?= 6
@@ -40,7 +40,7 @@ $(ZXN): build/zxn/data/atlas_0.bin $(ZXN_SRC) $(ZXN_HEADERS) target/zxn/font_4x8
 	rm -f build/zxn/colonisation.bin $@
 	@$(MAKE) --no-print-directory -j$(JOBS) objects
 	$(ZCC) $(ZXN_FLAGS) -subtype=nex $(ZXN_OBJ) -m -create-app -o build/zxn/colonisation.bin
-	@python3 tools/mem_check.py || (rm -f $@; false)
+	@python3 tools/mem_check.py && python3 tools/sounds.py attach || (rm -f $@; false)
 
 clean:
 	rm -rf build/zxn

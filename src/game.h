@@ -428,7 +428,7 @@ enum { CUT_LAND, CUT_TOWN, CUT_NATIVES, CUT_AZTEC, CUT_INCA, CUT_PACIFIC, CUT_VI
 extern uint16_t cuts_seen, cuts_due;    /* bits; ui.c shows those that are due */
 void cut(uint8_t n) __banked;
 void next_cut(void) __banked;
-void draw_face(uint8_t who, uint8_t x, uint8_t y);      /* portrait.c, in the same bank */
+void draw_face(uint8_t who, uint8_t x, uint8_t y) __banked;      /* portrait.c */
 
 /* ---- pedia.c and reports.c (code bank N): the Colonizopedia and the advisers' reports, which only ui.c knows of ---- */
 enum { LEAF_TERRAIN = 1, LEAF_RELIGION, LEAF_LABOR, LEAF_TRADE, LEAF_COLONY, LEAF_NAVY, LEAF_INDIAN, LEAF_PEDIA };        /* and six more of the Colonizopedia */
@@ -448,6 +448,8 @@ void draw_sail(void) __banked;
 /* ---- music.c (code bank M): which tune plays ---- */
 #define BACKGROUND_MUSIC 1
 #define EVENT_MUSIC 2
+#define SOUND_EFFECTS 4
+extern uint8_t noise;                   /* a sound that is wanted (SND_... of sounds.h), or 255: what is told and shown makes its own (music.c) */
 extern uint8_t music_on;                /* these bits */
 extern uint8_t told_id;                 /* the last text of tell(); 255 when music.c has seen it */
 void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the face and the woodcut that have been drawn since, or 255 */
@@ -540,6 +542,7 @@ void draw_claim(void) __banked;
 
 /* the colony screen: colony.c (code bank F), with what it shows, worked out in bank A */
 extern uint8_t cs_yield[32], cs_good[32], cs_sons, cs_short;     /* each colonist's yield and of what; the raw material the selected one lacks, or 255 */
+extern uint8_t cs_farm, cs_crop, cs_kind;                /* what the town's own square makes: food, and how much of which other good */
 extern int16_t cs_net[19];               /* what each good grows by in a turn, */
 extern uint8_t cs_used[16];              /* and how much of it is eaten, or used by the workshops: together what is made */
 extern uint16_t cs_hammers, cs_tools;    /* the cost of what is being built */

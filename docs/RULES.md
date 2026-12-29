@@ -342,7 +342,18 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - WINDOWS: what sets a mood or has a tune of its own goes by the text, the face or the woodcut on the screen: what_then[] and cut_music[] in music.c. The Spanish and the Dutch have a fanfare each, the others none.
 - @PICKMUSIC, @SOUNDOPTIONS: the Music line of the Game menu. "Nightingale" is left out: in the Amiga's game it plays Smoky Tune's file. PORT: a second's silence between tunes; the two switches are not saved.
 - The player runs from the frame's interrupt (the Next's hardware mode 2), so the music goes on while the computer's players move. It stops while a file is open.
-- Not in: the sound effects (64.8 to 93.8, samples), the music while a new world is made.
+- Not in: the music while a new world is made.
+
+## Implemented: the sound effects, src/music.c, target/zxn/sounds.asm (made by tools/sounds.py; checked by tools/sound_check.py)
+- TABLE (the program's calls of its hunk 66): 21 of its 23 samples (64.8 to 93.8), all played at 8287 a second. A new one takes the place of the last. Which is for what: fight_sound(), news_sound[] and sound_frame() in music.c.
+  A fight begins with a cannon (ships and artillery), hooves (scouts and all cavalry) or muskets, and ends with a sound of its own when the attacker wins; ships are hit or sunk; each kind of raid has one; and so have a scout who
+  is killed, a missionary who is burnt, the tea party, a new town, a finished building, digging in, taking up horses in a town, a wagon train that arrives, and victory.
+- PORT: a fight is told at once, so its two sounds follow each other, the second after 1.2 seconds. Of what a turn has brought only the most important thing, the one that is told, is heard. Not in: 68 and 69 (a unit enters
+  the place it has taken), and the hammers when a ship has been repaired, which is not told here.
+- They are packed to 4 bits a sample at the end of the .nex, after what is loaded: its loader leaves it open for the game (a field of the header), which reads each when it is wanted; the longest have fewer samples a second (5600 at least) so that each fits in 16 KB.
+
+## The people's pictures
+- TABLE (the program's hunk 31): in a town, and wherever else somebody is without his gear, a hardy pioneer, a veteran soldier, a seasoned scout and a missionary are shown on foot (Icons.ss 58 to 61), and a convert is 66.
 
 ## Implemented: src/lane.c (reference: tools/lane.py)
 - WINDOWS, TABLE (@SAILHOME): a ship on the sea lane that goes on east along it, or off the map, is asked "Shall we sail for Europe?"; "no" and it makes its move. A ship under standing orders is not asked. In the War of Independence it

@@ -247,7 +247,9 @@ class Colony:
             if n > best:
                 best, kind = n, g
         if best:
-            p[kind] += best + (v >> 6 & 1) + (v >> 6 == 3) + town
+            best += (v >> 6 & 1) + (v >> 6 == 3) + town
+            p[kind] += best
+        self.square = [(n, g) for n, g in ((p[FOOD], FOOD), (best, kind)) if n]     # (for the town's screen)
         for i in range(self.pop()):
             good, n = self.worker_yield(i)
             p[good] += n

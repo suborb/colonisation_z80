@@ -3,6 +3,7 @@
 Reads build/zxn/colonisation.map; prints the room left and fails when there is none."""
 import re, sys
 from pathlib import Path
+from sounds import ROOM as SND_ROOM
 
 MAP = Path(__file__).resolve().parent.parent / 'build/zxn/colonisation.map'
 STACK = 0xBFFF
@@ -27,7 +28,8 @@ rows = [('code bank A (bank 25, $C000-$FFFF)', 16384 - s['__BANK_25_size']),
         ('code bank M (bank 41, the same addresses)', 16384 - s['__BANK_41_size']),
         ('code bank N (bank 6, the same addresses)', 16384 - s['__BANK_6_size']),
         ('the music player (bank 1), with a tune', 16384 - s['__BANK_1_size']),
-        ('bank 5 data, below the variables', s['__BSS_head'] - 0x4000 - s['__BANK_5_size']),
+        ('the player of the sounds (bank 0), with a sound', 16384 - SND_ROOM - s['__BANK_0_size']),
+        ('bank 5 data, below the sounds\' ring', 0x3000 - s['__BANK_5_size']),                    # (sounds.asm; the variables are after it)
         ('variables, below $8000', 0x8000 - s['__BSS_END_tail']),
         (f'main code, below {STACK_ROOM} bytes of stack', STACK - STACK_ROOM - s['__DATA_END_tail'])]
 for f in sorted((MAP.parent.parent.parent / 'src').glob('*.c')):          # z88dk puts a table declared inside a function between the function's name and its code when both go to a bank

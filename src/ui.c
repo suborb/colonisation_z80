@@ -203,10 +203,10 @@ static void menu_row(uint8_t i)
         else
             put_str(line, 1, !i ? "Where the heck is . . ." : p == MORE_TOWNS ? "More . . ." : "(You have no towns.)");
     } else if (menu == MUSIC_MENU) {
-        if (i > 1)
-            put_str(line, 1, tune_name[i - 2]);
+        if (i > 2)
+            put_str(line, 1, tune_name[i - 3]);
         else {
-            put_str(line, 1, i ? "Event music" : "Background music");
+            put_str(line, 1, !i ? "Background music" : i == 1 ? "Event music" : "Sound effects");
             put_str(line, 19, music_on & 1 << i ? "on" : "off");
         }
     } else if (menu == BUY_MENU) {
@@ -251,7 +251,7 @@ static void open_menu(uint8_t which)
         for (i = 0; i < menu_n; i++)
             menu_key[i] = rec[i];
     } else if (which == MUSIC_MENU)
-        menu_n = 2 + NAMED_TUNES;
+        menu_n = 3 + NAMED_TUNES;
     else if (which == BUY_MENU) {
         menu_n = BUY_TEXT + 1 + (gold >= buy_cost);
         menu_pick = menu_n - 1;
@@ -940,7 +940,7 @@ static void take_line(void)
 
     if (menu == MUSIC_MENU) {
         music_pick(menu_pick);
-        if (menu_pick < 2)
+        if (menu_pick < 3)
             menu_row(menu_pick);
         else
             close_menu();

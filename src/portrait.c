@@ -8,7 +8,7 @@
 #pragma codeseg BANK_40
 #pragma constseg BANK_40
 
-void draw_face(uint8_t who, uint8_t x, uint8_t y)       /* one of the pictures, its corner at (x, y) */
+void draw_face(uint8_t who, uint8_t x, uint8_t y) __banked       /* one of the pictures, its corner at (x, y) */
 {
     static uint8_t n, left, what[5];
 

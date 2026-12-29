@@ -94,6 +94,9 @@ frame_interrupt:
         nextreg $56,2
         nextreg $57,3
         call    tune_tick
+        nextreg $56,0
+        nextreg $57,1
+        call    snd_tick
         pop     de
         ld      a,d
         nextreg $56,a
@@ -125,6 +128,25 @@ _plat_tune:
         ei
         ret
 
+; void plat_sound(uint8_t n)
+        PUBLIC  _plat_sound
+_plat_sound:
+        pop     bc
+        pop     hl
+        push    hl
+        push    bc
+        di
+        nextreg $56,0
+        nextreg $57,1
+        ld      a,l
+        call    snd_start
+        jp      pages_back
+
+        PUBLIC  _nex_file
+_nex_file:      defb    255             ; the handle of the game's own file: the loader writes it here (tools/sounds.py: attach())
+        PUBLIC  music_go
+        EXTERN  snd_tick
+        EXTERN  snd_start
         PUBLIC  _tune_on
 _tune_on:       defb    0
         EXTERN  tune_tick
@@ -960,6 +982,8 @@ music_hold:                             ; keeps a and bc; hl is lost
         push    bc
         im      1
         nextreg $C0,0
+        ld      a,$83                   ; no sound effect either: the DMA stops
+        out     ($6B),a
         ld      l,$FE                   ; the volumes to 0: the second AY's, then the first's
 mh_chip:
         ld      bc,$FFFD
