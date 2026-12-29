@@ -378,12 +378,13 @@ void draw_envoy(void) __banked
     static const char *enemy, *they;
     static uint8_t i, text;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
     if (envoy == REPORT) {
+        planks();
         draw_report();
         para_text(23, go_hint);
         return;
     }
+    box();
     name[put_colony_name(name, 0, e_town)] = 0;
     para_text(0, name);
     para_text(1, nation_name[cnation[e_town]]);

@@ -151,7 +151,7 @@ class Player(play_check.Both):
             if what == A_FIELD: did = 'field', self.ref(NAME[who])
             elif what == A_SHOP: did = 'shop', self.send(who)
             elif what == THE_SHIP: did = 'a ship', None
-            elif what == A_PERSON and not chosen and had == 255 and where(who): did = 'next crop', self.ref(where(who))
+            elif what == A_PERSON and not chosen and had == 255 or what == AN_OUTSIDER and who == had: did = 'jobs', self.jobs(True)
         elif what == A_PERSON:
             if to == A_FIELD: did = 'carried to a field', self.ref(NAME[there])
             elif to == A_SHOP: did = 'carried to a shop', self.send(there)
@@ -178,6 +178,83 @@ class Player(play_check.Both):
             if who != 255: did = 'a hold unloaded', g.by_hand('empty', who)
         elif what == THE_SHIP and to == A_GOOD: did = 'unloaded', self.ref('u')
         self.seen['in a town: ' + (did[0] if did else 'nothing')] += 1
+
+    def menu_text(self):
+        """the lines of the open menu, and nothing beside them"""
+        x = self.val('menu_left').value // 4
+        return [re.sub(r'\0+', ' ', bytes(self.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + x:65 * n + x + self.val('menu_wide').value // 4]).strip() for n in range(1, 1 + self.val('menu_n').value)]
+
+    def jobs(self, opened=False):
+        """the menu of jobs, for the chosen colonist or the one outside: every line of it is what the rules say, and one is taken"""
+        g, r = self.g, self.rnd
+        c, out = g.colony(g.open), self.val('outsider').value
+        rec, out, i = c.r, out if out < 254 else None, g.csel
+        if not opened: self.tap(ord('j')) if r.random() < .5 else self.bar('Jobs')
+        spec = g.spec[out] if out is not None else c.spec(i)
+        at = next((d for d in range(8) if out is None and rec[ec.R_FIELD + d] == i), None)
+        free = g.free(g.open)
+        def fields(job): return {d: c.field_yield(d, job, spec) for d in range(8) if d == at or rec[ec.R_FIELD + d] == 255 and free(d)}
+        def best(job): return max(fields(job).values(), default=0)
+        want, now = [], c.job(i) if out is None else None
+        for job in range(19):
+            if job > 8 and job != now and not (out is None and c.may_teach(i) if job == ec.TEACHER else c.has(ec.JOB_BUILDING[job]) and c.count(job) < ec.MAX_IN_BUILDING): continue
+            good, n = (ec.FOOD if job == ec.FISHERMAN else job, best(job)) if job < 9 else ({ec.CARPENTER: ec.HAMMERS, ec.PREACHER: ec.CROSSES, ec.STATESMAN: ec.BELLS}.get(job, job), c.indoor_yield(job, spec))
+            want.append((job, '' if job == ec.TEACHER else (f'{fields(job)[at]}/' if job < 9 and at is not None else '') + str(n)))
+        kit, had = {1: (50, 0, 0), 2: (0, 0, 100), 4: (50, 50, 0), 5: (0, 50, 0)}, g.units[out][2] if out is not None else 0
+        def there(t): return c.has(ec.CHURCH) if t == 3 else all(k <= h or c.stock(q) >= k for k, h, q in zip(kit.get(t, (0, 0, 0)), kit.get(had, (0, 0, 0)), (ec.MUSKETS, ec.HORSES, ec.TOOLS)))
+        others = [(19 + k, '') for k, t in enumerate((0, 2, 1, 5, 4, 3)) if (out is not None or c.may_leave()) and there(t)] + ([(253, '')] if out is None and spec < ec.SERVANT and spec != ec.IDLE else [])
+        key, val = self.arr('menu_keys', 21), self.val
+        got = []
+        for _ in range(2):
+            text, keys = self.menu_text(), list(key[:val('menu_n').value])
+            assert text[0] == 'Select a Profession', text
+            got += [(k, re.search(r'\d+(/\d+)?|$', t)[0] if k < 19 else '') for k, t in zip(keys[1:], text[1:]) if k != 254]
+            if 254 not in keys: break
+            pages = keys
+            if len(got) >= len(want + others): break
+            self.click(val('menu_left').value + 30, 8 * keys.index(254) + 12)
+        assert got == want + others, f'the jobs: {got}, not {want + others}'
+        choice = r.choice(got)[0]
+        if choice not in list(key[:val('menu_n').value]): self.click(val('menu_left').value + 30, 8 * list(key[:val('menu_n').value]).index(254) + 12)
+        g.sure = 0
+        if r.random() < .15: self.tap(27); return
+        self.click(val('menu_left').value + 40, 8 * list(key[:val('menu_n').value]).index(choice) + 12)
+        if choice == 253:
+            assert self.menu_text()[1:] == ['No', 'Yes'], self.menu_text()
+            yes = r.random() < .5
+            self.click(val('menu_left').value + 40, 28 if yes else 20)
+            if yes: self.ref('p', 'p')
+        elif choice >= 19:
+            kind = (0, 2, 1, 5, 4, 3)[choice - 19]
+            if out is None:
+                was = [tuple(u) for u in g.units]
+                self.ref('o')
+                out = next((n for n, u in enumerate(g.units) if n >= len(was) or tuple(u) != was[n]), None)
+            elif g.units[out][2] != kind: g.by_hand('back', out)
+            else: return
+            if out is None: return
+            for t, good in ((2, ec.TOOLS), (1, ec.MUSKETS), (4, ec.MUSKETS), (5, ec.HORSES), (4, ec.HORSES)):
+                if t == kind: g.by_hand('take', out, good)
+            if kind == 3: g.by_hand('bless', out)
+        else:
+            if out is not None:
+                pop = g.cols[g.open][3]
+                g.by_hand('settle', out)
+                if g.cols[g.open][3] == pop: return
+            if choice > 8: self.send(choice); self.seen['job: indoors'] += 1; return
+            c, i = g.colony(g.open), g.csel
+            rec, spec, out = c.r, c.spec(i), None
+            at = next((d for d in range(8) if rec[ec.R_FIELD + d] == i), None)
+            f = fields(choice)
+            if at is None or not f[at]:
+                if not max(f.values(), default=0): return
+                at = max(f, key=lambda d: (f[d], -d))
+                self.ref(NAME[at])
+                if g.claim: return
+            for _ in range(9):
+                if g.colony(g.open).job(i) == choice: break
+                self.ref(NAME[at])
+        self.seen[f'job: {"outside" if choice > 18 else "a field"}'] += 1
 
     def pictures(self):
         """the hand finds things where they are drawn: every person, building, good and hold on the screen is clicked, and must then be the one that is marked"""
@@ -244,13 +321,13 @@ class Player(play_check.Both):
         had = g.gold
         ctypes.memset(self.arr('small', 24 * 65, ctypes.c_char), 0, 24 * 65)
         self.tap(ord('b')) if r.random() < .5 else self.bar('Buy')
-        lines = [bytes(self.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 11:65 * n + 35] for n in range(5)]
+        lines = self.menu_text()[:5]
         assert ('Cost to finish' in lines[1]) == bool(cost), f'cost {cost}, dialog {lines}'
         if not cost: return
         g.sure = 0
         assert lines[1].split()[-1] == str(cost) and lines[2].split()[-1] == str(min(had, 60000)), (lines, cost, had)
         yes, how = r.random() < .6, r.random()
-        if how < .4: self.click(100, (4 if yes and had >= cost else 3) * 8 + 4)
+        if how < .4: self.click(100, (4 if yes and had >= cost else 3) * 8 + 12)
         elif how < .8:
             if not yes: self.tap(r.choice((3, 4))) if had >= cost else None
             self.tap(13)
@@ -272,7 +349,7 @@ class Player(play_check.Both):
         g.sure = 0
         if n >= 21: return
         self.tap(ord('c')) if r.random() < .5 else self.click(20, 120)
-        self.click(100, 8 * n + 3)
+        self.click(100, 8 * n + 11)
         self.ref(*['b'] * n)
         self.seen['built from the menu'] += 1
 
@@ -332,13 +409,13 @@ def europe(p):
     elif (what, who) == (to, there):
         if what == AN_OUTSIDER and who == had:
             lines = [l for l in eu.DOCK if g.dock_can(who, l)] + ['nothing']
-            shown = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + DOCK_MENU_AT:65 * n + 64].strip() for n in range(len(lines))]
+            shown = p.menu_text()[:len(lines)]
             words = dict(board='Board', stay='Stay', front='Go to the front', arm='Arm', sell_arms='Sell the muskets', tools='Equip: 100 tools', sell_tools='Sell the tools', horses='Equip: 50 horses',
                          sell_horses='Sell the horses', bless='Bless', unbless='No longer', nothing='No changes')
             assert all(s.startswith(words[l]) for s, l in zip(shown, lines)), (shown, lines)
             assert all(s.split()[-1] == str(g.deal_price(l)) for s, l in zip(shown, lines) if l in eu.DEALS), (shown, lines, g.price)
             n = r.randrange(len(lines))
-            if r.random() < .6: p.click(200, 8 * n + 4)
+            if r.random() < .6: p.click(200, 8 * n + 12)
             else:
                 for _ in range(n): p.tap(4)
                 p.tap(13)
@@ -478,25 +555,25 @@ def menus(p):
     p.bar(word)
     text = bytes(p.arr('bar', 64, ctypes.c_char)).split(b'\0')[0].decode()
     at = f'|{text}|'.index(f'|{word}|')
-    line = bytes(p.arr('small', 65, ctypes.c_char)).decode('latin1')[at:at + 24]
-    assert line[1:].startswith(first), f'the menu {word} begins with {line!r}'
+    line = p.menu_text()[0]
+    assert line.startswith(first), f'the menu {word} begins with {line!r}'
     p.tap(27)
     p.seen['menu ' + word] += 1
     p.bar('Orders') if r.random() < .5 else p.tap(ord('o') | 128)
-    lines = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 10:65 * n + 34] for n in range(22)]
+    lines = p.menu_text()
     want = dict(Wait='space', Fortify='u')
-    n = next((n for n, l in enumerate(lines) for w in want if l[1:].startswith(w)), None)
-    pick = [n for n, l in enumerate(lines) if any(l[1:].startswith(w) for w in want)]
+    n = next((n for n, l in enumerate(lines) for w in want if l.startswith(w)), None)
+    pick = [n for n, l in enumerate(lines) if any(l.startswith(w) for w in want)]
     if not pick:
         p.tap(27)
         return
     n = r.choice(pick)
-    if r.random() < .5: p.click(100, 8 * n + 4)
+    if r.random() < .5: p.click(100, 8 * n + 12)
     else:
         for _ in range(n): p.tap(4)
         p.tap(13)
-    p.ref(next(k for w, k in want.items() if lines[n][1:].startswith(w)))
-    p.seen['menu: ' + lines[n][1:9]] += 1
+    p.ref(next(k for w, k in want.items() if lines[n].startswith(w)))
+    p.seen['menu: ' + lines[n][:8]] += 1
 
 
 def woodcut(p):
@@ -539,16 +616,16 @@ def far_map(p):
             was = None
     else:
         p.bar('View')
-        lines = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 5:65 * n + 29] for n in range(22)]
-        n = next(n for n, l in enumerate(lines) if l[1:].startswith('Find a town'))
-        p.click(40, 8 * n + 4)
-        lines = [bytes(p.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + 5:65 * n + 29] for n in range(22)]
-        assert lines[0].startswith(' Where the heck is'), lines[0]
+        lines = p.menu_text()
+        n = next(n for n, l in enumerate(lines) if l.startswith('Find a town'))
+        p.click(40, 8 * n + 12)
+        lines = p.menu_text()
+        assert lines[0].startswith('Where the heck is'), lines[0]
         ours = [i for i, c in enumerate(g.cols) if c[2] == 0]
         if not ours or r.random() < .2: p.tap(27)
         else:
             n = r.randrange(min(len(ours), 19))
-            if r.random() < .5: p.click(40, 8 * (n + 1) + 4)
+            if r.random() < .5: p.click(40, 8 * (n + 1) + 12)
             else:
                 for _ in range(n): p.tap(4)
                 p.tap(13)
@@ -589,6 +666,7 @@ def play(a):
             elif g.open is not None:
                 if g.cols[g.open][2]: p.command('enter')
                 elif r.random() < .06: what = 'fill'; p.fill()
+                elif r.random() < .15: what = 'jobs'; p.jobs()
                 elif r.random() < .1: what = 'item'; p.item()
                 elif r.random() < .15: what = 'buy'; p.buy()
                 elif r.random() < .1: what = 'pictures'; p.pictures()

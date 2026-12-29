@@ -277,7 +277,7 @@ void draw_claim(void) __banked
 
     t = wtribe[c_village];
     text = protest[claim - 1];
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     para(0);
     para_add("Word from the ");
     para_add(tribes[t]);

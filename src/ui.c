@@ -7,14 +7,14 @@
 #include "game.h"
 #include "zoom.h"
 #include "combat.h"
-#include "tune_names.h"
+#include "menu.h"
 
 enum { ON_MAP, ON_AIM, ON_TOWN, ON_EUROPE, ON_LIST, ON_BACK, ON_CONGRESS, ON_TAX, ON_OVER, ON_FOREIGN, ON_ZOOM, ON_BARE, ON_PAGE, NONE_YET = 255 };
 
 static const char *const bar_text[] = {                             /* the bar: a line of 64 small letters.  Its buttons, a | between them ... */
     "Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn",
     "Set the place|Cancel",
-    "Exit|Build|Buy|Retrain",
+    "Exit|Build|Buy|Jobs",
     "Exit|Buy|Options|Sail",
     "OK",
     "OK|Back",
@@ -30,7 +30,7 @@ static const char *const bar_text[] = {                             /* the bar: 
 static const uint8_t bar_keys[][10] = {                              /* ... which do what these keys do */
     { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), KEY_SYM('p'), 'e', 'w', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { K_ESC, 'c', 'b', 'p', 0, 0, 0, 0, 0, 0 },
+    { K_ESC, 'c', 'b', 'j', 0, 0, 0, 0, 0, 0 },
     { K_ESC, K_ENTER, 'o', 's', 0, 0, 0, 0, 0, 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -43,10 +43,8 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
     { K_RIGHT, K_LEFT, K_ESC, 0, 0, 0, 0, 0, 0, 0 }
 };
 
-/* the menus: each line is its key and its words */
-enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, PEDIA_MENU, ITEM_MENU, BUY_MENU, FIND_MENU, MUSIC_MENU, DOCK_MENU };
+/* the menus are in menu.c: these are the keys of their lines that have none on the keyboard */
 #define MISSIONARY 3                                                /* a unit type */
-#define BUY_TEXT 3                                                  /* BUY_MENU: lines that only tell, before those to choose */
 #define SAVE_LOAD   0x91                                            /* (lines without a key of their own) */
 #define LIBERTY     0x92
 #define MUSIC_LINE  0x95
@@ -55,26 +53,12 @@ enum { NO_MENU, GAME_MENU, VIEW_MENU, ORDERS_MENU, REPORTS_MENU, TRADE_MENU, PED
 #define SCORE_KEY   KEY_SYM('0')
 #define REPORT_LINE(n) (0xA0 + (n))                                 /* LEAF_...: a report without a key, or a list of the Colonizopedia */
 #define PEDIA_LINE  REPORT_LINE(LEAF_PEDIA)
-static const char *const menu_line[] = {
-    "\x91" "Save or load a game", "\x95" "Music", "\x92" "Declare independence", "nEnd the turn        N", 0,
-    "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", "\x94" "Find a town", "xZoom out            X", "hHidden terrain      H", 0,
-    "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
-    "rBuild a road        R", "RSail to Europe      R", "gGo to a town        G", "GGo to a place shift G", "tTrade route         T", "PPillage       shift P",
-    "oThrow overboard     O", "DDisband       shift D", " No orders       space", 0,
-    "\xA1" "Terrain information", "\xB2" "Religious       sym 2", "\xB3" "The Congress    sym 3", "\xB4" "Labor           sym 4", "\xB5" "Economic        sym 5", "\xB6" "Colony          sym 6",
-    "\xB7" "Naval           sym 7", "\xB8" "Foreign Affairs sym 8", "\xB9" "Indian          sym 9", "\xB0" "The score       sym 0", 0,
-    "tBegin a route       T", "\x93" "The trade routes", 0,
-    "\xA8" "Cargo Types", "\xA9" "Unit Types", "\xAA" "Terrain Types", "\xAB" "Colonist Skills", "\xAC" "Colony Buildings", "\xAD" "Founding Fathers", "\xAE" "Miscellaneous", 0
-};
 #define ROUTES_LINE 0x93
 #define FIND_LINE   0x94
-#define MENU_WIDTH 24                                               /* small letters */
-#define MOST_LINES 21
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, DOCK_COL };   /* below its word in the bar */
 
-static uint8_t context, shown_bar = NONE_YET, last_key, menu, menu_n, menu_pick, menu_from, menu_key[MOST_LINES];  /* (menu_from: where it begins in menu_line) */
+static uint8_t context, shown_bar = NONE_YET, last_key;
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
-static uint8_t cut_up, peek, mid_x, mid_y, zoom_x, zoom_y, find_from;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
+static uint8_t cut_up, peek, mid_x, mid_y, zoom_x, zoom_y;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
 #define BARE (ZOOMS + 1)
 static uint8_t line_y;                                              /* the row of characters under the pointer */
 
@@ -147,133 +131,6 @@ static void choose_row(uint8_t row)
         if (gold_top == first)
             return;                                                 /* (all the way round: no such line) */
     }
-}
-
-/* ---- the menus ---- */
-#define MORE_TOWNS 254
-#define NO_TOWNS 255
-
-static uint8_t first_line(void) { return menu == BUY_MENU ? BUY_TEXT : menu == FIND_MENU ? 1 : 0; }        /* those above it only tell */
-
-static uint8_t offered(uint8_t key)
-{
-    static uint8_t t;
-
-    if (menu == GAME_MENU)
-        return key != LIBERTY || !rebellion;
-    if (menu != ORDERS_MENU)
-        return key != POWERS_KEY || !rebellion;
-    if (sel == 255)
-        return key == 'a' || key == 'w';
-    t = utype[sel];
-    switch (key) {
-    case 'a': return 0;
-    case 'f': return !is_ship(t) && !uboard[sel];
-    case 'b': return can_found(sel);
-    case 'j': return can_join(sel);
-    case 'p': case 'r': return t == PIONEER && !uboard[sel] && !is_town(ux[sel], uy[sel]);
-    case 'R': return is_ship(t) && !rebellion;
-    case 'g': case 'G': return !uboard[sel];
-    case 't': return trader();
-    case 'P': return t <= 11 && !uboard[sel];
-    case 'o':
-        for (t = 0; t < nhold && hold_ship[t] != sel; t++)
-            ;
-        return t < nhold;
-    }
-    return 1;
-}
-
-static void menu_row(uint8_t i)
-{
-    static char line[33];
-    static uint8_t p;
-
-    if (menu == DOCK_MENU) {
-        dock_line(i, i == menu_pick ? GOLD : BG_HEAD);
-        return;
-    }
-    blank(line, MENU_WIDTH);
-    if (menu == ITEM_MENU || (menu == BUY_MENU && !i))
-        p = put_str(line, 1, item_name(menu == ITEM_MENU ? menu_key[i] : rec[R_ITEM]));
-    else if (menu == FIND_MENU) {
-        p = menu_key[i];
-        if (i && p < MAXC)
-            put_colony_name(line, 1, p);
-        else
-            put_str(line, 1, !i ? "Where the heck is . . ." : p == MORE_TOWNS ? "More . . ." : "(You have no towns.)");
-    } else if (menu == MUSIC_MENU) {
-        if (i > 2)
-            put_str(line, 1, tune_name[i - 3]);
-        else {
-            put_str(line, 1, !i ? "Background music" : i == 1 ? "Event music" : "Sound effects");
-            put_str(line, 19, music_on & 1 << i ? "on" : "off");
-        }
-    } else if (menu == BUY_MENU) {
-        p = put_str(line, 1, i == 1 ? "Cost to finish " : i == 2 ? "Treasury " : i == 3 ? "Never mind" : "Complete it");
-        if (i == 1)
-            put_num(line, p, buy_cost);
-        if (i == 2)
-            put_num(line, p, gold > 60000 ? 60000 : (uint16_t)gold);
-    }
-    else {
-        for (p = menu_from; (uint8_t)menu_line[p][0] != menu_key[i]; p++)
-            ;
-        put_str(line, 1, menu_line[p] + 1);
-    }
-    for (p = 0; p < MENU_WIDTH; p++)
-        plat_small(menu_col[menu] + p, i, line[p], BLACK, i == menu_pick ? GOLD : BG_HEAD);
-}
-
-static void open_menu(uint8_t which)
-{
-    static uint8_t i, first;
-
-    if (which == BUY_MENU && !buy_item(0))
-        return;
-    menu = which;
-    menu_n = menu_pick = 0;
-    if (which == FIND_MENU) {
-        menu_n = menu_pick = 1;
-        for (i = find_from; i < nc; i++)
-            if (cnation[i] == PLAYER) {
-                if (menu_n == MOST_LINES - 1) {
-                    menu_key[menu_n++] = MORE_TOWNS;
-                    find_from = i;
-                    break;
-                }
-                menu_key[menu_n++] = i;
-            }
-        if (menu_n == 1)
-            menu_key[menu_n++] = NO_TOWNS;
-    } else if (which == DOCK_MENU) {
-        menu_n = dock_lines();
-        for (i = 0; i < menu_n; i++)
-            menu_key[i] = rec[i];
-    } else if (which == MUSIC_MENU)
-        menu_n = 3 + NAMED_TUNES;
-    else if (which == BUY_MENU) {
-        menu_n = BUY_TEXT + 1 + (gold >= buy_cost);
-        menu_pick = menu_n - 1;
-    } else if (which == ITEM_MENU) {                                       /* all that this town may build, from what it is building on */
-        first = i = rec[R_ITEM];
-        do {
-            menu_key[menu_n++] = i;
-            i = next_item(0);
-        } while (i != first && i != menu_key[0] && menu_n < MOST_LINES && (menu_n < 2 || i != menu_key[1]));
-        rec[R_ITEM] = first;
-    } else {
-        menu_from = 0;
-        for (i = GAME_MENU; i < which; i++)
-            while (menu_line[menu_from++])
-                ;
-        for (i = menu_from; menu_line[i]; i++)
-            if (offered((uint8_t)menu_line[i][0]))
-                menu_key[menu_n++] = (uint8_t)menu_line[i][0];
-    }
-    for (i = 0; i < menu_n; i++)
-        menu_row(i);
-    plat_fill(menu_col[which] * 4, menu_n * 8, MENU_WIDTH * 4, 1, BLACK);
 }
 
 /* ---- the map ---- */
@@ -427,7 +284,6 @@ static void map_key(uint8_t key)
         press_more(KEY_OUT);
         return;
     case FIND_LINE:
-        find_from = 0;
         open_menu(FIND_MENU);
         return;
     case 'x':
@@ -534,7 +390,8 @@ static void town_key_of(uint8_t key)
     static uint8_t n;
 
     n = rec[R_POP] - 1;
-    outsider = 255;
+    if (key != 'j')
+        outsider = 255;
     switch (key) {
     case K_ENTER: case K_ESC: press(KEY_OPEN); return;
     case ' ': press(KEY_SELECT); return;
@@ -548,7 +405,8 @@ static void town_key_of(uint8_t key)
         cur_good = (cur_good - 1) & 15;
         redraw_town();
         return;
-    case 'j': press(KEY_ENDTURN); return;
+    case 'j': open_menu(JOB_MENU); return;
+    case 'i': press(KEY_ENDTURN); return;
     case 'n': press(KEY_BUILD); return;
     case 'c': open_menu(ITEM_MENU); return;
     case 'b': open_menu(BUY_MENU); return;
@@ -570,6 +428,38 @@ static uint8_t field_of(uint8_t i)                                  /* the squar
         if (rec[R_FIELD + d] == i)
             return d;
     return 255;
+}
+
+static void take_job(uint8_t job)                                   /* a line of the jobs menu, for the chosen colonist, or the one outside */
+{
+    static uint8_t d, n;
+
+    if (job >= JOB_OUTSIDE) {
+        go_out_as(job - JOB_OUTSIDE);
+        return;
+    }
+    if (outsider < A_GOODS_LINE) {
+        if (!go_inside(outsider))
+            return;
+        csel = rec[R_POP] - 1;
+        outsider = 255;
+    }
+    if (job > JOB_FISHERMAN) {
+        send_to(job);
+        return;
+    }
+    d = field_of(csel);
+    if (d == 255 || !job_yield(csel, job, JOB_HERE)) {              /* to the best square for it */
+        if (!job_yield(csel, job, JOB_BEST))
+            return;
+        d = job_yield(csel, job, JOB_WHERE);
+        if (rec[R_FIELD + d] != csel)
+            press(1 << d);
+        if (claim)
+            return;
+    }
+    for (n = 0; n < 9 && rec[R_FOLK + 2 * csel] != job; n++)
+        step(1 << d);
 }
 
 /* a press chooses who or what is there; let go of over something else, it goes there */
@@ -655,11 +545,8 @@ static void town_up(void)
             send_to(spot);
         else if (what == THE_ITEM)
             open_menu(ITEM_MENU);
-        else if (what == A_PERSON && !fresh) {                      /* he is chosen already: the next thing that grows there */
-            d = field_of(spot);
-            if (d != 255)
-                press(1 << d);
-        }
+        else if ((what == A_PERSON || what == AN_OUTSIDER) && !fresh)       /* he is chosen already: what else can he do? */
+            open_menu(JOB_MENU);
         return;
     }
     switch (from_what) {
@@ -941,18 +828,18 @@ static void take_line(void)
     if (menu == MUSIC_MENU) {
         music_pick(menu_pick);
         if (menu_pick < 3)
-            menu_row(menu_pick);
+            menu_again();
         else
             close_menu();
         return;
     }
     if (menu == BUY_MENU) {
-        if (menu_pick > BUY_TEXT)
+        if (menu_key)
             buy_item(1);
         close_menu();
         return;
     }
-    key = menu_key[menu_pick];
+    key = menu_key;
     if (menu == DOCK_MENU) {
         dock_do(outsider, key);
         close_menu();
@@ -961,7 +848,7 @@ static void take_line(void)
     if (menu == FIND_MENU) {
         close_menu();
         if (key == MORE_TOWNS)
-            open_menu(FIND_MENU);
+            open_menu(MORE_MENU);
         else if (key != NO_TOWNS) {
             if (sel == 255) {
                 viewing = 1;
@@ -972,6 +859,28 @@ static void take_line(void)
         }
         return;
     }
+    if (menu == JOB_MENU) {
+        if (key == JOB_MORE || key == JOB_CLEAR) {
+            menu = NO_MENU;
+            redraw_town();
+            open_menu(key == JOB_MORE ? OTHER_MENU : CLEAR_MENU);
+            return;
+        }
+        take_job(key);
+        close_menu();
+        return;
+    }
+    if (menu == CLEAR_MENU) {
+        if (key) {
+            sure = 0;
+            quiet = 1;
+            press_more(KEY_TRADE);
+            quiet = 0;
+            press_more(KEY_TRADE);
+        }
+        close_menu();
+        return;
+    }
     if (menu == ITEM_MENU) {
         for (; menu_pick; menu_pick--)
             step(KEY_BUILD);
@@ -980,18 +889,6 @@ static void take_line(void)
     }
     close_menu();
     map_key(key);
-}
-
-static void menu_to(uint8_t i)
-{
-    static uint8_t was;
-
-    was = menu_pick;
-    if (i == was)
-        return;
-    menu_pick = i;
-    menu_row(was);
-    menu_row(i);
 }
 
 static uint8_t bar_key(void)                                        /* the key of the button under the pointer, or 0 */
@@ -1015,37 +912,17 @@ static uint8_t bar_key(void)                                        /* the key o
 
 static void menu_frame(uint8_t key)
 {
-    static uint8_t in, i;
-
-    in = line_y < menu_n && line_y >= first_line() && px >= menu_col[menu] * 4 && px < (menu_col[menu] + MENU_WIDTH) * 4;
-    if (moved && in)
-        menu_to(line_y);
-    if (key == K_UP)
-        menu_to(menu_pick > first_line() ? menu_pick - 1 : menu_n - 1);
-    else if (key == K_DOWN)
-        menu_to(menu_pick == menu_n - 1 ? first_line() : menu_pick + 1);
-    else if (key == K_ESC || right)
+    switch (menu_does(key, line_y, moved | right << 1 | down << 2)) {
+    case MENU_TAKES: take_line(); break;
+    case MENU_CLOSES: close_menu(); break;
+    case MENU_LEFT:                                                 /* (a press beside it) */
+        key = py < BAR ? bar_key() : 0;
         close_menu();
-    else if (key == K_ENTER)
-        take_line();
-    else if (down) {
-        if (in) {
-            menu_to(line_y);
-            take_line();
-        } else {
-            key = py < BAR ? bar_key() : 0;
-            close_menu();
-            if (key && context == ON_MAP)
-                map_key(key);                                       /* (another menu) */
-        }
+        if (key && context == ON_MAP)
+            map_key(key);                                           /* (another menu) */
+    }
+    if (down)
         grab = NONE_YET;
-    } else if (key && menu < ITEM_MENU)                            /* the key of one of its lines */
-        for (i = 0; i < menu_n; i++)
-            if (menu_key[i] == key) {
-                menu_pick = i;
-                take_line();
-                return;
-            }
 }
 
 /* ---- the mouse on the map ---- */

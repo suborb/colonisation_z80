@@ -252,7 +252,7 @@ void draw_cause(void) __banked                                   /* on the Congr
 
 void draw_war(void) __banked                                     /* in its place, at war */
 {
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    planks();
     para_text(0, "The War of Independence");
     speaker(TROOPER);
     line = 3;
@@ -277,7 +277,7 @@ void draw_war(void) __banked                                     /* in its place
 
 void draw_declare(void) __banked
 {
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     speaker(TROOPER);
     told_s[0] = country_of(PLAYER);
     para_text(tell(3, T_DECLARE) + 1, "(Ships and people at sea or in Europe will be lost.)");
@@ -289,7 +289,7 @@ void draw_declare(void) __banked
 
 void draw_end(void) __banked
 {
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    planks();
     speaker(TROOPER);
     para(tell(3, rebellion == VICTORY ? T_WINNING : T_LOSING1) + 1);
     piece("The year: ", turn <= 108 ? 1491 + turn : 1600 + (turn - 109) / 2, ".");

@@ -230,7 +230,7 @@ void draw_disk(void) __banked
 {
     uint8_t i;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    planks();
     para_text(0, "Save and load");
     if (disk == MESSAGE) {
         para(4);

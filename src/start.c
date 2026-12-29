@@ -1,5 +1,5 @@
 /* How a game starts: the title menu, the difficulty, the player's nation, the questions about a new world (made in newland.c), and 1492.  The rules and where they come from are in tools/start.py: tools/play_check.py compares this with it.
-   In code bank I (bank 37).  What every bank asks about is in the main memory. */
+   In code bank K (bank 39).  What every bank asks about is in the main memory. */
 #include <string.h>
 #include "game.h"
 #include "saves.h"
@@ -30,9 +30,9 @@ void no_setup(void)
     memset(town_name, NO_NAME, MAXC);
 }
 
-#pragma codeseg BANK_37
-#pragma constseg BANK_37
-#pragma bssseg BANK_37
+#pragma codeseg BANK_39
+#pragma constseg BANK_39
+#pragma bssseg BANK_39
 #include "start_tab.h"
 #include "pioneer_tab.h"
 
@@ -117,28 +117,39 @@ uint8_t title_key(uint16_t keys) __banked
     return 0;
 }
 
-static const char *const menu_word[5] = { "A new game in America", "A new game in a New World", "Customise a New World", "An America already settled", "Load a game" };
+static const char *const menu_word[5] = { "Start a Game in AMERICA", "Start a Game in NEW WORLD", "CUSTOMIZE New World", "America already settled", "LOAD Game" };
 
-void draw_title(void) __banked
+void draw_title(void) __banked                          /* beside the ship (tools/screens.py) */
 {
-    static uint8_t i;
+    static uint8_t i, was, row;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
-    para(1);
-    para_to(25);
-    para_add("COLONISATION");
-    para_end();
-    para_text(5, title == TITLE_MENU ? "The New World, 1492" : title == TITLE_LEVEL ? "How hard shall it be?" : title == TITLE_NATION ? "Which nation do you lead?" : ask_word[title - TITLE_WORLD]);
+    if (box_up != TITLE_UP || was != title) {
+        full_picture(0);
+        if (!quiet)
+            was = title;
+    }
+    para_width = 21;
+    row = 3;
+    if (title != TITLE_MENU) {
+        para_text(3, title == TITLE_LEVEL ? "Select a Difficulty Level" : title == TITLE_NATION ? "Which nation do you lead?" : ask_word[title - TITLE_WORLD]);
+        row = 7;
+    }
     for (i = 0; i <= last_line[title - 1]; i++) {
-        small_line(8 + 2 * i, title == TITLE_MENU ? menu_word[i] : title == TITLE_LEVEL ? level_word[i] : title == TITLE_NATION ? power_name[i] : answer_word[3 * (title - TITLE_WORLD) + i], i == title_pick ? GOLD : BG_HEAD);
-        small_end();
+        small_line(row, title == TITLE_MENU ? menu_word[i] : title == TITLE_LEVEL ? level_word[i] : title == TITLE_NATION ? power_name[i] : answer_word[3 * (title - TITLE_WORLD) + i], i == title_pick ? GOLD : BG_HEAD);
+        row = para_end() + 1;
+        para_paper = BG_HEAD;
+        para_in = 0;
     }
     if (title == TITLE_NATION) {
-        para(18);
+        wood_line(0, 16, 23, 7, BG_HEAD);
+        para(16);
         para_add(boon[2 * title_pick]);
         para_add(" ");
         para_add(boon[2 * title_pick + 1]);
         para_end();
     }
+    para_width = 62;
     para_text(23, choose_hint);
+    if (!quiet)
+        box_up = TITLE_UP;
 }

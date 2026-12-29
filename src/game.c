@@ -360,7 +360,7 @@ void blank(char *line, uint8_t len)
         line[c] = ' ';
 }
 
-static void mark_gold(uint8_t row, uint8_t paper)       /* where the line chosen is, for the mouse */
+void mark_gold(uint8_t row, uint8_t paper)       /* where the line chosen is, for the mouse */
 {
     if (paper == GOLD) {
         if (gold_top > row)
@@ -379,53 +379,13 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
 }
 
 /* ---- a paragraph in the small letters: para(row), then its pieces, then para_end(), which gives the row after it ---- */
-#define PARA_WIDTH 62
-
-static char para_line[PARA_WIDTH + 1];
+char para_line[PARA_WIDTH + 3];
 uint8_t para_width = PARA_WIDTH;                         /* less beside a portrait */
 uint8_t para_ink = BLACK;
 uint8_t para_at, para_paper = BG_HEAD;                  /* how much is written of the line */
-static uint8_t para_in, para_row, para_top;
+uint8_t para_in, para_row, para_top;
 
-static void para_show(uint8_t n)
-{
-    uint8_t c;
-
-    if (para_in) {                                      /* a line to choose: as wide as the text may be */
-        plat_fill(0, para_row * 8, (para_width + 2) << 2, 8, para_paper);
-        mark_gold(para_row, para_paper);
-    }
-    for (c = 0; c < n; c++)
-        plat_small(c + 1 + para_in, para_row, para_line[c], para_ink, para_paper);
-    para_row++;
-}
-
-void para(uint8_t row)
-{
-    para_row = para_top = row;
-    para_at = 0;
-}
-
-static void para_char(char c)
-{
-    uint8_t n, i;
-
-    if (c == ' ' && !para_at && para_row != para_top)
-        return;                                         /* (the line was broken between two spaces) */
-    para_line[para_at++] = c;
-    if (para_at > para_width - para_in) {                         /* the last word goes to the next line */
-        for (n = para_width - para_in; n && para_line[n] != ' '; n--)
-            ;
-        para_show(n);
-        while (n < para_at && para_line[n] == ' ')
-            n++;
-        for (i = 0; n < para_at; i++, n++)
-            para_line[i] = para_line[n];
-        para_at = i;
-    }
-}
-
-void para_add(const char *text)
+void para_add(const char *text)                         /* (wood.c has the rest) */
 {
     while (*text)
         para_char(*text++);
@@ -437,18 +397,6 @@ void para_num(uint16_t n)
 
     digits[put_num(digits, 0, n)] = 0;
     para_add(digits);
-}
-
-uint8_t para_end(void)
-{
-    para_show(para_at);
-    return para_row;
-}
-
-void para_to(uint8_t col)                               /* what follows is at that column of the line: for tables */
-{
-    while (para_at < col)
-        para_line[para_at++] = ' ';
 }
 
 void para_text(uint8_t row, const char *text)
@@ -580,6 +528,7 @@ static void show_colony(void)                    /* the open colony, whose recor
 {
     colony_facts(csel);
     draw_colony(open_col);
+    box_up = TOWN_UP;
 }
 
 static void draw_all(void)                       /* the map and the status line */
@@ -589,8 +538,8 @@ static void draw_all(void)                       /* the map and the status line 
     draw_status();
 }
 
-/* the map, or the question that has come up */
-static void draw_map(void)
+/* the question that has come up */
+static uint8_t draw_question(void)            /* 0: there is none */
 {
     if (title)
         draw_title();
@@ -625,7 +574,24 @@ static void draw_map(void)
     else if (orders)
         draw_orders();
     else
+        return 0;
+    return 1;
+}
+
+static void draw_map(void)                       /* the map, and the question over it: once unseen, for the size of its box (wood.c) */
+{
+    box_begin();
+    do
+        if (!draw_question()) {
+            box_done();
+            draw_all();
+            return;
+        }
+    while (box_again());
+    if (box_bare && !quiet)
         draw_all();
+    draw_question();
+    box_done();
 }
 
 static void show_town(uint8_t k)
@@ -859,7 +825,7 @@ static void act(uint16_t keys)
         } else if (cnation[open_col] == PLAYER && colony_key(keys)) {
             save_colony();
             if (claim)
-                draw_claim();
+                draw_map();                             /* (the question is over the town) */
             else
                 show_colony();
         }

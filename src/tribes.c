@@ -352,9 +352,19 @@ void draw_plea(void) __banked
     static const char *tribe;
     static uint8_t m, i, t, who, text;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     t = wtribe[p_village];
     tribe = tribe_word[t];
+    who = 2 * t;
+    if ((uint8_t)d_get16(t_anger + t) >= 50)
+        who++;
+    if (plea == HERESY || (plea == ANSWER && p_say >= CONVERTED))
+        who = PRIEST;
+    else if (plea == SPIES || plea == SMOTE)
+        who = SCOUT_MAN;
+    else if (plea == COUNCIL)
+        who = TROOPER;
+    speaker(who);
     para_text(0, tribe);
     if (plea >= WANT_GOODS && plea <= COMPLAIN) {
         name[put_colony_name(name, 0, p_town)] = 0;
@@ -370,16 +380,6 @@ void draw_plea(void) __banked
         para_add(country_of(m & 15));
         para_end();
     }
-    who = 2 * t;
-    if ((uint8_t)d_get16(t_anger + t) >= 50)
-        who++;
-    if (plea == HERESY || (plea == ANSWER && p_say >= CONVERTED))
-        who = PRIEST;
-    else if (plea == SPIES || plea == SMOTE)
-        who = SCOUT_MAN;
-    else if (plea == COUNCIL)
-        who = TROOPER;
-    speaker(who);
     told_s[0] = tribe;
     told_s[1] = people_of(PLAYER);
     told_n[0] = p_sum;

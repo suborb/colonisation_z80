@@ -839,12 +839,13 @@ static void draw_list(void)
 
 uint8_t order_row(uint8_t row) __banked
 {
+    static uint8_t top;
+
     if (orders == EDIT_S || orders == CARGO_S)
         return 0;
-    if (row < 3 || row >= 3 + ROWS)
-        return 2;
-    row += (o_pick < ROWS ? 0 : o_pick - ROWS + 1) - 3;
-    if (row >= o_n)
+    top = o_pick < ROWS ? 0 : o_pick - ROWS + 1;
+    row = row - gold_top + o_pick;                      /* (a line each) */
+    if (row < top || row >= top + ROWS || row >= o_n)
         return 2;
     o_pick = row;
     return 1;
@@ -852,7 +853,10 @@ uint8_t order_row(uint8_t row) __banked
 
 void draw_orders(void) __banked
 {
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    if (orders == EDIT_S || orders == CARGO_S)
+        planks();
+    else
+        box();
     if (orders == EDIT_S)
         draw_edit();
     else if (orders == CARGO_S)

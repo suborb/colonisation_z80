@@ -293,6 +293,7 @@ call_hl:
 code_set:
         ld      (code_page),a
 ; Puts the code bank back in slots 6 and 7.
+        PUBLIC  pages_back
 pages_back:
         ld      a,(code_page)
         nextreg $56,a

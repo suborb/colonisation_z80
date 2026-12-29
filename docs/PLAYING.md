@@ -10,17 +10,17 @@ The game is played with the mouse (a Kempston mouse, or a PS/2 one on the Next);
 - On the map: click a square beside the selected unit and it moves there (or attacks, visits, boards); click one of your towns to open it; click one of your units to select it, again for the next one on that square;
   anywhere else centres the view. **Hold** the button half a second and the selected unit goes to that place, over several turns if need be. The right button lets go of the unit and looks round. A click on the text below the map goes on: the next unit, or the end of the turn.
 - In a town: click a colonist to choose him, or carry him with the button held: to a field, to a building, onto somebody else (he joins him at his work), or out of the town (onto the edge of the little map). Clicking a field or building sends the chosen one there;
-  clicking a colonist in the fields again changes his crop. Carry a good onto the ship to load it, the ship onto the goods to unload. Click what is being built for the list of what else could be, and Buy in the bar to finish it with gold.
+  clicking the chosen colonist again (or Jobs in the bar) opens the list of professions. Carry a good onto the ship to load it, the ship onto the goods to unload. Click what is being built for the list of what else could be, and Buy in the bar to finish it with gold.
 - In London: carry a good onto the ship to buy it, the ship onto the goods to sell.
 
 At the title (the arrows choose, Enter does it, Esc goes back; so in all lists):
-- **A new game in America**: how hard (Discoverer to Viceroy), then your nation. The English need two thirds of the crosses for an immigrant, the French alarm the natives at half the rate, the Spanish are half as strong
+- **Start a Game in AMERICA**: how hard (Discoverer to Viceroy), then your nation. The English need two thirds of the crosses for an immigrant, the French alarm the natives at half the rate, the Spanish are half as strong
   again against native villages, the Dutch have steadier prices and start with a merchantman. You begin on the sea lane with a ship, a soldier and a pioneer, and have seen nothing. The other three nations arrive in the
   first turns and go on founding towns. The land and its native villages are those of the Amiga game's America.
-- **A new game in a New World**: the same in an imaginary world, another one each time. It takes 2 or 3 seconds to make.
-- **Customise a New World**: first say how much land there is (Small, Normal, Large), its form (Archipelago, Normal, Large continents), the temperature (Cool, Temperate, Warm) and the climate (Arid, Normal, Wet).
-- **An America already settled**: England at Conquistador in a game of the Amiga's (the save Colony04), with 38 towns there from the start.
-- **Load a game**: one of the three saved ones.
+- **Start a Game in NEW WORLD**: the same in an imaginary world, another one each time. It takes 2 or 3 seconds to make.
+- **CUSTOMIZE New World**: first say how much land there is (Small, Normal, Large), its form (Archipelago, Normal, Large continents), the temperature (Cool, Temperate, Warm) and the climate (Arid, Normal, Wet).
+- **America already settled**: England at Conquistador in a game of the Amiga's (the save Colony04), with 38 towns there from the start.
+- **LOAD Game**: one of the three saved ones.
 
 On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same):
 
@@ -78,7 +78,8 @@ A click on a good tells how much of it is made and used, a click on a ship choos
 |---|---|
 | Space or right / left | the next / the previous colonist (gold frame or gold line; the top line says his job and what he makes) |
 | 1 to 9 | send him to work that square, 8 is north; again: on to the next thing that grows there |
-| J | send him indoors, to the next workshop that has a place (three to a building), or to teach in the school |
+| J | the list of professions, see below |
+| I | send him indoors, to the next workshop that has a place (three to a building), or to teach in the school |
 | O | send him out of the town: he stands there as a unit (Q then gives him gear). With a stockade three must stay. O twice for the last one abandons the town, unless a ship is in port |
 | P, twice | he forgets his trade and is a free colonist again, who can learn another |
 | B | buy: finish what is being built with gold. You see the price and your treasury first; it is ready at the end of the turn |
@@ -88,6 +89,10 @@ A click on a good tells how much of it is made and used, a click on a ship choos
 | L / U | load up to 100 tons of that good / unload the ship's first hold |
 | U with nothing to unload | in a town with a custom house: sell the chosen good there, or stop (a gold mark on the good: it is sold) |
 | Enter or Esc | close |
+
+The list of professions (a second click on somebody, J, or Jobs in the bar), for the people of the town and for those outside: every job there is work for, with what he would make. For the fields there are two figures, 3/4 Food: on the square where he is, and on the best
+one that is free. Whoever has a square stays on it and changes what he grows there; if nothing of that kind grows on it, or he comes from a building or from outside, he goes to the best square. Then what he can be outside the town, if the gear is in the warehouse: colonist, pioneer,
+soldier, scout, dragoon, missionary (with a church). (CLEAR SPECIALTY) makes him an ordinary free colonist, after a question. (More) turns the page when the list is long.
 
 After a turn the status line gives the most important news (+n: that many more things happened).
 
@@ -169,6 +174,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - The other powers' towns grow too: they farm, build stockades and docks, take in people from Europe, and from 3 people on keep soldiers dug in. Take the ones you want early. Enter with the cursor on
   one shows you inside, and whether you are at peace.
 - In a town, the small map shows on every worked square who works it, what is gathered there and how much; the middle square shows what the town's own land gives without anybody: food, and one other good.
+- On the map you can see who is good at what: colonists are drawn by their trade, and experts (veteran soldiers, hardy pioneers, seasoned scouts, Jesuits) are dressed differently from ordinary people with the same gear. A damaged gun looks smaller.
 - Music: **Music** in the Game menu switches the background music and the event music (what plays when something happens) on and off, and plays any of the 19 tunes; **Sound effects** there switches the Amiga's sounds (shots, cannon, a burning town, hammers when something is built). Tunes follow what is going on: marches when war threatens,
   the tribes' own in their villages, independence tunes in the war.
 - Saving: the Game menu (or the Congress). Three slots, each with the turn it was saved on. The files are colony1.sav to colony3.sav in the folder the game was started from. A new

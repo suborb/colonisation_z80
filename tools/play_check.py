@@ -9,22 +9,27 @@ from copy import deepcopy
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from powers import pair
-import congress, economy as ec, europe as eu, natives as na, combat as cb, revolution, score, game_check, game_ref
+import congress, economy as ec, europe as eu, natives as na, combat as cb, revolution, score, game_check, game_ref, terrain
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'build/zxn/data'
 INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', seen_bits='seen.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin', texts='texts.bin', pedia='pedia.bin')
 STUBS = '''#include <stdint.h>
 #include <string.h>
+#include "art_ids.h"
 uint8_t page[8192]; int32_t income[16];
 uint8_t tune_on; int tunes[64], ntunes; void plat_tune(uint8_t p, uint16_t off) { tunes[ntunes++ & 63] = p << 13 | off; tune_on = 1; } uint8_t sounds[64]; int nsounds; void plat_sound(uint8_t n) { sounds[nsounds++ & 63] = n; } void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} void plat_bar(const char *t) { strncpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) {} void plat_sprite(uint8_t x, uint8_t y, uint8_t n) {} void plat_quad(uint8_t x, uint8_t y, uint8_t n) {}
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
 static void drew(int a, int b, int c, int d, int e) { if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
-void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) { if (x + 16 / step > 256 || y + 16 / step > 192) off_screen++; } extern uint8_t pedia[]; uint8_t scratch[4200]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) { for (int i = 0; i < 12; i++) if (pedia[4099 * i] == p && (pedia[4099 * i + 1] | pedia[4099 * i + 2] << 8) == off) { memcpy(scratch, pedia + 4099 * i + 3, 4096); return; } } void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
+void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } extern int off_screen; int faces, face[32][4]; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) { if (x + 16 / step > 256 || y + 16 / step > 192) off_screen++; } extern uint8_t pedia[]; uint8_t scratch[4200]; void plat_unpack(uint8_t p, uint16_t off, uint8_t to) { for (int i = 0; i < 12; i++) if (pedia[4099 * i] == p && (pedia[4099 * i + 1] | pedia[4099 * i + 2] << 8) == off) { memcpy(scratch, pedia + 4099 * i + 3, 4096); return; } } int end[24]; extern char small[24][65]; void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { if (!quiet && d[3] <= 32 && d[4] == 8 && !(y & 7) && d[0] == (art_tab + 5 * ART_WOOD)[0]) for (int r = y / 8; r < (y + d[4]) / 8 && r < 24; r++) { memset(small[r] + x / 4, 0, d[3] / 4); end[r] = 0; } if (d[0] == 95) { int *f = face[faces++ & 31]; f[0] = x; f[1] = y; f[2] = x + d[3]; f[3] = y + d[4]; if (f[2] > 256 || f[3] > 192) off_screen++; } else drew(0, x, y, (int)((d - art_tab) / 5), d[3]); }
  char small[24][65]; int off_screen;
+/* a letter on the wood: small[] has the words as they are read (a gap of 12 pixels or more is as many columns), end[] where each row ends in pixels */
+#include "letters.h"
+extern uint8_t small_letters; extern int end[24]; int cell[24]; void plat_letter(uint8_t x, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; int w = letter_w[ch - 32 + 96 * (small_letters != 0)]; if (r > 23 || x + w > 256) { off_screen++; return; } if (!end[r]) cell[r] = x / 4; if (x != end[r]) cell[r] = x / 4 > cell[r] || x < end[r] ? x / 4 : cell[r]; if (cell[r] < 64) small[r][cell[r]++] = ch; end[r] = x + w; }
+uint8_t plat_screen(uint8_t n) { return 0; }
 void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
-void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet) for (int r = (y + 7) / 8; r < (y + h) / 8 && r < 24; r++) for (int q = (x + 3) / 4; q < (x + (w ? w : 256)) / 4 && q < 64; q++) small[r][q] = 0; }
+void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet) for (int r = (y + 7) / 8; r < (y + h) / 8 && r < 24; r++) if (end[r] = 0, 1) for (int q = (x + 3) / 4; q < (x + (w ? w : 256)) / 4 && q < 64; q++) small[r][q] = 0; }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
@@ -38,7 +43,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6)
-BANK = dict(pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='G', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='I', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
+BANK = dict(menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='G', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='I', king='I', warship='I', ui='L')         # the code bank each file is in
 
 
 def check_banks():
@@ -79,13 +84,13 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes())}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
             src.write_text(re.sub(r'^static (u?int\d+_t [^();]*;)', r'\1', (ROOT / 'src/natives.c').read_text(), flags=re.M))
         # `static` is taken away so that the state can be read; __smallc is z88dk's
-        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'hands', 'europe', 'congress', 'voyages', 'view', 'pioneer') else []
+        flags = ['-Dstatic=', '-Dmain=game_main'] if name in ('game', 'menu', 'hands', 'europe', 'congress', 'voyages', 'view', 'pioneer') else []
         subprocess.run(['cc', '-c', '-fPIC', '-O1', '-w', '-D__smallc=', '-D__banked=', *flags, f'-I{ROOT}/src', f'-I{DATA}', '-o', str(o), str(src)], check=True)
         objs.append(str(o))
         nm = [l.split() for l in subprocess.run(['nm', str(o)], capture_output=True, text=True, check=True).stdout.splitlines()]
@@ -1047,7 +1052,7 @@ class Both:
             yield 'fight: breaks the peace', v('f_breaks'), int(g.breaks)
             at, n = (g.bat['x'], g.bat['y']), g.village_at(g.bat['x'], g.bat['y'])
             k = g.town_at(*at)
-            who = [(u[3], g.spec[i]) for i, u in enumerate(g.units) if (u[0], u[1]) == at and u[3] < 7]
+            who = [(u[3], g.spec[i]) for i, u in enumerate(g.units) if (u[0], u[1]) == at and 0 < u[3] < 7]
             yield 'fight: the enemy', v('f_foe'), 8 + g.village[n]['tribe'] if n is not None else 8 + g.village[who[0][1]]['tribe'] if who and who[0][0] == 4 else who[0][0] if who else g.cols[k][2]
         if g.talk:
             yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ()), (g.them, g.reply) + ((g.demand,) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ())
@@ -1363,6 +1368,9 @@ def check_sight(lib, seed, count=300):
             u[:] = [clamp(middle[0] + r.randrange(-6, 7), 57) if near else r.randrange(58), clamp(middle[1] + r.randrange(-5, 6), 71) if near else r.randrange(72), r.randrange(23), r.choice((0, 1, 2, 3, 4, 7) if i < 60 else (1, 4))]
             if u[3] == 7 or r.random() < .1: u[0] = u[1] = 255
             for name, v in zip(('ux', 'uy', 'utype', 'unation'), u): b.arr(name, 160)[i] = v
+            if u[3] < 4:
+                g.spec[i] = b.arr('uspec', 160)[i] = r.choice((20, 21, 22, 24, r.randrange(29)))
+                b.arr('uflag', 160)[i] = r.choice((0, 2))
         for k, c in enumerate(g.cols): c[2] = b.arr('cnation', 64)[k] = r.choice((0, 1, 2, 3))
         g.fathers = r.choice((0, 1 << 7))
         b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
@@ -1395,6 +1403,12 @@ def check_sight(lib, seed, count=300):
             else: what, ok = 'hidden unit' if hidden else 'land', '(' not in line and not line.startswith('Unexp')
             pic = b.arr('vis_over', 176)[(y - b.val('vy').value) * 16 + x - b.val('vx').value]
             if what in ('unit', 'hidden unit', 'land', 'unexplored') and town is None and not any((v['x'], v['y']) == (x, y) for v in g.village) and bool(pic) != bool(here): what, ok = what + f', picture {pic}', False
+            if ok and what == 'unit':                       # its picture: the first ship's there, or the first unit's
+                there = [i for i, u in enumerate(g.units) if u[:2] == [x, y] and (u[3] == 0 or now[y * 58 + x])]
+                i = next((i for i in there if 13 <= g.units[i][2] <= 18), there[0])
+                want = terrain.unit_picture(g.units[i][2], g.spec[i], b.arr('uflag', 256)[i] & 2)
+                if pic != want: what, ok = f'unit {i}, {g.units[i]}, specialty {g.spec[i]}: picture {pic}, not {want}', False
+                seen['picture: ' + ('a trade' if want < 186 and want >= 158 else 'ordinary' if want >= 186 else 'expert' if g.units[i][2] in terrain.EXPERT_AT else 'other')] += 1
             if town is not None and ok:
                 b.key('enter')
                 ok = b.val('open_col').value == (255 if g.open is None else g.open)

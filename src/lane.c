@@ -51,7 +51,7 @@ uint8_t sail_key(uint16_t keys) __banked                /* when it is answered: 
 
 void draw_sail(void) __banked
 {
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     if (sailing == NO_WAY_HOME) {
         tell(3, T_EUROPENOTLEAVE);
         para_text(23, go_hint);

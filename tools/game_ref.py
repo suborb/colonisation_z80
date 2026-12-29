@@ -470,7 +470,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         if self.in_congress: return dict(b='b', g='g', t='t', s='s', enter=esc, l=esc).get(k)
         if self.open is not None:
             if self.cols[self.open][2] != PLAYER: return dict(enter=esc).get(k)
-            return dict(pad, enter=esc, space='SPACE', t='j', b='n', s='s', g='g', l='l', u='u', o='o', p='p').get(k)
+            return dict(pad, enter=esc, space='SPACE', t='i', b='n', s='s', g='g', l='l', u='u', o='o', p='p').get(k)
         if self.in_europe: return dict(up_down, a='LEFT', d='RIGHT', g='RIGHT', b='ENTER', space='SPACE', l='l', u='u', t='s', s=esc, enter=esc).get(k)
         if self.orders: return dict(up_down, b='ENTER', enter=esc).get(k)
         if self.aim != 255: return dict(pad, b='ENTER', enter=esc).get(k)

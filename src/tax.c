@@ -20,7 +20,7 @@ void draw_tax(void) __banked
     why = turn / 9 % 3;                                 /* (he does it every 18 turns, later every 15: they take turns) */
     n = turn / 40;
     name[put_colony_name(name, 0, party_col)] = 0;
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     para_text(0, "Word from our King");
     told_n[0] = tax_rise;
     told_n[1] = tax;

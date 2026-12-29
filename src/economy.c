@@ -2,6 +2,7 @@
    tools/economy_check.py compares the two.  Portable C.  On the Next it is in the code bank (bank 25, $C000-$FFFF), like the colony screen. */
 #pragma constseg BANK_25
 #include "game.h"
+#include "menu.h"
 #include "econ.h"
 #include <string.h>
 
@@ -676,6 +677,33 @@ static uint8_t may_work(uint8_t i, uint8_t job)         /* is there room for him
 }
 
 uint8_t can_do(uint8_t job) __banked { return may_work(csel, job); }
+
+uint8_t job_yield(uint8_t i, uint8_t job, uint8_t what) __banked        /* for the menu of jobs (menu.h) */
+{
+    static uint8_t d, n, best, at, spec;
+
+    spec = i == NOBODY ? uspec[outsider] : rec[R_FOLK + 1 + 2 * i];
+    if (what == JOB_OPEN)
+        return i == NOBODY && job == JOB_TEACHER ? 0 : may_work(i, job);
+    find_morale();
+    if (job > JOB_FISHERMAN)
+        return indoor_yield(job, spec);
+    best = at = 0;
+    for (d = 0; d < 8; d++) {
+        n = rec[R_FIELD + d];
+        if (n == i && i != NOBODY) {
+            if (what == JOB_HERE)
+                return field_yield(d, job, spec);
+        } else if (n != NOBODY || !square_free(d))
+            continue;
+        n = field_yield(d, job, spec);
+        if (n > best) {
+            best = n;
+            at = d;
+        }
+    }
+    return what == JOB_HERE ? NOBODY : what == JOB_BEST ? best : at;
+}
 
 void order_indoors(uint8_t i) __banked                          /* to the next indoor job that has its building and a place */
 {

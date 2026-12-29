@@ -124,9 +124,7 @@ static void draw_coast(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at
 
 /* What is drawn on each square of the view: (picture + 1) | flag << 5, or 0 (picture numbers: tools/mkdata.py; flag 0 none, else 1 + the nation, 5-7 a tribe's).
    Several things on one square: the highest priority is drawn (colony 4, ship 3, village 2, any other unit 1; the first at a priority wins). */
-#define PIC_COLONY_ID 0
-#define PIC_UNIT_ID   5
-static uint8_t vis_over[VIEW_W * VIEW_H], vis_pri[VIEW_W * VIEW_H];
+static uint8_t vis_over[VIEW_W * VIEW_H], vis_pri[VIEW_W * VIEW_H];     /* the picture of who is there (0: nobody); how important he is, and in bits 4 to 6 his flag, 1 + the power */
 
 #define WATCHED 0x80                    /* in vis_pri: the square is in somebody's sight now */
 
@@ -200,7 +198,7 @@ void look(void) __banked
             see(cx[i], cy[i], 1, SEE_LAND);
 }
 
-static void put(uint8_t x, uint8_t y, uint8_t pri, uint8_t val)
+static void put(uint8_t x, uint8_t y, uint8_t pri, uint8_t pic, uint8_t flag)
 {
     uint8_t k;
 
@@ -208,12 +206,29 @@ static void put(uint8_t x, uint8_t y, uint8_t pri, uint8_t val)
         return;
     k = (y - vy) * VIEW_W + (x - vx);
     if (pri == 1 || pri == 3)                           /* others' units only while they are in sight */
-        if ((val >> 5) != PLAYER + 1 && !(vis_pri[k] & WATCHED))
+        if (flag != PLAYER + 1 && !(vis_pri[k] & WATCHED))
             return;
-    if ((vis_pri[k] & 15) < pri) {
-        vis_pri[k] = (vis_pri[k] & WATCHED) | pri;
-        vis_over[k] = val;
+    if ((vis_pri[k] & 7) < pri) {
+        vis_pri[k] = (vis_pri[k] & WATCHED) | flag << 4 | pri;
+        vis_over[k] = pic;
     }
+}
+
+static const uint8_t expert_at[6] = { 0, 21, 20, 24, 21, 22 };      /* the specialty of who is an expert at what a unit of this type does */
+#define ARTILLERY 11
+
+/* TABLE (the Amiga program's hunk 31): a unit's picture.  A colonist's is by his trade, others who are no experts and a damaged gun have their own (tools/terrain.py unit_picture()) */
+uint8_t picture(uint8_t i) __banked
+{
+    uint8_t t = utype[i], s = uspec[i];
+
+    if (!t)
+        return PIC_TRADE + (s < 28 ? s : 19);
+    if (t < 6 && s != expert_at[t])
+        return PIC_ORDINARY - 1 + t;
+    if (t == ARTILLERY && uflag[i] & HURT)
+        return PIC_HURT;
+    return PIC_UNIT(t);
 }
 
 static void build_overlay(void)
@@ -222,14 +237,15 @@ static void build_overlay(void)
 
     for (i = 0; i < VIEW_W * VIEW_H; i++)
         vis_pri[i] = vis_over[i] = 0;
-    look();
+    if (!box_bare)                                      /* (under a question: what there is to see is seen when it is answered) */
+        look();
     for (i = 0; i < nc; i++)
-        put(cx[i], cy[i], 4, (PIC_COLONY_ID + 1) | ((cnation[i] + 1) << 5));
+        put(cx[i], cy[i], 4, PIC_COLONY, cnation[i] + 1);
     for (i = 0; i < nv; i++)
-        put(wx[i], wy[i], 2, (wpic[i] + 1) | (wflag[i] << 5));
+        put(wx[i], wy[i], 2, PIC_UNITS + wpic[i], wflag[i]);
     for (i = 0; i < nu; i++) {
         t = utype[i];
-        put(ux[i], uy[i], t >= 13 && t <= 18 ? 3 : 1, (PIC_UNIT_ID + t + 1) | (unation[i] != NATIVE ? (unation[i] + 1) << 5 : 0));
+        put(ux[i], uy[i], t >= 13 && t <= 18 ? 3 : 1, picture(i), unation[i] != NATIVE ? unation[i] + 1 : 0);
     }
 }
 
@@ -276,7 +292,7 @@ static void draw_roads(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at
 /* draw view cell (tx, ty), which is map square (x, y) */
 static uint8_t bare, coarse;                               /* "Show Hidden Terrain": what is under the forests, and nobody there; coarse: no coasts, roads and resources, which are too small to see */
 
-static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t over)
+static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t over, uint8_t flag)
 {
     uint8_t v = terrain_map[at], f = v >> 5, k = v & 31, m, res;
 
@@ -312,21 +328,24 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
         plat_sprite(tx, ty, res == LOST_CITY ? PIC_LOST_CITY : PIC_RESOURCE + res - 1);
     draw_roads(tx, ty, x, y, at);
     if (over && !bare) {
-        plat_sprite(tx, ty, PIC_UNITS + (over & 31) - 1);
-        if (over >> 5)
-            plat_flag(tx, ty, power_of((over >> 5) - 1) + FLAG_COLOUR_0);
+        plat_sprite(tx, ty, over);
+        if (flag)
+            plat_flag(tx, ty, power_of(flag - 1) + FLAG_COLOUR_0);
     }
 }
 
 void draw_view(void) __banked
 {
-    uint8_t tx, ty;
+    uint8_t tx, ty, k;
     uint16_t at = (uint16_t)vy * MAP_W + vx;
 
+    box_up = 0;
     build_overlay();
     for (ty = 0; ty < VIEW_H; ty++) {
-        for (tx = 0; tx < VIEW_W; tx++)
-            draw_square(tx, ty, vx + tx, vy + ty, at + tx, vis_over[ty * VIEW_W + tx]);
+        for (tx = 0; tx < VIEW_W; tx++) {
+            k = ty * VIEW_W + tx;
+            draw_square(tx, ty, vx + tx, vy + ty, at + tx, vis_over[k], vis_pri[k] >> 4 & 7);
+        }
         at += MAP_W;
     }
     if (sel != 255) {
@@ -370,6 +389,7 @@ void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
     step = 16 / z_size;
     coarse = z_size < 8;
     last = 0;
+    box_up = 0;
     plat_fill(0, 0, 0, 192, BLACK);
     for (sea = 2; sea--; ) {                            /* first what nobody has seen, all the same */
         if (sea)
@@ -387,7 +407,7 @@ void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
                         continue;
                     k = terrain_map[at] & 31;
                     if (z_size == 8 || (k != 25 && k != 26)) {
-                        draw_square(0, SPARE_ROW, x0 + x, y0 + y, at, 0);
+                        draw_square(0, SPARE_ROW, x0 + x, y0 + y, at, 0, 0);
                         last = 0;
                     } else if (k != last)
                         plat_tile(0, SPARE_ROW, base_tile[last = k]);
@@ -415,9 +435,9 @@ void draw_land(uint8_t k) __banked
     for (d = 0; d < 8; d++) {
         x = cx[k] + DX[d];
         y = cy[k] + DY[d];
-        draw_square(1 + DX[d], 2 + DY[d], x, y, (uint16_t)y * MAP_W + x, 0);
+        draw_square(1 + DX[d], 2 + DY[d], x, y, (uint16_t)y * MAP_W + x, 0, 0);
     }
-    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], (PIC_COLONY_ID + 1) | ((cnation[k] + 1) << 5));
+    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, cnation[k] + 1);
 }
 
 /* ---- the status line's second row: the selected unit, or what is under the map cursor (the first row, and the King's question over both, is draw_status) ---- */
@@ -519,7 +539,7 @@ void draw_where(void) __banked
 }
 
 /* a unit's picture at any pixel, over what is there: by way of the cell off the screen */
-void unit_at(uint8_t x, uint8_t y, uint8_t type) __banked
+void unit_at(uint8_t x, uint8_t y, uint8_t unit) __banked
 {
     uint8_t line[16], i, at;                            /* (on the stack, for plat_poke) */
 
@@ -528,6 +548,6 @@ void unit_at(uint8_t x, uint8_t y, uint8_t type) __banked
         plat_peek(SCREEN_PAGE + (at >> 5), (uint16_t)(at & 31) << 8 | x, line, 16);
         plat_poke(SPARE_PAGE, (uint16_t)i << 8, line, 16);
     }
-    plat_sprite(0, SPARE_ROW, PIC_UNIT(type));
+    plat_sprite(0, SPARE_ROW, picture(unit));
     plat_shrink(x, y, 1);
 }

@@ -33,10 +33,10 @@ static uint8_t pen_col, pen_row, pen_ink, pen_paper;
 void sheet(const char *title)
 {
     pen_ink = BLACK;
-    pen_paper = para_paper = BG_HEAD;
-    para_ink = BLACK;
+    pen_paper = BG_HEAD;
     para_width = 62;
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    planks();
+    small_letters = 1;                                              /* (tables, and long texts) */
     heading(0, title);
 }
 
@@ -51,7 +51,7 @@ void pen_to(uint8_t col) { pen_col = col; }
 void say(const char *text)
 {
     while (*text)
-        plat_small(pen_col++, pen_row, *text++, pen_ink, pen_paper);
+        wood_letter(pen_col++, pen_row, *text++, pen_ink, pen_paper);
 }
 
 void say_num(uint16_t n)
@@ -120,7 +120,7 @@ static void put_word(void)
         w_row++;
     }
     for (i = 0; i < w_n; i++)
-        plat_small(w_col++, w_row, word[i], word_ink[i], BG_HEAD);
+        wood_letter(w_col++, w_row, word[i], word_ink[i], BG_HEAD);
     w_col++;
     w_n = 0;
 }
@@ -213,7 +213,7 @@ static void draw_line(uint8_t i)
     row = 2 + (i - col * list_rows) * list_high;
     col *= list_wide;
     pen_paper = i == list_pick ? GOLD : BG_HEAD;
-    plat_fill(col * 4, ROW_PIXELS(row), list_wide * 4, ROW_PIXELS(list_high), pen_paper);
+    wood_line(col, row, list_wide, list_high, pen_paper);
     pen(col + (list_high > 1 ? 4 : 1), row);
     if (leaf == LEAF_LABOR)
         labor_line(i);

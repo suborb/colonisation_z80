@@ -370,7 +370,7 @@ void draw_talk(void) __banked
         draw_king();
         return;
     }
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     para(0);
     para_add("Word from ");
     para_add(country_of(t_them));

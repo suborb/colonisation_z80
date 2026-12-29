@@ -40,6 +40,8 @@ void plat_quad(uint8_t tx, uint8_t ty, uint8_t pq) __smallc;   /* an 8x8 coast p
 void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;   /* a 5x5 flag, black edged, in the top left of view cell (tx, ty): `colour` is a palette entry */
 void plat_cursor(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;  /* a one pixel outline of palette entry `colour` round view cell (tx, ty) */
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour);   /* a rectangle in pixels (w = 0 means 256) of palette entry `colour` */
+void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc;     /* a letter of the Amiga's, or of the small ones, over what is there, from pixel x on; in wood.c's code bank */
+uint8_t plat_screen(uint8_t n);                          /* one of the pictures that fill the screen (tools/screens.py), from the disc: 0 when it is not there; in the same bank */
 void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel (x, y): desc = page, offset (u16), w, h; pixels of the transparent colour are not drawn; y + h < 256, x + w <= 256 */
 #define SCREEN_PAGE 18                                   /* the first of the picture's six pages: 32 lines of 256 pixels each */
 #define SPARE_PAGE 95

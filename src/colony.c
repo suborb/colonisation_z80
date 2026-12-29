@@ -166,7 +166,7 @@ static void draw_people(uint8_t mine)
     for (i = 0; i < nu; i++)
         if (outside(i)) {
             if (utype[i])
-                unit_at(x, PEOPLE_TOP, utype[i]);
+                unit_at(x, PEOPLE_TOP, i);
             else
                 art_person(x, PEOPLE_TOP, uspec[i]);
             if (i == outsider || uflag[i] & SENTRY)                 /* (white: goes aboard the next ship that leaves) */
@@ -193,7 +193,7 @@ static void draw_port(void)
                 skip--;
                 continue;
             }
-            unit_at(x, PORT_TOP + 1, utype[i]);
+            unit_at(x, PORT_TOP + 1, i);
             if (i == cur_ship)
                 plat_fill(x, PORT_TOP + 17, 16, 2, GOLD);
             x += 17;
@@ -310,6 +310,7 @@ void draw_colony(uint8_t k) __banked
 
     if (outsider < A_GOODS_LINE && !outside(outsider))
         outsider = 255;
+    wooden = 0;
     plat_fill(0, 0, 0, 16, BG_HEAD);
     plat_fill(0, 16, 63, PEOPLE_TOP - 16, BG_HEAD);
     plat_fill(0, PEOPLE_TOP, 0, 192 - PEOPLE_TOP, BG_HEAD);

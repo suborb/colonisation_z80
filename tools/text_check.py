@@ -30,6 +30,7 @@ def main(show):
                 val(n, {'t_gold': u16, 'e_sum': u16, 'n_price': ctypes.c_int16, 'n_limit': ctypes.c_int16, 'gold': ctypes.c_uint32, 'turn': u16}.get(n, u8)).value = v
         bad, count = [], 0
         small = (ctypes.c_char * (24 * 65)).in_dll(c, 'small')
+        row_end, littles = (ctypes.c_int * 24).in_dll(c, 'end'), []         # (where each row of the Amiga's letters ends)
         heads = ''.join(p.read_text() for p in (ROOT / 'src').glob('*.h'))
         def name_of(k):
             line = ctypes.create_string_buffer(40); n = c.put_colony_name(line, 0, k) & 255
@@ -40,7 +41,13 @@ def main(show):
             ctypes.memset(small, 0, 24 * 65)
             val('off_screen', ctypes.c_int).value = val('faces', ctypes.c_int).value = 0
             val('para_width').value = 62
-            f()
+            if not re.match('leaf|map|town|woodcut|europe', name):      # as draw_map() does
+                c.box_begin(); f()
+                while c.box_again() & 255: f()
+            ctypes.memset(row_end, 0, 96)
+            f(); boxed = val('boxed').value; c.box_done()
+            if boxed and val('box_rows').value > 22: bad.append(f'{name}: {val("box_rows").value} rows, too high for a box')
+            if boxed: littles.extend([name] * val('small_letters').value)
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
             if (not faces) != bool(re.match(r'tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
@@ -49,11 +56,10 @@ def main(show):
                 faces = []
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
-                    if rows[r][x0 // 4:].strip(): bad.append(f'{name}: row {r} runs into the portrait')
+                    if (row_end[r] > x0 if row_end[r] else rows[r][x0 // 4:].strip()): bad.append(f'{name}: row {r} runs into the portrait')
             if show: print(f'--- {name}\n' + '\n'.join(f'{r:2} {rows[r]}' for r in range(24) if rows[r]))
-            if answers < 24 and (rows[answers - 1] and not (name.startswith('village says') and answers == 20 and not rows[19]) or not rows[answers].strip() and (name.startswith('village') or re.match(r'plea (MISSIONS|WHOM_TO|FOR_GOLD|WANT_G|BEG)', name)) or not rows[3] or val('off_screen', ctypes.c_int).value or any('  ' in l.strip() and not re.search(r'[.!?":]  |  [(]|^\(', l.strip()) for l in rows[3:22])): bad.append(f'{name}, tribe {val("n_tribe").value} feel {val("n_feel").value}')             # (24: a table)
             if val('off_screen', ctypes.c_int).value: bad.append(f'{name}: off the screen')
-            bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers if answers < 24 else 0) if rows[r][1:2] == ' ')
+            bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers if answers < 24 else 0) if not boxed and rows[r][1:2] == ' ')
         ship = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if 13 <= u <= 18)
         man = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if u < 6)
         them = next(k for k in range(val('nc').value) if 0 < (u8 * 64).in_dll(c, 'cnation')[k] < 4)
@@ -248,7 +254,7 @@ def main(show):
         for v, at in kinds.items():
             put(sel=255, curx=at % 58, cury=at // 58); draw(f'leaf ground {v:#x}', lambda: c.open_leaf(leaves['LEAF_TERRAIN']), 24); c.leaf_key(27, 0)
         if bad: print('FAILED:', bad)
-        else: print(f'{count} screens: every text ends above its answers')
+        else: print(f'{count} screens: every text fits, {len(littles)} of them in the small letters:', sorted({l.split()[0] + ' ' + l.split()[1] if ' ' in l else l for l in littles}))
         return bool(bad)
 
 

@@ -5,6 +5,7 @@ Packed: each half byte (the high one first) is a sign (8) and a size (0 to 7) th
 same place of another table says which row is the next.  Usage: sounds.py [directory for .wav files]: all of them unpacked again, and how much was lost; sounds.py attach (the Makefile): the finished .nex gets them"""
 import math, re, struct, sys, wave
 from concurrent.futures import ProcessPoolExecutor
+import screens
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,8 +96,12 @@ def attach(zxn):
     base = nex.index(b'BASE', 512 + 2 * 16384, 512 + 3 * 16384)  # bank 0 is the third in the file, after 5 and 2
     nex[base:base + 4] = struct.pack('<I', size)
     nex[140:142] = struct.pack('<H', at)
-    (zxn / 'colonisation.nex').write_bytes(nex + sounds)
-    print(f'{len(sounds)} bytes of sounds are at the end of the .nex, {size + len(sounds)} bytes in all')
+    assert nex.count(b'TITL') == 1                              # (target/zxn/letters.asm)
+    where = nex.index(b'TITL')
+    nex[where:where + 4] = struct.pack('<I', size + len(sounds))
+    pictures = screens.make()
+    (zxn / 'colonisation.nex').write_bytes(nex + sounds + pictures)
+    print(f'{len(sounds)} bytes of sounds and {len(pictures)} of pictures are at the end of the .nex, {size + len(sounds) + len(pictures)} bytes in all')
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['attach']: attach(ROOT / 'build/zxn')

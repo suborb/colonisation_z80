@@ -130,7 +130,7 @@ uint8_t port_spot(void) __banked
 static void who_is(uint8_t i, uint8_t x, uint8_t y)
 {
     if (utype[i])
-        unit_at(x, y, utype[i]);
+        unit_at(x, y, i);
     else
         art_person(x + 2, y, uspec[i]);
 }
@@ -142,7 +142,7 @@ static void at_sea(uint8_t where, uint8_t x)                        /* the ships
     n = 0;
     for (i = 0; i < nu; i++)
         if (unation[i] == PLAYER && ux[i] == where && is_ship(utype[i]) && n < 5) {
-            unit_at(x + 3 + n * 4, 118 + n * 6, utype[i]);
+            unit_at(x + 3 + n * 4, 118 + n * 6, i);
             n++;
         }
 }
@@ -155,6 +155,7 @@ void draw_europe(void) __banked
 
     if (outsider < A_GOODS_LINE && !on_quay(outsider))
         outsider = 255;
+    wooden = box_up = 0;
     plat_fill(0, 0, 0, SEA_TOP, BG_HEAD);
     plat_fill(0, STORE_TOP, 0, 192 - STORE_TOP, BG_HEAD);
     harbour();
@@ -223,7 +224,7 @@ void draw_europe(void) __banked
                 n--;
                 continue;
             }
-            unit_at(x, 113, utype[i]);
+            unit_at(x, 113, i);
             if (i == cur_ship)
                 plat_fill(x, 130, 16, 2, GOLD);
             x += 18;
@@ -274,9 +275,6 @@ void draw_europe(void) __banked
 }
 
 /* ---- what can be done with the one who was chosen: a menu, as the Amiga's ---- */
-static const char *const dock_text[] = { "Board the next ship", "Stay on the docks", "Go to the front", "Arm: 50 muskets", "Sell the muskets", "Equip: 100 tools", "Sell the tools", "Equip: 50 horses", "Sell the horses",
-    "Bless as missionary", "No longer missionary", "No changes" };
-
 uint8_t dock_lines(void) __banked
 {
     static uint8_t i, n;
@@ -287,17 +285,4 @@ uint8_t dock_lines(void) __banked
             rec[n++] = i;
     rec[n++] = DOCK_NOTHING;
     return n;
-}
-
-void dock_line(uint8_t row, uint8_t paper) __banked
-{
-    char line[24];
-    static uint16_t cost;
-
-    blank(line, 24);
-    put_str(line, 1, dock_text[rec[row]]);
-    cost = dock_price(rec[row]);
-    if (cost)
-        put_num(line, cost > 999 ? 19 : cost > 99 ? 20 : 21, cost);
-    show_on(DOCK_COL, row, line, 24, rec[row] < DOCK_NOTHING && dock_can(outsider, rec[row]) == 2 ? RED : BLACK, paper);
 }

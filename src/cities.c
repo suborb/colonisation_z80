@@ -114,7 +114,7 @@ static const uint8_t found_text[HOARD + 1] = {          /* by rumor */
 
 void draw_rumor(void) __banked
 {
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     para_text(0, "A lost city!");
     speaker(SCOUT_MAN);
     told_s[0] = rumor == SURVIVORS ? country_of(PLAYER) : r_tribe != NONE ? their_name[r_tribe] : "";

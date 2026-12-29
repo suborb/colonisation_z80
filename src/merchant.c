@@ -168,7 +168,7 @@ void draw_barter(void) __banked
     char name[33];
     static uint8_t i, n, h;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     name[put_colony_name(name, 0, m_town)] = 0;
     para_text(0, name);
     para_text(1, nation_name[cnation[m_town]]);

@@ -1,0 +1,342 @@
+/* The wood behind the menus and the messages, and the Amiga game's own letters on it (tools/letters.py makes both from its files).  TABLE (the Amiga's program): WoodTile, 32 x 24, is laid over the whole
+   screen behind the start and the score (its hunks 54 and 76) and fills every box that asks or tells (hunk 14), whose text is in the font "fontintr", or in a smaller one when it is too tall for the screen.
+   What asks or tells in the middle of the game is in such a box over the map (or the town), as high as its text and its portrait; the rest has the screen to itself.
+   PORT: a box is always 224 pixels wide; the letters are white with a shadow; the small ones are our own; the last line says which keys there are.
+   A paragraph (game.c: para() and para_add()) is laid out here: on the wood by the letters' widths, elsewhere (the map's last lines, a town, Europe, the woodcuts) by columns of four pixels.
+   In code bank G (bank 35), after target/zxn/letters.asm. */
+#include "plat.h"
+#include "game.h"
+#include "art_ids.h"
+
+uint8_t wooden, small_letters, boxed, box_bare, box_up, box_x, box_y, box_rows;
+
+#pragma codeseg BANK_35
+#pragma constseg BANK_35
+#pragma bssseg BANK_35
+#include "letters.h"
+#include "leaf.h"
+
+#define TAB 1                           /* in para_line: the next byte is the column to go on at, + 128 */
+#define TILE_W 32                       /* and three rows of characters high */
+
+static uint16_t line_w;                 /* on the wood: how wide the line is until now */
+
+static void boards(uint8_t y, const uint8_t *tile)       /* a row of tiles */
+{
+    static uint8_t x;
+
+    x = 0;
+    do {
+        plat_blit(x, y, tile);
+        x += TILE_W;
+    } while (x);
+}
+
+void planks(void) __banked                              /* a new screen, all wood */
+{
+    static uint8_t y;
+
+    wooden = 1;
+    small_letters = box_up = 0;
+    for (y = 0; y < 192; y += 24)
+        boards(y, art_size(ART_WOOD) - 3);
+}
+
+void full_picture(uint8_t n) __banked
+{
+    wooden = 1;
+    small_letters = 0;
+    if (!plat_screen(n))
+        planks();
+}
+
+static void board(uint8_t x, uint8_t row, uint8_t wide)         /* the wood of one row of characters, from pixel x on, which must be where a tile begins */
+{
+    uint8_t tile[5];
+    static uint8_t i;
+    static uint16_t at;
+    static const uint8_t *p;
+
+    p = art_size(ART_WOOD) - 3;
+    for (i = 0; i < 5; i++)
+        tile[i] = p[i];
+    at = tile[1] | (uint16_t)tile[2] << 8;
+    at += (uint16_t)(row % 3) << 8;                     /* (8 lines of 32) */
+    tile[1] = at;
+    tile[2] = at >> 8;
+    tile[4] = 8;
+    i = 0;
+    do {
+        if (wide - i < TILE_W)
+            tile[3] = wide - i;
+        plat_blit(x + i, row << 3, tile);
+        i += TILE_W;
+    } while (i && i < wide);
+}
+
+/* ---- the boxes ---- */
+#define BOX_LEFT 16                     /* pixels: a square of the map on each side */
+#define BOX_COLS 56
+#define WIDE_COLS 63                    /* from the screen's left edge */
+#define WIDER 2                         /* little: 1 is only small letters */
+#define BOX_MOST 22                     /* rows: the map's */
+#define HINT_ROW 23                     /* the row of the hint, whatever the row it is written on: the map's status line */
+#define FRAME 24                        /* a light brown and a dark one of the wood's own colours */
+#define FRAME_DARK 27
+
+static uint8_t left_x, cols, was_little;
+static uint8_t unseen, was_quiet, little, high, top, over_town;     /* unseen: only to see how high it is */
+static uint8_t flow, told, begun, face_end, hint;                   /* the next row in the box, and what the one who writes thinks it is */
+
+static uint8_t box_height(void)
+{
+    if (face_end > flow)
+        flow = face_end;
+    return flow == BOX_MOST ? flow : flow + 1;                      /* (and a row below, if there is any left) */
+}
+
+void box_begin(void) __banked
+{
+    boxed = little = 0;
+    unseen = 1;
+    was_quiet = quiet;
+    quiet = 1;
+}
+
+void box(void) __banked
+{
+    static uint8_t row, y;
+
+    wooden = boxed = 1;
+    small_letters = little != 0;
+    left_x = little == WIDER ? 0 : BOX_LEFT;
+    cols = little == WIDER ? WIDE_COLS : BOX_COLS;
+    para_width = PARA_WIDTH;
+    flow = 1;
+    told = begun = face_end = 0;
+    if (unseen)
+        return;
+    for (row = 0; row < high; row++)
+        board(left_x, top + row, cols << 2);
+    y = top << 3;
+    row = high << 3;
+    plat_fill(left_x, y, cols << 2, 1, FRAME);
+    plat_fill(left_x, y, 1, row, FRAME);
+    plat_fill(left_x, y + row - 1, cols << 2, 1, FRAME_DARK);
+    plat_fill(left_x + (cols << 2) - 1, y, 1, row, FRAME_DARK);
+}
+
+uint8_t box_again(void) __banked
+{
+    static uint8_t n;
+
+    n = 0;
+    if (boxed) {
+        boxed = 0;                                                  /* (until box() is called again) */
+        n = box_rows = box_height();
+        if (n > BOX_MOST && little < WIDER) {
+            little++;
+            return 1;
+        }
+        if (n > BOX_MOST)
+            n = BOX_MOST;
+    }
+    unseen = 0;
+    quiet = was_quiet;
+    box_bare = 0;
+    if (!n)
+        return 0;
+    if (box_up == TOWN_UP)
+        over_town = 1;
+    else if (!box_up)
+        over_town = 0;
+    if (box_up == A_BOX_UP && over_town && n < high)                /* (the town is not drawn again under it) */
+        n = high;
+    if (!box_up || (box_up == A_BOX_UP && !over_town && (n != high || little != was_little)))
+        box_bare = 1;
+    was_little = little;
+    high = n;
+    top = (BOX_MOST - n) >> 1;
+    return 0;
+}
+
+void box_done(void) __banked
+{
+    if (unseen) {                                                   /* (there was no question) */
+        unseen = 0;
+        quiet = was_quiet;
+    }
+    if (boxed && !quiet)
+        box_up = A_BOX_UP;
+    boxed = box_bare = 0;
+}
+
+void box_face(uint8_t w, uint8_t h) __banked
+{
+    box_x = left_x + (cols << 2) - 1 - w;
+    box_y = (top + 1) << 3;
+    face_end = 1 + ((uint8_t)(h + 7) >> 3);
+    if (face_end >= BOX_MOST - 1) {                     /* (the tallest: from the frame above to the frame below, less his feet) */
+        face_end = BOX_MOST - 1;
+        box_y = (top << 3) + 1;
+    }
+}
+
+/* ---- paragraphs ---- */
+static uint8_t on_wood(void) { return wooden && !hint && (para_paper == BG_HEAD || para_paper == GOLD); }
+
+static uint8_t para_room(void) { return boxed && !hint ? para_width - (PARA_WIDTH + 2 - cols) : para_width; }      /* columns */
+
+static uint8_t wide(uint8_t c)
+{
+    c -= 32;
+    return c > 95 ? 0 : letter_w[small_letters ? c + 96 : c];
+}
+
+static void measure(void)
+{
+    static uint8_t i;
+
+    line_w = 0;
+    for (i = 0; i < para_at; i++)
+        if (para_line[i] == TAB)
+            line_w = (uint16_t)(para_line[++i] & 127) << 2;
+        else
+            line_w += wide(para_line[i]);
+}
+
+static void show(uint8_t n)
+{
+    static uint8_t c, x, left, ink;
+
+    if (para_in && !unseen) {                           /* a line to choose: as wide as the text may be */
+        if (boxed) {
+            if (para_paper == GOLD)
+                plat_fill(left_x + 2, para_row << 3, (para_room() + 1) << 2, 8, GOLD);
+        } else if (para_paper == GOLD || !wooden)
+            plat_fill(0, para_row * 8, (para_width + 2) << 2, 8, para_paper);
+        else
+            board(0, para_row, (para_width + 2) << 2);
+        mark_gold(para_row, para_paper);
+    }
+    if (!on_wood())
+        for (c = 0; c < n; c++)
+            plat_small(c + 1 + para_in, para_row, para_line[c], para_ink, para_paper);
+    else {
+        left = x = (boxed ? left_x + 4 : 4) + (para_in << 2);
+        ink = para_paper == GOLD ? BLACK : INK;
+        for (c = 0; c < n; c++)
+            if (para_line[c] == TAB)
+                x = left + ((para_line[++c] & 127) << 2);
+            else {
+                plat_letter(x, para_row, para_line[c], ink);
+                x += wide(para_line[c]);
+            }
+    }
+    para_row++;
+}
+
+void wood_letter(uint8_t col, uint8_t row, char c, uint8_t ink, uint8_t paper) __banked         /* the reports': a small letter, where plat_small() would put it */
+{
+    small_letters = 1;
+    plat_letter(col << 2, row, c, paper == GOLD ? BLACK : ink == BLACK ? INK : ink == HOT ? GOLD : ink);
+}
+
+uint8_t wood_put(uint8_t x, uint8_t row, char c, uint8_t ink) __banked         /* the menus': a letter of the Amiga's from pixel x on; where the next one goes */
+{
+    small_letters = 0;
+    plat_letter(x, row, c, ink);
+    return x + wide(c);
+}
+
+void wood_line(uint8_t col, uint8_t row, uint8_t wide, uint8_t high, uint8_t paper) __banked    /* what is behind a line of a list: GOLD, or the wood again */
+{
+    if (paper == GOLD) {
+        plat_fill(col << 2, row << 3, wide << 2, high << 3, GOLD);
+        return;
+    }
+    while (high--)
+        board(col << 2, row++, wide << 2);
+}
+
+void para_char(char c) __banked
+{
+    static uint8_t n, i, room;
+
+    if (c == ' ' && !para_at && para_row != para_top)
+        return;                                         /* (the line was broken between two spaces) */
+    if (!para_at)
+        line_w = 0;
+    para_line[para_at++] = c;
+    room = para_room() - para_in;
+    if (on_wood()) {
+        line_w += wide(c);
+        if (line_w <= (uint16_t)room << 2 && para_at <= PARA_WIDTH)
+            return;
+    } else if (para_at <= room)
+        return;
+    for (n = para_at - 1; n && para_line[n] != ' '; n--)        /* the last word goes to the next line */
+        ;
+    if (!n)                                             /* (it is all one word: "Timmmmmmmbeeeeerrrrrrrrrr!") */
+        n = para_at - 1;
+    show(n);
+    while (n < para_at && para_line[n] == ' ')
+        n++;
+    for (i = 0; n < para_at; i++, n++)
+        para_line[i] = para_line[n];
+    para_at = i;
+    measure();
+}
+
+void para(uint8_t row) __banked
+{
+    para_at = 0;
+    if (boxed && row == HINT_ROW) {
+        hint = 1;
+        if (!unseen)
+            plat_fill(0, HINT_ROW << 3, 0, 8, PAPER);
+        para_ink = INK;
+        para_paper = PAPER;
+        para_width = PARA_WIDTH;
+    } else if (boxed) {                                             /* one after the other, with a row between them where there was any */
+        if (begun && row != told)
+            flow++;
+        if (para_width == PARA_WIDTH && flow < face_end)            /* (what is as wide as the box goes below the portrait) */
+            flow = face_end + 1;
+        begun = 1;
+        told = row;
+        row = top + flow;
+    }
+    para_row = para_top = row;
+}
+
+uint8_t para_end(void) __banked
+{
+    show(para_at);
+    if (hint) {
+        hint = 0;
+        para_ink = BLACK;
+        para_paper = BG_HEAD;
+    } else if (boxed) {
+        flow = para_row - top;
+        told += para_row - para_top;
+        if (para_in && para_row - para_top > 1)                     /* (after an answer of two lines the next needs a gap to be seen as one) */
+            told = 255;
+        return told;
+    }
+    return para_row;
+}
+
+void para_to(uint8_t col) __banked                      /* what follows is at that column of the line: for tables */
+{
+    if (on_wood()) {
+        if (line_w < (uint16_t)col << 2 || !para_at) {
+            para_line[para_at++] = TAB;
+            para_line[para_at++] = col | 128;
+            line_w = (uint16_t)col << 2;
+        } else
+            para_char(' ');
+    } else
+        while (para_at < col)
+            para_line[para_at++] = ' ';
+}

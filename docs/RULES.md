@@ -320,6 +320,15 @@ never mentions it, so it was probably dropped from the original, and the saves c
   screen looks like; to the warehouse hands everything back; to the church makes a missionary; to a ship is sentry; carrying gear to somebody in the town sends him out with it, if he may leave.
 - Not in: the player's name, the hall of fame, retiring; L and U on the map.
 
+- The menu of jobs (src/menu.c, job_yield() in src/economy.c; the Amiga's program, hunk 95 from $39A4): the jobs whose building stands, "here/best" for the fields, then the trades outside for which there is gear, and "(CLEAR
+  SPECIALTY)" (@LOBOTOMIZE). PORT: a job indoors that has its three people is not listed; he goes to the best square too when nothing of the kind grows on his own (there he would make nothing); the gear is not named with its
+  price in goods on every line; a second page only when 21 lines are not enough. ui_check.py compares every line with tools/economy.py.
+
+## The look: src/wood.c, src/menu.c, target/zxn/letters.asm (made by tools/letters.py and tools/screens.py)
+- The planks are the Amiga's WoodTile.ss, the letters its own font (Fonts/fontintr/9), white with a black shadow, each as wide as it is; reports and lists are in the 4x8 font. What somebody says or asks is a box over the
+  map, or over the town, as high as its text; the map is drawn again only when the box gets another size. It is drawn twice, the first time unseen, to know how high it is; what is higher than 22 rows is written in the small letters.
+- The title is OpenMenu.pik's ship; it and the victory picture (Win.pik) are at the end of the .nex, behind the sounds, 49152 bytes each, and read from there. The victory picture is not shown yet.
+
 ## Implemented: src/reports.c, src/pedia.c (the advisers' reports and the Colonizopedia; tools/pedia.py packs the texts; checked by tools/text_check.py and tools/ui_check.py)
 - The Amiga's program (hunk 82) has what each report shows, and its pictures are the game's own icons. SAVE: a power's block has at 0x7C the gold each good has brought (sales less the tax, less purchases): `income`,
   kept since version 11 of the saved games; it is 0 in games saved before.
@@ -354,6 +363,8 @@ never mentions it, so it was probably dropped from the original, and the saves c
 
 ## The people's pictures
 - TABLE (the program's hunk 31): in a town, and wherever else somebody is without his gear, a hardy pioneer, a veteran soldier, a seasoned scout and a missionary are shown on foot (Icons.ss 58 to 61), and a convert is 66.
+- TABLE (the same): on the map a colonist is drawn by his trade; a soldier, pioneer, missionary, dragoon or scout who is no expert at it has another picture (73 to 77) than one who is (101 to 105); a damaged gun has its own (65).
+  The same for other powers' units. src/view.c picture(), tools/terrain.py unit_picture().
 
 ## Implemented: src/lane.c (reference: tools/lane.py)
 - WINDOWS, TABLE (@SAILHOME): a ship on the sea lane that goes on east along it, or off the map, is asked "Shall we sail for Europe?"; "no" and it makes its move. A ship under standing orders is not asked. In the War of Independence it

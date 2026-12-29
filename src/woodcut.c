@@ -40,6 +40,7 @@ void next_cut(void) __banked                            /* the first that is due
         it += it;
     cuts_due &= ~it;
     cut_seen = n;
+    box_up = 0;
     plat_fill(0, 0, 0, 192, BLACK);
     draw_face(WOODCUTS + n, 32, 24);
     para_ink = GOLD;

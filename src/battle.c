@@ -156,7 +156,7 @@ void draw_fight(void) __banked
 {
     static uint8_t i;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     ours = people_of(PLAYER);
     line = 3;
     if (f_end == CASHED && fight == RESULT) {
@@ -176,6 +176,7 @@ void draw_fight(void) __banked
         noun = "Tories";
     mine = unit_name[f_kind];
     find_near();
+    speaker(is_ship(f_kind) ? SAILOR : TROOPER);
     para(0);
     para_add("Our ");
     para_add(mine);
@@ -192,7 +193,6 @@ void draw_fight(void) __banked
     para_add(" against ");
     para_num(f_def);
     para_end();
-    speaker(is_ship(f_kind) ? SAILOR : TROOPER);
     if (fight != ASK) {
         outcome();
         para_text(23, go_hint);

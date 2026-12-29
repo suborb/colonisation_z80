@@ -266,7 +266,7 @@ static void colonies(void)
             for (i = 0; i < nu; i++)
                 if (unation[i] == PLAYER && ux[i] == cx[k] && uy[i] == cy[k] && !is_ship(utype[i]) && armed(i)) {
                     if (tx < 15)
-                        plat_sprite(tx++, row + 1, PIC_UNIT(utype[i]));
+                        plat_sprite(tx++, row + 1, picture(i));
                     n++;
                 }
             if (n > 9)
@@ -335,7 +335,7 @@ static void navy(void)
         row = 2 + 2 * (n - first);
         n++;
         y = ROW_PIXELS(row);
-        plat_sprite(0, row >> 1, PIC_UNIT(utype[i]));
+        plat_sprite(0, row >> 1, picture(i));
         pen(5, row);
         say(unit_name[utype[i]]);
         if (uflag[i] & HURT) {

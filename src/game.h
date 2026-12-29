@@ -81,10 +81,10 @@ uint8_t put_num(char *line, uint8_t pos, uint16_t n);
 uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k);
 void blank(char *line, uint8_t len);
 void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper);        /* small letters: col 0-63 */
-void para(uint8_t row);                 /* a paragraph in the small letters, black on BG_HEAD: where it begins, */
+void para(uint8_t row) __banked;                 /* a paragraph in the small letters, black on BG_HEAD: where it begins, */
 void para_add(const char *text);        /* its pieces, */
 void para_num(uint16_t n);
-uint8_t para_end(void);                 /* and the row after it */
+uint8_t para_end(void) __banked;                 /* and the row after it */
 extern const char *told_s[4];           /* what the Amiga's texts (T_..., texts.h) name, */
 extern uint16_t told_n[4];              /* and their numbers */
 uint8_t tell(uint8_t row, uint8_t id);  /* one of them as a paragraph; the row after it */
@@ -94,10 +94,33 @@ void small_line(uint8_t row, const char *text, uint8_t paper);          /* a lin
 void small_end(void);                   /* and this */
 uint8_t home_of(uint8_t n);             /* which power n is: 0 England, 1 France, 2 Spain, 3 the Netherlands */
 const char *people_of(uint8_t n);       /* "Dutch" */
-void para_to(uint8_t col);
+void para_to(uint8_t col) __banked;
 void para_gold(void) __banked;           /* the player's gold, as a number; and a line that tells it: europe.c and portrait.c */
 void purse_note(uint8_t row) __banked;
 extern uint8_t para_ink, para_paper, para_at;
+/* wood.c (code bank G) */
+#define PARA_WIDTH 62
+extern char para_line[PARA_WIDTH + 3];
+extern uint8_t para_in, para_row, para_top;
+extern uint8_t wooden;                  /* the screen is wood: paragraphs are in the Amiga's letters, white, or black on GOLD */
+extern uint8_t small_letters;           /* on the wood too, until the next wood(): for tables, and texts that are too long */
+void para_char(char c) __banked;
+void planks(void) __banked;             /* begins a screen of its own */
+void box(void) __banked;                /* begins what is asked or told in a box over the map, which draw_map() in game.c draws twice: */
+void box_begin(void) __banked;          /* unseen, */
+uint8_t box_again(void) __banked;       /* and again with small letters if it was too high; */
+void box_done(void) __banked;           /* then in the box, when what is under it is there */
+void box_face(uint8_t w, uint8_t h) __banked;   /* a portrait of that size goes in, at (box_x, box_y) */
+#define A_BOX_UP 1
+#define TITLE_UP 3
+#define BOX_FLOOR 175                   /* the last line of the highest box is its frame */
+void full_picture(uint8_t n) __banked;  /* plat_screen(), or the wood alone */
+#define TOWN_UP 2                       /* a town, which a box may stand over as well */
+extern uint8_t box_bare, box_up, boxed, box_x, box_y;    /* the map must be drawn first; a box is on the screen; a box is being drawn */
+void wood_letter(uint8_t col, uint8_t row, char c, uint8_t ink, uint8_t paper) __banked;
+uint8_t wood_put(uint8_t x, uint8_t row, char c, uint8_t ink) __banked;
+void wood_line(uint8_t col, uint8_t row, uint8_t wide, uint8_t high, uint8_t paper) __banked;
+void mark_gold(uint8_t row, uint8_t paper);
 void para_town(uint8_t k) __banked;      /* a colony's name (portrait.c) */
 void status(uint8_t row) __banked;       /* begins a line of the status line, white on black; status_end() ends it */
 void status_end(void) __banked;
@@ -701,10 +724,10 @@ uint8_t asking_price(uint8_t g) __banked;
 void draw_europe(void) __banked;         /* port.c: the screen, */
 uint8_t port_spot(void) __banked;        /* what is under the pointer there, */
 uint8_t dock_lines(void) __banked;       /* and what can be done with `outsider`: how many lines, rec[] has them */
-void dock_line(uint8_t row, uint8_t paper) __banked;
 #define DOCK_COL 40                      /* (small letters: where it is) */
 void harbour(void) __banked;             /* portrait.c: its picture */
-void unit_at(uint8_t x, uint8_t y, uint8_t type) __banked;          /* view.c: the map's picture of a unit at pixel (x, y), over what is there */
+uint8_t picture(uint8_t i) __banked;                                /* view.c: which picture of the atlas unit i has, */
+void unit_at(uint8_t x, uint8_t y, uint8_t unit) __banked;          /* and that at pixel (x, y), over what is there */
 /* the docks' list: */
 #define BUY_LINES 6                      /* and its guns and ships, after the three who wait, */
 #define SHOP_LINES 26                    /* and all of it */

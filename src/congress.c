@@ -146,6 +146,7 @@ static void draw_emigrants(void)
 {
     uint8_t i, row;
 
+    box();
     speaker(fountain ? SCOUT_MAN : PRIEST);
     para_text(0, fountain ? "Fountain of Youth" : "Unrest at home");
     told_s[0] = home_port;
@@ -157,7 +158,7 @@ static void draw_emigrants(void)
         para_to(4);
         para_add(recruit[i] == NO_SPECIALTY ? "Colonist" : job_name[recruit[i]]);
         small_end();
-        art_person(4, row * 8 - 4, recruit[i]);
+        art_person(20, ((para_row - 1) << 3) - 4, recruit[i]);
     }
     para_text(23, choose_hint);
 }
@@ -167,11 +168,12 @@ void draw_congress(void) __banked
     uint8_t i, row, n, paper;
     const char *p;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
     if (choosing == CHOOSE_EMIGRANT) {
         draw_emigrants();
         return;
     }
+    planks();
+    small_letters = 1;
     para_text(0, "The Continental Congress");
     freedom_level();
     para(1);

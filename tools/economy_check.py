@@ -31,7 +31,7 @@ uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i]
 uint8_t coastal(uint8_t x, uint8_t y) { for (int d = 0; d < 8; d++) { int at = (y + diry[d]) * MAP_W + x + dirx[d]; if (ocean_bits[at >> 3] >> (at & 7) & 1) return 1; } return 0; }
 uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
 uint8_t claimed(uint8_t x, uint8_t y) { return 0; } uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) { return 0; }
-uint8_t csel, price[16]; void pay_in(uint8_t n, uint16_t m) { }
+uint8_t csel, outsider = 255, price[16]; void pay_in(uint8_t n, uint16_t m) { }
 uint8_t embattled(uint8_t n) { return 0; } uint8_t free_slot(void) { return nu; }
 void turn_of_town(void) { one_turn(); save_colony(); }
 void plan_town(void) { plan(); save_colony(); }

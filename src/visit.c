@@ -131,7 +131,11 @@ void draw_village(void) __banked
 {
     static uint8_t i;
 
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
+    if (visit == SAID && n_said >= MISSION_SAID && n_said < TRIBUTE_PAID)
+        speaker(PRIEST);
+    else if (visit != SAID || (n_said != NOT_MET && n_said != LEARN_CONVERT))
+        speaker(2 * n_tribe + (n_feel > 1));
     para(0);
     para_add(tribe_name[n_tribe]);
     para_add(" ");
@@ -143,10 +147,6 @@ void draw_village(void) __banked
         para_add(country_of(n_mission - 1));
         para_end();
     }
-    if (visit == SAID && n_said >= MISSION_SAID && n_said < TRIBUTE_PAID)
-        speaker(PRIEST);
-    else if (visit != SAID || (n_said != NOT_MET && n_said != LEARN_CONVERT))
-        speaker(2 * n_tribe + (n_feel > 1));
     told_s[0] = tribe_name[n_tribe];
     if (visit == GREET) {
         told_s[0] = place_word[n_tribe];

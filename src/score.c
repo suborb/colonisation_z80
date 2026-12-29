@@ -64,7 +64,7 @@ void draw_score(void) __banked
     static uint8_t k;
 
     count_score();
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    planks();
     para_text(0, turn > last_turn ? "Your Colonization score" : "Your Colonization score so far");
     item(3, "Citizens", s_people, " ");
     item(4, "Continental Congress", s_congress, " ");

@@ -26,6 +26,7 @@ import texts
 import music
 import sounds
 import portraits
+import letters
 import pedia
 import woodcuts
 import score
@@ -154,12 +155,15 @@ def make_atlas(out):
         pics[terrain.PIC_RESOURCE + res - 1] = bytes(fix.get(v, v) for v in pic) if fix else pic
     for i, icon in enumerate(icons):
         pics[terrain.PIC_UNITS + i] = icon16(icon)
+    for n in range(28): pics[terrain.PIC_TRADE + n] = icon16(PERSON[n])
+    for i, icon in enumerate((74, 73, 77, 76, 75)): pics[terrain.PIC_ORDINARY + i] = icon16(icon)
+    pics[terrain.PIC_HURT] = icon16(65)
     atlas = b''.join(pics)
     for bank in range(terrain.NPICS // 64):
         (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
     (out / 'atlas.h').write_text(
         '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py) */\n'
-        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST', 'PIC_ROAD', 'PIC_PLOWED', 'PIC_LOST_CITY'))
+        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNITS', 'PIC_RESOURCE', 'PIC_FOREST_INTERIOR', 'PIC_COAST', 'PIC_ROAD', 'PIC_PLOWED', 'PIC_LOST_CITY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT'))
         + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
         + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')
     (out / 'atlas.inc').write_text(f'; made by tools/mkdata.py\n        defc    PIC_COAST = {terrain.PIC_COAST}\n')
@@ -367,7 +371,7 @@ def pik_backdrop():
 
 def make_art(out, d, info):
     """The colony screen's sprites and the colonies' detail records, in 8 KB pages (a sprite never crosses a page: it is mapped into slot 6 to be drawn)."""
-    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', PERSON[n]) for n in range(28)] + [pik_backdrop()]
+    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', PERSON[n]) for n in range(28)] + [pik_backdrop(), idx_sprite('WoodTile', 0)]
     pages = [bytearray()]
     table = bytearray()
     for w, h, px in sprites:
@@ -396,7 +400,7 @@ def make_art(out, d, info):
         '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n, ART_PORTRAIT + specialty) as page, offset low, offset high, w, h */\n'
         '#include "art_ids.h"\n'
         'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n')
-    (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n')
+    (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n#define ART_WOOD {ART_SKY + 1}\n')
     (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "build/zxn/data/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 
@@ -522,6 +526,7 @@ def main(save, out):
     (out / 'palette.pal').write_bytes((NEXT / 'palette.pal').read_bytes())
     music.make(out)
     sounds.make(out)
+    letters.make(out)
     portraits.make(out)                                # (adds the founding fathers' colours to the palette)
     print('the Colonizopedia:', *pedia.make(out), '(bytes in code bank H; free after it in the pages it shares)')
     print('atlas', terrain.NPICS, 'pictures', 'terrain', len(layers[0]), 'sprites', nsprites, 'occupied squares', sum(1 for b in overlay if b), 'resources', sum(1 for b in res if b), 'translation', trans, 'art sprites/pages/banks', art)

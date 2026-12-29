@@ -19,6 +19,9 @@ PIC_COAST = 140                                         # 7 pictures, each holdi
 PIC_ROAD = 147                                          # 9: a road on its own, then one towards each neighbour that has one (N NE E SE S SW W NW)
 PIC_PLOWED = 156
 PIC_LOST_CITY = 157                                     # Phys0.ss 103, the picture after the resources (number 14 in the resource map: tools/cities.py)
+PIC_TRADE = 158                                         # 28: a colonist, by his trade (TABLE, the Amiga program's hunk 31: tools/mkdata.py PERSON)
+PIC_ORDINARY = 186                                      # 5: a soldier, pioneer, missionary, dragoon and scout who is no expert at it
+PIC_HURT = 191                                          # a damaged gun.  (No room is left)
 NPICS = 192
 # Phys0.ss pictures the atlas overlays come from: (first atlas picture, first Phys0 picture, count)
 ATLAS_FROM_PHYS0 = [(PIC_MOUNTAIN, 32, 16), (PIC_HILLS, 48, 16), (PIC_FOREST, 64, 15), (PIC_RIVER_MAJOR, 0, 16), (PIC_RIVER_MINOR, 16, 16),
@@ -171,3 +174,13 @@ def coast_pieces(terrain, w, h, x, y):
         else:
             out.append(None)
     return out
+
+
+EXPERT_AT = {1: 21, 2: 20, 3: 24, 4: 21, 5: 22}         # who is an expert at what a unit of this type does
+
+
+def unit_picture(kind, spec, hurt):
+    """TABLE (hunk 31): which picture a unit has on the map"""
+    if kind == 0: return PIC_TRADE + (spec if spec < 28 else 19)
+    if spec != EXPERT_AT.get(kind, spec): return PIC_ORDINARY + kind - 1
+    return PIC_HURT if kind == 11 and hurt else PIC_UNITS + 5 + kind

@@ -203,7 +203,7 @@ void king_key(void)                                     /* the player has read i
 
 void draw_king(void)
 {
-    plat_fill(0, 0, 0, 192, BG_HEAD);
+    box();
     para_text(0, talk < CEDED ? "Word from our King" : "News from Europe");
     if (talk >= CEDED && talk != GRANTED)
         speaker(GENTLEMAN);

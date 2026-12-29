@@ -21,6 +21,8 @@ void draw_face(uint8_t who, uint8_t x, uint8_t y) __banked       /* one of the p
     for (left = face_tab[4 * who + 3]; left; left--) {
         plat_unpack(strip_page[n], strip_at[n], SCRATCH_PAGE);
         what[4] = strip_rows[n];
+        if (boxed && (uint8_t)(y + what[4]) > BOX_FLOOR)
+            what[4] = y < BOX_FLOOR ? BOX_FLOOR - y : 0;
         plat_blit(x, y, what);
         y += what[4];
         n++;
@@ -43,6 +45,12 @@ void speaker(uint8_t who) __banked
     w = face_tab[4 * who];
     h = face_tab[4 * who + 1];
     para_width = who >= FATHERS ? 34 : 62 - ((uint8_t)(w + 3) >> 2);         /* (the fathers take turns beside one list) */
+    if (boxed) {
+        box_face(w, h);
+        para_width--;                                   /* (the frame) */
+        draw_face(who, box_x, box_y);
+        return;
+    }
     draw_face(who, 0 - w, who < MAYORS || who >= FATHERS ? 192 - h : h > 80 ? 8 : 16);
 }
 
