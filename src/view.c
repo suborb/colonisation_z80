@@ -546,9 +546,11 @@ void draw_view(void) __banked
         p += SPOT_W - VIEW_W;
         at += MAP_W;
     }
-    if (sel != 255)
-        frame(ux[sel], uy[sel], 4);                                 /* the selected unit: a gold frame */
-    else
+    if (sel != 255) {
+        frame(ux[sel], uy[sel], 4);                                 /* the selected unit: a gold frame, */
+        if (frame_x != 255 && colony_at(ux[sel], uy[sel]) != 255)
+            plat_sprite(frame_x, frame_y, picture(sel));            /* and in a town, which would hide him, he stands before it */
+    } else
         frame(curx, cury, INK);                                     /* the map cursor: a white frame */
 }
 
