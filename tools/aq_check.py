@@ -237,6 +237,29 @@ def menus():
     assert b == e, 'the map is not as it was after two menus'
 
 
+def moves():
+    """the others' moves are shown at the end of a turn, unless the Options menu says not; the units go where they would have gone"""
+    def turn(shown):
+        s = Session(); settled(s); s.key('ctrl g'); [s.key('down') for _ in range(3)]; s.key('enter'); s.look()             # (the fourth line)
+        for _ in range(3): s.key('enter'); s.key('down')
+        s.look()
+        if shown:
+            for _ in range(3): s.key('up'); s.key('enter')
+        else: [s.key('up') for _ in range(3)]
+        s.key('esc', 100); s.key('n', 1)
+        for _ in range(40): s.t += 15; s.var('_turn')
+        s.var('_ux', 160); s.var('_uy', 160); s.var('_options')
+        menu, off, *turns, x, y, options = s.run()
+        rows = lambda t: [l.split()[-1] for l in t if 'Moves ' in l or 'Slide ' in l]
+        assert (rows(menu), rows(off)) == (['on'] * 3 + ['off'], ['off'] * 4), (rows(menu), rows(off))
+        assert options[0] == (7 if shown else 0), options
+        return turns.index(next(t for t in turns if t[0] == 2)) * 15, x, y
+    (long, *there), (short, *same) = turn(True), turn(False)
+    assert there == same, 'the moves differ'
+    assert long > short + 60, (long, short)
+    print(f'  the first turn: {long} frames with the moves shown, {short} without')
+
+
 def town():
     s = Session(); settled(s); s.click(118, 82, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
     a, b, c = s.run()
@@ -275,7 +298,7 @@ def europe():
 
 def turns():
     s = Session(); settled(s)
-    for _ in range(40): s.key('n', 60); s.key('enter', 30)
+    for _ in range(40): s.key('n', 240); s.key('enter', 30)       # (time for the others' moves)
     s.key('esc'); s.look()
     for v in ('_turn', '_nu', '_nc'): s.var(v)
     s.var('calls_top', 2); s.lines.append(f'{s.t} peek 56 512 3072'); s.looks.append('bytes')
@@ -324,7 +347,7 @@ def no_file():
 
 def palettes():
     """a woodcut and the founding fathers have their own; the map after them has the usual ones"""
-    s = Session(); settled(s); s.key('n', 130)
+    s = Session(); settled(s); s.key('n', 400)                 # (the others' moves are shown)
     def see(): s.look(); s.picture()
     see(); s.key('enter', 100); see()
     for k in ('down', 'down', 'up'): s.key(k, 60); see()
@@ -347,7 +370,7 @@ def silent():
     has(s.run()[0], 'Save or load a game')
 
 
-CASES = dict(letters=letters, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(letters=letters, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

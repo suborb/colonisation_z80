@@ -23,7 +23,13 @@ _plat_init:
         ld      a,CODE_PAGE - 2         ; (the palette is in code bank B)
         nextreg $56,a
         nextreg $57,CODE_PAGE - 1
-        nextreg $43,%00010000           ; Layer 2's first palette is the one written
+        ld      a,%00100000             ; the first sprite palette, for a unit that slides (its pens 1 and 2 are the pointer's black and white too), ...
+        call    pi_palette
+        ld      a,%00010000             ; ... and Layer 2's first
+        call    pi_palette
+        jr      pi_on
+pi_palette:
+        nextreg $43,a
         nextreg $40,0                   ; from entry 0
         ld      hl,_palette
         ld      bc,512
@@ -35,7 +41,8 @@ pi_loop:
         ld      a,b
         or      c
         jr      nz,pi_loop
-        ld      bc,$123B                ; Layer 2 on (256x192 is the default mode), over the ULA screen
+        ret
+pi_on:  ld      bc,$123B                ; Layer 2 on (256x192 is the default mode), over the ULA screen
         ld      a,2
         out     (c),a
         xor     a
@@ -723,6 +730,58 @@ pb_line:
         ld      d,a
         ld      a,(pb_x)
         ld      e,a
+        ret
+
+; void plat_slide_start(void): the cell off the screen (SPARE_ROW) is the sliding picture: pattern 17, sprite 0, under the bar and the pointer
+        PUBLIC  _plat_slide_start
+_plat_slide_start:
+        nextreg $56,95
+        ld      bc,$303B
+        ld      a,17
+        out     (c),a
+        ld      hl,$C000
+        ld      de,16 * 256 + $5B
+pss_line:
+        ld      b,16
+        ld      c,e
+pss_pixel:
+        outi                            ; (it counts b down)
+        jr      nz,pss_pixel
+        ld      l,b
+        inc     h
+        dec     d
+        jr      nz,pss_line
+        jp      pages_back
+
+; void plat_slide(uint8_t x, uint8_t y, uint8_t show) __smallc
+        PUBLIC  _plat_slide
+_plat_slide:
+        ld      hl,2
+        add     hl,sp
+        ld      e,(hl)                  ; show
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        add     a,32
+        ld      d,a                     ; y
+        inc     hl
+        inc     hl
+        ld      bc,$303B
+        xor     a
+        out     (c),a
+        ld      a,(hl)
+        add     a,32
+        ld      bc,$57
+        out     (c),a
+        out     (c),d
+        ld      a,0
+        rla
+        out     (c),a                   ; x's top bit
+        ld      a,e
+        rrca
+        and     $80
+        or      17
+        out     (c),a                   ; pattern 17
         ret
 
 ; void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc) __smallc: the sprite whose descriptor (page, offset low, offset high, w, h) is at desc.  The descriptor may be

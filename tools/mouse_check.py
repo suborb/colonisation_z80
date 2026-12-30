@@ -40,7 +40,7 @@ def run(events, tmp, name):
     text, end = script(events)
     js, snap = Path(tmp) / f'{name}.jds', Path(tmp) / f'{name}.jns'
     js.write_text(text)
-    subprocess.run([gc.JNEXT, '--headless', '--speed', '1000', '--load', str(gc.NEX), '--script', str(js), '--delayed-snapshot', str(snap), '--delayed-snapshot-frames', str(end + 60),
+    subprocess.run([gc.JNEXT, '--headless', '--speed', '1000', '--load', str(gc.nex()), '--script', str(js), '--delayed-snapshot', str(snap), '--delayed-snapshot-frames', str(end + 60),
                     '--delayed-automatic-exit-frames', str(end + 80)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
     with zipfile.ZipFile(snap) as z: ram, b5 = z.read('mem/ram.bin'), z.read('mem/bank5-vram.bin')
     def mem(name, i=0):

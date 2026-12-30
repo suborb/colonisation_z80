@@ -144,6 +144,8 @@ def gen():
     art_at = pack_art(g)
     (g / 'pages.inc').write_text(f'        defc    ART_AT = {art_at}\n        defc    ART_PAGE = {PAGE[26]}\n        defc    TUNE_PAGE = {PAGE[1]}\n        defc    SOUND_PAGE = {PAGE[0]}\n        defc    PICTURE = {PICTURE}\n        defc    CACHE = {PAGE[CACHE >> 1]}\n        defc    TILES = {PAGE[32]}\n        defc    ATLAS = {PAGE[20]}\n        defc    SETS = {PAGE[30]}\n        defc    FATHERS = {FATHERS}\n        defc    CUTS = {CUTS}\n        defc    WHITE_PEN = {PENS.index(2)}\n        defc    BAR_PEN = {PENS.index(23)}\n')
     (g / 'colours.inc').write_text('colour6:\n' + ''.join(row(two(c) for c in p) for p in pals) + 'bits6:\n' + row(sum((0, 1, 4, 9)[abs(n >> 2 * k & 3)] for k in range(3)) for n in range(64)))
+    other = [min((min(255, error(p[0], q)), n) for n, q in enumerate(p) if n) for p in pals]      # a sprite's colour 0 is not to be seen: which one there is for it, and how far off that is
+    with open(g / 'colours.inc', 'a') as f: f.write('slide_ink:\n' + row(n for _, n in other) + 'slide_cost:\n' + row(e for e, _ in other))
     first, left = tables(pals)
     sets = b''.join(a + b + b''.join(shown(p) for p in q) + bytes(two(c) for p in q for c in p) for q in map(palettes, range(len(SETS))) for a, b in [tables(q)])
     (g / 'records.bin').write_bytes((ASSETS / 'art_4.bin').read_bytes()[:8192] + sets.ljust(8192, b'\0')); assert len(sets) == 3 * 2496

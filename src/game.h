@@ -485,12 +485,22 @@ void draw_sail(void) __banked;
 #define SOUND_EFFECTS 4
 extern uint8_t noise;                   /* a sound that is wanted (SND_... of sounds.h), or 255: what is told and shown makes its own (music.c) */
 extern uint8_t music_on;                /* these bits */
+/* ---- slide.c (code bank H): units slide from square to square ---- */
+extern uint8_t options;                 /* these bits, in the order of the menu; saved */
+#define SHOW_INDIANS 1
+#define SHOW_FOREIGN 2
+#define SHOW_OWN 4
+#define FAST_SLIDE 8
+extern uint8_t hidden;                  /* while a unit slides: which, the map is drawn without it; or NO_UNIT.  Else 255 */
+#define NO_UNIT 254
+void show_step(uint8_t i, uint8_t x, uint8_t y) __banked;
+
 extern uint8_t told_id;                 /* the last text of tell(); 255 when music.c has seen it */
 void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the face and the woodcut that have been drawn since, or 255 */
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 12                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 13                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

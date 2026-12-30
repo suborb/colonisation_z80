@@ -75,6 +75,8 @@ extern uint8_t mouse_x, mouse_y, mouse_b;                /* (without a mouse the
 #define BAR 16                                           /* the bar's height in pixels: it stands over the picture, which begins this far down for the pointer */
 void plat_pointer_start(void) __banked;
 void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* the arrow; y counts from the top of the bar */
+void plat_slide_start(void);                             /* what is in the cell of SPARE_ROW becomes the sliding picture, which is over the map */
+void plat_slide(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* ... at pixel (x, y) of the picture, or not to be seen */
 void plat_bar(const char *text);                         /* a line of up to 64 small letters over the picture */
 void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc; /* the same with the small letters, in the 4x8 cell (col 0-63, row 0-23) */
 extern uint8_t quiet;                                    /* 1: plat_small, plat_fill and plat_blit do nothing */

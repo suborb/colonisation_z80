@@ -19,7 +19,7 @@ STUBS = '''#include <stdint.h>
 #include <string.h>
 #include "art_ids.h"
 uint8_t page[8192]; int32_t income[16];
-uint8_t tune_on; int tunes[64], ntunes; void plat_tune(uint8_t p, uint16_t off) { tunes[ntunes++ & 63] = p << 13 | off; tune_on = 1; } uint8_t sounds[64]; int nsounds; void plat_sound(uint8_t n) { sounds[nsounds++ & 63] = n; } void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} void plat_bar(const char *t) { strncpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
+uint8_t tune_on; int tunes[64], ntunes; void plat_tune(uint8_t p, uint16_t off) { tunes[ntunes++ & 63] = p << 13 | off; tune_on = 1; } uint8_t sounds[64]; int nsounds; void plat_sound(uint8_t n) { sounds[nsounds++ & 63] = n; } void plat_init(void) {} void plat_frame(void) {} uint8_t the_key, mouse_x, mouse_y, mouse_b, bars; char bar[65]; uint8_t plat_key(void) { return the_key; } void plat_mouse(void) {} void plat_pointer_start(void) {} void plat_pointer(uint8_t x, uint8_t y, uint8_t s) {} extern int off_screen; int slides; void plat_slide_start(void) { slides++; } void plat_slide(uint8_t x, uint8_t y, uint8_t s) { if (y > 160 || x % 2 || y % 2) off_screen++; } void plat_bar(const char *t) { strncpy(bar, t, 64); bars++; } void plat_clear(uint8_t c) {}
 uint8_t view_on; extern int off_screen; int square_log[64][2], nsquare; static void squared(int a, int b) { if (nsquare < 64) { square_log[nsquare][0] = a; square_log[nsquare++][1] = b; } } void plat_tile(uint8_t x, uint8_t y, uint8_t n) { view_on = 0; squared(0, n); } void plat_sprite(uint8_t x, uint8_t y, uint8_t n) { squared(1, n); } void plat_piece(uint8_t x, uint8_t y, uint8_t n) { squared(2, n); } void plat_line(uint8_t a, uint8_t b, uint8_t c, uint8_t d) { if (a && c || a % 16 || c % 16 || b > 175 || d > 175) off_screen++; }
 void plat_flag(uint8_t x, uint8_t y, uint8_t c) {} extern uint8_t quiet; extern const uint8_t art_tab[]; int drawn[4096][5], ndrawn;      /* what is drawn: a picture (0, x, y, its number), a frame (1, x, y, colour), a rectangle (2, x, y, colour, width) */
 static void drew(int a, int b, int c, int d, int e) { if (!quiet) view_on = 0; if (!quiet && ndrawn < 4096) { int *p = drawn[ndrawn++]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; } }
@@ -44,7 +44,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='H', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='I', king='I', warship='H', ui='L')         # the code bank each file is in
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='H', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='I', king='I', warship='H', slide='H', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -105,7 +105,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -132,6 +132,7 @@ def build(tmp):
 class Both:
     def __init__(self, lib, seed, fresh=False):
         self.c = c = ctypes.CDLL(str(lib))
+        ctypes.c_uint8.in_dll(c, 'options').value = 0                   # (the states made up below are not looked at first, as drawing a move does; play() has them on)
         self.g = game_check.new_game()
         self.rnd, self.seed = random.Random(seed), seed
         page = (DATA / 'colonies.bin').read_bytes()
@@ -396,9 +397,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 160000), self.arr('file_len', 4, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 12:
-                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 12))         # (there was no war before version 3)
-                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4}[old] - 1072]          # (the last are the names: 48 + 64 * 16)
+            if data[4] == 13:
+                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 13))         # (there was no war before version 3)
+                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068}[old] - 1073]          # (the last are the names, 48 + 64 * 16, and the options)
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -1107,6 +1108,7 @@ class Both:
 def play(lib, seed, nkeys, seen):
     war = seed % 2                                      # (every other game is a war)
     b = Both(lib, seed, seed >> 1 & 1)                  # (and of four games two are from the beginning)
+    ctypes.c_uint8.in_dll(b.c, 'options').value = seed % 5 and 7 | seed % 2 << 3      # the moves are shown (src/slide.c)
     r, log = b.rnd, []
     if seed >> 1 & 1 and not b.settle(seen): return False
     over = 0

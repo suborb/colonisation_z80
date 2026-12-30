@@ -958,6 +958,8 @@ static void storm(uint8_t i, uint8_t x, uint8_t y)      /* one of them attacks a
             news_of(is_ship(kind) && j == DAMAGED ? EV_SHIP_HIT : EV_LOST, NONE, kind);
         return;
     }
+    if (options)
+        show_step(i, x, y);
     ux[i] = uhx[i] = x;                                 /* nobody left to fight: the town is theirs */
     uy[i] = uhy[i] = y;
     uflag[i] |= FORT;

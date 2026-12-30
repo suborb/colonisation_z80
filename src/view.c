@@ -154,7 +154,8 @@ void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked
         for (a = x0; a <= x1; a++, at++) {
             if (what != SEE_ALL && !(near_y && a + 1 >= x && a <= x + 1) && is_water(at) != what)
                 continue;
-            seen_bits[at >> 3] |= 1 << (at & 7);
+            if (hidden == 255)                          /* (while a unit slides nothing is discovered: that comes with the next picture of the map) */
+                seen_bits[at >> 3] |= 1 << (at & 7);
             if (what != SEE_ALL && a >= vx && b >= vy && a - vx < VIEW_W && b - vy < VIEW_H)
                 vis_pri[(b - vy) * VIEW_W + (a - vx)] |= WATCHED;
         }
@@ -200,7 +201,7 @@ void look(void) __banked
         if (is_ship(utype[i]) || utype[i] == SCOUT)
             r++;
         see(ux[i], uy[i], r, what);
-        if ((cuts_seen & SIGHTS) != SIGHTS)
+        if (hidden == 255 && (cuts_seen & SIGHTS) != SIGHTS)
             sights(ux[i], uy[i], is_ship(utype[i]));
     }
     for (i = 0; i < nc; i++)
@@ -254,6 +255,8 @@ static void build_overlay(void)
     for (i = 0; i < nv; i++)
         put(wx[i], wy[i], 2, PIC_UNITS + wpic[i], wflag[i]);
     for (i = 0; i < nu; i++) {
+        if (i == hidden || uboard[i] == hidden + 1)     /* (and those aboard her) */
+            continue;
         t = utype[i];
         put(ux[i], uy[i], t >= 13 && t <= 18 ? 3 : 1, picture(i), unation[i] != NATIVE ? unation[i] + 1 : 0);
     }
@@ -546,6 +549,8 @@ void draw_view(void) __banked
         p += SPOT_W - VIEW_W;
         at += MAP_W;
     }
+    if (hidden != 255)
+        return;
     if (sel != 255) {
         frame(ux[sel], uy[sel], 4);                                 /* the selected unit: a gold frame, */
         if (frame_x != 255 && colony_at(ux[sel], uy[sel]) != 255)

@@ -4,14 +4,14 @@ selected unit, every unit's position, movement points and boarding, and every by
 the program's variables are in $8000-$BFFF, which is bank 2 = physical RAM at $8000, and the dump's RAM starts at 0x40000 (so address $A518 is at 0x4A518).  Addresses come from the linker map.
     JNEXT=/Applications/jnext.app/Contents/MacOS/jnext python3 tools/game_check.py [keys...]      (space, enter, letters; key:n repeats a key n times;
     or the word economy: a game of settling, farming, felling and building played by economy_session; or europe: voyages with goods and people by europe_session; or pioneers: clearing, plowing and roads by pioneers_session; or powers: a war with the other powers; or disk: saving and loading, on a copy of the SD card, under NextZXOS; or natives: visits to villages by natives_session)"""
-import os, re, shutil, struct, subprocess, sys, tempfile, zipfile
+import atexit, functools, os, re, shutil, struct, subprocess, sys, tempfile, threading, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sav, game_ref, economy, europe, congress
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'assets/common'
-NEX = ROOT / 'build/zxn/colonisation.nex'
+PROGRAM = ROOT / 'build/zxn/colonisation.nex'
 MAP = ROOT / 'build/zxn/colonisation.map'
 JNEXT = os.environ.get('JNEXT', '/Applications/jnext.app/Contents/MacOS/jnext')
 SAVE = ROOT / 'poc/amiga/Colonization/Exe/Colony04.sav'
@@ -31,6 +31,28 @@ def symbols():
     return out
 
 
+def nex():
+    with one_at_a_time: return made()               # (mouse_check.py has threads)
+
+
+one_at_a_time = threading.Lock()
+
+
+@functools.cache
+def made():
+    """the program with the moves not shown (src/slide.c: options 0), as a key pressed while a unit slides is lost: what the sessions play, but for `moves`"""
+    if sys.argv[1:] == ['moves']: return PROGRAM
+    b, at = bytearray(PROGRAM.read_bytes()), symbols()['_options']
+    assert b[:4] == b'Next' and 0x8000 <= at < 0xC000
+    at += 512 + 16384 - 0x8000                          # (bank 5 is first, then bank 2)
+    assert b[at] == 7, 'options are not where they were thought to be'
+    b[at] = 0
+    f = Path(tempfile.gettempdir()) / f'colonisation_still_{os.getpid()}.nex'
+    f.write_bytes(b)
+    atexit.register(f.unlink)
+    return f
+
+
 def make_card(tmp):
     """a copy of the emulator's SD card (JNEXT_SD, or the newest in ~/.jnext/sdcard) that starts the game when NextZXOS has booted.  Only so do the game's file calls reach NextZXOS: for a program
     given to --load the emulator answers them itself, and cannot rename a file"""
@@ -45,7 +67,7 @@ def make_card(tmp):
     head[127] = sum(head) & 255
     bas = os.path.join(tmp, 'autoexec.bas')
     Path(bas).write_bytes(head + line)
-    for f, to in ((NEX, '/colony.nex'), (bas, '/nextzxos/autoexec.bas')):
+    for f, to in ((nex(), '/colony.nex'), (bas, '/nextzxos/autoexec.bas')):
         subprocess.run([JNEXT, '--sdcard', card, '--sdcard-file-add', str(f), '--sdcard-file-dest', to, '--sdcard-file-force'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return card
 
@@ -59,7 +81,7 @@ def run_emulator(keys, tmp, card=None, new=False):
     start = 1000 if card else 100
     if not new: keys = at_title(TITLE) + keys
     last = start + GAP * len(keys) + PAUSE * keys.count('pause')
-    cmd = [JNEXT, '--headless', *(('--sdcard', card) if card else ('--load', str(NEX))), '--delayed-snapshot', snap, '--delayed-snapshot-frames', str(last + 40),
+    cmd = [JNEXT, '--headless', *(('--sdcard', card) if card else ('--load', str(nex()))), '--delayed-snapshot', snap, '--delayed-snapshot-frames', str(last + 40),
            '--delayed-automatic-exit-frames', str(last + 60)]
     for i, k in enumerate(keys):
         if k in ('pause', None): continue
@@ -98,6 +120,11 @@ def answered(keys):
             g.key('b')
             out.append('b')
     return out
+
+
+def moves_session():
+    """the moves are shown: steps of the player's own and some turns, with time for them"""
+    return [k for key in answered(DEFAULT_KEYS + ['t'] * 6) for k in ([key, 'pause'] if key == 't' else [key])]
 
 
 def economy_session(turns=70, colonies=3):
@@ -1683,4 +1710,4 @@ def main(keys):
 
 if __name__ == '__main__':
     keys = [k for a in sys.argv[1:] for k in [a.split(':')[0]] * int(a.split(':')[1] if ':' in a else 1)]
-    sys.exit(main(economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else buy_session() if keys == ['buy'] else leave_session() if keys == ['leave'] else last_session() if keys == ['last'] else cargo_session() if keys == ['cargo'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else ['far'] + sight_session() + ['far'] if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))
+    sys.exit(main(moves_session() if keys == ['moves'] else economy_session() if keys == ['economy'] else europe_session() if keys == ['europe'] else natives_session() if keys == ['natives'] else war_session() if keys == ['war'] else king_session() if keys == ['king'] else buy_session() if keys == ['buy'] else leave_session() if keys == ['leave'] else last_session() if keys == ['last'] else cargo_session() if keys == ['cargo'] else pioneers_session() if keys == ['pioneers'] else powers_session() if keys == ['powers'] else disk_session() if keys == ['disk'] else land_session() if keys == ['land'] else merchants_session() if keys == ['merchants'] else cities_session() if keys == ['cities'] else revolution_session() if keys == ['revolution'] else school_session() if keys == ['school'] else ['far'] + sight_session() + ['far'] if keys == ['sight'] else demands_session() if keys == ['demands'] else orders_session() if keys == ['orders'] else start_session() if keys == ['start'] else start_session(CUSTOM) if keys == ['world'] else missions_session() if keys == ['missions'] else sight_session(mayors=True) if keys == ['envoy'] else pioneers_session(minuit=False) if keys == ['trespass'] else keys or answered(DEFAULT_KEYS)))

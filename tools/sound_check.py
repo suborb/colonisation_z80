@@ -91,11 +91,11 @@ SYMS = {m[1]: int(m[2], 16) for m in re.finditer(r'^(_noise|_tune_on)\s+= \$([0-
 CPU = 28e6
 
 
-def play(tmp, name, plan, end, card=None, nex=gc.NEX):
+def play(tmp, name, plan, end, card=None, nex=None):
     """plan: (frame, sound) pairs.  What the DAC got from then on, as (time, value), and the last picture"""
     script, trace, shot = (f'{tmp}/{name}.{e}' for e in ('jds', 'csv', 'png'))
     Path(script).write_text(''.join(f'on frame {f} once do\nset mem[{SYMS["_noise"]:#x}] = {n}\nend\n' for f, n in plan))
-    cmd = [gc.JNEXT, '--headless', '--speed', '1000', *(('--sdcard', card) if card else ('--load', str(nex))), '--script', script, '--dac-trace', trace,
+    cmd = [gc.JNEXT, '--headless', '--speed', '1000', *(('--sdcard', card) if card else ('--load', str(nex or gc.nex()))), '--script', script, '--dac-trace', trace,
            '--delayed-screenshot', shot, '--delayed-screenshot-frames', str(end - 10), '--delayed-automatic-exit-frames', str(end)]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
     rows = [l.split(',') for l in Path(trace).read_text().split()[1:]] if Path(trace).exists() else []
@@ -139,7 +139,7 @@ def emulator(tmp):
     def group(g): return play(tmp, f'g{g}', [(700 + GAP * i, n) for i, n in enumerate(groups[g])], 700 + GAP * len(groups[g]) + 20)
 
     def empty():
-        closed = bytearray(gc.NEX.read_bytes())
+        closed = bytearray(gc.nex().read_bytes())
         closed[140:142] = bytes(2)                                      # (0: the loader closes the file)
         (Path(tmp) / 'closed.nex').write_bytes(closed)
         return play(tmp, 'none', [(700, 3)], 900, nex=f'{tmp}/closed.nex')

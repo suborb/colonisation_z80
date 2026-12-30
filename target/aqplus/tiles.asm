@@ -1702,6 +1702,220 @@ al_not: inc     de
         ld      de,(al_which)
         ret
 
+; ---- the sliding picture: sprites 2 to 5, patterns 506 to 509, each in the palette that suits it best
+        defc    SLIDE_TILE = 506
+        defc    P_SPRITE = $E4
+; void plat_slide_start(void): what is in the cell off the screen
+        PUBLIC  _plat_slide_start
+_plat_slide_start:
+        push    ix
+        call    draw_start
+        ld      a,TILES
+        out     (P_BANK2),a
+        xor     a
+sl_quarter:
+        ld      (sl_which),a
+        rrca                            ; its first pixel: 8 for the right ones, 8 lines for the lower ones
+        ld      e,0
+        jr      nc,sl_left
+        ld      e,8
+sl_left:
+        rrca
+        ld      d,$E0
+        jr      nc,sl_upper
+        ld      d,$E8
+sl_upper:
+        ld      (ms_pixels),de
+        ld      a,CACHE
+        out     (P_BANK3),a
+        ld      hl,$FFFF
+        ld      (ms_best),hl
+        ld      c,3
+sl_try: ld      hl,0                    ; how far off is palette c?
+        ld      (sl_sum),hl
+        ld      de,(ms_pixels)
+        ld      b,64
+sl_error:
+        ld      a,(de)
+        cp      TRANSPARENT
+        jr      z,sl_next
+        ld      l,a
+        ld      a,T_LEFT
+        or      c
+        ld      h,a
+        ld      a,(hl)
+        or      a
+        jr      z,sl_nought
+        ld      a,T_ERROR
+        add     a,c
+        ld      h,a
+        ld      a,(hl)
+        jr      sl_add
+sl_nought:                              ; (its colour 0)
+        push    bc
+        ld      b,0
+        ld      hl,slide_cost
+        add     hl,bc
+        ld      a,(hl)
+        pop     bc
+sl_add: ld      hl,(sl_sum)
+        add     a,l
+        ld      l,a
+        jr      nc,sl_low
+        inc     h
+sl_low: ld      (sl_sum),hl
+sl_next:
+        call    sl_step
+        djnz    sl_error
+        ld      hl,(sl_sum)
+        ld      de,(ms_best)
+        or      a
+        sbc     hl,de
+        jr      nc,sl_worse
+        add     hl,de
+        ld      (ms_best),hl
+        ld      a,c
+        ld      (ms_which),a
+sl_worse:
+        dec     c
+        jp      p,sl_try
+        ld      a,(ms_which)            ; its attributes: shown, the palette, the pattern's top bit
+        ld      c,a
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        or      $81
+        ld      b,a
+        ld      a,(sl_which)
+        ld      e,a
+        ld      d,0
+        ld      hl,sl_look
+        add     hl,de
+        ld      (hl),b
+        ld      hl,slide_ink
+        ld      b,d
+        add     hl,bc
+        ld      a,(hl)
+        ld      (sl_ink+1),a
+        ld      a,T_LEFT
+        or      c
+        ld      h,a
+        ld      de,(ms_pixels)
+        ld      ix,pattern
+        ld      b,64
+sl_pixel:
+        ld      a,(de)
+        ld      l,a
+        cp      TRANSPARENT
+        ld      a,0
+        jr      z,sl_put
+        ld      a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        or      a
+        jr      nz,sl_put
+sl_ink: ld      a,0
+sl_put: bit     0,b
+        jr      nz,sl_right
+        rlca
+        rlca
+        rlca
+        rlca
+        ld      (ix+0),a
+        jr      sl_put_next
+sl_right:
+        or      (ix+0)
+        ld      (ix+0),a
+        inc     ix
+sl_put_next:
+        call    sl_step
+        djnz    sl_pixel
+        ld      a,VIDEO_PAGE
+        out     (P_BANK3),a
+        ld      a,(sl_which)
+        ld      l,a
+        ld      h,0
+        ld      de,SLIDE_TILE
+        add     hl,de
+        call    pattern_of
+        ex      de,hl
+        ld      hl,pattern
+        ld      bc,32
+        ldir
+        ld      a,(sl_which)
+        inc     a
+        cp      4
+        jp      c,sl_quarter
+        pop     ix
+        jp      draw_end
+
+sl_step:                                ; de: the next of 8 x 8 pixels, b counts them down
+        inc     e
+        ld      a,b
+        dec     a
+        and     7
+        ret     nz
+        ld      a,e
+        sub     8
+        ld      e,a
+        inc     d
+        ret
+
+; void plat_slide(uint8_t x, uint8_t y, uint8_t show) __smallc: at (x, y) of the picture, which begins 8 lines down
+        PUBLIC  _plat_slide
+_plat_slide:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        add     a,8
+        ld      d,a
+        inc     hl
+        inc     hl
+        ld      e,(hl)
+        ld      hl,sl_look
+        ld      b,0                     ; the quarter
+sp_one: ld      a,b
+        add     a,2
+        out     (P_SPRITE),a
+        ld      a,b
+        and     1
+        rlca
+        rlca
+        rlca
+        add     a,32
+        add     a,e
+        out     (P_SPRITE + 1),a
+        ld      a,0
+        rla
+        out     (P_SPRITE + 2),a        ; x's top bit
+        ld      a,b
+        and     2
+        rlca
+        rlca
+        add     a,d
+        out     (P_SPRITE + 3),a
+        ld      a,b
+        add     a,SLIDE_TILE & $FF
+        out     (P_SPRITE + 4),a
+        inc     c
+        dec     c
+        ld      a,0
+        jr      z,sp_hide
+        ld      a,(hl)
+sp_hide:
+        out     (P_SPRITE + 5),a
+        inc     hl
+        inc     b
+        bit     2,b
+        jr      z,sp_one
+        ret
+
 ; uint8_t plat_screen(uint8_t n): a picture that fills the screen, from its file: 0 when it is not there
         PUBLIC  _plat_screen
 _plat_screen:
@@ -1752,6 +1966,9 @@ sc_name_end:
 free_top:       defw    0
 
         SECTION bss_user
+sl_which:       defs    1               ; the quarter
+sl_sum:         defs    2
+sl_look:        defs    4               ; each one's attributes
         PUBLIC  r_x
         PUBLIC  r_y
         PUBLIC  r_w

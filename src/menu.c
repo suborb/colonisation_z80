@@ -25,7 +25,7 @@ enum { COLONIST, SOLDIER, DIGGER, PRIEST_TYPE, DRAGOON, SCOUT };    /* unit type
 #define LINE 40
 #define NOTHING 255                     /* the key of a line that only tells */
 static const char *const menu_line[] = {
-    "\x91" "Save or load a game", "\x96" "Retire", "\x95" "Music", "\x92" "Declare independence", "nEnd the turn        N", 0,
+    "\x91" "Save or load a game", "\x96" "Retire", "\x95" "Music", "\x97" "Options", "\x92" "Declare independence", "nEnd the turn        N", 0,
     "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", "\x94" "Find a town", "xZoom out            X", "hHidden terrain      H", 0,
     "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
     "rBuild a road        R", "RSail to Europe      R", "gGo to a town        G", "GGo to a place  shift G", "tTrade route         T", "PPillage       shift P",
@@ -39,8 +39,9 @@ static const char *const menu_line[] = {
 static const char *const dock_text[] = { "Board the next ship", "Stay on the docks", "Go to the front", "Arm: 50 muskets", "Sell the muskets", "Equip: 100 tools", "Sell the tools", "Equip: 50 horses", "Sell the horses",
     "Bless as missionary", "No longer missionary", "No changes" };
 static const char *const kit_text[] = { "", "100 Tools", "50 Muskets", "50 Horses", "Muskets, Horses", "" };       /* what each trade outside takes with it */
+static const char *const option_text[] = { "Show Indian Moves", "Show Foreign Moves", "Show My Moves", "Fast Piece Slide" };        /* (the bits of options) */
 static const uint8_t type_of[] = { COLONIST, DIGGER, SOLDIER, SCOUT, DRAGOON, PRIEST_TYPE };                   /* the trades outside, as the Amiga lists them */
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, DOCK_COL, 5, 5, 0, 10, 10 };     /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, DOCK_COL, 5, 5, 0, 10, 10 };     /* below its word in the bar */
 
 static uint8_t menu_n, menu_from, find_from, menu_page, menu_keys[MOST_LINES], menu_left, menu_wide, menu_tab;  /* (menu_from: where it begins in menu_line; left, wide and tab, where the second column is: pixels) */
 
@@ -222,6 +223,10 @@ static void menu_row(uint8_t i)
             put_str(line, 20, music_on & 1 << i ? "on" : "off");
         }
         break;
+    case OPTIONS_MENU:
+        put_str(line, 1, option_text[i]);
+        put_str(line, 23, options & 1 << i ? "on" : "off");
+        break;
     case BUY_MENU:
         put_str(line, 1, !i ? item_name(rec[R_ITEM]) : i == 1 ? "Cost to finish" : i == 2 ? "Treasury" : i == 3 ? "Never mind" : "Complete it");
         if (i == 1)
@@ -320,6 +325,8 @@ void open_menu(uint8_t which) __banked
             menu_keys[i] = rec[i];
     } else if (which == MUSIC_MENU) {
         menu_n = 3 + NAMED_TUNES;
+    } else if (which == OPTIONS_MENU) {
+        menu_n = 4;
     } else if (which == LOAD_MENU || which == UNLOAD_MENU) {
         load_colony(colony_at(ux[sel], uy[sel]));
         menu_keys[menu_n++] = NOTHING;

@@ -370,6 +370,12 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - Not in: @REFIT, a ship that has completed its repairs: here she is repaired at once in a town with a drydock, or on her arrival in Europe.
 - assets/common is what tools/mkdata.py makes of the Amiga game. It is in git, so that `make zxn` needs nothing of the Amiga game; most of the checkers do (the save Colony04.sav, and the texts).
 
+## Implemented: src/slide.c (units slide from square to square; checked by `tools/aq_check.py moves` and `tools/game_check.py moves`)
+- PROGRAM (hunk 47 at $7DE, hunk 31 at $1090): a unit's step is shown when it is the player's, or when the option for it is on and its new square is next to somebody of the player's. The view goes there, and
+  the unit slides a pixel at a time. A new game has "Show Indian Moves" and "Show Foreign Moves" on and "Fast Piece Slide" off.
+- PORT: "in sight" is the map's own rule (view.c). The slide is a hardware sprite, 2 pixels a frame, or 4 when fast; the view waits 12 frames after it has gone somewhere else. "Show My Moves" is not in the
+  Amiga's menu. Attacks are not shown, except that a unit walks into a town it takes. Drawing a move does not change the game: nothing is discovered while a unit slides.
+
 ## The people's pictures
 - TABLE (the program's hunk 31): in a town, and wherever else somebody is without his gear, a hardy pioneer, a veteran soldier, a seasoned scout and a missionary are shown on foot (Icons.ss 58 to 61), and a convert is 66.
 - TABLE (the same): on the map a colonist is drawn by his trade; a soldier, pioneer, missionary, dragoon or scout who is no expert at it has another picture (73 to 77) than one who is (101 to 105); a damaged gun has its own (65).
