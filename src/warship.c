@@ -1,5 +1,5 @@
 /* What a warship sees.  The rules are in tools/combat.py (hunts, prey, lies_off): tools/play_check.py compares this with it.
-   In code bank H (bank 36), for combat.c, which has no room; the first part is in the main code. */
+   In code bank I (bank 37), for combat.c, which has no room; the first part is in the main code. */
 #include "game.h"
 
 #define PRIVATEER 16
@@ -11,9 +11,9 @@ uint8_t hunts(uint8_t i, uint8_t j)                     /* would warship i attac
     return pact_of(unation[i], unation[j]) == WAR || (utype[i] == PRIVATEER && unation[i] != unation[j] && unation[i] < 4 && unation[j] < 4);
 }
 
-#pragma codeseg BANK_36
-#pragma constseg BANK_36
-#pragma bssseg BANK_36
+#pragma codeseg BANK_37
+#pragma constseg BANK_37
+#pragma bssseg BANK_37
 
 static uint8_t off_by(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
 

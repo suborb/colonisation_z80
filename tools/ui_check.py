@@ -18,7 +18,8 @@ BAR = 16
 AT = int(re.search(r'NAMES_AT (\d+)', (play_check.DATA / 'saves.h').read_text())[1])      # the player's names, in the page of the regions
 
 
-GOLD, PORTRAIT, GOODS = 4, *(int(re.search(rf'#define ART_{n} (\d+)', ''.join(f.read_text() for d in ('src', 'assets/common') for f in (play_check.ROOT / d).glob('*.h')))[1]) for n in ('PORTRAIT', 'GOODS'))
+def defined(name): return int(re.search(rf'#define {name} (\d+)', ''.join(f.read_text() for d in ('src', 'assets/common') for f in (play_check.ROOT / d).glob('*.h')))[1])
+GOLD, TRADE, GOODS = 4, defined('PIC_TRADE'), defined('ART_GOODS')
 
 
 class Player(play_check.Both):
@@ -26,6 +27,7 @@ class Player(play_check.Both):
         super().__init__(lib, seed)
         self.seen = Counter()
         self.g.cuts = self.val('cuts_seen', ctypes.c_uint16).value = 0x1FFF         # (woodcut() shows them)
+        self.val('options').value |= 48                     # (no hints and prices, which would take a key: tell() looks at them)
         self.frame()
         self.frame()
 
@@ -283,9 +285,11 @@ class Player(play_check.Both):
         rec, all_ = g.recs[g.open], draw()
         first, building, land = len(self.seen), None, []
         for kind, x, y, n, w in all_:
-            if kind: continue
-            h = art[5 * n + 4]
-            if PORTRAIT <= n < PORTRAIT + 28:
+            person = kind == 3 and TRADE <= n < TRADE + 28 and y + 2 <= PEOPLE
+            if kind and not person: continue
+            if person: x, y = x + 4 if x else 1 + (y + 2 == PEOPLE), y + 2                      # (art_person())
+            h = 16 if person else art[5 * n + 4]
+            if person:
                 what, who = self.spot(x if y == PEOPLE else x + 1, y + 4)               # (they may stand close)
                 if y == PEOPLE and x > 160:
                     assert what == AN_OUTSIDER and g.units[who][2] == 0, f'nobody is found outside at {x}'
@@ -293,7 +297,7 @@ class Player(play_check.Both):
                     continue
                 assert what == A_PERSON, f'nobody is found at {x}, {y}, where one is drawn'
                 val('csel').value = who
-                marks = [(m[1] * 16 + 1, m[2] * 16) if m[0] == 1 else (m[1], m[2] - (14 if m[4] == 9 else 15)) for m in draw() if m[3] == GOLD and (m[0] == 1 or m[0] == 2 and m[4] in (9, 10))]
+                marks = [(m[1] * 16 + 1, m[2] * 16 + 1) if m[0] == 1 else (m[1], m[2] - 14) for m in draw() if m[3] == GOLD and (m[0] == 1 or m[0] == 2 and m[4] in (9, 10))]
                 assert (x, y) in marks and len(marks) == 1 + (rec[ec.R_FOLK + 2 * who] != ec.IDLE) and sum(m[1] == PEOPLE for m in marks) == 1, f'the one at {x}, {y} was clicked, and {marks} marked'
                 if building and y != PEOPLE: building[1].add(rec[ec.R_FOLK + 2 * who])
                 self.seen['found: a person'] += 1
@@ -335,7 +339,7 @@ class Player(play_check.Both):
         had = g.gold
         ctypes.memset(self.arr('small', 24 * 65, ctypes.c_char), 0, 24 * 65)
         self.tap(ord('b')) if r.random() < .5 else self.bar('Buy')
-        lines = self.menu_text()[:5]
+        lines = self.menu_text()[:5] if self.val('menu').value else ['', '']        # (nothing to buy: no dialog)
         assert ('Cost to finish' in lines[1]) == bool(cost), f'cost {cost}, dialog {lines}'
         if not cost: return
         g.sure = 0
@@ -348,6 +352,28 @@ class Player(play_check.Both):
         else: yes = self.tap(27)
         if yes: self.ref('$')
         self.seen['bought' if g.gold != had else 'not bought'] += 1
+
+    def customs(self):
+        """the list of what the custom house sells: a click on the house, or H; each line taken turns one good on or off"""
+        g, r, val = self.g, self.rnd, self.val
+        g.recs[g.open][ec.CUSTOM_HOUSE >> 3] |= 1 << (ec.CUSTOM_HOUSE & 7)
+        self.arr('page', 8192)[g.open * ec.SIZE:(g.open + 1) * ec.SIZE] = self.arr('rec', ec.SIZE)[:] = list(g.recs[g.open])
+        if r.random() < .5: self.tap(ord('h'))
+        else: self.click(240, 95)
+        for _ in range(r.randrange(1, 6)):
+            sold, text = ec.u16(g.recs[g.open], ec.R_CUSTOM), self.menu_text()
+            assert len(text) == 17 and text[0] == 'Which cargos shall we export?', text
+            assert [t.split()[-1] for t in text[1:]] == ['yes' if sold >> n & 1 else 'no' for n in range(16)], (hex(sold), text)
+            n = r.randrange(16)
+            if r.random() < .5: self.click(100, 8 * n + 20)
+            else:
+                while val('menu_pick').value != n + 1: self.tap(4)
+                self.tap(13)
+            ec.put16(g.recs[g.open], ec.R_CUSTOM, sold ^ 1 << n)
+        self.tap(27)
+        assert not val('menu').value
+        g.sure = 0
+        self.seen['what the custom house sells'] += 1
 
     def item(self):
         """the menu of buildings: a line of it"""
@@ -418,8 +444,7 @@ def europe(p):
     if what == A_GOOD: g.good = who
     if what == THE_SHIP: g.ship = who
     if what == A_SHOP:
-        if who == g.entry: did = 'pays', p.ref('b')
-        else: did = 'a line', p.ref(*['x'] * ((who - g.entry) % eu.NSHOP))
+        if (what, who) == (to, there): did = shop(p, who)
     elif (what, who) == (to, there):
         if what == AN_OUTSIDER:
             lines = [l for l in eu.DOCK if g.dock_can(who, l)] + ['nothing']
@@ -458,6 +483,26 @@ def europe(p):
     p.seen['Europe: ' + (did[0] if did else 'nothing')] += 1
 
 
+def shop(p, which):
+    """the menu that Recruit, Purchase or Train opens: the list and what it costs, and somebody taken from it, or not"""
+    import europe as eu
+    g, r = p.g, p.rnd
+    first, last = ((0, 3), (3, 9), (9, eu.NSHOP))[which]
+    text = p.menu_text()
+    assert p.val('menu').value and [int(t.split()[-1]) for t in text[1:last - first + 1]] == [g.shop(n)[2] for n in range(first, last)], (which, text)
+    n = r.randrange(first, last)
+    if r.random() < .2:
+        p.tap(27)
+        return 'nobody', None
+    if r.random() < .6: p.click(p.val('menu_left').value + 30, 8 * (n - first) + 20)
+    else:
+        for _ in range(n - first): p.tap(4)
+        p.tap(13)
+    assert not p.val('menu').value
+    g.entry = n
+    return ('recruited', 'bought', 'trained')[which], p.ref('b')
+
+
 def port_pictures(p):
     """whoever and whatever is drawn is found where it is drawn"""
     g = p.g
@@ -482,12 +527,12 @@ def other_keys(p):
     """the keys that no single command stands for"""
     g, r = p.g, p.rnd
     if g.in_europe:
-        k, to = r.choice((('r', 0), ('p', 3), ('t', 9), ('a', None), ('c', None)))
+        k = r.choice('rptac')
         p.tap(ord(k))
         if k == 'a':
             if g.ship != 255: g.sell_all()
         elif k == 'c': assert not g.on_docks() or p.val('outsider').value in g.on_docks()
-        else: p.ref(*['x'] * ((to - g.entry) % 26))
+        else: shop(p, 'rpt'.index(k))
     else:
         k = r.choice(('LEFT', 'UP'))
         p.tap(CODE[k])
@@ -801,6 +846,7 @@ def play(a):
                 elif r.random() < .06: what = 'fill'; p.fill()
                 elif r.random() < .15: what = 'jobs'; p.jobs()
                 elif r.random() < .1: what = 'item'; p.item()
+                elif r.random() < .06: what = 'customs'; p.customs()
                 elif r.random() < .15: what = 'buy'; p.buy()
                 elif r.random() < .1: what = 'pictures'; p.pictures()
                 elif r.random() < .1: what = 'keys'; other_keys(p)

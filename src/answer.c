@@ -1,4 +1,5 @@
 /* What the keys do when there is a question, or a screen other than the map's.  In code bank E (bank 33). */
+#include <string.h>
 #include "game.h"
 #include "saves.h"
 #include "sounds.h"
@@ -68,11 +69,11 @@ uint8_t answer_key(uint16_t keys) __banked           /* the keys that have just 
     }
     if (sailing) {
         d = sail_key(keys);
-        if (!sailing && d != SAILS) {
+        if (!sailing && d < SAILS) {
             unit_step(d);                                /* (sel is not 255) */
             return 1;
         }
-        if (!sailing) {
+        if (!sailing && d == SAILS) {
             sail_to_europe(sel);
             select_next();
         }
@@ -255,5 +256,33 @@ uint8_t answer_key(uint16_t keys) __banked           /* the keys that have just 
             draw_all();
         return 1;
     }
+    return 0;
+}
+
+/* ---- for news.c, whose bank is full ---- */
+#define WAITS 16
+static uint8_t w_kind[WAITS], w_x[WAITS], w_y[WAITS], w_arg[WAITS], w_turn[WAITS], w_next;                      /* what goes on for many turns: when it was last so */
+#define A_WHILE 10                      /* turns */
+
+uint8_t still(uint8_t kind, uint8_t k, uint8_t arg) __banked                  /* has he been told of this, and is it as it was?  "Waits for tools" and "no pupils" come every turn */
+{
+    static uint8_t i, ago;
+
+    if (!kind) {
+        memset(w_kind, 0, WAITS);
+        return 0;
+    }
+    for (i = 0; i < WAITS; i++)
+        if (w_kind[i] == kind && w_x[i] == cx[k] && w_y[i] == cy[k] && w_arg[i] == arg) {
+            ago = turn - w_turn[i];
+            w_turn[i] = turn;
+            return ago <= A_WHILE;
+        }
+    w_kind[w_next] = kind;
+    w_x[w_next] = cx[k];
+    w_y[w_next] = cy[k];
+    w_arg[w_next] = arg;
+    w_turn[w_next] = turn;
+    w_next = (w_next + 1) & (WAITS - 1);
     return 0;
 }

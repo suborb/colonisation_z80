@@ -97,6 +97,16 @@ static uint8_t water_at(uint8_t x, uint8_t y) { return is_water_sq(terrain_map[(
 /* ---- strengths ---- */
 static uint8_t used_holds(uint8_t i) { return hold_count[utype[i]] - free_holds(i); }
 
+static uint8_t noting, whose;                           /* the table of the fight is being made; and for which side */
+
+static void fact(uint8_t what, uint8_t much)
+{
+    if (!noting || !much || f_facts == FACTS)
+        return;
+    f_fact[f_facts] = what | whose;
+    f_much[f_facts++] = much;
+}
+
 static int16_t strength(uint8_t i, const uint8_t *table)
 {
     static uint8_t t;
@@ -107,10 +117,17 @@ static int16_t strength(uint8_t i, const uint8_t *table)
     if (t == ARTILLERY && uflag[i] & HURT)
         s -= 2;
     s *= 8;
-    if (((t == SOLDIER || t == DRAGOON) && uspec[i] == VETERAN) || (t == PRIVATEER && unation[i] == PLAYER && has_father(DRAKE)))
+    if (noting)
+        f_base[whose != 0] = s;
+    if (((t == SOLDIER || t == DRAGOON) && uspec[i] == VETERAN) || (t == PRIVATEER && unation[i] == PLAYER && has_father(DRAKE))) {
         s += s >> 1;
-    if (is_ship(t))
-        s -= used_holds(i);
+        fact(t == PRIVATEER ? F_DRAKE : F_VETERAN, 50);
+    }
+    if (is_ship(t)) {
+        t = used_holds(i);
+        s -= t;
+        fact(F_CARGO | POINTS | LOWER, t);
+    }
     return s;
 }
 
@@ -119,15 +136,19 @@ static uint8_t o_sly;                                   /* the attacker knows th
 
 static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t fort)
 {
-    static uint8_t bonus, v, f;
+    static uint8_t bonus, v, f, what;
 
     o_ambush = 0;
+    what = F_TERRAIN;
     if (o_village != NONE) {
         bonus = tribe_level[wtribe[o_village]] >= 2 ? 4 : 2;
         if (e_get(v_flags + o_village) & CAPITAL)
             bonus += bonus;
-    } else if (o_town != NONE)
+        what = F_VILLAGE;
+    } else if (o_town != NONE) {
         bonus = 2 + 2 * o_forts;
+        what = F_COLONY;
+    }
     else {
         v = terrain_map[(uint16_t)y * MAP_W + x];
         f = v >> 5;
@@ -138,16 +159,19 @@ static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t fort)
             bonus = 0;
         }
     }
-    if (fort && bonus < 5)
+    fact(what, bonus * 25);
+    if (fort && bonus < 5) {
         bonus += 2;
+        fact(F_FORTIFIED, 50);
+    }
     return bonus;
 }
 
 static int16_t defence(uint8_t i)
 {
-    uint8_t b = cover(ux[i], uy[i], unation[i] == NATIVE, uflag[i] & FORT && !is_ship(utype[i]));
+    int16_t s = strength(i, defence_of);
 
-    return (b + 4) * strength(i, defence_of) >> 2;
+    return (cover(ux[i], uy[i], unation[i] == NATIVE, uflag[i] & FORT && !is_ship(utype[i])) + 4) * s >> 2;
 }
 
 static uint8_t defender(uint8_t x, uint8_t y, uint8_t nation)           /* the best defender of a square, the last of equals; NONE when nobody there can fight */
@@ -192,6 +216,10 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
     }
     o_sly = native || (rebellion && unation[i] == PLAYER && colony_at(ux[i], uy[i]) == NONE);
     o_who = defender(x, y, unation[i]);
+    noting = unation[i] == PLAYER;
+    if (noting)
+        f_facts = 0;
+    whose = THEIRS;
     kind = NONE;
     if (o_who != NONE) {
         f_def = defence(o_who);
@@ -208,26 +236,42 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
             s = 1 + (mine && has_father(REVERE) && stock(G_MUSKETS) >= 50);
         }
         weak = s < 2;
+        if (noting)
+            f_base[1] = s << 3;
         f_def = (cover(x, y, o_village != NONE, 0) + 4) * (int16_t)s * 2;
     }
+    whose = 0;
     f_att = (o_ambush + 4) * strength(i, attack_of) >> 2;
+    fact(F_AMBUSH, o_ambush * 25);
     f_att = f_att * 3 >> 1;
+    fact(F_ATTACK, 50);
     if (unation[i] == PLAYER) {
-        if (o_village != NONE && REALM == SPAIN)
+        if (o_village != NONE && REALM == SPAIN) {
             f_att = f_att * 3 >> 1;
+            fact(F_SPAIN, 50);
+        }
         f_att += EASE;
+        fact(F_LEVEL | POINTS, EASE);
     }
     if (mine)
         f_def += EASE;
-    if (umoves[i] < 3)
+    if (umoves[i] < 3) {
         f_att = f_att * umoves[i] / 3;
-    if (weak && !is_ship(utype[i]) && attack_of[utype[i]] > 1)
+        fact(F_FATIGUE | LOWER, umoves[i] == 2 ? 33 : umoves[i] ? 67 : 100);
+    }
+    if (weak && !is_ship(utype[i]) && attack_of[utype[i]] > 1) {
         f_def >>= 1;
+        fact(F_UNARMED | LOWER | THEIRS, 50);
+    }
     if (o_town == NONE && o_village == NONE) {
-        if (utype[i] == ARTILLERY && !(o_who != NONE && uflag[o_who] & FORT))
+        if (utype[i] == ARTILLERY && !(o_who != NONE && uflag[o_who] & FORT)) {
             f_att >>= 2;
-        if (kind == ARTILLERY && !(uflag[o_who] & FORT))
+            fact(F_OPEN | LOWER, 75);
+        }
+        if (kind == ARTILLERY && !(uflag[o_who] & FORT)) {
             f_def >>= 2;
+            fact(F_OPEN | LOWER | THEIRS, 75);
+        }
     } else if (kind == ARTILLERY && native)
         f_def += f_def;
     if (o_town != NONE) {
@@ -245,10 +289,14 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
             s = rebels_in(o_town);
             if (unation[i] == KING)
                 f_att += f_att * (150 - s) / 100;
-            else if (unation[i] == PLAYER)
-                f_att += f_att * ((next_father == HELP ? 0 : 50) + s) / 100;
+            else if (unation[i] == PLAYER) {
+                s += next_father == HELP ? 0 : 50;
+                f_att += f_att * s / 100;
+                fact(F_REBELS, s);
+            }
         }
     }
+    noting = 0;
 }
 
 static uint8_t wins(void) { return range(1, f_att + f_def > 1 ? f_att + f_def : 1) <= f_att; }

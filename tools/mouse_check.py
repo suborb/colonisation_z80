@@ -97,7 +97,7 @@ CASES = {
     'out of a report': (AMERICA + bar('Reports') + click(100, 20) + bar('Back', 'Previous'), dict(leaf=0, menu=0, turn=1)),
     'the pedia': (AMERICA + bar('Pedia') + click(150, 12) + click(20, 20), dict(leaf=8, menu=0, opened=1)),
     'europe': (AMERICA + bar('Europe'), dict(in_europe=1)),
-    'a line in europe': (AMERICA + bar('Europe') + click(100, 60), dict(in_europe=1, entry=13)),
+    'a line in europe': (AMERICA + bar('Europe') + click(200, 60) + click(200, 60), dict(in_europe=1, entry=14)),
     'arm somebody in europe': (DOCKS + drag((245, 175), (168, 150)), {}, lambda m: m('utype', N) == 1 and money(m) < 1800),
     'and sell the muskets': (DOCKS + drag((245, 175), (168, 150)) + drag((168, 150), (20, 175)), {}, lambda m: m('utype', N) == 0 and money(m) < 1800),
     'stay on the docks': (DOCKS + click(168, 150) + click(200, 12) + bar('Sail'), dict(menu=0, in_europe=1), lambda m: m('ux', N) == 241 and m('ux', N + 1) == 242),

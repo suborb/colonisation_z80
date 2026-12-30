@@ -19,6 +19,7 @@
 #define PIECE_MOUTH 80
 #define PIECE_ROAD 88
 #define PIECE_RESOURCE 97
+#define PIECE_LETTER 110
 #define PIC_COLONY (PIC_UNITS + 0)
 #define PIC_VILLAGE(level) (PIC_UNITS + 1 + (level))
 #define PIC_UNIT(type) (PIC_UNITS + 5 + (type))

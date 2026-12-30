@@ -31,8 +31,9 @@ uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i]
 uint8_t coastal(uint8_t x, uint8_t y) { for (int d = 0; d < 8; d++) { int at = (y + diry[d]) * MAP_W + x + dirx[d]; if (ocean_bits[at >> 3] >> (at & 7) & 1) return 1; } return 0; }
 uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
 uint8_t claimed(uint8_t x, uint8_t y) { return 0; } uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) { return 0; }
-uint8_t csel, outsider = 255, price[16]; void pay_in(uint8_t n, uint16_t m) { }
+uint8_t open_col = 255, csel, outsider = 255, price[16]; void pay_in(uint8_t n, uint16_t m) { }
 uint8_t embattled(uint8_t n) { return 0; } uint8_t free_slot(void) { return nu; }
+uint16_t warehouse_now(void) { return warehouse(); } uint8_t full_told; uint16_t full_goods; void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) { if (kind == EV_FULL) { full_told++; full_goods |= 1 << arg; } }
 void turn_of_town(void) { one_turn(); save_colony(); }
 void plan_town(void) { plan(); save_colony(); }
 '''
@@ -150,9 +151,16 @@ def main(count, seed):
                     c.turn_of_town(); col.turn(lambda t: col.pop() < rivals.LIMIT and (col.join(ec.NO_SPECIALTY, free) or True), prng)
                 elif op == 'turn':
                     
-                    val('ev_kind').value = val('ev_count').value = 0
+                    val('ev_kind').value = val('ev_count').value = val('full_told').value = 0; ctypes.c_uint16.in_dll(c, 'full_goods').value = 0; cap0 = c.warehouse_now()
                     ctypes.c_int16.in_dll(c, 'crosses').value = ctypes.c_int16.in_dll(c, 'liberty').value = ctypes.c_uint32.in_dll(c, 'soldsum').value = 0
                     c.colony_turn(); sales = []; ev = col.turn(make_unit, prng, lambda g, n: sales.append((g, n)))
+                    # the warehouse: told once, when a good that is made to be sold reaches what it holds
+                    cap, had = c.warehouse_now(), lambda q, g: q[ec.R_GOODS + 2 * g] | q[ec.R_GOODS + 2 * g + 1] << 8
+                    filled = {g for g in (1, 2, 3, 4, 7, 9, 10, 11, 12) if had(r, g) == cap and had(before, g) != cap0}
+                    told = ctypes.c_uint16.in_dll(c, 'full_goods').value
+                    if val('full_told').value != len(filled) or told != sum(1 << g for g in filled):
+                        print(f'colony {n}: full of', filled, 'told', val('full_told').value, hex(told)); return 1
+                    if filled: seen['full'] = seen.get('full', 0) + 1
                     total = 0
                     for g_, n_ in sales: total = (total * 31 + g_ * 1000 + n_) & 0xFFFFFFFF; seen['custom'] = seen.get('custom', 0) + 1
                     if ctypes.c_uint32.in_dll(c, 'soldsum').value != total or ctypes.c_int16.in_dll(c, 'liberty').value != col.net(ec.BELLS):

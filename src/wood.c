@@ -7,6 +7,7 @@
 #include "plat.h"
 #include "game.h"
 #include "art_ids.h"
+#include "atlas.h"
 
 uint8_t wooden, picking, small_letters, boxed, box_bare, box_up, box_x, box_y, box_rows;
 
@@ -105,7 +106,7 @@ static uint16_t row_sum[24];            /* what each row says */
 
 static uint8_t left_x, cols, was_little;
 static uint8_t unseen, was_quiet, little, high, top, over_town;     /* unseen: only to see how high it is */
-static uint8_t flow, told, begun, face_end, hint;                   /* the next row in the box, and what the one who writes thinks it is */
+static uint8_t flow, told, begun, face_end, hint_at;                /* the next row in the box, and what the one who writes thinks it is */
 
 static uint8_t box_height(void)
 {
@@ -204,9 +205,9 @@ void box_face(uint8_t w, uint8_t h) __banked
 }
 
 /* ---- paragraphs ---- */
-static uint8_t on_wood(void) { return wooden && !hint && (para_paper == BG_HEAD || para_paper == GOLD); }
+static uint8_t on_wood(void) { return wooden && !hint_at && (para_paper == BG_HEAD || para_paper == GOLD); }
 
-static uint8_t para_room(void) { return boxed && !hint ? para_width - (PARA_WIDTH + 2 - cols) : para_width; }      /* columns */
+static uint8_t para_room(void) { return boxed && !hint_at ? para_width - (PARA_WIDTH + 2 - cols) : para_width; }      /* columns */
 
 static uint8_t wide(uint8_t c)
 {
@@ -244,11 +245,11 @@ static void show(uint8_t n)
         row_sum[para_row] = sum;
     }
     if (!unseen && (para_in || picking)) {              /* a line to choose, or one that says something else now: as wide as the text may be */
-        x = boxed && !hint ? left_x + 2 : 0;
+        x = boxed && !hint_at ? left_x + 2 : 0;
         c = (para_room() + (x ? 1 : 2)) << 2;
-        if (wooden && !hint && para_paper != GOLD)
+        if (wooden && !hint_at && para_paper != GOLD)
             board(boxed ? left_x : 0, x, para_row, c);
-        else if (para_paper == GOLD || !wooden || hint)
+        else if (para_paper == GOLD || !wooden || hint_at)
             plat_fill(x, para_row << 3, c, 8, para_paper);
     }
     if (!on_wood())
@@ -326,7 +327,7 @@ void para(uint8_t row) __banked
 {
     para_at = 0;
     if (boxed && row == HINT_ROW) {
-        hint = 1;
+        hint_at = 1;
         if (!unseen && !picking)
             plat_fill(0, HINT_ROW << 3, 0, 8, PAPER);
         para_ink = INK;
@@ -347,8 +348,8 @@ void para(uint8_t row) __banked
 uint8_t para_end(void) __banked
 {
     show(para_at);
-    if (hint) {
-        hint = 0;
+    if (hint_at) {
+        hint_at = 0;
         para_ink = BLACK;
         para_paper = BG_HEAD;
     } else if (boxed) {
@@ -373,4 +374,44 @@ void para_to(uint8_t col) __banked                      /* what follows is at th
     } else
         while (para_at < col)
             para_line[para_at++] = ' ';
+}
+
+/* a unit's picture at any pixel, over what is there */
+void picture_at(uint8_t x, uint8_t y, uint8_t pic) __banked
+{
+    static uint8_t what[5];                             /* (as plat_blit() wants it; 32 pictures on a page) */
+
+    what[0] = ATLAS_PAGE + (pic >> 5);
+    what[1] = 0;
+    what[2] = pic & 31;
+    what[3] = what[4] = 16;
+    plat_blit(x, y, what);
+}
+
+void unit_at(uint8_t x, uint8_t y, uint8_t unit) __banked { picture_at(x, y, picture(unit)); }
+
+/* ---- where the view is: for the front end, whose bank is full ---- */
+void center_on(uint8_t x, uint8_t y) __banked
+{
+    vx = x < VIEW_W / 2 ? 0 : x - VIEW_W / 2;
+    if (vx > MAP_W - VIEW_W)
+        vx = MAP_W - VIEW_W;
+    vy = y < VIEW_H / 2 ? 0 : y - VIEW_H / 2;
+    if (vy > MAP_H - VIEW_H)
+        vy = MAP_H - VIEW_H;
+}
+
+uint8_t wait_next(uint8_t i) __banked
+{
+    select_next();
+    return sel;
+}
+
+uint8_t look_at(uint8_t i) __banked
+{
+    if (i == 255)
+        center_on(curx, cury);
+    else
+        center_on(ux[i], uy[i]);
+    return 0;
 }

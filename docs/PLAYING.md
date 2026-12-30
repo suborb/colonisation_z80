@@ -50,7 +50,7 @@ On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same)
 Reports and the Colonizopedia: right or Space the next page, left the one before, Esc back; in a list the arrows and Enter, or a click. **Terrain information** in the Reports menu tells of the square under the cursor.
 In the Labor report a click on a trade shows where those people are. The Colonizopedia tells of goods, units, terrain, skills, buildings, founding fathers and twelve other matters.
 
-Nobody is asked for orders while aboard a ship at sea. A ship that goes on east along the sea lane, or off the map, is asked whether it sails for Europe.
+The unit whose turn it is blinks. Nobody is asked for orders while aboard a ship at sea. A ship with people aboard that is moved against the land asks whether they shall make landfall. A ship that goes on east along the sea lane, or off the map, is asked whether it sails for Europe.
 **Find a town** in the View menu lists your towns and shows the one you take. The first time something important happens there is a picture; any key or click goes on.
 
 The colony screen (your own colonies; others can only be looked at). At the left the land and the food (made - eaten, and what is left over), hammers, bells and what is being built; beside it the buildings, each with what it makes in
@@ -87,19 +87,22 @@ A click on a good tells how much of it is made and used, a click on a ship choos
 | S | with ships or wagons in port: the next one |
 | down or G / up | the next / the previous good in the warehouse (gold) |
 | L / U | load up to 100 tons of that good / unload the ship's first hold |
-| U with nothing to unload | in a town with a custom house: sell the chosen good there, or stop (a gold mark on the good: it is sold) |
+| H, or a click on the custom house | the list of what it sells: Enter or a click turns a good on or off, Esc closes it (a gold mark on the good in the warehouse: it is sold) |
+| U with nothing to unload | the same for the chosen good |
 | Enter or Esc | close |
 
-The list of professions (a second click on somebody, J, or Jobs in the bar), for the people of the town and for those outside: every job there is work for, with what he would make. For the fields there are two figures, 3/4 Food: on the square where he is, and on the best
+The list of professions (a second click on somebody, J, or Jobs in the bar), for the people of the town and for those outside: every job there is work for, with what he would make; the one he is an expert in is in yellow. For the fields there are two figures, 3/4 Food: on the square where he is, and on the best
 one that is free. Whoever has a square stays on it and changes what he grows there; if nothing of that kind grows on it, or he comes from a building or from outside, he goes to the best square. Then what he can be outside the town, if the gear is in the warehouse: colonist, pioneer,
 soldier, scout, dragoon, missionary (with a church). (CLEAR SPECIALTY) makes him an ordinary free colonist, after a question. (More) turns the page when the list is long.
 
-After a turn the status line gives the most important news (+n: that many more things happened).
+After a turn a list tells what happened in your towns and in Europe: something is built, a new colonist, no tools, a famine, a warehouse that has become full of something made to be shipped (sugar, tobacco, cotton, furs, silver, rum, cigars, cloth or coats) and what was lost, an emigrant, a ship in port. What goes on for many turns, such as waiting for tools, is told once. Take a line (arrows and
+Enter, or a click) to go there; what the list has of other places is there again afterwards. "Continue turn." or Esc closes it. Prices in Europe that have changed are told too. **Options** in the Game menu switches both off (Turn Reports), and the
+two hints for beginners (Tutorial Hints: land is found, and a good place for the first town). The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
 
-The Europe screen: at the top whoever can be recruited, bought or trained (red: too dear); below it the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
+The Europe screen: at the top three buttons, Recruit, Purchase and Train, each with a menu of who or what can be had and the price (dim: too dear); below them the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
 the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). A white line under somebody on the quay: boards the next ship that sails. With the mouse:
 
-- a click on a line of the list chooses it, a second one pays;
+- a click on a button opens its menu, a click on a line there pays for it;
 - goods onto the ship or its holds: buys up to 100 tons; a hold onto the goods: sells it; the ship onto the goods: sells all she has;
 - muskets, tools or horses onto somebody on the quay: equips them, paid at once (50 muskets, 100 tools, 50 horses); somebody onto the goods: sells what they carry. The King takes no tax of that;
 - somebody onto the ship: goes aboard; from a hold to the quay: ashore again;
@@ -108,9 +111,9 @@ the quay; at the bottom the goods in one row, with what Europe pays (black) and 
 
 | Key | What it does |
 |---|---|
-| up / down | the list: recruit one of the three who want to emigrate, buy a gun or a ship, train a specialist (red: too dear) |
-| R / P / T | jump to recruiting, purchasing, training |
-| Enter or B | pay for the chosen entry |
+| R / P / T | the menus: recruit one of the three who want to emigrate, purchase a gun or a ship, train a specialist |
+| Enter or B | pay for the one the line below the buttons names: another like the last |
+| up / down | name another there |
 | Space | the next ship in port |
 | C / O | the next one on the quay / the menu of what can be done with them |
 | left / right | the good (its line says what Europe pays / asks) |
@@ -136,7 +139,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   beside your towns, threaten him, or pay him to go to war with somebody else, or with a native tribe near his towns. What he says depends on whose army is the stronger. Scouts may be caught in a town, seasoned ones less often. Foreign towns do not open with Enter or a click.
 - Standing orders: the Orders menu. A unit can go to one of your towns, or to a place you choose with the cursor (Enter or a click sets it, Esc gives up); a ship can sail to Europe by itself. It goes on every turn until it is there, waits when somebody
   is in the way, and asks for orders when there is no way. A unit on sentry is passed over; it boards any ship of yours that leaves its town while there is room, sleeps aboard until the next port or until you steer the ship
-  against the shore, and wakes when somebody else's unit comes next to it. A with the cursor on a unit takes back its orders.
+  against the shore, and wakes when somebody else's unit comes next to it. A with the cursor on a unit takes back its orders, and so does a click on it.
+  The flag of a unit of yours with orders has a letter: F fortified, S sentry, G on its way (or on a trade route), P plowing, R building a road.
 - Also in the Orders menu: "Pillage" for soldiers and others who can fight, on a square with a field or a road outside a town (the field goes first; it ends the turn; not beside a town of a power you have peace with); "Throw cargo
   overboard" for a ship with goods; "Disband", which asks first and cannot be undone. A ship at sea that carries people cannot be disbanded.
 - Trade routes: the Trade menu lists them; there can be twelve, each with up to four stops, by sea (your ports and Europe) or by land, and at each stop up to six goods to unload and six to
@@ -165,7 +169,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   them angrier. A tribe that has had enough declares war, and its braves raid your towns.
 - A missionary in a village can also **incite the tribe** against another power, for gold: its braves then raid that power's towns within 8 squares of their villages for 20 turns (not if they are angry with you).
   Where another power has a mission he can **denounce** it: its converts burn it and erect yours, or they burn him. Jesuits do better, and pay half. The other powers' missionaries do all this too, also against you.
-- Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and are asked first.
+- Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and what they are made of (veterans, the land, walls, fatigue and so on), and are asked first; the same table is shown with the result.
   An attack ends the unit's turn. Units must be ashore to attack. Beaten dragoons lose their horses, soldiers their muskets (Q gives them new ones). A burnt village may leave treasure: walk it to one
   of your ports, where the King takes his share (60% or more). A foreign town falls when nobody is left to defend it.
 - Forts and fortresses in ports fire on enemy ships that sail beside the town, theirs on yours and yours on theirs, and slow them. Guns stationed in the town make them much more dangerous. A ship that is hit is damaged or sunk.
@@ -227,4 +231,4 @@ Mines run out in the end, sooner the more is dug. A convert left outside a town 
 ## Checking it
 `python3 tools/map_check.py` (how the map is drawn, against the Amiga's rule), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and
 colony; `economy` as the keys plays a game of settling and building, `europe` one of trading voyages, `natives` one of visits to villages, `war` one of attacks and raids, `pioneers` one of clearing, plowing and roads, `school` one of a schoolhouse, `sight` one of a scout who explores, `missions` one of missionaries and what the natives ask for, `envoy` one of a scout who calls on a mayor, `demands` one of what the other powers come with, `orders` one of standing orders and a trade route, `leave` one of pillage and disbanding, `cargo` one of goods thrown overboard, `last` one of towns abandoned and a ship sent to London, `king` one of the King's wars and gifts, `buy` one in which gold finishes a building, `start` a new game from the title on, `world` one in a customised world, `revolution` one of the War of Independence), `tools/play_check.py [games] [keys] [seed]` (random games on the C, compiled for this
-computer, and the Python side by side, compared after every key), `tools/ui_check.py [first seed] [last seed] [events]` (the same with the Next's own keys and a mouse, through src/ui.c), `tools/sound_check.py` (which sound is played for what, and every sample of them in JNext), `tools/mouse_check.py` (the mouse on the emulated Next), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/movement_check.py`, `tools/europe_check.py`.
+computer, and the Python side by side, compared after every key), `tools/ui_check.py [first seed] [last seed] [events]` (the same with the Next's own keys and a mouse, through src/ui.c), `tools/sound_check.py` (which sound is played for what, and every sample of them in JNext), `tools/mouse_check.py` (the mouse on the emulated Next), `tools/save_pair_check.py` (a turn of the reference against the Amiga game's own), `tools/economy_check.py` (src/economy.c against tools/economy.py on random colonies, a few seconds), `tools/scroll_check.py` (the map drawn in part against the map drawn whole), `tools/movement_check.py`, `tools/europe_check.py`.

@@ -18,4 +18,12 @@ extern uint8_t f_foe;                   /* whom he fights: a power, 5 the King, 
 extern uint8_t f_now;                   /* DEMOTED: what the loser is now; CAPTURED: the hundreds of gold of a treasure */
 extern uint8_t f_kind;                  /* what the attacker was before the fight */
 extern int16_t f_att, f_def;
+/* how they come about, for the table of the fight (battle.c): f_facts lines in the order in which they count, each what it is, whose (THEIRS) and by how much (percent; LOWER: less that; POINTS: not percent) */
+#define FACTS 16
+extern uint8_t f_facts, f_fact[FACTS], f_much[FACTS], f_base[2];
+enum { F_VETERAN, F_DRAKE, F_CARGO, F_TERRAIN, F_COLONY, F_VILLAGE, F_FORTIFIED, F_ATTACK, F_AMBUSH, F_SPAIN, F_LEVEL, F_FATIGUE, F_UNARMED, F_OPEN, F_NATIVES, F_LAST_HOPE, F_REBELS, F_TORIES };
+#define F_WHAT 31
+#define POINTS 32
+#define LOWER 64
+#define THEIRS 128
 extern uint16_t f_sum;                  /* treasure: hundreds of gold; CASHED: gold */

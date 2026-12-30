@@ -403,8 +403,10 @@ void brave_in_town(uint8_t i, uint8_t k) __banked
     v_anger[v] = 0;
     umoves[i] = 0;
     if (ours(v) && range(0, 15) < (level + 2) * (v_mission[v] & EXPERT ? 2 : 1)) {
-        if (new_unit(0, cx[k], cy[k], CONVERT))
+        if (new_unit(0, cx[k], cy[k], CONVERT)) {
             town_news(EV_CONVERT, k, 0);
+            tell_later(EV_CONVERT, k, t, 0);
+        }
         return;
     }
     supply(v);
@@ -417,6 +419,7 @@ void brave_in_town(uint8_t i, uint8_t k) __banked
         put16(R_GOODS, 75);
         save_colony();
         town_news(EV_GIFT, k, 0);
+        tell_later(EV_GIFT, k, 0, 0);
         return;
     }
     cap = 100 + 100 * rec[R_WAREHOUSES];
@@ -438,6 +441,7 @@ void brave_in_town(uint8_t i, uint8_t k) __banked
     add_stock(g, at_least(n, 2));
     save_colony();
     town_news(EV_GIFT, k, g);
+    tell_later(EV_GIFT, k, g, 0);
 }
 
 /* ---- the player's unit in a village ---- */

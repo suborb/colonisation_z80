@@ -15,7 +15,7 @@ static const char *const bar_text[] = {                             /* the bar: 
     "Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn",
     "Set the place|Cancel",
     "Exit|Build|Buy|Jobs",
-    "Exit|Buy|Sail",
+    "Exit|Recruit|Purchase|Train|Sail",
     "OK",
     "OK|Back",
     "Back|Save|Score|Powers|Independence",
@@ -31,7 +31,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
     { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), KEY_SYM('p'), 'e', 'w', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 'c', 'b', 'j', 0, 0, 0, 0, 0, 0 },
-    { K_ESC, K_ENTER, 's', 0, 0, 0, 0, 0, 0, 0 },
+    { K_ESC, 'r', 'p', 't', 's', 0, 0, 0, 0, 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 's', 'b', 'g', 't', 0, 0, 0, 0, 0 },
@@ -62,6 +62,9 @@ static uint8_t context, shown_bar = NONE_YET, last_key;
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
 static uint8_t won, cut_up, peek, mid_x, mid_y, zoom_x, zoom_y;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
 #define BARE (ZOOMS + 1)
+static uint8_t blinks;                                              /* frames: how long the selected unit has been seen, and then not */
+#define SEEN_FOR 26
+#define GONE_FOR 10
 static uint8_t line_y;                                              /* the row of characters under the pointer */
 
 static uint8_t where(void)                                          /* in the order of game.c's act() */
@@ -70,6 +73,8 @@ static uint8_t where(void)                                          /* in the or
         return ON_OVER;
     if (naming)
         return ON_OVER;
+    if (hint)
+        return ON_BACK;
     if (peek)
         return peek == BARE ? ON_BARE : ON_ZOOM;
     if (leaf)
@@ -426,6 +431,7 @@ static void town_key_of(uint8_t key)
     case 'i': press(KEY_ENDTURN); return;
     case 'n': press(KEY_BUILD); return;
     case 'c': open_menu(ITEM_MENU); return;
+    case 'h': customs(0); return;
     case 'b': open_menu(BUY_MENU); return;
     case 's': press(KEY_SHIPS); return;
     case 'l': press(KEY_LOAD); return;
@@ -565,6 +571,8 @@ static void town_up(void)
             send_to(spot);
         else if (what == THE_ITEM)
             open_menu(ITEM_MENU);
+        else if (what == NO_SPOT)
+            customs(1);
         else if ((what == A_PERSON || what == AN_OUTSIDER) && !fresh)       /* he is chosen already: what else can he do? */
             open_menu(JOB_MENU);
         return;
@@ -610,12 +618,6 @@ static void town_up(void)
 }
 
 /* ---- Europe ---- */
-static void go_entry(uint8_t n)
-{
-    entry = n ? n - 1 : SHOP_LINES - 1;
-    press(DIR_S);
-}
-
 static void next_outsider(void);
 static void europe_key_of(uint8_t key)
 {
@@ -630,9 +632,9 @@ static void europe_key_of(uint8_t key)
     case 'l': press(KEY_LOAD); return;
     case 'u': press(KEY_UNLOAD); return;
     case 's': press(KEY_ENDTURN); return;
-    case 'r': go_entry(0); return;
-    case 'p': go_entry(3); return;
-    case 't': go_entry(3 + BUY_LINES); return;
+    case 'r': open_menu(RECRUIT_MENU); return;
+    case 'p': open_menu(PURCHASE_MENU); return;
+    case 't': open_menu(TRAIN_MENU); return;
     case 'c': next_outsider(); return;
     case 'a':
         if (cur_ship != 255) {
@@ -671,12 +673,6 @@ static void europe_down(void)
             return;
         cur_ship = spot;
         break;
-    case A_SHOP:
-        if (spot == entry)                                          /* the one that is chosen: pay */
-            press(KEY_BUILD);
-        else
-            go_entry(spot);
-        return;
     default:
         return;
     }
@@ -705,6 +701,8 @@ static void europe_up(void)
     if (what == from_what && there == from_spot) {                  /* a click */
         if (what == AN_OUTSIDER)                                    /* what can he do? */
             open_menu(DOCK_MENU);
+        else if (what == A_SHOP)
+            open_menu(RECRUIT_MENU + there);
         return;
     }
     switch (from_what) {
@@ -859,6 +857,12 @@ static void take_line(void)
         menu_again();
         return;
     }
+    if (menu == CUSTOM_MENU) {
+        put16(R_CUSTOM, get16(R_CUSTOM) ^ (uint16_t)1 << (menu_pick - 1));
+        save_colony();
+        menu_again();
+        return;
+    }
     if (menu == BUY_MENU) {
         if (menu_key)
             buy_item(1);
@@ -869,6 +873,12 @@ static void take_line(void)
     if (menu == DOCK_MENU) {
         dock_do(outsider, key);
         close_menu();
+        return;
+    }
+    if (menu >= RECRUIT_MENU) {
+        menu = NO_MENU;
+        entry = key;
+        press(KEY_BUILD);
         return;
     }
     if (menu == FIND_MENU) {
@@ -1241,6 +1251,51 @@ static void set_bar(void)
     plat_bar(bar_text[context]);
 }
 
+static void answer_hint(uint8_t key)
+{
+    static uint8_t does;
+
+    does = hint_does(key, key ? 255 : line_y);
+    if (does == HINT_STAYS)
+        return;
+    if (does == HINT_MOVED) {
+        picking = 1;
+        draw_map();
+        picking = 0;
+        return;
+    }
+    hint = 0;
+    grab = NONE_YET;
+    if (does == HINT_TOWN)
+        show_town(spot);
+    else {
+        redraw();
+        if (does == HINT_EUROPE)
+            press(KEY_SHIPS);
+    }
+}
+
+static void show_unit(void)
+{
+    if (blinks > SEEN_FOR)
+        blink(1);
+    blinks = 0;
+}
+
+static void wait_for_player(void)                                   /* the selected unit blinks, unless there is something to tell */
+{
+    hint = hint_due();
+    if (hint) {
+        blinks = 0;
+        redraw();
+        return;
+    }
+    if (++blinks == SEEN_FOR + 1)
+        blink(0);
+    else if (blinks > SEEN_FOR + GONE_FOR)
+        show_unit();
+}
+
 void ui_frame(void) __banked
 {
     static uint8_t key;
@@ -1260,6 +1315,8 @@ void ui_frame(void) __banked
         won = 1;
         naming |= N_WON;
     }
+    if (title | disk)
+        hint_forget();
     line_y = (uint8_t)(py - BAR) >> 3;
     if (py < BAR)
         line_y = 255;
@@ -1284,6 +1341,17 @@ void ui_frame(void) __banked
     if (leaf) {
         leaf_frame(key);
         return;
+    }
+    if (hint) {
+        if (key | down | right)
+            answer_hint(right ? K_ESC : key);
+        return;
+    }
+    if (context == ON_MAP) {
+        if (key | down | right)
+            show_unit();
+        else if (!(up | (buttons & LEFT_BUTTON)))
+            wait_for_player();
     }
     if (key) {
         ui_key(key);

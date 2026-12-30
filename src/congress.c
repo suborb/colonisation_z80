@@ -26,24 +26,6 @@ void congress_start(void) __banked
     joined = NO_FATHER;
 }
 
-void freedom_level(void) __banked                                /* the bells the next father costs */
-{
-    uint8_t f, n = 0;
-    uint16_t v = (DIFFICULTY * 2 + 6) * 8;
-
-    if (turn >= 108)                                    /* from 1600 */
-        v += v / 2;
-    if (rebellion) {                                    /* (those that bring help: tools/revolution.py) */
-        freedom = next_father == HELP ? v * HELP_BELLS : MOST_BELLS;          /* (once it has come, they are counted for the score) */
-        return;
-    }
-    for (f = 0; f < NFATHERS; f++)
-        n += has_father(f);
-    freedom = (n + 1) * v + 1;
-    if (!n)
-        freedom /= 2;
-}
-
 static uint8_t weight(uint8_t f) { return father_weight[2 * f + (turn >= 108)]; }
 
 /* one father from each category that has anybody left for these times */
@@ -131,11 +113,13 @@ void congress_turn(void) __banked                                /* after the co
 }
 
 /* ---- the Congress screen: a question (choosing), or a look at who sits there ---- */
-static uint8_t second(uint8_t n)                       /* the father who is 16 after the n-th in the Congress */
+#define ROWS 13                         /* of names, in one column */
+
+static uint8_t second(uint8_t n)                       /* the father who is ROWS after the n-th in the Congress */
 {
     uint8_t i;
 
-    n += 16;
+    n += ROWS;
     for (i = 0; i < NFATHERS; i++)
         if (has_father(i) && !n--)
             return i;
@@ -174,17 +158,10 @@ void draw_congress(void) __banked
     }
     planks();
     small_letters = 1;
-    para_text(0, "The Continental Congress");
-    freedom_level();
-    para(1);
-    para_add("Liberty bells: ");
-    para_num(liberty);
-    para_add(" of ");
-    para_num(freedom);
-    para_end();
+    para_text(0, "CONTINENTAL CONGRESS ACTIVITIES");         /* (the words are the Amiga's: LabelsENG, @WHICHFREEDOM) */
     if (choosing) {
         speaker(FATHERS + cand[pick]);
-        para_text(3, "Who shall join next?");
+        para_text(2, "Which Founding Father shall we appoint as the next member?");
         for (i = 0; i < ncand; i++) {
             row = 5 + 3 * i;
             paper = i == pick ? GOLD : BG_HEAD;
@@ -203,23 +180,32 @@ void draw_congress(void) __banked
     for (i = 0; i < NFATHERS; i++)
         n += has_father(i);
     if (next_father < NFATHERS) {
-        if (n <= 16)                                    /* (else the list needs his place) */
+        if (n <= ROWS)                                  /* (else the list needs his place) */
             speaker(FATHERS + next_father);
+        para_width = 62;                                /* (he begins farther down) */
         para(2);
-        para_add("Next: ");
+        para_add("Next Continental Congress Session: ");
         para_add(father_name[next_father]);
         para_end();
     }
-    para_width = 62;
-    if (!n)
-        para_text(5, "Nobody has joined yet.");
+    freedom_level();
+    para(3);
+    para_add("Liberty Bells: ");
+    para_num(liberty);
+    para_add(" of ");
+    para_num(freedom);
+    para_add(" (+");
+    para_num(bells_a_turn());
+    para_add(" per turn)");
+    para_end();
+    para_text(7, n ? "Founding Fathers:" : "Founding Fathers: none");
     n = 0;
     for (i = 0; i < NFATHERS; i++)                      /* in a second column when there are many */
         if (has_father(i)) {
-            if (n < 16) {
-                para(5 + n);
+            if (n < ROWS) {
+                para(8 + n);
                 para_add(father_name[i]);
-                if (n + 16 < 25) {
+                if (n + ROWS < 25) {
                     row = second(n);
                     if (row != NO_FATHER) {
                         para_to(30);

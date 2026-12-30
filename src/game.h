@@ -207,9 +207,10 @@ void congress_start(void) __banked;               /* in code bank C */
 void freedom_level(void) __banked;
 void congress_turn(void) __banked;
 void draw_congress(void) __banked;
+uint16_t bells_a_turn(void) __banked;     /* economy.c: what the player's towns ring */
 uint8_t congress_key(uint16_t keys) __banked;
 
-/* ---- natives.c (code bank D), visit.c (C).  The rules, with their sources, are in tools/natives.py. ---- */
+/* ---- natives.c (code bank D), visit.c (H).  The rules, with their sources, are in tools/natives.py. ---- */
 #define CORONADO 6                       /* more fathers */
 #define POCAHONTAS 16
 #define BREBEUF 22
@@ -460,6 +461,7 @@ uint8_t fort_fire(uint8_t i) __banked;            /* combat.c */
 /* ---- woodcut.c (code bank L): a picture the first time ... ---- */
 enum { CUT_LAND, CUT_TOWN, CUT_NATIVES, CUT_AZTEC, CUT_INCA, CUT_PACIFIC, CUT_VILLAGE, CUT_FOUNTAIN, CUT_CARGO, CUT_POWERS, CUT_RAID, CUT_FIRE, CUT_FREEDOM };
 extern uint16_t cuts_seen, cuts_due;    /* bits; ui.c shows those that are due */
+void sights(uint8_t x, uint8_t y, uint8_t ship) __banked;          /* woodcut.c */
 void cut(uint8_t n) __banked;
 void next_cut(void) __banked;
 void draw_face(uint8_t who, uint8_t x, uint8_t y) __banked;      /* portrait.c */
@@ -471,9 +473,10 @@ uint8_t open_leaf(uint8_t what) __banked;
 uint8_t leaf_chooses(void) __banked;    /* it is a list to choose from */
 void leaf_key(uint8_t key, uint8_t click) __banked;
 
-/* ---- lane.c (code bank G): "Shall we sail for Europe?" ---- */
-enum { SAIL_HOME = 1, NO_WAY_HOME };    /* sailing: a question, or only told */
+/* ---- lane.c (code bank C): "Shall we sail for Europe?" ---- */
+enum { SAIL_HOME = 1, NO_WAY_HOME, LANDFALL, UP_RIVER };        /* sailing: a question, only told, or two more questions */
 #define SAILS 8
+#define STAYS 9
 extern uint8_t sailing;
 uint8_t ask_sail(uint8_t i, uint8_t d) __banked;
 uint8_t sail_key(uint16_t keys) __banked;
@@ -485,12 +488,38 @@ void draw_sail(void) __banked;
 #define SOUND_EFFECTS 4
 extern uint8_t noise;                   /* a sound that is wanted (SND_... of sounds.h), or 255: what is told and shown makes its own (music.c) */
 extern uint8_t music_on;                /* these bits */
-/* ---- slide.c (code bank H): units slide from square to square ---- */
+/* ---- slide.c (code bank D): units slide from square to square ---- */
 extern uint8_t options;                 /* these bits, in the order of the menu; saved */
 #define SHOW_INDIANS 1
 #define SHOW_FOREIGN 2
 #define SHOW_OWN 4
 #define FAST_SLIDE 8
+#define NO_REPORTS 16                   /* (in the menu these two are the other way round, so that older games have them on) */
+#define NO_HINTS 32
+#define LAND_TOLD 64                    /* these hints have been given */
+#define PLACE_TOLD 128
+/* ---- hints.c (code bank J): what the player is told on the map between his moves ---- */
+extern uint8_t hint;                    /* a box is up: which */
+uint8_t hint_due(void) __banked;        /* is there something to tell now?  Asked once a frame while the map waits for the player */
+void hint_forget(void) __banked;        /* another game: its prices are not news */
+uint8_t hint_does(uint8_t key, uint8_t row) __banked;     /* the key, or the row that was clicked, or 255: what is to be done */
+enum { HINT_STAYS, HINT_MOVED, HINT_CLOSES, HINT_TOWN, HINT_EUROPE };        /* (HINT_TOWN: `spot`) */
+void draw_hint(void) __banked;
+uint8_t good_place(uint8_t x, uint8_t y) __banked;       /* pioneer.c */
+/* news.c (code bank B): the list of what the turn brought */
+#define NEWS 4                          /* hint */
+#define TALE 5                          /* hint: converts have come, or gone */
+void draw_converts(uint8_t k, uint8_t tribe) __banked;   /* visit.c: to town k; 255: they have lost their faith */
+void news_forget(void) __banked;
+uint8_t news_due(void) __banked;        /* NEWS, TALE or 0 */
+void draw_news(void) __banked;
+uint8_t still(uint8_t kind, uint8_t k, uint8_t arg) __banked;        /* economy.c; kind 0: all is forgotten */
+uint8_t no_town(void) __banked;
+#define EV_FULL 200                     /* only for tell_later(): the warehouse is full of good arg, and `much` tons were thrown away */
+void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) __banked;    /* this has happened in town k of the player's, or to him in Europe (255) */
+void event_words(void) __banked;        /* world.c: ev_kind and so on, in a few words */
+void picture_at(uint8_t x, uint8_t y, uint8_t pic) __banked;       /* view.c: one of the atlas's */
+void blink(uint8_t on) __banked;        /* view.c: the selected unit is seen, or what is under it */
 extern uint8_t hidden;                  /* while a unit slides: which, the map is drawn without it; or NO_UNIT.  Else 255 */
 #define NO_UNIT 254
 void show_step(uint8_t i, uint8_t x, uint8_t y) __banked;
@@ -593,7 +622,6 @@ extern uint16_t cs_hammers, cs_tools;    /* the cost of what is being built */
 extern uint8_t csel;                     /* the selected colonist */
 void colony_facts(uint8_t who) __banked;
 void draw_colony(uint8_t k) __banked;
-uint8_t portrait(uint8_t spec);
 void art(uint8_t x, uint8_t y, uint8_t id);
 const uint8_t *art_size(uint8_t id);     /* width, height */
 
@@ -742,7 +770,7 @@ uint8_t order_row(uint8_t row) __banked;          /* the line of the list that s
 enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND, DO_PILLAGE, DO_DUMP, DO_DISBAND };
 uint8_t can_do(uint8_t job) __banked;             /* economy.c: may the chosen colonist work there? */
 uint8_t next_item(uint8_t i) __banked;            /* what order_build() goes on to */
-uint8_t wait_next(uint8_t i) __banked;            /* hands.c: select_next() */
+uint8_t wait_next(uint8_t i) __banked;            /* wood.c: select_next() */
 uint8_t look_at(uint8_t i) __banked;              /* the view on unit i, or 255: on the cursor */
 uint8_t town_spot(uint8_t i) __banked;            /* colony.c: what is under the pointer on a town's screen: */
 enum { NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN, AN_OUTSIDER, THE_GATE, THE_LINE, A_HOLD, A_PASSENGER, THE_SEA };       /* (`spot`: which; the last ones are outside the gate, nobody there, nobody

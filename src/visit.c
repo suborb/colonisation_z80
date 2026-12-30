@@ -1,6 +1,6 @@
 /* The screen of a visit to a native village (the rules are in natives.c), and the variables the two share.  The first part is in the main code and memory, the rest in code
-   bank C (bank 23), like the Congress. */
-#pragma constseg BANK_23
+   bank H (bank 36). */
+#pragma constseg BANK_36
 #include "game.h"
 #include "visit.h"
 #include "visit_text.h"
@@ -20,7 +20,7 @@ uint8_t hold_of(uint8_t unit, uint8_t n)
     return 255;
 }
 
-#pragma codeseg BANK_23
+#pragma codeseg BANK_36
 
 static const char *const how_good[4] = { "poor", "good", "fine", "excellent" };         /* n_kind: some ... furs */
 static const uint8_t mood_text[4] = { T_VILLAGEHAPPY, T_VILLAGEMEDIUM, T_VILLAGEBAD, T_VILLAGEWAR };
@@ -188,4 +188,20 @@ void draw_village(void) __banked
     for (i = 0; i < n_lines; i++)
         draw_line(i);
     para_text(23, choose_hint);
+}
+
+/* ---- @INDIANSCONVERT, @DEADCONVERTS: for news.c ---- */
+#pragma bssseg BANK_36
+
+void draw_converts(uint8_t k, uint8_t tribe) __banked
+{
+    static char name[33];
+
+    speaker(k == 255 ? PRIEST : 2 * tribe);
+    if (k != 255) {
+        name[put_colony_name(name, 0, k)] = 0;
+        told_s[0] = name;
+    }
+    tell(3, k == 255 ? T_DEADCONVERTS : T_INDIANSCONVERT);
+    para_text(23, go_hint);
 }

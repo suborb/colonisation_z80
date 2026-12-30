@@ -37,8 +37,10 @@ void plat_init(void);                                    /* video, palette, CPU 
 void plat_tile(uint8_t tx, uint8_t ty, uint8_t tile) __smallc;   /* draw tile number `tile` at view cell (tx, ty) */
 void plat_sprite(uint8_t tx, uint8_t ty, uint8_t sprite) __smallc; /* draw 16x16 sprite number `sprite` over view cell (tx, ty): its transparent pixels leave the tile */
 void plat_line(uint8_t from_x, uint8_t from_y, uint8_t to_x, uint8_t to_y) __smallc;   /* as much of a line of the screen as goes from one place to the other; one of the two xs is 0 */
+void plat_move(uint8_t from_x, uint8_t from_y, uint8_t to_x, uint8_t to_y, uint8_t lines) __smallc;   /* the same for some lines at once, where the machine can (with PLAT_MOVE defined) */
 void plat_piece(uint8_t tx, uint8_t ty, uint8_t piece) __smallc;     /* a picture smaller than a square, at its place in view cell (tx, ty) */
-void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;   /* a 5x5 flag, black edged, in the top left of view cell (tx, ty): `colour` is a palette entry */
+void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;   /* a 5x5 flag, black edged, in the top left of view cell (tx, ty): `colour` is a palette entry; 7x7 with LARGE_FLAG */
+#define LARGE_FLAG 0x80
 void plat_cursor(uint8_t tx, uint8_t ty, uint8_t colour) __smallc;  /* a one pixel outline of palette entry `colour` round view cell (tx, ty) */
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour);   /* a rectangle in pixels (w = 0 means 256) of palette entry `colour` */
 void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc;     /* a letter of the Amiga's, or of the small ones, over what is there, from pixel x on; in wood.c's code bank */

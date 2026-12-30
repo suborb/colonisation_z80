@@ -121,6 +121,8 @@ void note(uint8_t kind, uint8_t arg)
         ev_col = 255;
         ev_arg = arg;
     }
+    if (kind == EV_PORT || kind == EV_EMIGRANT)
+        tell_later(kind, 255, arg, 0);
 }
 
 uint8_t bid(uint8_t g) { return price[g] ? price[g] - 1 : 0; }

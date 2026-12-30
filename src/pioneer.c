@@ -325,6 +325,7 @@ void pioneers_turn(void) __banked
         } else if (unation[i] == PLAYER && !utype[i] && uspec[i] == 27 && ++uwork[i] >= 8) {    /* a convert without work goes back to his tribe */
             remove_unit(i);
             minor_news(EV_FAITH, 255, 0);
+            tell_later(EV_FAITH, 255, 0, 0);
         }
 }
 
@@ -518,4 +519,43 @@ void empty_hold(uint8_t n) __banked
     add_stock(hold_good[n], hold_tons[n]);
     drop_hold(n);
     save_colony();
+}
+
+/* ---- the Amiga's hint (hints.c): is this a good place for the first town?  The good it is good for + 1, or 0 ---- */
+/* what a prime resource makes a place good for (good + 1), in the order of the resource map; WEAK: only if there is nothing better */
+#define WEAK 0x80
+static const uint8_t good_for[16] = { 0, 0, 0, WEAK | 1, 4, 3, 2, 7, 5, WEAK | 6, 8, 7, 0, 5, 0, 0 };
+
+uint8_t good_place(uint8_t x, uint8_t y) __banked         /* level ground by the sea, no town next to it, a prime resource, and five squares where food grows */
+{
+    static uint8_t d, n, r, v, a, b, what_good;
+    static uint16_t at;
+
+    v = terrain_map[(uint16_t)y * MAP_W + x];
+    if (is_water_sq(v) || v & 0x20 || !coastal(x, y))
+        return 0;
+    n = 1;
+    what_good = 0;
+    for (d = 0; d < 9; d++) {
+        a = x;
+        b = y;
+        if (d < 8) {
+            a += DX[d];
+            b += DY[d];
+        }
+        if (colony_at(a, b) != 255)
+            return 0;
+        at = (uint16_t)b * MAP_W + a;
+        v = terrain_map[at];
+        if (!is_water_sq(v) && (v & 31) != 24 && (v & 0xA0) != 0xA0)
+            n++;
+        r = resource_map[at >> 1];
+        if (at & 1)
+            r >>= 4;
+        r = good_for[r & 15];
+        if (!r || (r & WEAK && what_good))
+            continue;
+        what_good = r & 15;
+    }
+    return n > 4 ? what_good : 0;
 }

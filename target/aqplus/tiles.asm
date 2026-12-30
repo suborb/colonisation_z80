@@ -394,12 +394,44 @@ _plat_flag:
         ex      de,hl
         ld      e,l
         ld      b,c
+        bit     7,b
+        jr      nz,pf_large
         call    pf_edge
         call    pf_mid
         call    pf_mid
         call    pf_mid
         call    pf_edge
         jp      draw_end
+pf_large:                               ; LARGE_FLAG: 7 x 7, for a letter
+        res     7,b
+        ld      d,5
+        call    pf_wide_edge
+pf_mids:
+        ld      a,b
+        call    pf_wide
+        dec     d
+        jr      nz,pf_mids
+        call    pf_wide_edge
+        jp      draw_end
+pf_wide_edge:
+        ld      a,1
+pf_wide:
+        ld      (hl),1
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),1
+        ld      l,e
+        inc     h
+        ret
 pf_edge:
         ld      a,b
         ld      b,1

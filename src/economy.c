@@ -758,6 +758,7 @@ static void event(uint8_t kind, uint8_t arg)
         ev_col = rec_col;
         ev_arg = arg;
     }
+    tell_later(kind, rec_col, arg, 0);
 }
 
 static void sentiment(void)                              /* both counts fade by a 64th */
@@ -942,15 +943,20 @@ static void dig_out(void)                               /* the deposits that are
     }
 }
 
+#define FOR_SALE 0x1E9E                 /* the goods that are made to be shipped: sugar, tobacco, cotton, furs, silver, rum, cigars, cloth, coats.  What a town keeps for its own use may well be full */
+
 static void one_turn(void)
 {
     uint8_t g, had_food, rival = cnation[rec_col] != PLAYER;
-    uint16_t cap;
+    uint16_t cap, s, was_full = 0;
     int16_t n;
 
     compute_colony();
     had_food = stock(G_FOOD) != 0;
+    cap = warehouse();
     for (g = 0; g < 16; g++) {
+        if (stock(g) == cap)
+            was_full |= (uint16_t)1 << g;
         n = stock(g) + colony_net(g);
         if (rival && !g)
             n += DIFFICULTY / 2;
@@ -974,9 +980,15 @@ static void one_turn(void)
         learn();
     construct();
     cap = warehouse();                                  /* what does not fit is thrown away; food is not limited */
-    for (g = 1; g < 16; g++)
-        if (stock(g) > cap)
-            put16(R_GOODS + 2 * g, cap);
+    for (g = 1; g < 16; g++) {
+        s = stock(g);
+        if (s < cap)
+            continue;
+        put16(R_GOODS + 2 * g, cap);
+        s -= cap;
+        if (!rival && (uint16_t)(FOR_SALE & ~was_full) >> g & 1)            /* (told when it becomes full, not each turn) */
+            tell_later(EV_FULL, rec_col, g, s > 255 ? 255 : s);
+    }
     if (rival && stock(G_FOOD) > GROWTH_FOOD)
         put16(R_GOODS, GROWTH_FOOD);
 }
@@ -1280,4 +1292,22 @@ void rivals_turn(void) __banked
                 k = 0;
         }
     }
+}
+
+/* ---- for the Congress's screen ---- */
+uint16_t bells_a_turn(void) __banked
+{
+    static uint8_t k;
+    static uint16_t n;
+
+    n = 0;
+    for (k = 0; k < nc; k++)
+        if (cnation[k] == PLAYER) {
+            load_colony(k);
+            compute_colony();
+            n += colony_net(G_BELLS);
+        }
+    if (open_col != 255)
+        load_colony(open_col);
+    return n;
 }

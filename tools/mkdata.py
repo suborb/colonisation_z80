@@ -110,6 +110,9 @@ def placed16(sheet, n):
     return b''.join(bytes(r) for r in canvas)
 
 
+LETTERS = '####..##.#..#..', '####..###..####', '####..#.##.####', '####.#####..#..', '##.#.###.#.##.#'         # F S G P R, 3 x 5: src/view.c orders_of()
+
+
 def make_pieces():
     """the atlas's last page: for each piece 6 bytes (its place in the square: across, down; its width, its height; where its pixels are, from $C000), then the pixels"""
     pieces = [sheet_picture('Terrain', 12 + 8 * n + d) for n in range(12) for d in range(4)]
@@ -117,6 +120,7 @@ def make_pieces():
         w, h, x, y, px = sheet_picture('Phys0', 108 + n)
         pieces.append((w, h, x + (8 if n & 3 in (1, 2) else 0), y + (8 if n & 3 > 1 else 0), px))
     pieces += [sheet_picture('Phys0', n) for n in list(range(140, 148)) + list(range(80, 89)) + [terrain.PHYS0_FOR_RESOURCE[r] for r in range(1, 14)]]
+    pieces += [(3, 5, 2, 1, bytes(ink if c == '#' else mknext.TRANSPARENT for c in letter)) for ink in (2, 14) for letter in LETTERS]
     assert len(pieces) == terrain.NPIECES
     table, pixels = b'', b''
     for w, h, x, y, px in pieces:
@@ -127,6 +131,16 @@ def make_pieces():
     page = table + pixels
     assert len(page) <= 8192, f'the pieces have {len(page)} bytes'
     return page.ljust(8192, b'\0')
+
+
+EDGE = 1                                                # black
+
+
+def edged(px):
+    """a unit's picture with a dark line round it, or he is lost on the forests and the mountains (PORT: the Amiga's have none)"""
+    none = mknext.TRANSPARENT
+    def filled(x, y): return 0 <= x < 16 and 0 <= y < 16 and px[16 * y + x] != none
+    return bytes(EDGE if v == none and (filled(i % 16 - 1, i // 16) or filled(i % 16 + 1, i // 16) or filled(i % 16, i // 16 - 1) or filled(i % 16, i // 16 + 1)) else v for i, v in enumerate(px))
 
 
 def make_atlas(out):
@@ -141,17 +155,17 @@ def make_atlas(out):
     icons = [ICON_COLONY] + ICON_VILLAGE_LEVEL + ICON_FOR_TYPE
     assert terrain.PIC_UNITS + len(icons) <= terrain.PIC_LOST_CITY
     for i, icon in enumerate(icons):
-        pics[terrain.PIC_UNITS + i] = icon16(icon)
-    for n in range(28): pics[terrain.PIC_TRADE + n] = icon16(PERSON[n])
-    for i, icon in enumerate((74, 73, 77, 76, 75)): pics[terrain.PIC_ORDINARY + i] = icon16(icon)
-    pics[terrain.PIC_HURT] = icon16(65)
+        pics[terrain.PIC_UNITS + i] = icon16(icon) if i < SPRITE_UNIT else edged(icon16(icon))
+    for n in range(28): pics[terrain.PIC_TRADE + n] = edged(icon16(PERSON[n]))
+    for i, icon in enumerate((74, 73, 77, 76, 75)): pics[terrain.PIC_ORDINARY + i] = edged(icon16(icon))
+    pics[terrain.PIC_HURT] = edged(icon16(65))
     atlas = b''.join(pics) + make_pieces()
     for bank in range(3):
         (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
     (out / 'atlas.h').write_text(
         '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py), and where it is */\n'
         + f'#define ATLAS_PAGE 40                    /* its first 8 KB page */\n#define SCRATCH_PAGE {portraits.SCRATCH}                  /* for unpacking */\n'
-        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNEXPLORED', 'PIC_PLOWED', 'PIC_UNITS', 'PIC_LOST_CITY', 'PIC_BAY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT', 'PIECE_FRINGE', 'PIECE_COAST', 'PIECE_MOUTH', 'PIECE_ROAD', 'PIECE_RESOURCE'))
+        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNEXPLORED', 'PIC_PLOWED', 'PIC_UNITS', 'PIC_LOST_CITY', 'PIC_BAY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT', 'PIECE_FRINGE', 'PIECE_COAST', 'PIECE_MOUTH', 'PIECE_ROAD', 'PIECE_RESOURCE', 'PIECE_LETTER'))
         + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
         + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')
     return len(icons)
@@ -331,7 +345,7 @@ def make_ocean(d, info, layers):
 
 
 ART_BANK0 = 26                  # the first art bank: 8 KB pages 52, 53, ... (the code bank is 25, page 50: see zpragma.inc)
-ART_GOODS, ART_PORTRAIT, ART_SKY = 48, 64, 92        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37), 64-91 a portrait for each of the 28 specialties
+ART_GOODS, ART_SKY = 48, 64        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37).  The people are the map's (make_atlas())
 # TABLE (the Amiga program's hunk 31): Icons.ss 81 + n, but these have others: a pioneer, a soldier, a scout and a missionary without their gear, and a convert
 PERSON = {n: 81 + n for n in range(28)} | {20: 58, 21: 59, 22: 60, 24: 61, 27: 66}
 
@@ -358,7 +372,7 @@ def pik_backdrop():
 
 def make_art(out, d, info):
     """The colony screen's sprites and the colonies' detail records, in 8 KB pages (a sprite never crosses a page: it is mapped into slot 6 to be drawn)."""
-    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', PERSON[n]) for n in range(28)] + [pik_backdrop(), idx_sprite('WoodTile', 0)]
+    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [pik_backdrop(), idx_sprite('WoodTile', 0)]
     pages = [bytearray()]
     table = bytearray()
     for w, h, px in sprites:
@@ -384,10 +398,10 @@ def make_art(out, d, info):
         pg, lo, hi, w, h = table[5 * e:5 * e + 5]
         tab += bytes([first_page + pg, lo, hi, w, h])
     (out / 'art.h').write_text(
-        '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n, ART_PORTRAIT + specialty) as page, offset low, offset high, w, h */\n'
+        '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n) as page, offset low, offset high, w, h */\n'
         '#include "art_ids.h"\n'
         'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n')
-    (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n#define ART_WOOD {ART_SKY + 1}\n')
+    (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_SKY {ART_SKY}\n#define ART_WOOD {ART_SKY + 1}\n')
     (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "assets/common/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 

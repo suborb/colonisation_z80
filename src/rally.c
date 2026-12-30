@@ -1,8 +1,8 @@
 /* The War of Independence: who takes up arms.  The rules and where they come from are in tools/revolution.py: tools/play_check.py compares this with it.
-   In code bank I (bank 37). */
-#pragma codeseg BANK_37
-#pragma constseg BANK_37
-#pragma bssseg BANK_37
+   In code bank A (bank 25). */
+#pragma codeseg BANK_25
+#pragma constseg BANK_25
+#pragma bssseg BANK_25
 #include "game.h"
 #include "rally_tab.h"
 
@@ -92,4 +92,24 @@ void rally(void) __banked                                        /* before the K
         tell_of(EV_REINFORCED, 255, rally_force[k]);
     }
     uprising();
+}
+
+/* ---- for congress.c, whose bank is full ---- */
+#define NFATHERS 25
+void freedom_level(void) __banked                                /* the bells the next father costs */
+{
+    uint8_t f, n = 0;
+    uint16_t v = (DIFFICULTY * 2 + 6) * 8;
+
+    if (turn >= 108)                                    /* from 1600 */
+        v += v / 2;
+    if (rebellion) {                                    /* (those that bring help: tools/revolution.py) */
+        freedom = next_father == HELP ? v * HELP_BELLS : MOST_BELLS;          /* (once it has come, they are counted for the score) */
+        return;
+    }
+    for (f = 0; f < NFATHERS; f++)
+        n += has_father(f);
+    freedom = (n + 1) * v + 1;
+    if (!n)
+        freedom /= 2;
 }

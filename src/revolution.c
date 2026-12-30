@@ -1,5 +1,6 @@
 /* The War of Independence: the King's army, the declaration, his landings, help from France, and how it ends.  The rules and where they come from are in tools/revolution.py: tools/play_check.py compares this with it.
    In code bank G (bank 35).  Its variables are in the main memory, as the other banks ask about them. */
+#include <string.h>
 #include "game.h"
 #include "texts.h"
 
@@ -234,19 +235,21 @@ static void next(void) { line = para_end() + 1; para(line); }
 
 void draw_cause(void) __banked                                   /* on the Congress screen, in peace */
 {
-    para(3);
-    para_add("Independence is for ");
+    para(4);
+    para_add("Rebel Sentiment: ");
     para_num(rebels);
-    para_add("% of us.");
+    para_add("%   Tory Sentiment: ");
+    para_num(100 - rebels);
+    para_add("%");
     para_end();
     if (ready()) {
-        para_width = 34;                                /* (beside the father) */
-        small_line(22, "T: declare our independence!", GOLD);
+        para_width = 38;                                /* (beside the father) */
+        small_line(22, "T: declare independence", GOLD);
         small_end();
         return;
     }
-    para(22);
-    piece("It needs ", MAJORITY, "%, and a port.");
+    para(5);
+    piece("Independence requires ", MAJORITY, "% Rebel Sentiment and a port.");
     para_end();
 }
 

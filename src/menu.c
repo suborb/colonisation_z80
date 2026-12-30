@@ -18,6 +18,8 @@ uint8_t menu, menu_pick, menu_key;
 #define POWERS_KEY  KEY_SYM('8')
 #define FRAME 24                        /* the wood's light brown, and its dark one */
 #define FRAME_DARK 27
+#define TAN 97                          /* what he cannot pay */
+#define YELLOW 34
 enum { COLONIST, SOLDIER, DIGGER, PRIEST_TYPE, DRAGOON, SCOUT };    /* unit types */
 #define JOB_TEACHER 18
 #define BUY_TEXT 3                      /* BUY_MENU: lines that only tell, before those to choose */
@@ -38,10 +40,12 @@ static const char *const menu_line[] = {
 
 static const char *const dock_text[] = { "Board the next ship", "Stay on the docks", "Go to the front", "Arm: 50 muskets", "Sell the muskets", "Equip: 100 tools", "Sell the tools", "Equip: 50 horses", "Sell the horses",
     "Bless as missionary", "No longer missionary", "No changes" };
+static const char *const shop_text[] = { "Whom shall we recruit?", "What shall we purchase?", "Which skill, of the University?" };
+static const uint8_t shop_from[] = { 0, 3, 3 + BUY_LINES, SHOP_LINES };        /* entries of Europe's list */
 static const char *const kit_text[] = { "", "100 Tools", "50 Muskets", "50 Horses", "Muskets, Horses", "" };       /* what each trade outside takes with it */
-static const char *const option_text[] = { "Show Indian Moves", "Show Foreign Moves", "Show My Moves", "Fast Piece Slide" };        /* (the bits of options) */
+static const char *const option_text[] = { "Show Indian Moves", "Show Foreign Moves", "Show My Moves", "Fast Piece Slide", "Turn Reports", "Tutorial Hints" };        /* (the bits of options) */
 static const uint8_t type_of[] = { COLONIST, DIGGER, SOLDIER, SCOUT, DRAGOON, PRIEST_TYPE };                   /* the trades outside, as the Amiga lists them */
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, DOCK_COL, 5, 5, 0, 10, 10 };     /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, DOCK_COL, 5, 5, 0, 5, 10, 10, 2, 23, 44 };     /* below its word in the bar */
 
 static uint8_t menu_n, menu_from, find_from, menu_page, menu_keys[MOST_LINES], menu_left, menu_wide, menu_tab;  /* (menu_from: where it begins in menu_line; left, wide and tab, where the second column is: pixels) */
 
@@ -133,6 +137,14 @@ static void job_keys(void)
     menu_keys[menu_n++] = JOB_MORE;
 }
 
+static uint8_t skill(void)                                          /* the job he is an expert in: NOTHING for a common colonist */
+{
+    static uint8_t s;
+
+    s = outside() ? uspec[outsider] : rec[R_FOLK + 1 + 2 * csel];
+    return s < 25 && s != JOB_OUTSIDE ? s : NOTHING;
+}
+
 static void job_line(char *line, uint8_t key)
 {
     static uint8_t p, i, n;
@@ -156,34 +168,6 @@ static void job_line(char *line, uint8_t key)
     }
     p = put_num(line, p, job_yield(i, key, JOB_BEST));
     put_str(line, p + 1, good_name[key == JOB_FISHERMAN ? G_FOOD : key == JOB_CARPENTER ? G_HAMMERS : key == JOB_PREACHER ? G_CROSSES : key == JOB_STATESMAN ? G_BELLS : key]);
-}
-
-void go_out_as(uint8_t what) __banked
-{
-    static uint8_t u;
-
-    what = type_of[what];
-    if (!outside()) {                                               /* first out of the gate */
-        u = new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel]);
-        if (!u)
-            return;
-        remove_colonist(csel);
-        if (csel >= rec[R_POP])
-            csel = 0;
-        save_colony();
-        outsider = u - 1;
-    } else if (utype[outsider] != what)
-        hand_back(outsider);
-    else
-        return;
-    if (what == DIGGER)
-        take_gear(outsider, G_TOOLS);
-    if (what == SOLDIER || what == DRAGOON)
-        take_gear(outsider, G_MUSKETS);
-    if (what == SCOUT || what == DRAGOON)
-        take_gear(outsider, G_HORSES);
-    if (what == PRIEST_TYPE)
-        bless(outsider);
 }
 
 /* ---- how it looks: an empty row, and the lines ---- */
@@ -225,7 +209,12 @@ static void menu_row(uint8_t i)
         break;
     case OPTIONS_MENU:
         put_str(line, 1, option_text[i]);
-        put_str(line, 23, options & 1 << i ? "on" : "off");
+        put_str(line, 23, (options ^ (NO_REPORTS | NO_HINTS)) & 1 << i ? "on" : "off");
+        break;
+    case CUSTOM_MENU:                                               /* @CUSTOM */
+        put_str(line, 1, i ? good_name[i - 1] : "Which cargos shall we export?");
+        if (i)
+            put_str(line, 20, get16(R_CUSTOM) >> (i - 1) & 1 ? "yes" : "no");
         break;
     case BUY_MENU:
         put_str(line, 1, !i ? item_name(rec[R_ITEM]) : i == 1 ? "Cost to finish" : i == 2 ? "Treasury" : i == 3 ? "Never mind" : "Complete it");
@@ -247,6 +236,8 @@ static void menu_row(uint8_t i)
             put_str(line, 1, "Select a Profession");
         else
             job_line(line, key);
+        if (i && !gold_one && key == skill())           /* what he has learnt stands out */
+            ink = YELLOW;
         break;
     case LOAD_MENU:
     case UNLOAD_MENU:
@@ -256,6 +247,19 @@ static void menu_row(uint8_t i)
         }
         put_str(line, 1, good_name[menu == LOAD_MENU ? key : hold_good[key]]);
         put_num(line, 20, menu == LOAD_MENU ? stock(key) : hold_tons[key]);
+        break;
+    case RECRUIT_MENU:
+    case PURCHASE_MENU:
+    case TRAIN_MENU:
+        if (!i) {
+            put_str(line, 1, shop_text[menu - RECRUIT_MENU]);
+            break;
+        }
+        cost = shop_price(key);
+        put_str(line, 1, menu == PURCHASE_MENU ? unit_name[spot] : spot == 28 ? "Colonist" : job_name[spot]);
+        put_num(line, 22, cost);
+        if (cost > gold)
+            ink = i == menu_pick ? BLACK : TAN;           /* (dim: too dear) */
         break;
     case QUIT_MENU:
     case CLEAR_MENU:
@@ -326,7 +330,9 @@ void open_menu(uint8_t which) __banked
     } else if (which == MUSIC_MENU) {
         menu_n = 3 + NAMED_TUNES;
     } else if (which == OPTIONS_MENU) {
-        menu_n = 4;
+        menu_n = 6;
+    } else if (which == CUSTOM_MENU) {
+        menu_n = 17;
     } else if (which == LOAD_MENU || which == UNLOAD_MENU) {
         load_colony(colony_at(ux[sel], uy[sel]));
         menu_keys[menu_n++] = NOTHING;
@@ -337,6 +343,10 @@ void open_menu(uint8_t which) __banked
             menu = NO_MENU;
             return;
         }
+    } else if (which >= RECRUIT_MENU) {
+        menu_n = shop_from[which - RECRUIT_MENU + 1] - shop_from[which - RECRUIT_MENU] + 1;
+        for (i = 1; i < menu_n; i++)
+            menu_keys[i] = shop_from[which - RECRUIT_MENU] + i - 1;
     } else if (which == CLEAR_MENU || which == QUIT_MENU) {
         menu_n = 3;
         menu_keys[1] = 0;
@@ -414,4 +424,15 @@ uint8_t menu_does(uint8_t key, uint8_t row, uint8_t what) __banked
                 return MENU_TAKES;
             }
     return MENU_STAYS;
+}
+
+void customs(uint8_t click) __banked
+{
+    static const uint8_t *size;
+
+    size = art_size(B_CUSTOM_HOUSE);                                /* (where src/colony.c draws it: chain[]) */
+    if (click && (px < 232 || px >= 232 + size[0] || py >= 16 + 104 || py < 16 + 104 - size[1]))
+        return;
+    if (cnation[open_col] == PLAYER && has_building(B_CUSTOM_HOUSE))
+        open_menu(CUSTOM_MENU);
 }

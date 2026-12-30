@@ -508,12 +508,45 @@ _plat_flag:
         ld      b,c                     ; b = the fill
         ld      c,1                     ; c = the edge
         ld      e,l                     ; e = the column's low byte, for the start of each line
+        bit     7,b
+        jr      nz,pf_large
         call    pf_edge
         call    pf_mid
         call    pf_mid
         call    pf_mid
         call    pf_edge
         jp      pages_back
+
+pf_large:                               ; LARGE_FLAG: 7x7, for a letter
+        res     7,b
+        ld      d,5
+        call    pl_edge
+pl_mids:
+        call    pl_mid
+        dec     d
+        jr      nz,pl_mids
+        call    pl_edge
+        jp      pages_back
+pl_edge:
+        ld      a,c
+        jr      pl_row
+pl_mid: ld      a,b
+pl_row: ld      (hl),c
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),c
+        ld      l,e
+        inc     h
+        ret
 
 pf_edge:                                ; five edge pixels, then the start of the next line
         ld      (hl),c

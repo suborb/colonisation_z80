@@ -1,12 +1,12 @@
 /* A unit that takes a step slides from its square to the next, as on the Amiga: the player's own, and the natives' and the other nations' where he sees them.  The options in the Game menu
-   turn each off.  Nothing here changes the game.  In code bank H (bank 36). */
+   turn each off.  Nothing here changes the game.  In code bank D (bank 31). */
 #include "plat.h"
 #include "game.h"
 #include "combat.h"
 
-#pragma codeseg BANK_36
-#pragma constseg BANK_36
-#pragma bssseg BANK_36
+#pragma codeseg BANK_31
+#pragma constseg BANK_31
+#pragma bssseg BANK_31
 
 #define SCOUT 5
 #define DE_SOTO 7

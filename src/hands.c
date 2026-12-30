@@ -8,16 +8,6 @@
 
 #define MAX_COLONISTS 32
 
-void center_on(uint8_t x, uint8_t y) __banked
-{
-    vx = x < VIEW_W / 2 ? 0 : x - VIEW_W / 2;
-    if (vx > MAP_W - VIEW_W)
-        vx = MAP_W - VIEW_W;
-    vy = y < VIEW_H / 2 ? 0 : y - VIEW_H / 2;
-    if (vy > MAP_H - VIEW_H)
-        vy = MAP_H - VIEW_H;
-}
-
 static uint8_t at_sea(uint8_t i)                        /* aboard a ship with no land beside her: he has nowhere to go, and is not asked */
 {
     static uint8_t d, x, y;
@@ -49,21 +39,6 @@ void select_next(void) __banked                      /* the next of the player's
         }
     }
     sel = 255;
-}
-
-uint8_t wait_next(uint8_t i) __banked
-{
-    select_next();
-    return sel;
-}
-
-uint8_t look_at(uint8_t i) __banked
-{
-    if (i == 255)
-        center_on(curx, cury);
-    else
-        center_on(ux[i], uy[i]);
-    return 0;
 }
 
 static void name_town(uint8_t k)                        /* the next name on its nation's list that no town has had */
@@ -205,4 +180,35 @@ void town_key(uint8_t keys) __banked                     /* O and P on the colon
         sure = 0;
     } else
         sure = rec[R_FOLK + 1 + 2 * csel] < 25 && rec[R_FOLK + 1 + 2 * csel] != 19;
+}
+
+/* ---- a trade outside the town, from the menu of jobs (menu.c) ---- */
+static const uint8_t trade_type[] = { 0, PIONEER, 1, 5, 4, 3 };          /* unit types: a colonist, pioneer, soldier, scout, dragoon, missionary */
+
+void go_out_as(uint8_t what) __banked
+{
+    uint8_t u;
+
+    what = trade_type[what];
+    if (outsider >= A_GOODS_LINE) {                                               /* first out of the gate */
+        u = new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel]);
+        if (!u)
+            return;
+        remove_colonist(csel);
+        if (csel >= rec[R_POP])
+            csel = 0;
+        save_colony();
+        outsider = u - 1;
+    } else if (utype[outsider] != what)
+        hand_back(outsider);
+    else
+        return;
+    if (what == PIONEER)
+        take_gear(outsider, G_TOOLS);
+    if (what == 1 || what == 4)
+        take_gear(outsider, G_MUSKETS);
+    if (what == 5 || what == 4)
+        take_gear(outsider, G_HORSES);
+    if (what == 3)
+        bless(outsider);
 }

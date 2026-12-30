@@ -291,9 +291,22 @@ def reports():
 
 
 def europe():
-    s = Session(); settled(s); s.key('e', 80); s.look(); s.key('esc', 60); s.look()
-    a, b = s.run()
-    has(a, 'London', 'Recruit', 'Frigate         5000'); has(b, 'Game|View')
+    s = Session(); settled(s); s.key('e', 80); s.look()
+    for k in 'rpt': s.key(k, 60); s.look(); s.key('esc', 60)
+    s.key('esc', 60); s.look()
+    a, r, p, t, b = s.run()
+    has(a, 'London', 'Recruit', 'Enter: '); has(r, 'Whom shall we recruit?', '164'); has(p, 'Frigate                   5000'); has(t, 'Which skill', 'Missionary'); has(b, 'Game|View')
+
+
+def news():
+    """thirty turns: what they bring is told on the planks, and the town it is about is one key away"""
+    s = Session(); settled(s)
+    for _ in range(30): s.key('n', 240); s.look(); s.key('down', 30); s.key('enter', 80); s.look(); s.key('esc', 60); s.key('esc', 60); s.key('enter', 30)
+    seen = s.run(); told = [i for i in range(0, len(seen), 2) if any('News of the colonies' in l for l in seen[i])]
+    assert told, 'no news in thirty turns'
+    there = [i for i in told if any('Exit|Build' in l or 'Exit|Recruit' in l for l in seen[i + 1])]
+    assert there == told, (told, there)
+    return f'{len(told)} turns with news'
 
 
 def turns():
@@ -357,7 +370,7 @@ def palettes():
         text, own = '\n'.join(seen[i]), seen[i + 6][0]
         inexact, wrong, short = right(seen[i + 1:i + 7])
         assert not wrong, f'picture {i // 7}: {wrong} squares are wrong, {short} without a tile, palettes {own}'
-        assert own == (2 if 'Who shall join' in text else 1 if 'MEETING' in text else own if 'Turn' not in text else 0), (own, text)
+        assert own == (2 if 'Founding Father shall' in text else 1 if 'MEETING' in text else own if 'Turn' not in text else 0), (own, text)
         said.append((own, inexact))
     assert {o for o, _ in said} == {0, 1, 2} and said[-1][0] == 0, said
     return f'which palettes, and squares with a near colour: {said}'
@@ -370,7 +383,7 @@ def silent():
     has(s.run()[0], 'Save or load a game')
 
 
-CASES = dict(letters=letters, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

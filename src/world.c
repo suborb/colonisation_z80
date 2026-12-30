@@ -101,9 +101,81 @@ static const char *const fort_word[3] = { "fires, misses", "ship damaged!", "our
 static const char *const war_word[21] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " for the King", "a mine is worked out", "a convert goes home" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
-void draw_status(void) __banked
+void event_words(void) __banked
 {
     char name[33];
+
+    if (ev_col != 255) {
+        para_town(ev_col);
+        para_add(": ");
+    }
+    if (ev_kind == EV_FATHER) {
+        name[put_father(name, 0, ev_arg)] = 0;
+        para_add(name);
+        para_add(" joins us");
+    } else if (ev_kind == EV_PORT) {
+        para_add(unit_name[ev_arg]);
+        para_add(" reaches ");
+        para_add(home_port);
+    } else if (ev_kind == EV_EMIGRANT) {
+        para_add("Emigrant: ");
+        para_add(ev_arg == NO_SPECIALTY ? "Colonist" : job_name[ev_arg]);
+    } else if (ev_kind == EV_TAX) {
+        para_add("The King's tax is now ");
+        para_num(ev_arg);
+        para_add("%");
+    } else if (ev_kind == EV_PARTY) {
+        para_add(good_name[ev_arg]);
+        para_add(" in the sea!");
+    } else if (ev_kind == EV_GIFT) {
+        para_add("braves give ");
+        para_add(good_name[ev_arg]);
+    } else if (ev_kind == EV_MET)
+        para_add("natives, in peace");
+    else if (ev_kind == EV_LAND)
+        para_add(land_word[ev_arg]);
+    else if (ev_kind >= EV_BEATEN) {
+        if (ev_kind >= EV_RIVAL_WAR) {
+            para_add(nation_name[ev_arg >> 2]);
+            para_add(" and ");
+            para_add(nation_name[ev_arg & 3]);
+        } else if (ev_kind == EV_MUSTERED)
+            para_num(ev_arg);
+        else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind < EV_DEPLETED && ev_kind != EV_TORIES))
+            para_add(unit_name[ev_arg]);
+        else if (ev_kind == EV_STOLEN)
+            para_add(good_name[ev_arg]);
+        else if (ev_kind == EV_BURNT)
+            para_add(build_name[ev_arg]);
+        else if (ev_kind == EV_FORT)
+            para_add(fort_word[ev_arg]);
+        para_add(ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : ev_kind == EV_RIVAL_WAR ? ": war" : ev_kind == EV_RIVAL_PEACE ? ": peace" : war_word[ev_kind - EV_BEATEN]);
+    } else if (ev_kind == EV_TAUGHT) {
+        if (ev_arg == NO_SPECIALTY)
+            para_add("servant freed");
+        else {
+            para_add("new ");
+            para_add(job_name[ev_arg]);
+        }
+    } else if (ev_kind == EV_NO_PUPIL)
+        para_add("no pupils");
+    else if (ev_kind == EV_CONVERT)
+        para_add("a convert");
+    else if (ev_kind == EV_STARVED)
+        para_add("famine!");
+    else if (ev_kind == EV_COLONIST)
+        para_add("colonist");
+    else {
+        if (ev_kind == EV_TOOLS)
+            para_add("no tools for ");
+        para_add(item_name(ev_arg));
+        if (ev_kind == EV_BUILT)
+            para_add(" built");
+    }
+}
+
+void draw_status(void) __banked
+{
     uint8_t c;
     uint16_t pop = 0;
 
@@ -112,73 +184,7 @@ void draw_status(void) __banked
             pop += cpop[c];
     status(22);
     if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
-        if (ev_col != 255) {
-            para_town(ev_col);
-            para_add(": ");
-        }
-        if (ev_kind == EV_FATHER) {
-            name[put_father(name, 0, ev_arg)] = 0;
-            para_add(name);
-            para_add(" joins us");
-        } else if (ev_kind == EV_PORT) {
-            para_add(unit_name[ev_arg]);
-            para_add(" reaches ");
-            para_add(home_port);
-        } else if (ev_kind == EV_EMIGRANT) {
-            para_add("Emigrant: ");
-            para_add(ev_arg == NO_SPECIALTY ? "Colonist" : job_name[ev_arg]);
-        } else if (ev_kind == EV_TAX) {
-            para_add("The King's tax is now ");
-            para_num(ev_arg);
-            para_add("%");
-        } else if (ev_kind == EV_PARTY) {
-            para_add(good_name[ev_arg]);
-            para_add(" in the sea!");
-        } else if (ev_kind == EV_GIFT) {
-            para_add("braves give ");
-            para_add(good_name[ev_arg]);
-        } else if (ev_kind == EV_MET)
-            para_add("natives, in peace");
-        else if (ev_kind == EV_LAND)
-            para_add(land_word[ev_arg]);
-        else if (ev_kind >= EV_BEATEN) {
-            if (ev_kind >= EV_RIVAL_WAR) {
-                para_add(nation_name[ev_arg >> 2]);
-                para_add(" and ");
-                para_add(nation_name[ev_arg & 3]);
-            } else if (ev_kind == EV_MUSTERED)
-                para_num(ev_arg);
-            else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind < EV_DEPLETED && ev_kind != EV_TORIES))
-                para_add(unit_name[ev_arg]);
-            else if (ev_kind == EV_STOLEN)
-                para_add(good_name[ev_arg]);
-            else if (ev_kind == EV_BURNT)
-                para_add(build_name[ev_arg]);
-            else if (ev_kind == EV_FORT)
-                para_add(fort_word[ev_arg]);
-            para_add(ev_kind == EV_SHIP_HIT && ev_arg == OUR_GUNS ? "guns sink a ship" : ev_kind == EV_RIVAL_WAR ? ": war" : ev_kind == EV_RIVAL_PEACE ? ": peace" : war_word[ev_kind - EV_BEATEN]);
-        } else if (ev_kind == EV_TAUGHT) {
-            if (ev_arg == NO_SPECIALTY)
-                para_add("servant freed");
-            else {
-                para_add("new ");
-                para_add(job_name[ev_arg]);
-            }
-        } else if (ev_kind == EV_NO_PUPIL)
-            para_add("no pupils");
-        else if (ev_kind == EV_CONVERT)
-            para_add("a convert");
-        else if (ev_kind == EV_STARVED)
-            para_add("famine!");
-        else if (ev_kind == EV_COLONIST)
-            para_add("colonist");
-        else {
-            if (ev_kind == EV_TOOLS)
-                para_add("no tools for ");
-            para_add(item_name(ev_arg));
-            if (ev_kind == EV_BUILT)
-                para_add(" built");
-        }
+        event_words();
         if (ev_count > 1) {
             para_add("  (and ");
             para_num(ev_count - 1);

@@ -453,15 +453,9 @@ void art(uint8_t x, uint8_t y, uint8_t id)
     plat_blit(x, y, art_tab + 5 * id);
 }
 
-#define NSPEC 28                         /* specialties 0-27; 28 is none, drawn as the ordinary colonist (portrait 19) */
-uint8_t portrait(uint8_t spec)
-{
-    return ART_PORTRAIT + (spec < NSPEC ? spec : 19);
-}
-
 void art_good(uint8_t x, uint8_t y, uint8_t good) { art(x, y, ART_GOODS + good); }
 
-void art_person(uint8_t x, uint8_t y, uint8_t spec) { art(x, y, portrait(spec)); }
+void art_person(uint8_t x, uint8_t y, uint8_t spec) { picture_at(x > 4 ? x - 4 : 0, y - 2, PIC_TRADE + (spec < 28 ? spec : 19)); }          /* the map's: 6 to 8 pixels wide in the middle of 16, and 14 high.  28 is no specialty: an ordinary colonist */
 
 /* what a construction item is called: 42-48 are unit types 11-17, artillery to frigate */
 const char *item_name(uint8_t item)
@@ -562,9 +556,11 @@ static uint8_t busy(void)                               /* is there a question o
     return title || turn > last_turn || (scoring | tax_rise | choosing | declaring | sailing | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
 }
 
+static uint8_t back;
+
 void game_key(uint16_t keys)
 {
-    uint8_t d;
+    uint8_t d, x, y;
 
     picking = question_up && !(keys & ~(uint16_t)(DIR_N | DIR_S));
     question_up = 0;
@@ -573,14 +569,25 @@ void game_key(uint16_t keys)
         orders_on_map(keys);
     picking = 0;
     question_up |= disk;
-    if (at_order != 255 && !busy()) {
-        d = carry_on();
-        if (d) {
-            if (!busy() && (sel == 255 || !umoves[sel] || uflag[sel] & PASSED))
+    d = 0;
+    if (at_order != 255) {
+        back = 1;                                   /* (a turn has ended: others move, and the view goes with them) */
+        if (!busy()) {
+            d = carry_on();
+            if (d && !busy() && (sel == 255 || !umoves[sel] || uflag[sel] & PASSED))
                 select_next();
-            draw_map();
         }
     }
+    if (back && !busy()) {                          /* no more questions: to whose turn it is, or to the cursor */
+        back = 0;
+        x = vx;
+        y = vy;
+        look_at(sel);
+        if (x != vx || y != vy)
+            d = 1;
+    }
+    if (d)
+        draw_map();
     if (!title)
         look();
 }

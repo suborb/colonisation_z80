@@ -133,6 +133,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - TABLE: each unit's attack, defence, guns and hull, and what terrain adds to a defender. **Nothing here is confirmed by the Amiga saves**: no pair of saves has a fight in it. The rest is WINDOWS.
 - Strength is 8 times the table's number; veterans and Drake's privateers half as much again; ships lose 1 for each hold in use; a damaged gun counts 2 less. The attacker then gets half as much again. The
   attacker wins with a chance of attack / (attack + defence).
+- The combat analysis (its words are the Amiga's) lists what each strength is made of, in the order it is counted. tools/play_check.py checks that the lines give the totals.
 - The defender adds quarters: terrain 0 to 6, a town 2 and 2 more for each level of its walls, a village 2 (4 for the two most advanced levels, doubled in a capital), dug in 2. In open country the
   terrain helps the braves who attack instead (an ambush). Guns are worth a quarter in the open unless dug in, and twice as much in a town against braves. A unit with less than a move left is weaker.
 - Losers: dragoons become soldiers, soldiers colonists; a gun is damaged, then lost; colonists, wagons and treasure are captured; a ship loses its cargo to the winner, and is damaged or sunk. A slower or
@@ -379,11 +380,20 @@ never mentions it, so it was probably dropped from the original, and the saves c
 ## The people's pictures
 - TABLE (the program's hunk 31): in a town, and wherever else somebody is without his gear, a hardy pioneer, a veteran soldier, a seasoned scout and a missionary are shown on foot (Icons.ss 58 to 61), and a convert is 66.
 - TABLE (the same): on the map a colonist is drawn by his trade; a soldier, pioneer, missionary, dragoon or scout who is no expert at it has another picture (73 to 77) than one who is (101 to 105); a damaged gun has its own (65).
-  The same for other powers' units. src/view.c picture(), tools/terrain.py unit_picture().
+  The same for other powers' units. src/view.c picture(), tools/terrain.py unit_picture(). PORT: units have a black line round them, which the Amiga's have not, so that they show on forests and mountains.
 
 ## Implemented: src/lane.c (reference: tools/lane.py)
 - WINDOWS, TABLE (@SAILHOME): a ship on the sea lane that goes on east along it, or off the map, is asked "Shall we sail for Europe?"; "no" and it makes its move. A ship under standing orders is not asked. In the War of Independence it
   is told that nobody sails (@EUROPENOTLEAVE).
+- TABLE (@LANDFALL, @LANDFALL2): a ship with somebody aboard who can move, that goes against the shore, is asked "Shall we make landfall?" (at a river: the ships cannot go up it). "Stay With Ships" comes first. With "Make Landfall" all
+  aboard wake and the first goes ashore; the others have their own turn.
+
+## Implemented: src/hints.c, src/news.c (nothing here changes the game)
+- TABLE (the program's hunk 96, @PRICEUP, @PRICEDOWN): prices that have changed in Europe are told, but not in the War of Independence. PORT: all in one box, when the map is next there.
+- TABLE (hunk 15, @TUTORIAL2, @TUTORIAL3): two hints, once in a game and only before the first town: land has been found; a pioneer stands where a town would do well (a prime resource, enough food, the coast).
+- TABLE (LabelsENG: "Continue turn.", "Zoom to colony.", "Zoom to Europe."): what happens in a town is told with a way to go there. PORT: the Amiga has a box for each; here they are one list. The Amiga tells of
+  every good but food each time it reaches another 100 tons or fills the warehouse (hunk 93). PORT: only of goods made to be shipped, once, when the warehouse becomes full of one; tools or lumber went up and down
+  and were told again and again. "Waits for tools" and "no pupils" are told once while they last.
 
 ## How the map is drawn (tools/terrain.py square(), src/view.c)
 - TABLE (the Amiga's program, hunk 73): a square is its ground, the fringes of its neighbours' ground over its four edges (12 pictures for each kind of terrain, of which these four are used), then forest, plowing, hills or mountains, river, coast, what grows there, road, and who is there.

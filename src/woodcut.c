@@ -55,3 +55,34 @@ void next_cut(void) __banked                            /* the first that is due
     para_end();
     para_ink = INK;
 }
+
+void sights(uint8_t x, uint8_t y, uint8_t ship) __banked  /* a unit of the player's is at (x, y): does it see land for the first time, or the Pacific, which has no land to the west of it? (tools/woodcuts.py) */
+{
+    static uint8_t a, b, n, west;
+    static uint16_t at;
+
+    west = x > 2 ? x - 1 : 1;
+    for (b = y - 1, n = 3; n; n--, b++) {
+        if (b < 1 || b > MAP_H - 2)                     /* (or 255) */
+            continue;
+        at = (uint16_t)b * MAP_W;
+        if (ship)
+            for (a = west; a <= x + 1 && a < MAP_W - 1; a++)
+                if (!is_water_sq(terrain_map[at + a]))
+                    cut(CUT_LAND);
+        for (a = 1; a <= west && is_water_sq(terrain_map[at + a]); a++)
+            ;
+        if (a > west)
+            cut(CUT_PACIFIC);
+    }
+}
+
+uint8_t no_town(void) __banked                           /* (for hints.c, whose bank is full) */
+{
+    static uint8_t i;
+
+    for (i = 0; i < nc; i++)
+        if (cnation[i] == PLAYER)
+            return 0;
+    return 1;
+}

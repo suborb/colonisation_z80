@@ -1,13 +1,18 @@
-/* The Europe screen, in code bank H (bank 36), on the Amiga's own harbour (tools/portraits.py harbour()): at the top who can be recruited, bought or trained; the ships at sea, the ships in
+/* The Europe screen, in code bank H (bank 36), on the Amiga's own harbour (tools/portraits.py harbour()): at the top a button each for who can be recruited, bought or trained, which opens a menu; the ships at sea, the ships in
    port with the chosen one's holds, and the people on the quay; the warehouse with what Europe pays and asks.  The rules are in europe.c, the hand in ui.c. */
 #pragma codeseg BANK_36
 #pragma constseg BANK_36
 #pragma bssseg BANK_36
 #include "game.h"
 #include "art_ids.h"
+#include "atlas.h"
+#include "plat.h"
 #include "leaf.h"
 
-#define LIST_TOP 2                                                  /* rows: the headings, and under them ten lines */
+#define BUTTONS_TOP 3                                               /* rows: the three buttons */
+#define BUTTONS_END 9
+#define BUTTON_STEP 84                                              /* pixels */
+#define BUTTON_WIDE 80
 #define SEA_TOP 104                                                 /* pixel lines: the harbour */
 #define STORE_TOP 163
 #define BOX 40                                                      /* the two boxes of ships at sea are as wide */
@@ -47,20 +52,6 @@ static uint8_t docks_passed(void)                                   /* ships lef
     return n < SHOWN ? 0 : n - SHOWN + 1;
 }
 
-/* where entry n of the list is */
-static uint8_t list_col, list_row;
-static void list_place(uint8_t n)
-{
-    list_col = 0;
-    list_row = LIST_TOP + 1 + n;
-    if (n >= 3 + BUY_LINES) {
-        n -= 3 + BUY_LINES;
-        list_col = n < 10 ? 21 : 42;
-        list_row = LIST_TOP + 1 + (n < 10 ? n : n - 10);
-    } else if (n >= 3)
-        list_row++;                                                 /* (the heading between) */
-}
-
 uint8_t port_spot(void) __banked
 {
     static uint8_t x, y, i, n, at, step;
@@ -74,14 +65,10 @@ uint8_t port_spot(void) __banked
         return A_GOOD;
     }
     if (y < SEA_TOP) {
-        for (i = 0; i < SHOP_LINES; i++) {
-            list_place(i);
-            if (y >> 3 == list_row && x >= list_col * 4 && x < (list_col + 21) * 4) {
-                spot = i;
-                return A_SHOP;
-            }
-        }
-        return NO_SPOT;
+        if (y < BUTTONS_TOP * 8 || y >= BUTTONS_END * 8 || x < 4)
+            return NO_SPOT;
+        spot = (uint8_t)(x - 4) / BUTTON_STEP;
+        return A_SHOP;
     }
     if (x < PORT_LEFT)
         return x < BOX ? NO_SPOT : THE_SEA;
@@ -147,11 +134,17 @@ static void at_sea(uint8_t where, uint8_t x)                        /* the ships
         }
 }
 
+#define FRAME 24                        /* the wood's light brown, and its dark one */
+#define FRAME_DARK 27
+static const char *const button_text[] = { "Recruit", "Purchase", "Train" };
+static const uint8_t shown_from[] = { 0, 4, 3 + BUY_LINES };
+
 void draw_europe(void) __banked
 {
     char line[24];
     static uint8_t i, n, x, step, paper;
     static uint16_t cost;
+    static const char *p;
 
     if (outsider < A_GOODS_LINE && !on_quay(outsider))
         outsider = 255;
@@ -199,17 +192,33 @@ void draw_europe(void) __banked
     }
     para_end();
 
-    show_on(1, LIST_TOP, "Recruit", 7, HOT, BG_HEAD);           /* the list */
-    show_on(1, LIST_TOP + 4, "Purchase", 8, HOT, BG_HEAD);
-    show_on(22, LIST_TOP, "Train", 5, HOT, BG_HEAD);
-    for (i = 0; i < SHOP_LINES; i++) {
-        list_place(i);
-        cost = shop_price(i);
-        blank(line, 21);
-        put_str(line, 1, i >= 3 && i < 3 + BUY_LINES ? unit_name[spot] : spot == 28 ? "Colonist" : job_name[spot]);
-        put_num(line, cost > 9999 ? 16 : cost > 999 ? 17 : cost > 99 ? 18 : 19, cost);
-        show_on(list_col, list_row, line, 21, cost > gold ? RED : BLACK, i == entry ? GOLD : BG_HEAD);
+    for (i = 0; i < 3; i++) {                                       /* the buttons, with some of those behind each */
+        x = 4 + i * BUTTON_STEP;
+        wood_line(x >> 2, BUTTONS_TOP, BUTTON_WIDE / 4, BUTTONS_END - BUTTONS_TOP, BG_HEAD);
+        plat_fill(x, BUTTONS_TOP * 8, BUTTON_WIDE, 1, FRAME);
+        plat_fill(x, BUTTONS_TOP * 8, 1, (BUTTONS_END - BUTTONS_TOP) * 8, FRAME);
+        plat_fill(x, BUTTONS_END * 8 - 1, BUTTON_WIDE, 1, FRAME_DARK);
+        plat_fill(x + BUTTON_WIDE - 1, BUTTONS_TOP * 8, 1, (BUTTONS_END - BUTTONS_TOP) * 8, FRAME_DARK);
+        paper = x + 6;
+        for (p = button_text[i]; *p; p++)
+            paper = wood_put(paper, BUTTONS_TOP + 1, *p, WHITE);
+        for (n = 0; n < 3; n++) {
+            cost = shop_price(shown_from[i] + n);
+            paper = x + 10 + n * 22;
+            if (i == 1)
+                picture_at(paper, BUTTONS_TOP * 8 + 24, PIC_UNIT(spot));
+            else
+                art_person(paper + 2, BUTTONS_TOP * 8 + 24, spot);
+        }
     }
+    cost = shop_price(entry);                                       /* the one who came last: Enter, for another */
+    para(10);
+    para_add("Enter: ");
+    para_add(entry >= 3 && entry < 3 + BUY_LINES ? unit_name[spot] : spot == 28 ? "Colonist" : job_name[spot]);
+    para_add(", ");
+    para_num(cost);
+    para_add(" gold");
+    para_end();
 
     show_on(1, 13, "Inbound", 7, BLACK, BG_HEAD);                   /* the ships at sea */
     show_on(11, 13, "Outbound", 8, BLACK, BG_HEAD);

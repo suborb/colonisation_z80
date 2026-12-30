@@ -44,7 +44,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='H', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='C', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='I', king='I', warship='H', slide='H', ui='L')         # the code bank each file is in
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', hints='J', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -105,7 +105,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -129,7 +129,31 @@ def build(tmp):
     return tmp / 'game.so'
 
 
+def table_of(c):
+    """what the lines of the combat analysis make of the two strengths they begin with, and the strengths"""
+    u8, i16 = ctypes.c_uint8, ctypes.c_int16
+    n = u8.in_dll(c, 'f_facts').value; what, much, base = ((u8 * k).in_dll(c, a)[:] for a, k in (('f_fact', 16), ('f_much', 16), ('f_base', 2)))
+    s, land = list(base), 0
+    names = 'VETERAN DRAKE CARGO TERRAIN COLONY VILLAGE FORTIFIED ATTACK AMBUSH SPAIN LEVEL FATIGUE UNARMED OPEN NATIVES LAST_HOPE REBELS TORIES'.split()
+    for i in range(n):
+        side, name, m = what[i] >> 7, names[what[i] & 31], much[i]
+        assert bool(what[i] & 64) == (name in ('CARGO', 'FATIGUE', 'UNARMED', 'OPEN')) and bool(what[i] & 32) == (name in ('CARGO', 'LEVEL')), name
+        if name in ('TERRAIN', 'COLONY', 'VILLAGE'):               # (what he has dug counts with the land)
+            both = m + (50 if i + 1 < n and names[what[i + 1] & 31] == 'FORTIFIED' else 0); s[side] = (100 + both) * s[side] // 100; land = 1
+        elif name == 'FORTIFIED': s[side] = s[side] if land else 150 * s[side] // 100
+        elif name == 'CARGO': s[side] -= m
+        elif name == 'LEVEL': s[side] += m
+        elif name == 'FATIGUE': s[side] = s[side] * {33: 2, 67: 1, 100: 0}[m] // 3
+        elif name in ('UNARMED', 'OPEN'): s[side] = s[side] >> (1 if name == 'UNARMED' else 2)
+        else: s[side] = (100 + m) * s[side] // 100
+    return s, [i16.in_dll(c, 'f_att').value, i16.in_dll(c, 'f_def').value]
+
+
 class Both:
+    ended = follows = False
+
+    def busy(self): return self.val('open_col').value != 255 or self.val('turn').value > self.g.last_turn or any(self.val(n).value for n in 'title scoring tax_rise choosing declaring sailing plea visit fight talk envoy claim barter rumor disk in_congress in_europe orders'.split())
+
     def __init__(self, lib, seed, fresh=False):
         self.c = c = ctypes.CDLL(str(lib))
         ctypes.c_uint8.in_dll(c, 'options').value = 0                   # (the states made up below are not looked at first, as drawing a move does; play() has them on)
@@ -170,7 +194,15 @@ class Both:
         if k == '$':
             if self.g.open is not None and not self.g.claim and self.g.cols[self.g.open][2] == 0 and self.g.turn <= self.g.last_turn: self.c.buy_item(1); self.val('sure').value = 0
         elif k in 'op': self.c.more_key(1 if k == 'p' else 2)
-        else: self.c.game_key(ctypes.c_uint16(KEYS[k]))
+        else:
+            if self.val('at_order').value != 255: self.ended = True
+            turn, load = self.val('turn').value, self.val('disk').value          # (a game that is loaded has its own view)
+            self.c.game_key(ctypes.c_uint16(KEYS[k]))
+            if self.val('turn').value != turn: self.ended = not load
+            if self.ended and self.val('at_order').value == 255 and not self.busy():       # whoever is to move next is in the view, though others have moved since
+                self.ended, at = False, self.val('sel').value
+                x, y = (self.val('curx').value, self.val('cury').value) if at == 255 else (self.arr('ux', 256)[at], self.arr('uy', 256)[at])
+                if self.follows and x < 58: assert 0 <= x - self.val('vx').value < 16 and 0 <= y - self.val('vy').value < 11, f'unit {at} at {x},{y} is to move, and the view is at {self.val("vx").value},{self.val("vy").value}'
 
     def differs(self, where):
         for name, got, want in sorted(self.state(), key=lambda x: x[0] in ('seen squares', 'random')):
@@ -434,6 +466,7 @@ class Both:
             other.write_bytes(Path(lib).read_bytes())
             files, lens = bytes(self.arr('files', 160000)), list(self.arr('file_len', 4, ctypes.c_int))
             self.c = c = ctypes.CDLL(str(other))
+            self.ended = False
             page = (DATA / 'colonies.bin').read_bytes()
             self.arr('page', 8192)[:len(page)] = page
             c.congress_start(); c.start_game(); c.natives_start()
@@ -1056,6 +1089,7 @@ class Both:
         for name, got, want in (('terrain', 'terrain_map', g.land.t), ('prime resources', 'resource_map', g.land.res), ('roads', 'road_bits', g.land.road), ('plowed land', 'plow_bits', g.land.plow), ('seen squares', 'seen_bits', g.seen)):
             yield name, bytes(self.arr(got, len(want))), bytes(want)
         yield 'fight', v('fight'), g.fight
+        if v('fight') and (g.bat.get('end') != cb.CASHED or g.fight == cb.ASK): yield 'the table of the fight', *table_of(self.c)
         if g.fight:
             w = g.bat
             yield 'fight: lines', v('f_lines') if g.fight == cb.ASK else 0, w['n'] if g.fight == cb.ASK else 0
@@ -1108,7 +1142,7 @@ class Both:
 def play(lib, seed, nkeys, seen):
     war = seed % 2                                      # (every other game is a war)
     b = Both(lib, seed, seed >> 1 & 1)                  # (and of four games two are from the beginning)
-    ctypes.c_uint8.in_dll(b.c, 'options').value = seed % 5 and 7 | seed % 2 << 3      # the moves are shown (src/slide.c)
+    ctypes.c_uint8.in_dll(b.c, 'options').value = (seed % 5 and 7 | seed % 2 << 3)      # the moves are shown (src/slide.c)
     r, log = b.rnd, []
     if seed >> 1 & 1 and not b.settle(seen): return False
     over = 0
@@ -1226,7 +1260,9 @@ def play(lib, seed, nkeys, seen):
         selling = g.barter, g.deal['pick'], len(g.holds)
         had, before = g.boycott, (g.turn, g.gold, len(g.holds), g.in_europe, len(g.units), sum(map(bool, g.board)))
         fighting = g.fight == cb.RESULT
+        b.follows = True
         b.key(k)
+        b.follows = False
         log.append(k)
         for name, got, want in b.state():
             if got != want:
@@ -1238,7 +1274,7 @@ def play(lib, seed, nkeys, seen):
             if g.due >> n & 1: seen[f'woodcut {n}'] += 1
         g.cuts_shown()
         b.val('cuts_due', ctypes.c_uint16).value = 0
-        if g.sailing: seen['the way home'] += 1
+        if g.sailing: seen[('the way home', 'no way home', 'landfall?', 'landfall, a river?')[g.sailing - 1]] += 1
         if g.rebellion != uprising: seen[f'war {uprising} -> {g.rebellion}'] += 1
         for e in g.events if g.turn != before[0] else ():
             if e[1] == 'friends': seen['France helps'] += 1
@@ -1887,6 +1923,48 @@ def check_orders(lib, seed, count=700):
     return True
 
 
+def check_landings(lib, seed, count=400):
+    """a ship with people aboard goes against the shore, a river or a sea lane (tools/lane.py): the question, and every answer to it"""
+    import lane
+    b, seen, u8 = Both(lib, seed), Counter(), ctypes.c_uint8
+    g, r, c = b.g, b.rnd, b.c
+    r.seed(seed)
+    dirs = {d: k for k, d in game_ref.KEY_DIR.items()}
+    water = lambda x, y: g.land.is_water(x, y)
+    shore = [(x, y, d) for x in range(2, 56) for y in range(2, 68) if water(x, y) for d, (p, q) in enumerate(game_ref.mv.DIRS) if not water(x + p, y + q)]
+    rivers = [q for q in shore if g.world.terrain(q[0] + game_ref.mv.DIRS[q[2]][0], q[1] + game_ref.mv.DIRS[q[2]][1]) & 0x40]
+    size = len(g.units)
+    for t in range(count):
+        for a in (g.units, g.spec, g.moves, g.board, g.flag, g.work, g.home): del a[size:]
+        b.val('nu').value = size
+        for name in ('rumor', 'fight', 'orders', 'talk', 'plea', 'choosing', 'claim', 'visit', 'envoy', 'barter', 'sailing'): setattr(g, name, 0); b.val(name).value = 0
+        if g.open is not None or g.in_europe or g.in_congress: b.key('enter')
+        x, y, d = r.choice(rivers if r.random() < .4 else shore)
+        ship, crew = size, r.randrange(4)
+        for _ in range(crew + 1): g.new_unit(1, x, y, 28); b.c.new_unit(1, x, y, 28)
+        b.put_unit(ship, x, y, r.choice((14, 15, 13)), 28, 0, 4)
+        g.moves[ship] = b.arr('umoves', 160)[ship] = r.choice((4, 4, 4, 0))
+        for j in range(size + 1, size + 1 + crew):
+            b.put_unit(j, x, y, r.choice((0, 1, 2, 5)), 28, 0, 1)
+            g.board[j] = b.arr('uboard', 160)[j] = ship + 1
+            g.moves[j] = b.arr('umoves', 160)[j] = r.choice((0, 1, 1))
+            g.flag[j] = b.arr('uflag', 160)[j] = r.choice((0, 16))
+        g.sel = b.val('sel').value = ship
+        g.look(); c.look()
+        for n, k in enumerate([dirs[d]] + r.choice((['b'], ['x', 'b'], ['x', 'b'], ['x', 'enter'], ['x', 'x', 'enter']))):
+            if n and not g.sailing: break
+            b.key(k)
+            if not n: seen[('no question', 'the way home', 'no way home', 'landfall?', 'landfall, a river?')[g.sailing]] += 1
+            elif not g.sailing: seen['ashore' if g.sel != ship else 'stays'] += 1
+            for name, got, want in b.state():
+                if got != want:
+                    print(f'landings {seed}, case {t}, {x},{y} to {d}, key {n} {k}: {name}: C {got}, reference {want}'[:500])
+                    return False
+    assert min(seen[k] for k in ('landfall?', 'landfall, a river?', 'ashore', 'stays', 'no question')) > 9, seen
+    print(f'{count} ships at the shore agree: {dict(sorted(seen.items()))}')
+    return True
+
+
 def check_demands(lib, seed, count=2500):
     """what the powers come with (tools/powers.py), on states that give them a reason, and the answer; and the player's privateers and frigates attack"""
     import powers as pw, tribes as tr
@@ -2162,6 +2240,7 @@ def check_war(lib, seed, count=700):
                 g.cols[k][2] = arr('cnation', 64)[k] = R.KING
                 if g.can_attack(i, d):
                     g.ask_fight(i, d); b.c.ask_fight(i, d)
+                    if table_of(b.c)[0] != table_of(b.c)[1]: print(f'war {seed}, state {n}: the table of the fight', table_of(b.c)); return False
                     got, want = (val('f_att', ctypes.c_int16).value, val('f_def', ctypes.c_int16).value), (g.bat['att'], g.bat['dfn'])
                     seen['our odds'] += 1
                     if got != want:
@@ -2433,6 +2512,10 @@ def main(games=12, nkeys=2500, first=1):
         copy = Path(tmp) / 'orders.so'
         copy.write_bytes(lib.read_bytes())
         if not check_orders(copy, first):
+            return 1
+        copy = Path(tmp) / 'landings.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_landings(copy, first):
             return 1
         for s in range(first, first + games):
             copy = Path(tmp) / f'game{s}.so'                # (a fresh copy each: the state is the library's variables)

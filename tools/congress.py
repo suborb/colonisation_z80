@@ -23,11 +23,11 @@ NONE = 255
 (SMITH, FUGGER, MINUIT, STUYVESANT, DE_WITT, MAGELLAN, CORONADO, DE_SOTO, HUDSON, LA_SALLE, CORTES, WASHINGTON, REVERE, DRAKE, JONES, JEFFERSON, POCAHONTAS, PAINE, BOLIVAR,
  FRANKLIN, BREWSTER, PENN, BREBEUF, SEPULVEDA, LAS_CASAS) = range(25)
 # what he does (Pedia), in a line of the screen; * for those with nothing to change in this game yet
-EFFECT = ['Factories can be built', 'Ends every boycott, unpaid', 'Natives give land for nothing', 'Custom houses can be built', 'Trade with foreign colonies',
-          'Ships move 1 more, fast voyages', 'No chief kills your scouts', 'Good news from lost cities', 'Fur trappers make double', 'Stockade in towns of 3 or more',
-          'More treasure from conquest', 'Winning soldiers are promoted', 'Townsmen take up muskets', 'Privateers fight half better', 'A frigate, for nothing',
-          'Half as many bells again', 'Natives forgive, anger halved', 'More bells, by the tax rate', 'Sons of Liberty 20% stronger', 'Europeans offer peace', 'You choose who emigrates',
-          'Preachers: half more crosses', 'All missionaries are experts', 'More natives convert', 'Converts become colonists']
+EFFECT = ['Factories can be built', 'All boycotts are lifted', 'Indian land costs nothing', 'Custom houses can be built', 'Trade with foreign colonies',
+          'Faster ships', 'Scouts always return safely', 'Better luck in lost cities', 'Fur trappers produce double', 'Stockades for colonies of 3',
+          'More treasure from conquests', 'Victorious soldiers promoted', 'Colonists take up muskets', 'Privateers 50% stronger', 'A free frigate',
+          'Liberty bells +50%', 'Indian alarm is halved', 'More bells as taxes rise', 'Sons of Liberty +20%', 'European powers offer peace', 'You choose who emigrates',
+          'Crosses from preachers +50%', 'All missionaries are experts', 'More Indian converts', 'Converts become colonists']
 
 
 def read_congress(block):

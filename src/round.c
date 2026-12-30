@@ -86,6 +86,8 @@ uint8_t draw_question(void) __banked            /* 0: there is none */
         draw_rumor();
     else if (orders)
         draw_orders();
+    else if (hint)
+        draw_hint();
     else
         return 0;
     return 1;

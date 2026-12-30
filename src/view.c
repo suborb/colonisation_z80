@@ -133,58 +133,83 @@ static void draw_shore(uint8_t tx, uint8_t ty, uint16_t at, uint8_t land)
 }
 
 /* What is drawn on each square of the view: (picture + 1) | flag << 5, or 0 (picture numbers: tools/mkdata.py; flag 0 none, else 1 + the nation, 5-7 a tribe's).
-   Several things on one square: the highest priority is drawn (colony 4, ship 3, village 2, any other unit 1; the first at a priority wins). */
-static uint8_t vis_over[VIEW_W * VIEW_H], vis_pri[VIEW_W * VIEW_H];     /* the picture of who is there (0: nobody); how important he is, and in bits 4 to 6 his flag, 1 + the power */
+   Several things on one square: the highest priority is drawn (a colony, a ship, a village, any other unit; the first at a priority wins). */
+static uint8_t vis_over[VIEW_W * VIEW_H], vis_pri[VIEW_W * VIEW_H];     /* the picture of who is there (0: nobody); who he is (below), and in bits 4 to 6 his flag, 1 + the power */
+enum { A_UNIT = 1, A_VILLAGE = 8, A_SHIP = 9, A_COLONY = 15 };           /* (the highest is drawn; to the units' and ships' is added what they have been told: orders_of()) */
+#define LETTERS 5                       /* F S G P R */
 
 #define WATCHED 0x80                    /* in vis_pri: the square is in somebody's sight now */
+
+static const uint8_t three[8] = { 7, 14, 28, 56, 112, 224, 192, 128 }, three_on[8] = { 0, 0, 0, 0, 0, 0, 1, 3 };       /* three bits, from bit n on, and what of them is in the next byte */
+
+static void see_near(uint8_t x, uint8_t y, uint8_t what)        /* the nine squares from (x, y) on: what most units and towns see */
+{
+    static uint8_t n, i, k;
+    static uint16_t at;
+    static uint8_t *p;
+
+    if (hidden == 255) {
+        at = (uint16_t)y * MAP_W + x;
+        for (n = 3; n; n--) {
+            i = at & 7;
+            p = seen_bits + (at >> 3);
+            p[0] |= three[i];
+            if (i > 5)
+                p[1] |= three_on[i];
+            at += MAP_W;
+        }
+    }
+    if (what == SEE_ALL)
+        return;
+    x -= vx;
+    y -= vy;
+    for (n = 3; n; n--, y++)
+        if (y < VIEW_H) {
+            p = vis_pri + (y << 4);
+            for (i = 3, k = x; i; i--, k++)
+                if (k < VIEW_W)
+                    p[k] |= WATCHED;
+        }
+}
 
 /* sight (tools/sight.py): the squares next to (x, y), and as far as r those of its own element (what: SEE_LAND, SEE_SEA), or all */
 void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked
 {
-    static uint8_t a, b, x0, x1, y1, near_y;
-    static uint16_t at;
+    static uint8_t a, b, x0, x1, y1, n, near_y;
+    static uint16_t at, m;
+    static uint8_t *w;
 
+    if (r == 1 && (uint8_t)(x - 1) < MAP_W - 2 && (uint8_t)(y - 1) < MAP_H - 2) {
+        see_near(x - 1, y - 1, what);
+        return;
+    }
     x0 = x > r ? x - r : 0;
     b = y > r ? y - r : 0;
     x1 = x + r < MAP_W ? x + r : MAP_W - 1;
     y1 = y + r < MAP_H ? y + r : MAP_H - 1;
     for (; b <= y1; b++) {
         at = (uint16_t)b * MAP_W + x0;
+        w = 0;                                          /* the view's first square in this row, when it is one of the view's */
+        n = b - vy;
+        if (n < VIEW_H && what != SEE_ALL)
+            w = vis_pri + (n << 4);
         near_y = b + 1 >= y && b <= y + 1;
         for (a = x0; a <= x1; a++, at++) {
             if (what != SEE_ALL && !(near_y && a + 1 >= x && a <= x + 1) && is_water(at) != what)
                 continue;
             if (hidden == 255)                          /* (while a unit slides nothing is discovered: that comes with the next picture of the map) */
                 seen_bits[at >> 3] |= 1 << (at & 7);
-            if (what != SEE_ALL && a >= vx && b >= vy && a - vx < VIEW_W && b - vy < VIEW_H)
-                vis_pri[(b - vy) * VIEW_W + (a - vx)] |= WATCHED;
+            if (w) {
+                n = a - vx;
+                if (n < VIEW_W)
+                    w[n] |= WATCHED;
+            }
         }
     }
 }
 
 #define SCOUT 5
 #define DE_SOTO 7
-static void sights(uint8_t x, uint8_t y, uint8_t ship)  /* a unit of the player's is at (x, y): does it see land for the first time, or the Pacific, which has no land to the west of it? (tools/woodcuts.py) */
-{
-    static uint8_t a, b, n, west;
-    static uint16_t at;
-
-    west = x > 2 ? x - 1 : 1;
-    for (b = y - 1, n = 3; n; n--, b++) {
-        if (b < 1 || b > MAP_H - 2)                     /* (or 255) */
-            continue;
-        at = (uint16_t)b * MAP_W;
-        if (ship)
-            for (a = west; a <= x + 1 && a < MAP_W - 1; a++)
-                if (!is_water(at + a))
-                    cut(CUT_LAND);
-        for (a = 1; a <= west && is_water(at + a); a++)
-            ;
-        if (a > west)
-            cut(CUT_PACIFIC);
-    }
-}
-
 #define SIGHTS (1 << CUT_LAND | 1 << CUT_PACIFIC)
 void look(void) __banked
 {
@@ -209,56 +234,64 @@ void look(void) __banked
             see(cx[i], cy[i], 1, SEE_LAND);
 }
 
-static void put(uint8_t x, uint8_t y, uint8_t pri, uint8_t pic, uint8_t flag)
-{
-    uint8_t k;
+static uint8_t at_x, at_y;                              /* the square of the view for put() */
 
-    if (x < vx || y < vy || x - vx >= VIEW_W || y - vy >= VIEW_H)
-        return;
-    k = (y - vy) * VIEW_W + (x - vx);
-    if (pri == 1 || pri == 3)                           /* others' units only while they are in sight */
-        if (flag != PLAYER + 1 && !(vis_pri[k] & WATCHED))
+static uint8_t in_view(uint8_t x, uint8_t y)            /* (left of the view or above it: less than 0, which is more than its size) */
+{
+    at_x = x - vx;
+    if (at_x >= VIEW_W)
+        return 0;
+    at_y = y - vy;
+    return at_y < VIEW_H;
+}
+
+static void put(uint8_t pri, uint8_t pic, uint8_t flag, uint8_t told)
+{
+    static uint8_t k, v;
+
+    k = (at_y << 4) + at_x;
+    v = vis_pri[k];
+    if (pri != A_COLONY && pri != A_VILLAGE)            /* others' units only while they are in sight */
+        if (flag != PLAYER + 1 && !(v & WATCHED))
             return;
-    if ((vis_pri[k] & 7) < pri) {
-        vis_pri[k] = (vis_pri[k] & WATCHED) | flag << 4 | pri;
+    if ((v & 15) < pri) {
+        vis_pri[k] = (v & WATCHED) | flag << 4 | pri + told;
         vis_over[k] = pic;
     }
 }
 
-static const uint8_t expert_at[6] = { 0, 21, 20, 24, 21, 22 };      /* the specialty of who is an expert at what a unit of this type does */
-#define ARTILLERY 11
-
-/* TABLE (the Amiga program's hunk 31): a unit's picture.  A colonist's is by his trade, others who are no experts and a damaged gun have their own (tools/terrain.py unit_picture()) */
-uint8_t picture(uint8_t i) __banked
+static uint8_t orders_of(uint8_t f)     /* the letter on the flag, as on the Amiga: 1 + its number, or 0 (a trade route is a G too) */
 {
-    uint8_t t = utype[i], s = uspec[i];
-
-    if (!t)
-        return PIC_TRADE + (s < 28 ? s : 19);
-    if (t < 6 && s != expert_at[t])
-        return PIC_ORDINARY - 1 + t;
-    if (t == ARTILLERY && uflag[i] & HURT)
-        return PIC_HURT;
-    return PIC_UNIT(t);
+    if (f & FORT)
+        return 1;
+    if (f & SENTRY)
+        return 2;
+    if (f & ROUTED)
+        return 3;
+    if (f & PLOWING)
+        return 4;
+    return f & ROADWORK ? 5 : 0;
 }
 
 static void build_overlay(void)
 {
-    uint8_t i, t;
+    static uint8_t i, t;
 
-    for (i = 0; i < VIEW_W * VIEW_H; i++)
-        vis_pri[i] = vis_over[i] = 0;
+    memset(vis_pri, 0, sizeof vis_pri);
+    memset(vis_over, 0, sizeof vis_over);
     if (!box_bare)                                      /* (under a question: what there is to see is seen when it is answered) */
         look();
     for (i = 0; i < nc; i++)
-        put(cx[i], cy[i], 4, PIC_COLONY, cnation[i] + 1);
+        if (in_view(cx[i], cy[i]))
+            put(A_COLONY, PIC_COLONY, cnation[i] + 1, 0);
     for (i = 0; i < nv; i++)
-        put(wx[i], wy[i], 2, PIC_UNITS + wpic[i], wflag[i]);
+        if (in_view(wx[i], wy[i]))
+            put(A_VILLAGE, PIC_UNITS + wpic[i], wflag[i], 0);
     for (i = 0; i < nu; i++) {
-        if (i == hidden || uboard[i] == hidden + 1)     /* (and those aboard her) */
+        if (!in_view(ux[i], uy[i]) || i == hidden || uboard[i] == hidden + 1)     /* (and those aboard her) */
             continue;
         t = utype[i];
-        put(ux[i], uy[i], t >= 13 && t <= 18 ? 3 : 1, picture(i), unation[i] != NATIVE ? unation[i] + 1 : 0);
+        put(t >= 13 && t <= 18 ? A_SHIP : A_UNIT, picture(i), unation[i] != NATIVE ? unation[i] + 1 : 0, unation[i] == PLAYER ? orders_of(uflag[i]) : 0);
     }
 }
 
@@ -305,7 +338,7 @@ static void draw_roads(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at
 /* draw view cell (tx, ty), which is map square (x, y) */
 static uint8_t bare, coarse;                               /* "Show Hidden Terrain": what is under the forests, and nobody there; coarse: no coasts, roads and resources, which are too small to see */
 
-static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t over, uint8_t flag)
+static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t at, uint8_t over, uint8_t who)      /* (who: as in vis_pri) */
 {
     static uint8_t v, k, g, res, d, land, sea;
     static uint16_t to;
@@ -365,8 +398,18 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
     draw_roads(tx, ty, x, y, at);
     if (over && !bare) {
         plat_sprite(tx, ty, over);
-        if (flag)
-            plat_flag(tx, ty, power_of(flag - 1) + FLAG_COLOUR_0);
+        d = who >> 4 & 7;
+        if (d) {
+            d = power_of(d - 1);
+            who &= 15;
+            if (who > A_SHIP)
+                who -= A_VILLAGE;
+            if (who > A_UNIT && who < A_VILLAGE - 1) {
+                plat_flag(tx, ty, (d + FLAG_COLOUR_0) | LARGE_FLAG);
+                plat_piece(tx, ty, PIECE_LETTER - 2 + who + (d == 2 ? LETTERS : 0));      /* (Spain's flag is yellow) */
+            } else
+                plat_flag(tx, ty, d + FLAG_COLOUR_0);
+        }
     }
 }
 
@@ -374,7 +417,9 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
 #define EDGE_W (VIEW_W + 2)             /* the view and a square round it */
 #define EDGE_H (VIEW_H + 2)
 #define SPOT_W (VIEW_W + 4)
-static uint8_t land_was[EDGE_W * EDGE_H], more_was[EDGE_W * EDGE_H], over_was[VIEW_W * VIEW_H], flag_was[VIEW_W * VIEW_H], anew[SPOT_W * (VIEW_H + 4)];
+#define ROW_WAS (EDGE_W + EDGE_W / 2 + 1)               /* a row of the terrain, and of the resources, two to a byte */
+#define BITS_WAS (EDGE_H * MAP_W / 8 + 2)               /* a map of bits, from the first of those squares to the last */
+static uint8_t rows_was[EDGE_H * ROW_WAS], bits_was[3 * BITS_WAS], over_was[VIEW_W * VIEW_H], flag_was[VIEW_W * VIEW_H], anew[SPOT_W * (VIEW_H + 4)];
 static uint8_t was_vx, was_vy, was_nc, was_nv, frame_x, frame_y;        /* (the frame: its square in the view) */
 
 static void changed(uint8_t *p)         /* the square and the eight round it; p: the first of them in anew[] */
@@ -386,50 +431,101 @@ static void changed(uint8_t *p)         /* the square and the eight round it; p:
     p[0] = p[1] = p[2] = 1;
 }
 
-static void compare(void)
-{
-    static uint8_t x, y, i, v, m, k;
-    static uint16_t at, row;
-    static uint8_t *p;
+static uint8_t any_differs;
 
-    i = k = 0;
-    p = anew;
-    row = (uint16_t)vy * MAP_W + vx - MAP_W - 1;
-    for (y = 0; y < EDGE_H; y++) {
-        at = row;
-        for (x = 0; x < EDGE_W; x++, i++, p++, at++) {
-            v = m = 0;
-            if (at < MAP_W * MAP_H) {
-                v = terrain_map[at];
-                m = resource_map[at >> 1];
-                if (at & 1)
-                    m >>= 4;
-                m &= 15;
-                if (bit(seen_bits, at))
-                    m |= 16;
-                if (bit(plow_bits, at))
-                    m |= 32;
-                if (bit(road_bits, at))
-                    m |= 64;
-            }
-            if (v != land_was[i] || m != more_was[i]) {
-                land_was[i] = v;
-                more_was[i] = m;
-                changed(p);
-            }
-            if (x && y && x <= VIEW_W && y <= VIEW_H) {
-                v = vis_over[k];
-                m = vis_pri[k] & 0x70;
-                if (v != over_was[k] || m != flag_was[k]) {
-                    over_was[k] = v;
-                    flag_was[k] = m;
-                    changed(p);
+static void differs(uint8_t x, uint8_t y)  /* this square of the map is not as it was */
+{
+    any_differs = 1;
+    x -= vx - 1;
+    y -= vy - 1;
+    if (x < EDGE_W && y < EDGE_H)
+        changed(anew + (uint16_t)y * SPOT_W + x);
+}
+
+/* The maps, as they were when the view was drawn, there (was_vx, was_vy): KEEP them, or which squares have CHANGED since?  Whole rows are compared, and looked at more closely only when they differ */
+#define KEEP 1
+#define CHANGED 0
+static const uint8_t *const bit_map[3] = { seen_bits, plow_bits, road_bits };
+
+static void maps(uint8_t keep)
+{
+    static uint8_t x, x0, y, y1, n, k, i, d;
+    static uint16_t at, first;
+    static uint8_t *p;
+    static const uint8_t *q;
+
+    x0 = was_vx ? was_vx - 1 : 0;
+    n = was_vx + VIEW_W < MAP_W ? was_vx + VIEW_W + 1 - x0 : MAP_W - x0;
+    y = was_vy ? was_vy - 1 : 0;
+    y1 = was_vy + VIEW_H < MAP_H ? was_vy + VIEW_H + 1 : MAP_H;
+    first = at = (uint16_t)y * MAP_W + x0;
+    p = rows_was;
+    for (; y < y1; y++) {
+        q = terrain_map + at;
+        if (keep)
+            memcpy(p, q, n);
+        else if (memcmp(p, q, n))
+            for (x = 0; x < n; x++)
+                if (p[x] != q[x])
+                    differs(x0 + x, y);
+        p += EDGE_W;
+        q = resource_map + (at >> 1);
+        k = ((at + n - 1) >> 1) - (at >> 1) + 1;
+        if (keep)
+            memcpy(p, q, k);
+        else if (memcmp(p, q, k))
+            for (x = 0; x < k; x++)
+                if (p[x] != q[x]) {
+                    d = x0 + (x << 1) - (at & 1);
+                    differs(d, y);
+                    differs(d + 1, y);
                 }
-                k++;
+        p += ROW_WAS - EDGE_W;
+        at += MAP_W;
+    }
+    k = ((at - MAP_W + n - 1) >> 3) - (first >> 3) + 1;
+    p = bits_was;
+    for (i = 0; i < 3; i++) {
+        q = bit_map[i] + (first >> 3);
+        if (keep)
+            memcpy(p, q, k);
+        else if (memcmp(p, q, k))
+            for (x = 0; x < k; x++) {
+                d = p[x] ^ q[x];
+                for (at = ((first >> 3) + x) << 3; d; d >>= 1, at++)
+                    if (d & 1)
+                        differs(at % MAP_W, at / MAP_W);
             }
-        }
-        p += SPOT_W - EDGE_W;
-        row += MAP_W;
+        p += BITS_WAS;
+    }
+}
+
+static void compare(void)               /* who stands there */
+{
+    static uint8_t x, y, v, m;
+    static uint8_t *p, *over, *flag;
+    static const uint8_t *q, *r;
+
+    p = anew + SPOT_W + 1;
+    over = over_was;
+    flag = flag_was;
+    q = vis_over;
+    r = vis_pri;
+    for (y = VIEW_H; y; y--) {
+        if (memcmp(over, q, VIEW_W) || memcmp(flag, r, VIEW_W))
+            for (x = 0; x < VIEW_W; x++) {
+                v = q[x];
+                m = r[x];
+                if (v != over[x] || (m ^ flag[x]) & 0x7F)
+                    changed(p + x);
+                over[x] = v;
+                flag[x] = m;
+            }
+        over += VIEW_W;
+        flag += VIEW_W;
+        q += VIEW_W;
+        r += VIEW_W;
+        p += SPOT_W;
     }
 }
 
@@ -483,14 +579,16 @@ static void scroll(void)
     n = VIEW_H * 16 - from - to;
     x = left_by << 4;
     y = right_by << 4;
+#ifdef PLAT_MOVE
+    plat_move(x, from, y, to, n);
+#else
     if (to)
         while (n--)
             plat_line(x, n, y, to + n);
     else
         for (to = 0; to < n; to++)
             plat_line(x, from + to, y, to);
-    move_table(land_was, EDGE_W, EDGE_H);
-    move_table(more_was, EDGE_W, EDGE_H);
+#endif
     move_table(over_was, VIEW_W, VIEW_H);
     move_table(flag_was, VIEW_W, VIEW_H);
     p = anew + 2 * SPOT_W + 2;
@@ -517,6 +615,27 @@ static void frame(uint8_t x, uint8_t y, uint8_t colour)
     plat_cursor(frame_x, frame_y, colour);
 }
 
+static void selected(uint8_t on)        /* his square: with him, or without: the ground, the town he stands in, or the ship he is aboard */
+{
+    static uint8_t x, y, k, over;
+
+    x = ux[sel];
+    y = uy[sel];
+    k = (frame_y << 4) + frame_x;
+    over = vis_over[k];
+    if (uboard[sel]) {
+        if (on)
+            over = picture(sel);
+    } else if (colony_at(x, y) != 255)
+        on |= 2;
+    else if (!on)
+        over = 0;
+    draw_square(frame_x, frame_y, x, y, (uint16_t)y * MAP_W + x, over, vis_pri[k]);
+    if (on == 3)
+        plat_sprite(frame_x, frame_y, picture(sel));
+    plat_cursor(frame_x, frame_y, 4);
+}
+
 void draw_view(void) __banked
 {
     static uint8_t tx, ty, k;
@@ -524,17 +643,26 @@ void draw_view(void) __banked
     static const uint8_t *p;
 
     box_up = 0;
-    build_overlay();
-    if (quiet)
+    if (quiet) {
+        build_overlay();
         return;
+    }
     k = !view_on || nc != was_nc || nv != was_nv;
     memset(anew, k, sizeof anew);
-    if (!k && (vx != was_vx || vy != was_vy))
-        scroll();
+    any_differs = k;
+    if (!k && (vx != was_vx || vy != was_vy)) {
+        any_differs = 1;
+        scroll();                                       /* (first: where the video chip does it, the rest goes on meanwhile) */
+    }
+    build_overlay();
+    if (!k)
+        maps(CHANGED);                                  /* (where the view was) */
     was_vx = vx;
     was_vy = vy;
     was_nc = nc;
     was_nv = nv;
+    if (any_differs)
+        maps(KEEP);
     compare();
     if (frame_x != 255)
         anew[(uint16_t)(frame_y + 2) * SPOT_W + frame_x + 2] = 1;
@@ -545,7 +673,7 @@ void draw_view(void) __banked
     for (ty = 0; ty < VIEW_H; ty++) {
         for (tx = 0; tx < VIEW_W; tx++, k++)
             if (*p++)
-                draw_square(tx, ty, vx + tx, vy + ty, at + tx, vis_over[k], vis_pri[k] >> 4 & 7);
+                draw_square(tx, ty, vx + tx, vy + ty, at + tx, vis_over[k], vis_pri[k]);
         p += SPOT_W - VIEW_W;
         at += MAP_W;
     }
@@ -555,6 +683,8 @@ void draw_view(void) __banked
         frame(ux[sel], uy[sel], 4);                                 /* the selected unit: a gold frame, */
         if (frame_x != 255 && colony_at(ux[sel], uy[sel]) != 255)
             plat_sprite(frame_x, frame_y, picture(sel));            /* and in a town, which would hide him, he stands before it */
+        if (frame_x != 255 && uboard[sel])
+            selected(1);                                            /* (aboard: he is seen, not the ship) */
     } else
         frame(curx, cury, INK);                                     /* the map cursor: a white frame */
 }
@@ -642,23 +772,18 @@ void draw_land(uint8_t k) __banked
         y = cy[k] + DY[d];
         draw_square(1 + DX[d], 2 + DY[d], x, y, (uint16_t)y * MAP_W + x, 0, 0);
     }
-    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, cnation[k] + 1);
+    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, (cnation[k] + 1) << 4);
+}
+
+void blink(uint8_t on) __banked         /* only his square is drawn, and the map stays as it is */
+{
+    if (!view_on || frame_x == 255 || sel == 255)
+        return;
+    selected(on);
+    view_on = 1;
 }
 
 uint8_t in_sight(uint8_t x, uint8_t y) __banked           /* (the map cursor is always in the view) */
 {
     return vis_pri[(y - vy) * VIEW_W + (x - vx)] & WATCHED;
-}
-
-/* a unit's picture at any pixel, over what is there */
-void unit_at(uint8_t x, uint8_t y, uint8_t unit) __banked
-{
-    static uint8_t what[5];                             /* (as plat_blit() wants it; 32 pictures on a page) */
-
-    unit = picture(unit);
-    what[0] = ATLAS_PAGE + (unit >> 5);
-    what[1] = 0;
-    what[2] = unit & 31;
-    what[3] = what[4] = 16;
-    plat_blit(x, y, what);
 }

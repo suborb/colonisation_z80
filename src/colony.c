@@ -411,7 +411,7 @@ void draw_colony(uint8_t k) __banked
         }
         plat_cursor(tx, ty, mine && i == csel ? GOLD : WHITE);
         made(tx * 4 + 4, ty * 2, cs_yield[i], cs_good[i]);
-        art(tx * 16 + 1, ty * 16, portrait(rec[R_FOLK + 1 + 2 * i]));
+        art_person(tx * 16 + 1, ty * 16 + 1, rec[R_FOLK + 1 + 2 * i]);
     }
 
     /* the buildings, the highest of each chain standing on its row's baseline, with the colonists who work in them in front */
@@ -430,7 +430,7 @@ void draw_colony(uint8_t k) __banked
         for (j = 0; j < rec[R_POP]; j++)
             if (rec[R_FOLK + 2 * j] == c[4]) {
                 tx = 64 + c[2] + 3 + p * (w > 40 ? 15 : 4);
-                art(tx, ty + h - 16, portrait(rec[R_FOLK + 1 + 2 * j]));
+                art_person(tx, ty + h - 15, rec[R_FOLK + 1 + 2 * j]);
                 if (mine && j == csel)
                     plat_fill(tx, ty + h - 1, 10, 2, GOLD);         /* the selected one stands on a gold line */
                 p++;

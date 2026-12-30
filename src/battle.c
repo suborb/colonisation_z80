@@ -1,5 +1,6 @@
 /* The screen of a fight (the rules are in combat.c), and the variables the two share.  Those are in the main memory, the rest in code bank M (bank 41). */
 #pragma constseg BANK_41
+#include <string.h>
 #include "game.h"
 #include "combat.h"
 #include "texts.h"
@@ -9,6 +10,7 @@ uint8_t uflag[MAXU];                    /* FORT, HURT, PLOWING, ROADWORK */
 uint8_t uwork[MAXU];
 uint8_t fight, f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra, f_kind, f_breaks, f_lines, f_foe, f_now;
 int16_t f_att, f_def;
+uint8_t f_facts, f_fact[FACTS], f_much[FACTS], f_base[2];
 uint16_t f_sum;
 
 #pragma codeseg BANK_41
@@ -16,6 +18,7 @@ uint16_t f_sum;
 #define VETERAN 21
 #define SERVANT 25
 #define NONE 255
+#define SECOND 19                       /* the column of the other side's strength */
 
 static const char *const tribe_of[8] = { TRIBE_WORDS };
 static const char *const homes[8] = { TRIBE_PLACES };
@@ -26,7 +29,14 @@ static uint8_t line;
 
 static const char *who(void) { return f_who == VILLAGERS ? "villagers" : f_who == TOWNSMEN ? "townsmen" : unit_name[f_who]; }
 
-static void next(uint8_t id) { line = tell(line, id) + 1; }
+static void next(uint8_t id)
+{
+    if (line >= 10)
+        para_width = 62;                                /* (below the portrait) */
+    line = tell(line, id);
+    if (line < 14)                                      /* (a long analysis: no room between the paragraphs) */
+        line++;
+}
 
 static void find_near(void)
 {
@@ -148,8 +158,68 @@ static void outcome(void)
 
 static void to_choose(uint8_t i, const char *text)
 {
-    small_line(12 + 2 * i, text, i == f_pick ? GOLD : BG_HEAD);
+    small_line(line + i, text, i == f_pick ? GOLD : BG_HEAD);
     small_end();
+}
+
+/* the Amiga's combat analysis: what each side's strength is made of */
+static const char *const fact_name[] = { "Veteran", "Drake", "Cargo", "Terrain", "Colony", "Village", "Fortified", "Attack bonus", "Ambush", "Spain bonus", "Level", "Fatigue", "Unarmed", "In the open", "Natives",
+    "Main colony", "Rebels", "Tories" };
+
+static void one_fact(uint8_t i)
+{
+    static uint8_t what;
+
+    what = f_fact[i];
+    para_add(fact_name[what & F_WHAT]);
+    para_add(what & LOWER ? " -" : " +");
+    para_num(f_much[i]);
+    if (!(what & POINTS))
+        para_add("%");
+}
+
+static uint8_t fact_from(uint8_t i, uint8_t whose)      /* the next of this side's, from i on */
+{
+    while (i < f_facts && (f_fact[i] & THEIRS) != whose)
+        i++;
+    return i;
+}
+
+static void two(const char *what, uint16_t a, uint16_t b)
+{
+    para(line++);
+    para_add(what);
+    para_num(a);
+    para_to(SECOND);
+    para_add(what);
+    para_num(b);
+    para_end();
+}
+
+static void analysis(void)
+{
+    static uint8_t a, b;
+
+    small_letters = 1;
+    two("Strength ", f_base[0], f_base[1]);
+    a = fact_from(0, 0);
+    b = fact_from(0, THEIRS);
+    while (a < f_facts || b < f_facts) {
+        para(line++);
+        if (a < f_facts)
+            one_fact(a);
+        else
+            para_add(" ");
+        if (b < f_facts) {
+            para_to(SECOND);
+            one_fact(b);
+        }
+        para_end();
+        a = fact_from(a + 1, 0);
+        b = fact_from(b + 1, THEIRS);
+    }
+    two("Total ", f_att, f_def);
+    line++;
 }
 
 void draw_fight(void) __banked
@@ -158,7 +228,7 @@ void draw_fight(void) __banked
 
     box();
     ours = people_of(PLAYER);
-    line = 3;
+    line = 1;
     if (f_end == CASHED && fight == RESULT) {
         para_text(0, "News from Europe");
         speaker(GENTLEMAN);
@@ -187,12 +257,7 @@ void draw_fight(void) __banked
     }
     para_add(who());
     para_end();
-    para(1);
-    para_add("Strength ");
-    para_num(f_att);
-    para_add(" against ");
-    para_num(f_def);
-    para_end();
+    analysis();
     if (fight != ASK) {
         outcome();
         para_text(23, go_hint);
@@ -200,11 +265,11 @@ void draw_fight(void) __banked
     }
     told_s[0] = noun;
     i = f_breaks ? T_HAVETREATY : T_WHACKINDIANS;
-    tell(3, i);
+    next(i);
     para_width = 62;                                    /* (below the portrait) */
     if (f_breaks) {
-        tell_line(12, i, 1, f_pick ? BG_HEAD : GOLD);
-        tell_line(14, i, 2, f_pick == 1 ? GOLD : BG_HEAD);
+        tell_line(line, i, 1, f_pick ? BG_HEAD : GOLD);
+        tell_line(line + 1, i, 2, f_pick == 1 ? GOLD : BG_HEAD);
     } else {
         to_choose(0, "Leave them in peace.");
         to_choose(1, "Attack!");

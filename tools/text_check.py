@@ -21,6 +21,64 @@ def enum(f, first):
     return out
 
 
+def check_hints(c, draw, cu, val, put):
+    """the news of the turn, with everything that can happen in it, the prices, and the two hints"""
+    ours = [k for k in range(val('nc').value) if cu('cnation')[k] == 0]
+    head = (ROOT / 'src/game.h').read_text()
+    kinds = {m[1]: int(m[2]) for m in re.finditer(r'^#define (EV_\w+) (\d+)', head, re.M)}
+    old, val('options').value = val('options').value, 0
+    for much in (0, 255):
+        c.hint_forget(); val('turn').value += 1
+        for g in range(16): c.tell_later(kinds['EV_FULL'], ours[g % len(ours)], g, much)
+        assert c.news_due() == 4; put(hint=4); draw(f'news full {much}', c.draw_hint, 24)
+    c.hint_forget(); val('turn').value += 1
+    for n, k in {'EV_PORT': 255, 'EV_EMIGRANT': 255, 'EV_BUILT': ours[0], 'EV_COLONIST': ours[0], 'EV_STARVED': ours[0]}.items():
+        if n in kinds: c.tell_later(kinds[n], k, 1, 0)
+    assert c.news_due() == 4, kinds
+    put(hint=4); draw('news of all sorts', c.draw_hint, 24)
+    c.tell_later(kinds['EV_CONVERT'], ours[2], 3, 0); c.tell_later(kinds['EV_FAITH'], 255, 0, 0)
+    for what in ('come', 'gone'): assert c.news_due() == 5; put(hint=5); draw(f'converts {what}', c.draw_hint, 24); assert c.hint_does(13, 255) == 2
+    put(hint=4)
+    # down once and Enter: to the place on the first line; the others stay
+    abroad = sum(k in kinds for k in ('EV_PORT', 'EV_EMIGRANT'))
+    assert abroad == 2 and c.hint_does(4, 255) == 1 and c.hint_does(13, 255) == 4 and c.news_due() == 4      # (Europe: with the ship, the emigrant is seen too)
+    c.tell_later(kinds['EV_BUILT'], ours[1], 1, 0)
+    assert c.hint_does(4, 255) == 1 and c.hint_does(13, 255) == 3 and val('spot').value == ours[0] and c.news_due() == 4                # (all that was of that town)
+    assert c.hint_does(13, 255) == 2 and not c.news_due()                                              # (Continue turn.)
+    for n in range(30):                                                # (waiting for tools: told once while it lasts, and again when it was over for a while)
+        val('turn').value += 1
+        if n < 12 or n > 25: c.tell_later(kinds['EV_TOOLS'], ours[0], 5, 0)
+        assert bool(c.news_due()) == (n in (0, 26)), n
+        while c.news_due(): c.hint_does(4, 255); put(hint=4); c.hint_does(4, 255); c.hint_does(13, 255)
+    c.hint_forget(); put(hint=0); prices = cu('price')[:16]
+    if c.hint_due(): c.hint_due()
+    for g in range(16): cu('price')[g] = max(1, prices[g] + (1 if g & 1 else -1))
+    val('options').value = 16; assert not c.hint_due(), 'told though the reports are off'
+    val('options').value = 0; cu('price')[:16] = [p + 1 for p in cu('price')[:16]]
+    put(turn=val('turn').value + 1); assert c.hint_due() == 1
+    put(hint=1); draw('prices', c.draw_hint, 24)
+    cu('price')[:16] = prices
+    put(hint=2); draw('hint land', c.draw_hint, 24)
+    # a pioneer before the first town, wherever he may stand: told at once where it is good, and only once in a game
+    towns, was, units = cu('cnation')[:], val('sel').value, [cu(a)[:] for a in ('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves')]
+    for k in ours: cu('cnation')[k] = 1
+    good = 0
+    for y in range(2, 68):
+        for x in range(2, 56):
+            for a, v in (('ux', x), ('uy', y), ('utype', 2), ('uboard', 0), ('unation', 0), ('umoves', 3)): cu(a)[0] = v
+            put(sel=0); val('options').value = 16; c.hint_forget()
+            due = c.hint_due()
+            assert (due == 3) == bool(c.can_found(0) and c.good_place(x, y)), (x, y, due)
+            if due:
+                good += 1; assert not c.hint_due()
+                if good < 9: put(hint=3); draw(f'hint place {x} {y}', c.draw_hint, 24)
+            val('options').value = 16 | 32; c.hint_forget(); assert not c.hint_due()
+    assert 8 < good < 400, f'{good} good places'
+    cu('cnation')[:] = towns; put(sel=was)
+    for a, v in zip(('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves'), units): cu(a)[:] = v
+    put(hint=0); val('options').value = old
+
+
 def main(show):
     with tempfile.TemporaryDirectory() as tmp:
         c = play_check.Both(play_check.build(Path(tmp)), 1).c
@@ -50,15 +108,16 @@ def main(show):
             if boxed: littles.extend([name] * val('small_letters').value)
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if (not faces) != bool(re.match(r'name|page|hall|tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'news|prices|name|page|hall|tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             if name.startswith('europe'):               # (the harbour is its picture, and the only one; words over it are meant)
-                if [f[1] for f in faces] != [104, 104] or rows[2].split() != ['Recruit', 'Train']: bad.append(f'{name}: {faces}, {rows[1:3]}')
+                if [f[1] for f in faces] != [104, 104] or rows[4].split() != ['Recruit', 'Purchase', 'Train'] or not rows[10].strip().startswith('Enter: '): bad.append(f'{name}: {faces}, {rows[2:11]}')
                 faces = []
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
                     if (row_end[r] > x0 if row_end[r] else rows[r][x0 // 4:].strip()): bad.append(f'{name}: row {r} runs into the portrait')
             if show: print(f'--- {name}\n' + '\n'.join(f'{r:2} {rows[r]}' for r in range(24) if rows[r]))
             if val('off_screen', ctypes.c_int).value: bad.append(f'{name}: off the screen')
+            if re.match('congress (none|few|many)', name) and not (rows[2].startswith(' Next Continental') and rows[3].endswith('per turn)') and ('% rebels' not in name or rows[4].endswith('%'))): bad.append(f'{name}: {rows[2:6]}')
             bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers if answers < 24 else 0) if not boxed and rows[r][1:2] == ' ')
         ship = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if 13 <= u <= 18)
         man = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if u < 6)
@@ -73,7 +132,7 @@ def main(show):
         assert {'OFFER', 'MERCS', 'NEW_WAR', 'LESS'} <= set(talks), talks
         for name, n in talks.items():
             for firm in (0, 1):
-                put(talk=n, t_them=3, t_say=firm, t_gold=1250, t_third=1, t_town=250, t_good=13 if n == 8 else 250, t_firm=firm, t_village=0)
+                put(talk=n, t_them=3, t_say=firm, t_gold=1250, t_third=1, t_town=0 if n == 8 else 250, t_good=13 if n == 8 else 250, t_firm=firm, t_village=0)
                 draw(f'talk {name} {firm}', c.draw_talk, 12)
         env = enum('src/game.h', 'GATES') ; replies = enum('src/game.h', 'WITHDRAWN')
         put(e_town=them, e_sum=20000, talk=0, e_n=8)
@@ -117,6 +176,8 @@ def main(show):
         cu = lambda n: (u8 * 160).in_dll(c, n)
         ends, fates, towns = enum('src/combat.h', 'LOST'), enum('src/combat.h', 'GONE'), enum('src/combat.h', 'NO_TOWN')
         NAVAL, LAND = (17, 18), (4, 11)
+        table = [(0, 50), (8, 100), (7, 50), (9, 50), (10 | 32, 4), (11 | 64, 33), (0 | 128, 50), (4 | 128, 200), (6 | 128, 50), (13 | 192, 75)]                    # (as long as the combat analysis can be)
+        cu('f_fact')[:10], cu('f_much')[:10] = zip(*table); put(f_facts=10); cu('f_base')[:2] = 48, 48
         for sea in (0, 1):
             for foe in ([3, 5] if sea else [3, 5, 8 + 3, 8 + 6]):
                 for kind, who in ((NAVAL[0], NAVAL[1]),) if sea else ((4, 1), (11, 11), (4, 10), (4, 0), (4, 12)) if foe < 8 else ((4, 19), (4, 254)):
@@ -169,7 +230,11 @@ def main(show):
         for f in (255, 25): put(next_father=f); draw(f'war {f}', lambda: (c.draw_war(), c.disk_hint()), 22)
         for w in (0, 1): put(w_pick=w); draw(f'declare {w}', c.draw_declare, 13)
         for w in (0, 1): put(sailing=1, l_pick=w); draw(f'sail {w}', c.draw_sail, 13)
-        put(sailing=2); draw('no way home', c.draw_sail, 24); put(sailing=0)
+        put(sailing=2); draw('no way home', c.draw_sail, 24)
+        for s in (3, 4):
+            for w in (0, 1): put(sailing=s, l_pick=w); draw(f'landfall {s} {w}', c.draw_sail, 13)
+        put(sailing=0)
+        check_hints(c, draw, cu, val, put)
         for n in range(13): val('cuts_due', u16).value = 1 << n; draw(f'woodcut {n}', c.next_cut, 24)
         for bit in (1, 2, 4): put(naming=bit, name_col=0); draw(f'name {bit}', lambda: c.name_key(0), 24)
         for bit in (16, 64): put(naming=bit); draw(f'page {bit}', lambda: c.name_key(0), 24)
