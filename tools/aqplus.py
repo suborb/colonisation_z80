@@ -27,6 +27,13 @@ PICTURES = [
     '000 010 012 100 121 124 141 210 234 310 321 421 530 532 553 654',
     '000 012 100 123 124 234 310 346 421 456 526 600 654 667 761 777',
 ]
+# while a woodcut or a founding father is on the screen (which have colours of their own, from CUTS and FATHERS on) the three are others: the first of the woodcuts, and all for the fathers and the wood behind them
+FATHERS, CUTS = 64, 96
+SETS = [PICTURES,
+    ['000 554 542 431 321 310 210 100 121 141 234 346 456 654 667 777', *PICTURES[1:]],
+    ['431 777 310 113 540 651 321 222 333 210 444 532 100 566 224 643',
+     '020 114 532 310 431 600 030 620 321 100 643 210 141 400 200 333',
+     '444 141 421 566 321 012 222 210 777 121 010 020 310 100 333 532']]
 NOT_FOR_OTHERS = (4, 15)                        # gold and HOT mark things
 
 
@@ -105,13 +112,26 @@ FLAGS = range(32, 38)                           # (src/game.h: FLAG_COLOUR_0)
 def cost(i, least): return min(255, least * (5 if i in FLAGS else 1))           # what it costs a tile to have the Next's colour i as far off as that: a flag says who it is, and is only 9 pixels
 
 
+def palettes(n=0): return [[palette()[i] for i in PENS]] + [[tuple(map(int, c)) for c in p.split()] for p in SETS[n]]
+def nearest(pals): return [[min((error(c, q), n) for n, q in enumerate(p)) for c in palette()] for p in pals]
+def shown(p): return b''.join(bytes([gr << 4 | b, r]) for c in p for r, gr, b in [[x * 15 // 7 for x in c]])
+def two(c): return sum((v >> 1) << 2 * k for k, v in enumerate(c))
+
+
+def tables(pals):
+    """by the Next's colour: which palettes have it; by palette, how far off it is, and which entry it is, times 16 (target/aqplus/tiles.asm: T_EXACT, T_ERROR, T_LEFT)"""
+    near = nearest(pals)
+    return bytes(sum(1 << p for p in range(4) if near[p][c][0] == 0) for c in range(256)) + b''.join(bytes(cost(c, near[p][c][0]) for c in range(256)) for p in range(4)), \
+        b''.join(bytes(near[p][c][1] << 4 for c in range(256)) for p in range(4))
+
+
 def gen():
     g = OUT / 'gen'; g.mkdir(parents=True, exist_ok=True)
     row = lambda v: '        defb    ' + ', '.join(map(str, v)) + '\n'
     pal = palette()
     ink = [n for n in range(1, 16) if PENS[n] not in NOT_FOR_OTHERS]
     pens = [PENS.index(i, 1) if i in PENS else min(ink, key=lambda n: error(pal[i], pal[PENS[n]])) for i in range(256)]
-    pals = [[pal[i] for i in PENS]] + [[tuple(map(int, c)) for c in p.split()] for p in PICTURES]
+    pals = palettes()
     assert all(len(p) == 16 for p in pals)
     s = '; made by tools/aqplus.py\n'
     for b, p in PAGE.items(): s += f'        SECTION BANK_{b}\n        org     ${p:02X}0000 + ${0x8000 if b == 5 else 0xC000:04X}\n'
@@ -119,17 +139,15 @@ def gen():
     where = lambda p: PAGE[p >> 1] | (p & 1) << 7 if p >> 1 in PAGE and p >> 1 != 5 and p != CACHE else 0x40 | 2 * DISC.index(p >> 1) + (p & 1) if p >> 1 in DISC else 0x40 | 2 * len(DISC) if p == CACHE else 0
     t = '; made by tools/aqplus.py\npage_of:                                ; where each of the Next\'s 8 KB pages is: the page here, +$80 its upper half; $40 on, the number in pages.dat; 0 nowhere\n' + row(where(p) for p in range(96))
     t += 'dat_pages:                              ; what is in colony.dat\n' + row([PAGE[b] for b in CODE + DATA + [5]] + [0])
-    t += 'palettes:                               ; green and blue, red\n' + ''.join(row(v for c in p for r, gr, b in [[x * 15 // 7 for x in c]] for v in (gr << 4 | b, r)) for p in pals)
+    t += 'palettes:                               ; green and blue, red\n' + ''.join(row(shown(p)) for p in pals)
     t += 'pen_of:                                 ; the text\'s colour for each of the Next\'s\n' + row(pens)
     art_at = pack_art(g)
-    (g / 'pages.inc').write_text(f'        defc    ART_AT = {art_at}\n        defc    ART_PAGE = {PAGE[26]}\n        defc    TUNE_PAGE = {PAGE[1]}\n        defc    SOUND_PAGE = {PAGE[0]}\n        defc    PICTURE = {PICTURE}\n        defc    CACHE = {PAGE[CACHE >> 1]}\n        defc    TILES = {PAGE[32]}\n        defc    ATLAS = {PAGE[20]}\n        defc    WHITE_PEN = {PENS.index(2)}\n        defc    BAR_PEN = {PENS.index(23)}\n')
-    two = lambda c: sum((v >> 1) << 2 * k for k, v in enumerate(c))
+    (g / 'pages.inc').write_text(f'        defc    ART_AT = {art_at}\n        defc    ART_PAGE = {PAGE[26]}\n        defc    TUNE_PAGE = {PAGE[1]}\n        defc    SOUND_PAGE = {PAGE[0]}\n        defc    PICTURE = {PICTURE}\n        defc    CACHE = {PAGE[CACHE >> 1]}\n        defc    TILES = {PAGE[32]}\n        defc    ATLAS = {PAGE[20]}\n        defc    SETS = {PAGE[30]}\n        defc    FATHERS = {FATHERS}\n        defc    CUTS = {CUTS}\n        defc    WHITE_PEN = {PENS.index(2)}\n        defc    BAR_PEN = {PENS.index(23)}\n')
     (g / 'colours.inc').write_text('colour6:\n' + ''.join(row(two(c) for c in p) for p in pals) + 'bits6:\n' + row(sum((0, 1, 4, 9)[abs(n >> 2 * k & 3)] for k in range(3)) for n in range(64)))
-    near = [[min((error(c, q), n) for n, q in enumerate(p)) for c in pal] for p in pals]
-    tables = bytes(sum(1 << p for p in range(4) if near[p][c][0] == 0) for c in range(256)) \
-        + b''.join(bytes(cost(c, near[p][c][0]) for c in range(256)) for p in range(4)) + bytes(3 * 256) \
-        + b''.join(bytes(near[p][c][1] << 4 for c in range(256)) for p in range(4)) + b''.join(bytes(near[p][c][1] for c in range(256)) for p in range(4))
-    (g / 'tiles.bin').write_bytes(tables.ljust(8192, b'\0'))           # (target/aqplus/tiles.asm says what is where)
+    first, left = tables(pals)
+    sets = b''.join(a + b + b''.join(shown(p) for p in q) + bytes(two(c) for p in q for c in p) for q in map(palettes, range(len(SETS))) for a, b in [tables(q)])
+    (g / 'records.bin').write_bytes((ZXN / 'art_4.bin').read_bytes()[:8192] + sets.ljust(8192, b'\0')); assert len(sets) == 3 * 2496
+    (g / 'tiles.bin').write_bytes((first + bytes(3 * 256) + left + bytes(v >> 4 for v in left)).ljust(8192, b'\0'))           # (target/aqplus/tiles.asm says what is where)
     (g / 'tables.inc').write_text(t)
     entries = re.findall(r'defw    (\d+)\n\s+defb    (\d+), (\d+)\n\s+defw    (\d+)', (ZXN / 'sound_tab.inc').read_text())
     (g / 'sound.inc').write_text('; made by tools/aqplus.py\n'

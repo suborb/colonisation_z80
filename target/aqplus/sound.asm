@@ -396,7 +396,15 @@ st_whole:
         call    un_one
 un_same:
         exx
-        ld      a,d
+        ld      a,d                     ; twice as far from the middle: beside a sample an AY is twice as loud here as on the Next
+        sub     64
+        jr      nc,un_not_low
+        xor     a
+un_not_low:
+        add     a,a
+        jr      nc,un_not_high
+        ld      a,255
+un_not_high:
         exx
         ld      (de),a
         inc     e

@@ -45,6 +45,7 @@ class Session:
         for page, n in [(aqplus.PICTURE + i, 16384) for i in range(3)] + [(20, 16384)]:
             self.lines.append(f'{self.t} peek {page} 0 {n}'); self.looks.append('bytes')
         self.lines.append(f'{self.t} peek {56 + (a >> 14)} {a & 0x3FFF} 2'); self.looks.append('bytes')
+        self.var('_tiles_set')
 
     def run(self):
         """what each look() and var() saw: a screen as 25 lines, the bytes of a variable"""
@@ -73,11 +74,9 @@ def has(screen, *words):
 
 
 def right(seen):
-    """does every square of the screen show what is in the picture, in the palette that does it best?  (`seen`: the five things of picture()).  How many do not do it exactly, and how many had to share"""
-    a, b, c, v, short = seen
-    px, pal = a + b + c, aqplus.palette()
-    pals = [[pal[i] for i in aqplus.PENS]] + [[tuple(map(int, x)) for x in q.split()] for q in aqplus.PICTURES]
-    near = [[min((aqplus.error(x, q), n) for n, q in enumerate(q4)) for x in pal] for q4 in pals]
+    """does every square of the screen show what is in the picture, in the palette that does it best?  (`seen`: the six things of picture()).  How many do not do it exactly, and how many had to share"""
+    a, b, c, v, short, which = seen
+    px, near = a + b + c, aqplus.nearest(aqplus.palettes(which[0]))
     inexact = wrong = 0
     for sq in range(768):
         x, y = sq % 32 * 8, sq // 32 * 8
@@ -103,9 +102,9 @@ def pictures():
     for _ in range(6): s.key('n', 60); s.key('enter', 60)
     s.picture(); s.click(180, 100, 60); s.picture(); s.key('esc', 60); s.key('e', 80); s.picture(); s.key('esc', 60); s.key('ctrl 6', 60); s.picture()
     seen = s.run(); said = []
-    for i in range(0, len(seen), 5):
-        inexact, wrong, short = right(seen[i:i + 5]); said.append(inexact)
-        assert not wrong and not short, f'picture {i // 5}: {wrong} squares are wrong, {short} without a tile'
+    for i in range(0, len(seen), 6):
+        inexact, wrong, short = right(seen[i:i + 6]); said.append(inexact)
+        assert not wrong and not short, f'picture {i // 6}: {wrong} squares are wrong, {short} without a tile'
     return f'{len(said)} pictures; squares with a near colour in each: {said}'
 
 
@@ -120,8 +119,8 @@ def america():
         s.key(k, 25)
         if i % 7 == 6: s.picture()
     seen = s.run(); last = 0; used = []; bad = []; least = 999
-    for i in range(0, len(seen), 5):
-        inexact, wrong, short = right(seen[i:i + 5])
+    for i in range(0, len(seen), 6):
+        inexact, wrong, short = right(seen[i:i + 6])
         v = seen[i + 3]; used.append(len({(v[p], v[p + 1] & 1) for y in range(1, 25) for p in range(y * 128 + 8, y * 128 + 72, 2)}))
         bad.append(wrong)
         assert short or not wrong, f'{wrong} squares are wrong'
@@ -160,7 +159,7 @@ def sound():
         while k < len(mine):
             part += step; k += part >> 8; part &= 255
             if k: now = mine[min(k, len(mine)) - 1]
-            want.append(now)
+            want.append(max(0, min(255, 2 * now - 128)))         # (twice as loud as on the Next: sound.asm)
         cut = i == len(entries)
         assert cut and 6000 < len(got) or len(got) >= len(want), f'sound {n}: {len(got)} samples of {len(want)}'
         m = min(len(got), len(want))
@@ -244,6 +243,21 @@ def town():
     has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, 'Turn 1 ')
 
 
+def letters():
+    """a menu that is closed leaves no letters: in a town and over the map"""
+    def tried(start, menus):
+        s = Session(); settled(s); start(s); s.look()
+        for m in menus: s.key(m, 70) if isinstance(m, str) else s.click(*m, 70); s.look(); s.key('esc', 90); s.look()
+        first, *r = s.run()
+        for m, up, after in zip(menus, r[::2], r[1::2]):
+            assert up != first, f'{m} opens nothing'
+            assert after == first, f'after {m}: ' + '; '.join(f'{a.strip()} -> {b.strip()}' for a, b in zip(first, after) if a != b)
+        return len(menus)
+    n = tried(lambda s: s.click(118, 82, 90), ['j', 'c', 'b', 'j'])
+    n += tried(lambda s: s.key('v', 60), ['ctrl g', 'ctrl v', 'ctrl o', 'ctrl r', 'ctrl t', 'ctrl p'])
+    return f'{n} menus'
+
+
 def reports():
     s = Session(); settled(s)
     for k in '23456789': s.key(f'ctrl {k}', 60); s.look(); s.key('enter' if k == '8' else 'esc', 60)
@@ -308,6 +322,24 @@ def no_file():
     has(s.run()[0], 'colony.dat could not be read')
 
 
+def palettes():
+    """a woodcut and the founding fathers have their own; the map after them has the usual ones"""
+    s = Session(); settled(s); s.key('n', 130)
+    def see(): s.look(); s.picture()
+    see(); s.key('enter', 100); see()
+    for k in ('down', 'down', 'up'): s.key(k, 60); see()
+    for _ in range(5): s.key('enter', 100); see()
+    seen = s.run(); said = []
+    for i in range(0, len(seen), 7):
+        text, own = '\n'.join(seen[i]), seen[i + 6][0]
+        inexact, wrong, short = right(seen[i + 1:i + 7])
+        assert not wrong, f'picture {i // 7}: {wrong} squares are wrong, {short} without a tile, palettes {own}'
+        assert own == (2 if 'Who shall join' in text else 1 if 'MEETING' in text else own if 'Turn' not in text else 0), (own, text)
+        said.append((own, inexact))
+    assert {o for o, _ in said} == {0, 1, 2} and said[-1][0] == 0, said
+    return f'which palettes, and squares with a near colour: {said}'
+
+
 def silent():
     """without the files of the sounds and the tunes the game goes on"""
     s = Session(); s.card = {'colony.snd': None, 'music.dat': None}; settled(s); a = symbol('_noise')
@@ -315,7 +347,7 @@ def silent():
     has(s.run()[0], 'Save or load a game')
 
 
-CASES = dict(silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(letters=letters, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

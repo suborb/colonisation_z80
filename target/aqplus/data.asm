@@ -7,7 +7,7 @@
         SECTION BANK_27
         BINARY "build/aqplus/gen/art_1.bin"
         SECTION BANK_30
-        BINARY "assets/zxn/art_4.bin"           ; the towns' records
+        BINARY "build/aqplus/gen/records.bin"  ; the towns' records; the palettes (tiles.asm set_palettes)
         SECTION BANK_0                          ; the sound that plays, after the tables to unpack it (sound.asm)
         INCLUDE "assets/zxn/sounds.inc"
         DEFS    0x4000 - 512

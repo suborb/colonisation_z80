@@ -651,7 +651,7 @@ _plat_letter:
         ret     nc
         jr      letter
 
-; the letters that are wholly in the rectangle r_x, r_y, r_w, r_h go
+; the letters that are in the rectangle r_x, r_y, r_w, r_h go
         PUBLIC  text_blank
 text_blank:
         ld      a,(r_h)
@@ -685,7 +685,8 @@ tb_in:  rrca
         ld      e,a
         ld      a,(r_w)
         ld      d,a
-        add     a,e
+        scf
+        adc     a,e                     ; (a column goes if 3 of its 4 pixels are covered: the town's left side is 63 pixels and a line)
         rra                             ; (the carry is 256)
         srl     a
         inc     d
@@ -695,7 +696,7 @@ tb_in:  rrca
 tb_wide:
         ld      h,a                     ; the column after the last
         ld      a,e
-        add     a,3
+        add     a,2
         rra
         srl     a
         ld      e,a                     ; the first column

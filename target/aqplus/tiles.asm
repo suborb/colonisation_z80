@@ -29,6 +29,10 @@
         defc    MAIN2 = 58
         defc    VIDEO_PAGE = 20
         defc    TRANSPARENT = $E3
+        defc    P_VCTRL = $E0
+        defc    P_PALETTE = $EA
+        defc    SHOW = $7B              ; (plat_aqplus.asm)
+        defc    SCRATCH = 95            ; the Next's page where pictures are unpacked
         defc    SHORT = 2               ; in square_new: it shows a tile that is only like its own
         defc    BLACK_TILE = 128        ; round the picture
         defc    BAR_TILE = 129          ; behind the bar
@@ -619,6 +623,7 @@ _plat_blit:
         ld      (r_x),a
         ex      de,hl
         ld      a,(hl)
+        ld      (blit_page),a
         inc     hl
         ld      e,(hl)
         inc     hl
@@ -646,6 +651,10 @@ _plat_blit:
         ld      a,(r_h)
         or      a
         jr      z,pb_done
+        ld      a,(blit_page)
+        cp      SCRATCH                 ; one of the pictures that are packed?
+        call    z,note_own
+        ld      a,(r_h)
         ld      b,a
         ld      a,(r_y)
 pb_line:
@@ -667,6 +676,32 @@ pb_line:
         djnz    pb_line
 pb_done:
         jp      draw_end
+
+note_own:                               ; a picture at hl: has it colours of its own?  (By its first pixel.)  Keeps hl
+        push    hl
+        ld      a,(r_w)
+        ld      b,a
+        ld      a,(r_x)
+        ld      e,a
+no_pixel:
+        ld      a,(hl)
+        cp      TRANSPARENT
+        jr      nz,no_found
+        inc     hl
+        inc     e
+        djnz    no_pixel
+        pop     hl
+        ret
+no_found:
+        pop     hl
+        call    own_colour
+        or      a
+        ret     z
+        ld      (own_noted),a
+        ld      a,(r_y)
+        ld      d,a
+        ld      (own_pixel),de
+        ret
 
 ; the same with a picture of the town's art, or a part of one: a = its page, 0 to 7, de = where in it (tools/aqplus.py pack_art() says how it is packed)
 art_blit:
@@ -1090,6 +1125,7 @@ tiles_show:
         ld      a,(any_new)
         or      a
         ret     z
+        call    which_palettes
         xor     a
         ld      (any_new),a
         push    ix
@@ -1143,7 +1179,112 @@ sh_no_row:
         out     (P_BANK3),a
         ld      a,MAIN2
         out     (P_BANK2),a
+        ld      a,SHOW                  ; (which_palettes may have hidden the tiles)
+        out     (P_VCTRL),a
         pop     ix
+        ret
+
+; a woodcut and a founding father have palettes of their own, for as long as they are on the screen: plat_blit notes where one of their pixels is
+which_palettes:
+        ld      a,(own_noted)
+        or      a
+        jr      z,wp_want               ; 0: the usual ones
+        ld      de,(own_pixel)
+        ld      a,d
+        call    line_at
+        ld      a,(de)
+        call    own_colour
+        ld      (own_noted),a
+        ld      b,a
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        ld      a,b
+wp_want:
+        ld      hl,_tiles_set
+        cp      (hl)
+        ret     z
+        ld      (hl),a
+        ld      e,a
+        ld      a,SHOW & $F9            ; no tiles until they have been made anew
+        out     (P_VCTRL),a
+        in      a,(P_BANK3)
+        push    af
+        ld      a,SETS
+        out     (P_BANK3),a
+        ld      a,TILES
+        out     (P_BANK2),a
+        ld      hl,$E000
+        ld      bc,2304 + 128 + 64
+        ld      a,e
+        or      a
+        jr      z,wp_copy
+wp_next:
+        add     hl,bc
+        dec     a
+        jr      nz,wp_next
+wp_copy:
+        ld      de,T_EXACT * 256
+        ld      bc,5 * 256
+        ldir
+        ld      de,T_LEFT * 256
+        ld      bc,4 * 256
+        ldir
+        push    hl
+        ld      hl,T_LEFT * 256
+        ld      de,T_RIGHT * 256
+wp_right:
+        ld      a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        ld      (de),a
+        inc     hl
+        inc     e
+        jr      nz,wp_right
+        inc     d
+        ld      a,d
+        cp      T_RIGHT + 4
+        jr      nz,wp_right
+        pop     hl
+        ld      bc,128 * 256
+wp_colour:
+        ld      a,c
+        out     (P_PALETTE),a
+        ld      a,(hl)
+        out     (P_PALETTE + 1),a
+        inc     hl
+        inc     c
+        djnz    wp_colour
+        ld      de,colour6
+        ld      bc,64
+        ldir
+        ld      hl,square_new           ; all of the squares
+        ld      de,square_new + 1
+        ld      bc,767
+        ld      (hl),1
+        ldir
+        ld      hl,row_new
+        ld      de,row_new + 1
+        ld      bc,23
+        ld      (hl),1
+        ldir
+        pop     af
+        out     (P_BANK3),a
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        ret
+
+own_colour:                             ; a: whose is the colour a?  1 the woodcuts', 2 the fathers', 0 another
+        sub     FATHERS
+        cp      CUTS + 16 - FATHERS
+        jr      nc,oc_no
+        cp      CUTS - FATHERS
+        ld      a,1
+        ret     nc
+        inc     a
+        ret
+oc_no:  xor     a
         ret
 
 ; squares that found no tile: again, when there are some
@@ -1604,8 +1745,8 @@ sc_number:      defm    "0.dat"
                 defb    0
 sc_name_end:
 
-        SECTION rodata_user
-        INCLUDE "build/aqplus/gen/colours.inc"
+        SECTION data_user
+        INCLUDE "build/aqplus/gen/colours.inc"      ; (colour6 changes with the palettes)
 
         SECTION data_user
 free_top:       defw    0
@@ -1638,6 +1779,11 @@ ms_which:       defb    0
 ms_colours:     defb    0
 ms_sum:         defb    0
 ab_half:        defb    0
+blit_page:      defb    0
+own_noted:      defb    0               ; which set of palettes the picture noted last wants, and where it is: x, y
+own_pixel:      defw    0
+        PUBLIC  _tiles_set
+_tiles_set:     defb    0               ; which is in use
 rm_step:        defb    0
 rm_from:        defw    0
 rm_to:          defw    0
