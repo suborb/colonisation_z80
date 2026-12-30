@@ -1,6 +1,7 @@
 # Colonisation.  Needs z88dk (~/z88dk) on the PATH with ZCCCFG set, and Python 3.
 #   make assets   decode the Amiga game's art (tools/) into build/next: only to change what is in assets/zxn; needs the Amiga game in poc/amiga, and Pillow
 #   make zxn      build/zxn/colonisation.nex, the ZX Spectrum Next prototype (Layer 2, 256 colours)
+#   make aqplus   build/aqplus/sd, the Aquarius+ version (docs/AQUARIUS.md)
 #   python3 tools/map_check.py  how the map is drawn, against the rules of the Amiga (tools/terrain.py)
 
 AMIGA = poc/amiga/Colonization/Exe
@@ -45,7 +46,28 @@ $(ZXN): assets/zxn/atlas_0.bin $(ZXN_SRC) $(ZXN_HEADERS) target/zxn/font_4x8.bin
 	$(ZCC) $(ZXN_FLAGS) -subtype=nex $(ZXN_OBJ) -m -create-app -o build/zxn/colonisation.bin
 	@python3 tools/mem_check.py && python3 tools/sounds.py attach || (rm -f $@; false)
 
-clean:
-	rm -rf build/zxn
+# the Aquarius+ (docs/AQUARIUS.md): build/aqplus/sd has what goes on its card
+AQ_SRC = target/aqplus/data.asm $(filter src/%.c,$(ZXN_SRC)) target/aqplus/plat_aqplus.asm
+AQ_OBJ = $(addprefix build/aqplus/obj/,$(addsuffix .o,$(notdir $(AQ_SRC))))
+AQ_FLAGS = +aquarius -clib=aqplus -subtype=allram -compiler=$(COMPILER) -Ibuild/aqplus/gen -Isrc -Iassets/zxn -pragma-include:target/aqplus/zpragma.inc
+AQ_GEN = build/aqplus/gen/banks.inc
+AQ_HEADERS = $(AQ_GEN) $(wildcard src/*.h) $(wildcard assets/zxn/*.h) target/aqplus/zpragma.inc Makefile
+$(AQ_GEN): tools/aqplus.py assets/zxn/palette.pal assets/zxn/art.h target/zxn/font_4x8.bin
+	python3 tools/aqplus.py gen
+build/aqplus/obj/%.c.o: src/%.c $(AQ_HEADERS)
+	@mkdir -p $(@D)
+	$(ZCC) $(AQ_FLAGS) -c $< -o $@
+build/aqplus/obj/%.asm.o: target/aqplus/%.asm $(AQ_HEADERS)
+	@mkdir -p $(@D)
+	$(ZCC) $(AQ_FLAGS) -c $< -o $@
+aqobjects: $(AQ_OBJ)
+aqplus: $(AQ_GEN)
+	@$(MAKE) --no-print-directory -j$(JOBS) aqobjects
+	rm -f build/aqplus/colony*.bin
+	$(ZCC) $(AQ_FLAGS) $(AQ_OBJ) -m -create-app -o build/aqplus/colony.bin
+	@python3 tools/aqplus.py pack
 
-.PHONY: assets zxn clean objects
+clean:
+	rm -rf build/zxn build/aqplus
+
+.PHONY: assets zxn clean objects aqplus aqobjects

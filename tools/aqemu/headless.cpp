@@ -6,7 +6,7 @@
 //   100 type RUN "X"    types a line, and Enter
 //   100 mouse 160 100 1 the mouse at (160, 100) with the buttons 1
 //   100 shot a.png      the screen
-//   100 peek 32 0 16    16 bytes of page 32 (32-63 RAM, 20 video, 21 characters) from offset 0, to the output
+//   100 peek 32 0 16    16 bytes of page 32 (32-63 RAM, 20 video, 21 characters; and for us 22 the text, 23 its colours) from offset 0, to the output
 //   100 poke 32 0 1 2 3 and bytes into it
 //   100 exit
 #define private public
@@ -34,6 +34,8 @@ static uint8_t *at(AqpEmuState *s, int page, int offset) {
     offset &= 0x3FFF;
     if (page == 20) return s->video.videoRam + offset;
     if (page == 21) return s->video.charRam + (offset & 0x7FF);
+    if (page == 22) return s->video.screenRam + (offset & 0x7FF);
+    if (page == 23) return s->video.colorRam + (offset & 0x7FF);
     return page >= 32 && page < 64 ? s->mainRam + (page - 32) * 0x4000 + offset : nullptr;
 }
 
