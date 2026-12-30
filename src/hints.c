@@ -54,11 +54,11 @@ uint8_t hint_due(void) __banked
     i = news_due();
     if (i)
         return i;
-    if (known && turn == was_turn && sel == was_sel && (sel == 255 || (ux[sel] == was_x && uy[sel] == was_y)))
+    if (known && TICK == was_turn && sel == was_sel && (sel == 255 || (ux[sel] == was_x && uy[sel] == was_y)))
         return 0;
-    if ((uint8_t)(turn - was_turn) > 1)                 /* (another game) */
+    if ((uint8_t)(TICK - was_turn) > 1)                 /* (another game) */
         known = 0;
-    was_turn = turn;
+    was_turn = TICK;
     was_sel = sel;
     if (sel != 255) {
         was_x = ux[sel];

@@ -231,8 +231,8 @@ def menus():
     s.key('ctrl g'); s.look(); s.key('esc')
     s.click(86, 4); s.look(); s.key('esc'); s.look()
     a, b, c, d, e = s.run()
-    has(a, 'Start a Game in', 'America already', 'Enter: do it')
-    has(b, 'Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn', 'Turn 1 ', 'Caravel  moves 4')
+    has(a, 'Start a Game in', 'America already', 'Use the arrows, then press Enter')
+    has(b, 'Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn', '1492 ', 'Caravel  moves 4')
     has(c, 'Retire', 'Declare independence'); has(d, 'Sail to Europe', 'shift G')
     assert b == e, 'the map is not as it was after two menus'
 
@@ -263,7 +263,7 @@ def moves():
 def town():
     s = Session(); settled(s); s.click(118, 82, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
     a, b, c = s.run()
-    has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, 'Turn 1 ')
+    has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492 ')
 
 
 def letters():
@@ -295,7 +295,7 @@ def europe():
     for k in 'rpt': s.key(k, 60); s.look(); s.key('esc', 60)
     s.key('esc', 60); s.look()
     a, r, p, t, b = s.run()
-    has(a, 'London', 'Recruit', 'Enter: '); has(r, 'Whom shall we recruit?', '164'); has(p, 'Frigate                   5000'); has(t, 'Which skill', 'Missionary'); has(b, 'Game|View')
+    has(a, 'London', 'Recruit', 'Press Enter for: '); has(r, 'Whom shall we recruit?', '164'); has(p, 'Frigate                   5000'); has(t, 'Which skill', 'Missionary'); has(b, 'Game|View')
 
 
 def news():
@@ -350,7 +350,7 @@ def pedia():
 
 def zoom():
     s = Session(); settled(s); s.look(); s.key('x', 90); s.look(); s.key('esc', 90); s.look()
-    a, b, c = s.run(); has(a, 'Turn 1 '); assert a != b and a == c, 'the map does not come back'
+    a, b, c = s.run(); has(a, '1492 '); assert a != b and a == c, 'the map does not come back'
 
 
 def no_file():

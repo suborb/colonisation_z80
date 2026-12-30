@@ -19,6 +19,7 @@ AT = int(re.search(r'NAMES_AT (\d+)', (play_check.DATA / 'saves.h').read_text())
 
 
 def defined(name): return int(re.search(rf'#define {name} (\d+)', ''.join(f.read_text() for d in ('src', 'assets/common') for f in (play_check.ROOT / d).glob('*.h')))[1])
+SHOPS = [(9, 1, 17), (37, 2, 16), (3, 3, 15), (35, 2, 13), (21, 3, 11), (24, 3, 10), (27, 3, 9), (32, 3, 12), (39, 3, 14)]          # building, tiers, job (colony.c)
 GOLD, TRADE, GOODS = 4, defined('PIC_TRADE'), defined('ART_GOODS')
 
 
@@ -283,7 +284,7 @@ class Player(play_check.Both):
         was = val('csel').value, val('cur_good').value
         val('outsider').value = 255
         rec, all_ = g.recs[g.open], draw()
-        first, building, land = len(self.seen), None, []
+        first, building, land, made, shop = len(self.seen), None, [], [], None
         for kind, x, y, n, w in all_:
             person = kind == 3 and TRADE <= n < TRADE + 28 and y + 2 <= PEOPLE
             if kind and not person: continue
@@ -305,9 +306,14 @@ class Player(play_check.Both):
                 for dx, dy in ((0, 0), (15, 0), (0, 26), (15, 26)):
                     assert self.spot(x - 2 + dx, y + dy) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
                 self.seen['found: a good'] += 1
-            elif GOODS <= n < GOODS + 16 and y < 64: land.append((x + w, y, n - GOODS))
+            elif GOODS <= n < GOODS + 19 and x >= 64 and y < PEOPLE:                                 # what a building makes, over the number
+                job = shop
+                assert job and n - GOODS == {ec.CARPENTER: ec.HAMMERS, ec.PREACHER: ec.CROSSES, ec.STATESMAN: ec.BELLS}.get(job, job), f'good {n - GOODS} at the building of {shop}'
+                made.append(job)
+            elif GOODS <= n < GOODS + 16 and x < 64 and y < 64: land.append((x + w, y, n - GOODS))
             elif GOODS <= n < GOODS + 16: assert self.spot(x + 1, y + 1)[0] == A_HOLD and g.holds[self.val('spot').value][1] == n - GOODS, 'the hold is not found where it is drawn'
             elif x >= 64 and (x, y) != (64, 16):
+                shop = next((j for b, t, j in SHOPS if b <= n < b + t), None)
                 if building and building[1]: assert building[1] == {building[0]}, building
                 what, job = self.spot(x + w - 1, y)         # (its top right corner: nobody stands there)
                 building = (job, set()) if what == A_SHOP else None
@@ -322,6 +328,9 @@ class Player(play_check.Both):
         assert sorted(land) == sorted(makes), f'on the land: {sorted(land)}, not {sorted(makes)}'
         assert [n for n in (val('cs_farm').value, val('cs_crop').value) if n] == [n for n, _ in col.square]
         self.seen['found: what the land makes'] += len(land)
+        busy = {rec[ec.R_FOLK + 2 * i] for i in range(rec[ec.R_POP])} & set(range(9, 18))
+        assert sorted(made) == sorted(busy), f'the goods over the buildings: {made}, at work {busy}'
+        self.seen['found: what a building makes'] += len(made)
         for i in g.outside(g.open):
             assert any(self.spot(x, PEOPLE + 5) == (AN_OUTSIDER, i) for x in range(160, 256)), f'unit {i} outside is not to be found'
         for i in g.ships_at(*g.cols[g.open][:2]):
@@ -821,7 +830,7 @@ def play(a):
             except Exception as e:
                 import traceback; traceback.print_exc()
                 print(f'seed {seed}, event {n}, a name'); return False, p.seen
-        if g.turn > g.last_turn and (g.scoring or not g.rebellion): break       # (then comes the hall of fame)
+        if g.turn > g.last_turn and g.scoring: break       # (then comes the hall of fame)
         asks = g.asked or g.choosing or g.declaring or g.sailing or g.plea or g.visit or g.fight or g.talk or g.envoy or g.claim or g.barter or g.rumor or g.disk or g.orders
         calm = not asks and g.turn <= g.last_turn and not g.scoring and not g.in_congress and g.aim == 255
         what, before = '', Counter(p.seen)
@@ -837,7 +846,7 @@ def play(a):
                 p.click(50, 13 * 8 + 4 if pay else 15 * 8 + 4)
                 p.ref('enter' if pay else 'b')
             elif asks or g.scoring:
-                if g.turn > g.last_turn and not g.rebellion: break
+                if g.turn > g.last_turn and g.scoring: break
                 what = 'row'
                 p.pick_row()
             elif not calm: p.command(r.choice(('enter', 'b')))

@@ -267,7 +267,7 @@ static void village_turn(uint8_t v, uint8_t t)
     uint8_t i, q, by, capital = (v_flags[v] & CAPITAL) != 0, level = tribe_level[t];
     int16_t c;
 
-    if (!((turn ^ v) & 15))
+    if (!((TICK ^ v) & 15))
         v_flags[v] &= ~PAID;                            /* it may be asked for tribute again */
     if (!(v_flags[v] & 1) && v_size[v] < level * 2 + 3 + (capital ? level + 1 : 0)) {          /* (1: it brings up a brave instead, combat.c) */
         v_growth[v] += v_size[v];

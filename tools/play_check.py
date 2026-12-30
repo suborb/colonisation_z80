@@ -164,7 +164,7 @@ class Both:
         c.congress_start(); c.start_game(); c.natives_start()
         self.g.rng = self.rnd.randrange(1, 65536)
         self.val('rng', ctypes.c_uint16).value = self.g.rng
-        self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150)))
+        self.g.turn = self.val('turn').value = self.rnd.choice((1, self.rnd.randint(1, 150), self.rnd.randint(150, 500)))
         g = self.g
         if fresh:                                       # a new game, by way of the title
             g.turn = self.val('turn').value = 1
@@ -183,7 +183,7 @@ class Both:
         self.toward = None                              # the way to the village a unit has been put beside
         self.bound = None                               # the port a ship has been put beside
 
-    def val(self, n, t=ctypes.c_uint8): return t.in_dll(self.c, n)
+    def val(self, n, t=None): return (t or (ctypes.c_uint16 if n == 'turn' else ctypes.c_uint8)).in_dll(self.c, n)
     def arr(self, n, k, t=ctypes.c_uint8): return (t * k).in_dll(self.c, n)
 
     def key(self, k):
@@ -429,9 +429,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 160000), self.arr('file_len', 4, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] == 13:
-                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 13))         # (there was no war before version 3)
-                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068}[old] - 1073]          # (the last are the names, 48 + 64 * 16, and the options)
+            if data[4] & 31 == 14 and g.slots[s][0] < 256:
+                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 14))         # (there was no war before version 3)
+                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069}[old] - 1074]          # (the last are the names, 48 + 64 * 16, the options and the turn's high byte)
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -445,11 +445,11 @@ class Both:
                 if old < 6: was.update(foe=[0] * 8, mad=0)
                 n = was['named']
                 if old < 8: was.update(hard=2, realm=0, town_name=list(range(n)) + [255] * (len(was['cols']) - n))
-                if old < 9: was['crown'] = [0] * 5
+                was['crown'] = [*was['crown'][:4], was['crown'][4] >> 2] if old > 8 else [0] * 5              # (when the King offers a frigate again: since 14 in fours)
                 if old < 10: was.update(cuts=int(re.search(r'SCENARIO_CUTS (\d+)', (DATA / 'saves.h').read_text())[1]), due=0)
                 if old < 11: was['income'] = [0] * 16
                 if old < 7: was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
-                if old < 3: was.update(rebellion=0, last_turn=revolution.PEACE_ENDS, levy=0, force=list(revolution.FORCE0))
+                if old < 3: was.update(rebellion=0, going=1, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
             n = self.arr('file_len', 4, ctypes.c_int)[s]
@@ -571,7 +571,7 @@ class Both:
                     if u[3] == 0 and u[:2] == g.cols[k][:2]: self.put_unit(j, 255, 255, u[2], g.spec[j], 7, 0)
             if not any(c[2] == 0 for c in g.cols): g.cols[ports[0]][2] = self.arr('cnation', 64)[ports[0]] = 0
         elif what == 4 and r.random() < .1:
-            g.turn = self.val('turn').value = r.choice((248, 249, 250))
+            g.turn = self.val('turn').value = r.choice((606, 607, 608))
         elif what == 7:                                 # one of our ships on the sea lane, or beside a man-o-war
             ships = [j for j, u in enumerate(g.units) if u[3] == 0 and g.is_ship(j) and u[0] < 240] or [i] * (i < min(150, len(g.units)))
             sea = [(x, y) for y in range(2, 70) for x in range(2, 56) if g.land.bit(g.land.ocean, x, y) and not g.blocked_for(0, x, y)]
@@ -981,7 +981,7 @@ class Both:
     def state(self):
         g, n, k = self.g, len(self.g.units), len(self.g.cols)
         i16, i32 = ctypes.c_int16, ctypes.c_int32
-        v = lambda name, t=ctypes.c_uint8: self.val(name, t).value
+        v = lambda name, t=None: self.val(name, t).value
         a = lambda name, m, t=ctypes.c_uint8: list(self.arr(name, m, t))
         u = lambda f: [x[f] for x in g.units]
         yield 'turn', v('turn'), g.turn
@@ -1100,7 +1100,7 @@ class Both:
                 if w['end'] != cb.CASHED:
                     yield 'fight: result', (v('f_fate'), v('f_town'), v('f_extra')), (w['fate'], w['town'], w['extra'])
                     if w['fate'] == cb.DEMOTED and w['end'] == cb.LOST: yield 'fight: demoted to', v('f_now'), g.units[w['unit']][2]
-        yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 3)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 3)) if g.disk else ())
+        yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 3, ctypes.c_uint16)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 3, ctypes.c_uint16)) if g.disk else ())
         if g.envoy == 9: yield 'tribes to choose from', a('e_list', 8)[:v('e_n')], g.env['list']
         yield 'crown', a('crown', 5), g.crown
         if g.talk in (15, 16): yield 'support', (v('t_town'), v('t_good')), g.shown
@@ -1128,7 +1128,7 @@ class Both:
             u16 = ctypes.c_uint16
             yield 'points', (v('s_people', u16), v('s_congress', u16), v('s_gold', u16), v('rebels'), v('s_lost', u16), v('s_bells', u16), v('s_total', u16), v('s_rating', u16)), g.score()
             yield 'named', self.small_row(18).strip(), score.honours((bytes(a('regions', 8192)[score_names:score_names + 24]).split(b'\0')[0].decode() or score.leaders()[g.realm]).split()[-1])[g.honour()][1]
-        yield 'war', self.arr('cause', 7)[:], [g.rebellion, g.last_turn, g.levy] + g.force
+        yield 'war', self.arr('cause', 7)[:], [g.rebellion, g.going, g.levy] + g.force
         if g.sel != 255 and g.units[g.sel][0] < 240: yield 'can sail, found', (self.c.can_sail(g.sel) & 255, self.c.can_found(g.sel) & 255), (int(g.can_sail(g.sel)), int(g.can_found(g.sel)))
         yield 'declaration', (v('declaring'),) + ((v('w_pick'),) if g.declaring else ()), (g.declaring,) + ((g.liberty_or_death,) if g.declaring else ())
         yield 'sailing', (v('sailing'),) + ((v('l_pick'), v('l_dir')) if g.sailing else ()), (g.sailing,) + ((g.sail_pick, g.sail_dir) if g.sailing else ())
@@ -2091,18 +2091,18 @@ def check_tide(lib, seed, count=1500):
             his[0][3] = max(1, 9 * len(ours) - len(his) + 1 + r.choice((-1, 0, 1)))
         for i in r.sample(range(len(g.units)), r.randrange(12)): g.units[i][2:] = [r.choice((6, 8, 11, 18)), R.KING]
         g.force = [r.choice((0, 0, 1, 5)) for _ in range(4)]
-        g.turn = r.choice((100, 100, 100, 249, 250))
+        g.turn = r.choice((100, 100, 100, 607, 608))
         ships = g.force[3] or any(u[3] == R.KING and u[2] == 18 for u in g.units)
         left = sum(u[3] == R.KING and u[2] != 18 for u in g.units) + (sum(g.force[:3]) if ships else 0)
-        g.rebellion, g.last_turn, g.levy = R.WAR, R.WAR_ENDS, max(0, 2 * left + r.choice((-1, 0, 1, 2)))
-        cause[:] = [g.rebellion, g.last_turn, g.levy] + g.force
+        g.rebellion, g.going, g.levy = R.WAR, 1, max(0, 2 * left + r.choice((-1, 0, 1, 2)))
+        cause[:] = [g.rebellion, g.going, g.levy] + g.force
         b.val('turn').value = g.turn
         for k, c in enumerate(g.cols): b.arr('cnation', 64)[k], b.arr('cpop', 64)[k] = c[2:]
         for i, u in enumerate(g.units): b.arr('utype', 160)[i], b.arr('unation', 160)[i] = u[2:]
         g.tide(); b.c.tide()
         ends[g.rebellion] += 1
-        if cause[:] != [g.rebellion, g.last_turn, g.levy] + g.force:
-            print(f'game {seed}, war {n}: C {cause[:]}, reference {[g.rebellion, g.last_turn, g.levy] + g.force}; towns {[c for c in g.cols if c[2] != 1]}, left {left}, turn {g.turn}')
+        if cause[:] != [g.rebellion, g.going, g.levy] + g.force:
+            print(f'game {seed}, war {n}: C {cause[:]}, reference {[g.rebellion, g.going, g.levy] + g.force}; towns {[c for c in g.cols if c[2] != 1]}, left {left}, turn {g.turn}')
             return False
     print(f'{count} random states of the war agree: it goes on in {ends[1]}, is won in {ends[2]}, lost in {ends[3]}')
     return True
@@ -2135,7 +2135,7 @@ def check_talks(lib, seed, count=4000):
             to = b.arr(name, 64)
             for i, c in enumerate(g.cols): to[i] = c[k]
         b.val('nu').value, b.val('nc').value = few, len(g.cols)
-        g.turn = b.val('turn').value = r.choice((39, 40, 41, 79, 80, 81, 82, r.randint(1, 180)))
+        g.turn = b.val('turn').value = r.choice((39, 40, 41, 79, 80, 81, 82, r.randint(1, 180), r.randint(180, 508)))
         g.gold = b.val('gold', ctypes.c_uint32).value = r.choice((0, 299, 300, 301, 499, 500, 1000, 70000, 200000))
         g.fathers = r.choice((0, 0, 0, 1 << 19))
         b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
@@ -2175,11 +2175,11 @@ def check_war(lib, seed, count=700):
     for n in range(count):
         what = ('sea', 'sea', 'rally', 'storm', 'fleet', 'hire', 'landing')[n % 7]
         g.rebellion = arr('cause', 7)[0] = r.choice((0, 1)) if what in ('sea',) else what not in ('fleet',)
-        g.last_turn = arr('cause', 7)[1] = R.WAR_ENDS
+        g.going = arr('cause', 7)[1] = 1
         g.pact = [r.randrange(3) for _ in range(6)]
         arr('pact', 6)[:] = g.pact
         g.next_father = val('next_father').value = r.choice((R.HELP, 255))
-        g.turn = val('turn').value = r.choice((12, 48, 60, 64, 65, 72, 76, 84, 88, 100, 204, 220))
+        g.turn = val('turn').value = r.choice((12, 48, 60, 64, 65, 72, 76, 84, 88, 100, 204, 220, 256, 264, 300, 508, 560))
         g.events, g.talk, g.fight = [], 0, 0
         val('ev_kind').value = val('ev_count').value = val('talk').value = val('fight').value = 0
         for i in range(140, min(len(g.units), 160)): b.put_unit(i, 255, 255, 0, 28, 7, 0)
@@ -2326,16 +2326,16 @@ def check_king(lib, seed, count=1200):
         for m in (1, 2, 3): g.purse[m] = arr('purse', 4, u16)[m] = r.choice((0, 500, 40000))
         g.pact, g.until = [r.choice((0, 1, 1, 2)) for _ in range(6)], [0] * 6
         arr('pact', 6)[:], arr('pact_until', 6, u16)[:] = g.pact, g.until
-        g.turn = val('turn').value = r.choice((49, 56, 72, 99, 100, 101, 107, 108, 109, 111, 120, 136, 139, 152, 168, 191, 195, 199, 230))
+        g.turn = val('turn').value = r.choice((49, 56, 72, 99, 100, 101, 107, 108, 109, 111, 120, 136, 139, 152, 168, 191, 195, 199, 230, 255, 256, 260, 300, 349, 351, 507))
         g.rebellion = arr('cause', 7)[0] = r.choice((0, 0, 0, 1, 2))
-        g.scoring, g.last_turn = 0, 250
-        val('scoring').value, arr('cause', 7)[1] = 0, 250
+        g.scoring, g.going = 0, 1
+        val('scoring').value, arr('cause', 7)[1] = 0, 1
         g.rebels, g.tax = r.choice((49, 50, 80)), r.choice((0, 1, 2, 30))
         val('rebels').value, val('tax').value = g.rebels, g.tax
         g.fathers = r.choice((0, 0, 0, 1 << 19))
         arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
         mine = [i + 1 for i, u in enumerate(g.units) if u[2] == 17 and u[3] == 0]
-        g.crown = [r.choice((0, 0, 2, 4, 8, 14)), r.choice((0, 0, 2, 8, 14)), r.choice((0, 0, 0, 1)), r.choice((0, 0, 0, 1, *mine)), r.choice((0, 0, g.turn, g.turn + 1))]
+        g.crown = [r.choice((0, 0, 2, 4, 8, 14)), r.choice((0, 0, 2, 8, 14)), r.choice((0, 0, 0, 1)), r.choice((0, 0, 0, 1, *mine)), r.choice((0, 0, g.turn >> 2, (g.turn >> 2) + 1))]
         arr('crown', 5)[:] = g.crown
         g.gold = val('gold', ctypes.c_uint32).value = r.choice((0, 700))
         g.rng = val('rng', u16).value = r.randrange(1, 65536)
@@ -2419,8 +2419,8 @@ def check_leftovers(lib, seed, count=250):
             g.home[i] = tuple(g.units[i][:2]); arr('uhx', 160)[i], arr('uhy', 160)[i] = g.home[i]
         for i in range(size): g.moves[i] = arr('umoves', 160)[i] = g.full_moves(i)
         for p in range(6): g.pact[p] = arr('pact', 6)[p] = r.choice((0, 1, 2)); g.until[p] = arr('pact_until', 6, u16)[p] = 0
-        g.turn = val('turn').value = r.choice((3, 39, 40, 64, 107, 108, 109, 110, 150))
-        g.last_turn = arr('cause', 7)[1] = 200
+        g.turn = val('turn').value = r.choice((3, 39, 40, 64, 107, 108, 109, 110, 150, 256, 308, 400))
+        g.going = arr('cause', 7)[1] = 1
         g.rng = val('rng', u16).value = r.randrange(1, 65536)
         g.sel = val('sel').value = 255
         for name in ('talk', 'rumor', 'fight', 'plea', 'claim', 'visit', 'choosing', 'orders', 'scoring'): setattr(g, name, 0); val(name).value = 0
@@ -2441,14 +2441,14 @@ def check_leftovers(lib, seed, count=250):
             if b.differs(f'leftovers {seed}, state {n}, keys {keys[:q + 1]}'): return False
             if sum(c[2] == 7 for c in g.cols) > towns: seen['abandoned'] += 1
             elif g.sure == 2: seen['asked'] += 1
-        if keys == ['t']: seen.update(e[1] for e in g.events if e[1] in ('depleted', 'faith', 'rivals at war', 'rivals at peace')); seen['over'] += g.last_turn == 0
+        if keys == ['t']: seen.update(e[1] for e in g.events if e[1] in ('depleted', 'faith', 'rivals at war', 'rivals at peace')); seen['over'] += not g.going
         if g.open is not None: b.key('enter')
         if keys != ['t']:                               # and a turn after it
             for name in ('talk', 'fight', 'plea', 'claim', 'visit'): setattr(g, name, 0); val(name).value = 0
             b.key('t')
             if b.differs(f'leftovers {seed}, state {n}, the turn after'): return False
         seen['cities taken'] += sum(1 for x, y in land if (res[(y * 58 + x) >> 1] >> 4 * (x & 1) & 15) == 14 and g.land.resource(x, y) != 14)
-        if g.last_turn == 0 or g.disk or g.title: g.last_turn = arr('cause', 7)[1] = 200
+        if not g.going or g.disk or g.title: g.going = arr('cause', 7)[1] = 1
         for name in ('talk', 'rumor', 'fight', 'plea', 'claim', 'visit', 'choosing', 'scoring'): setattr(g, name, 0); val(name).value = 0
     print(f'{count} states with last colonists, converts, mines and wagons agree: {dict(sorted(seen.items()))}')
     return True

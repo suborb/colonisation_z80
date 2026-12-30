@@ -217,7 +217,7 @@ static void adjust_prices(uint8_t only)
         if (g >= 9 && g <= 12)
             pull(g, fine, s[g], 0, 100);
         else if (g >= 1 && g <= 4)
-            pull(g, raw, s[g], g == 4 ? (turn < 108 ? 2 : 1) : 0, 1);      /* (furs are dearer before 1600, turn 108, and 1700) */
+            pull(g, raw, s[g], g == 4 ? (turn < 108 ? 2 : turn < 308) : 0, 1);      /* (furs are dearer before 1600, turn 108, and 1700) */
         step = drift_turn[g];
         if (REALM == NETHERLANDS && step < 0)
             step += step;                               /* (their prices recover faster) */
@@ -781,7 +781,7 @@ void europe_turn(void) __banked
         } else {
             i = roll(3);
             who = recruit[i];
-            recruit[i] = fill_docks((turn & 3) == 0);
+            recruit[i] = fill_docks((TICK & 3) == 0);
             arrive(who);
             unrest = 1;
             note(EV_EMIGRANT, who);

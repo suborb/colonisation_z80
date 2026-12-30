@@ -51,7 +51,7 @@ static void ask(void)
         row = tell(1, what == N_LAND ? T_LANDHO : open_col == 255 ? T_COLONY : T_RENAMECOLONY);
     small_line(row + 1, name_line, GOLD);
     small_end();
-    para_text(23, "Type a name.  Enter: done");
+    para_text(23, "Type a name, then press Enter");
 }
 
 static void show_name(void)
@@ -126,7 +126,7 @@ static uint8_t type(uint8_t key)
 #define ENTRY HALL_ENTRY
 #define E_NATION 24
 #define E_LEVEL 25
-#define E_RANK 26
+#define E_RANK 26                       /* (above it the turn's high byte) */
 #define E_SCORE 27
 #define E_RATING 29
 #define E_TURN 31
@@ -145,7 +145,7 @@ static void read_hall(void)                                         /* through r
         return;
     if (hall_file(HALL_READ) && rec[0] == 'H' && rec[1] == 'A' && rec[2] == 'L' && rec[3] == 'L')
         for (i = 0; i < FAMOUS && hall_file(HALL_READ); i++)
-            if (rec[E_NATION] < 4 && rec[E_RANK] < 3) {             /* (a damaged file) */
+            if (rec[E_NATION] < 4 && (rec[E_RANK] & 15) < 3) {             /* (a damaged file) */
                 memcpy(hall + ENTRY * i, rec, ENTRY);
                 hall[ENTRY * i + E_NATION - 1] = 0;
             }
@@ -181,6 +181,7 @@ static void enter_hall(void)
     p[E_RATING] = s_rating;
     p[E_RATING + 1] = s_rating >> 8;
     p[E_TURN] = turn;
+    p[E_RANK] |= turn >> 8 << 4;
     if (!hall_file(HALL_CREATE))
         return;
     memset(rec, 0, ENTRY);
@@ -208,14 +209,13 @@ static void draw_hall(void)
         if (p[0]) {
             small_line(row, (const char *)p, i == mine ? GOLD : BG_HEAD);
             para_add(",  ");
-            para_add(rank_word[p[E_RANK]]);
+            para_add(rank_word[p[E_RANK] & 15]);
             small_end();
             para(row + 1);
             para_to(4);
             para_add(power_name[p[E_NATION]]);
-            para_add(",  A.D. ");
-            y = p[E_TURN];
-            para_num(y <= 108 ? 1491 + y : 1600 + (y - 109) / 2);
+            para_add(",  ");
+            para_date(p[E_TURN] | (uint16_t)(p[E_RANK] >> 4) << 8);
             para_to(30);
             para_add("Score ");
             para_num(word(p + E_SCORE));

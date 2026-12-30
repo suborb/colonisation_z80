@@ -354,25 +354,6 @@ uint8_t treasure_home(uint8_t i) __banked                        /* treasure in 
     return 1;
 }
 
-void dig_in(void) __banked                                       /* U: the chosen soldier digs in, and is passed over until he is woken: U again with the cursor on him */
-{
-    uint8_t i;
-
-    if (sel != NONE) {
-        if (!is_ship(utype[sel]) && !uboard[sel]) {
-            uflag[sel] |= FORT;
-            noise = SND_DIG_IN;
-        }
-        return;
-    }
-    for (i = 0; i < nu; i++)
-        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & (PASSED | PLOWING | ROADWORK)) {
-            uflag[i] &= ~(PASSED | PLOWING | ROADWORK);
-            sel = i;
-            return;
-        }
-}
-
 static const uint8_t gear_order[6] = { 0, 1, 4, 5, 2, MISSIONARY };
 static const uint8_t gear_good[3] = { G_MUSKETS, G_HORSES, G_TOOLS };
 static const uint8_t gear_kit[18] = { 0, 0, 0,  50, 0, 0,  0, 0, 100,  0, 0, 0,  50, 50, 0,  0, 50, 0 };        /* muskets, horses, tools of unit types 0-5 */
@@ -505,20 +486,6 @@ uint8_t go_inside(uint8_t i) __banked
     if (sel == i)
         sel = NONE;
     return rec[R_POP];
-}
-
-void wait_for_ship(uint8_t i) __banked
-{
-    sure = 0;
-    uflag[i] ^= SENTRY;
-}
-
-void empty_hold(uint8_t n) __banked
-{
-    sure = 0;
-    add_stock(hold_good[n], hold_tons[n]);
-    drop_hold(n);
-    save_colony();
 }
 
 /* ---- the Amiga's hint (hints.c): is this a good place for the first town?  The good it is good for + 1, or 0 ---- */

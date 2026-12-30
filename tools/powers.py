@@ -21,6 +21,7 @@ STRANGERS, PEACE, WAR = range(3)
 OFFER, DEMAND, DECLARED, PIRATES, SIEGE, HEATHENS, APOSTATES, STUFF, CASH, MERCS = range(1, 11)       # self.talk: the screens
 PAIRS = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 TRUCE = 16
+NEVER = 65535
 FRANKLIN = 19
 CLOSE = 2
 

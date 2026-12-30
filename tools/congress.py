@@ -81,7 +81,7 @@ class Congress:
 
     def candidates(self):
         """WINDOWS: one from each category that has anybody left for these times"""
-        era, out = int(self.turn >= 108), []
+        era, out = (self.turn >= 108) + (self.turn >= 308), []
         for cat in range(NCAT):
             left = [f for f in range(25) if CATEGORY[f] == cat and not self.has_father(f)]
             total = sum(WEIGHT[f][era] for f in left)

@@ -26,7 +26,7 @@ HELP = 100                                      # next_father, while France cons
 HELP_BELLS = 6
 MAJORITY = 50
 GRUDGE = 50                                     # the anger of a tribe that sides with the King
-PEACE_ENDS, WAR_ENDS = 200, 250                 # the last turn
+PEACE_ENDS, WAR_ENDS = 508, 608                 # the last turn: the falls of 1799 and 1849 (@SOONRETIRING0, @SOONRETIRING1)
 NOT_YET, WAR, WON, LOST = range(4)              # self.rebellion
 ROOM = 152
 PATROL = 4                                      # so many men-o-war stay in American waters
@@ -35,8 +35,11 @@ MILITIA = 50                                    # Tories rise where fewer are fo
 
 class Revolution:
     def revolution_start(self):
-        self.rebellion, self.last_turn, self.levy, self.force = NOT_YET, PEACE_ENDS, 0, list(FORCE0)
+        self.rebellion, self.going, self.levy, self.force = NOT_YET, 1, 0, list(FORCE0)
         self.declaring = self.liberty_or_death = 0      # the question, and the answer
+
+    @property
+    def last_turn(self): return 0 if not self.going else WAR_ENDS if self.rebellion else PEACE_ENDS
 
     def ports(self): return [k for k, c in enumerate(self.cols) if c[2] == 0 and self.land.coastal(c[0], c[1])]
     def ready(self): return not self.rebellion and self.rebels >= MAJORITY and bool(self.ports())
@@ -52,11 +55,11 @@ class Revolution:
                 self.end_turn()
 
     def declare(self):
-        self.rebellion, self.last_turn, self.levy = WAR, WAR_ENDS, 0           # (levy: rally(), on the first turn)
+        self.rebellion, self.levy = WAR, 0           # (levy: rally(), on the first turn)
         self.tax = self.boycott = self.liberty = 0
         self.next_father = HELP
         for n in range(3):                              # (the pairs of powers with the player: tools/powers.py)
-            self.pact[n], self.until[n] = powers.PEACE, 255
+            self.pact[n], self.until[n] = powers.PEACE, powers.NEVER
         for i, u in enumerate(self.units):
             if 0 < u[3] < 4: self.lose_unit(i)
             elif u[3] == 0 and u[0] >= 240: self.lose_unit(i)
@@ -185,7 +188,7 @@ class Revolution:
         left = sum(u[3] == KING and u[2] != MAN_O_WAR for u in self.units)
         if self.force[3] or any(u[3] == KING and u[2] == MAN_O_WAR for u in self.units): left += sum(self.force[:3])
         if not self.ports() or his >= 9 * ours or self.turn >= WAR_ENDS:
-            self.rebellion, self.last_turn = LOST, 0
+            self.rebellion, self.going = LOST, 0
         elif not his and 2 * left < self.levy:
-            self.rebellion, self.last_turn = WON, 0
+            self.rebellion, self.going = WON, 0
             self.names += 1                             # (a picture)

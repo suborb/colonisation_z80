@@ -91,7 +91,7 @@ class Europe:
                     self.drift[g] += sign(self.price[g] - target) * ((UP[g] + DOWN[g]) // 2) * strength
         pull(range(9, 13), sum(sold[9:13]), lambda g: sold[g], lambda g: 0, 100)
         furs = lambda g: sold[g] >> (g == 4)
-        pull(range(1, 5), sum(map(furs, range(1, 5))), furs, lambda g: (1 + (self.year() < 1600)) if g == 4 else 0, 1)        # (furs: +1 until 1700, which this game does not reach)
+        pull(range(1, 5), sum(map(furs, range(1, 5))), furs, lambda g: ((self.year() < 1700) + (self.year() < 1600)) if g == 4 else 0, 1)        # (furs: +1 until 1700)
         for g in range(16):
             if only not in (-1, g):
                 continue

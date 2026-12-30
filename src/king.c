@@ -64,7 +64,7 @@ static uint8_t offer_navy(void)
 {
     static uint8_t i, best, prey;
 
-    if ((turn & 3) != 3 || turn < crown[4])
+    if ((TICK & 3) != 3 || (uint8_t)(turn >> 2) < crown[4])
         return 0;
     best = prey = 0;
     for (i = 0; i < nu; i++)
@@ -75,7 +75,7 @@ static uint8_t offer_navy(void)
             prey = 1;
     if (!best || best >= PRIVATEER || !prey || rnd() & 1)
         return 0;
-    crown[4] = turn + COOL;
+    crown[4] = (turn + COOL) >> 2;
     return report(NAVY, 0, 0, 0);
 }
 
@@ -83,7 +83,7 @@ static uint8_t sends_to_war(void)
 {
     static uint8_t n, i, k, men;
 
-    if (turn < FIRST_WAR || (turn & 15) != 8 || has_father(FRANKLIN) || rnd() & 3)
+    if (turn < FIRST_WAR || (TICK & 15) != 8 || has_father(FRANKLIN) || rnd() & 3)
         return 0;
     n = rnd() % 3;
     for (i = 0; i < 3; i++) {
@@ -115,7 +115,7 @@ static void at_peace(uint8_t n)
         if (m != n) {
             set_pact(n, m, PEACE);
             p = m ? n + m : n - 1;                      /* (which pair they are) */
-            pact_until[p] = 255;
+            pact_until[p] = NEVER;
         }
 }
 
@@ -168,7 +168,7 @@ static uint8_t next_free(uint8_t n)                     /* does power n become i
         if (cnation[k] == n)
             all += (uint16_t)cpop[k] * rebels_in(k);
     all /= 100;
-    k = 2 * (uint16_t)(turn - 100) / 5;
+    k = turn > 350 ? 100 : 2 * (turn - 100) / 5;
     all += (uint16_t)people * k / 100;
     need = (people >> 1) + FOUNDERS;
     t_town = people;
@@ -188,8 +188,8 @@ static uint8_t next_free(uint8_t n)                     /* does power n become i
 void king_turn(void) __banked                                    /* after the powers have talked, if none has */
 {
     if (turn >= UTRECHT && !rebellion && !folk_of(PLAYER))
-        last_turn = 0;                                  /* (without a town the game ends from 1600 on) */
-    if (talk || rebellion > 1 || next_free(turn & 3) || rebellion)
+        going = 0;                                      /* (without a town the game ends from 1600 on) */
+    if (talk || rebellion > 1 || next_free(TICK & 3) || rebellion)
         return;
     if (!lost_frigate() && !offer_navy() && !sends_to_war())
         succession();

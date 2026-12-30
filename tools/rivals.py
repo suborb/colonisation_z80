@@ -129,7 +129,7 @@ class Rivals:
             if over > 0:
                 ec.put16(t.r, ec.R_GOODS + 2 * g, t.stock(g) - over)
                 made += over * self.bid(g)
-        self.pay_in(n, made * (75 - (self.turn >> 2)) // 100)
+        self.pay_in(n, made * (75 - min(self.turn >> 2, 50)) // 100)
 
     def town(self, k):
         c = self.cols[k]

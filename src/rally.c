@@ -86,8 +86,8 @@ void rally(void) __banked                                        /* before the K
             if (cnation[k] == PLAYER)
                 mobilise(k);
     }
-    if (!(turn & 7)) {                                  /* Parliament votes more */
-        k = (turn >> 3) & 3;
+    if (!(TICK & 7)) {                                  /* Parliament votes more */
+        k = (TICK >> 3) & 3;
         force[k]++;
         tell_of(EV_REINFORCED, 255, rally_force[k]);
     }

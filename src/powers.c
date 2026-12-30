@@ -269,7 +269,7 @@ void powers_turn(void) __banked
     uint8_t p = turn % 6;
 
     if (rebellion) {                                    /* the power that may join us in the war offers mercenaries */
-        if (rebellion == 1 && next_father == HELP && (turn & 7) == 4) {
+        if (rebellion == 1 && next_father == HELP && (TICK & 7) == 4) {
             hirelings();
             if (gold >= t_gold) {
                 talk = MERCS;

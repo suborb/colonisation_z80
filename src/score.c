@@ -75,7 +75,7 @@ void draw_score(void) __banked
 
     count_score();
     planks();
-    para_text(0, turn > last_turn ? "Your Colonization score" : "Your Colonization score so far");
+    para_text(0, ended() ? "Your Colonization score" : "Your Colonization score so far");
     get_leader();
     para(1);
     para_add(name_line);
@@ -122,5 +122,5 @@ void draw_score(void) __banked
         ;
     para_add(p);
     small_end();
-    para_text(23, turn > last_turn ? "Enter: the hall of fame" : go_hint);
+    para_text(23, ended() ? "Press Enter for the hall of fame" : go_hint);
 }

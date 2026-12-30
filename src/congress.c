@@ -26,7 +26,7 @@ void congress_start(void) __banked
     joined = NO_FATHER;
 }
 
-static uint8_t weight(uint8_t f) { return father_weight[2 * f + (turn >= 108)]; }
+static uint8_t weight(uint8_t f) { return father_weight[3 * f + (turn >= 108) + (turn >= 308)]; }
 
 /* one father from each category that has anybody left for these times */
 static void find_candidates(void)

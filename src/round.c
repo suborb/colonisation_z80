@@ -43,6 +43,7 @@ void end_turn(void) __banked
     tide();
     powers_turn(); king_turn();                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     pioneers_turn();
+    tidings();
     turn++;
     news = ev_kind != EV_NONE;
     sel = 255;
@@ -56,9 +57,9 @@ uint8_t draw_question(void) __banked            /* 0: there is none */
 {
     if (title)
         draw_title();
-    else if (scoring || (turn > last_turn && !rebellion))
+    else if (scoring)
         draw_score();
-    else if (turn > last_turn)
+    else if (ended())
         draw_end();
     else if (tax_rise)
         draw_tax();
@@ -91,4 +92,23 @@ uint8_t draw_question(void) __banked            /* 0: there is none */
     else
         return 0;
     return 1;
+}
+
+void dig_in(void) __banked                                       /* U: the chosen soldier digs in, and is passed over until he is woken: U again with the cursor on him */
+{
+    uint8_t i;
+
+    if (sel != 255) {
+        if (!is_ship(utype[sel]) && !uboard[sel]) {
+            uflag[sel] |= FORT;
+            noise = SND_DIG_IN;
+        }
+        return;
+    }
+    for (i = 0; i < nu; i++)
+        if (unation[i] == PLAYER && ux[i] == curx && uy[i] == cury && uflag[i] & (PASSED | PLOWING | ROADWORK)) {
+            uflag[i] &= ~(PASSED | PLOWING | ROADWORK);
+            sel = i;
+            return;
+        }
 }

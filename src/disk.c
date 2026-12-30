@@ -6,7 +6,8 @@
 #include "game.h"
 #include "saves.h"
 
-uint8_t disk, disk_pick, disk_said, slot_turn[SLOTS];
+uint8_t disk, disk_pick, disk_said;
+uint16_t slot_turn[SLOTS];
 static uint8_t head[DISK_HEAD];
 
 extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], v_refused[], v_sold[], v_bought[], t_met[], t_count[];     /* natives.c, in bank D */
@@ -40,9 +41,10 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
+#define VERSION (head[4] & 31)          /* (above it the turn's high byte) */
 #define CHUNK REC_SIZE                  /* pieces go by way of rec: no colony is open */
 
 static uint16_t sum_a, sum_b;
@@ -68,7 +70,7 @@ static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when 
 
     sum_a = sum_b = 0;
     add_up(head, DISK_HEAD);
-    blocks = NBLOCKS - (SAVE_VERSION - head[4]);        /* (each version added one) */
+    blocks = NBLOCKS - (SAVE_VERSION - VERSION);        /* (each version added one) */
     for (k = 0; k < blocks; k++) {
         b = list + k;
         off = (uint16_t)b->at;
@@ -117,7 +119,7 @@ static uint8_t open_slot(uint8_t slot)                  /* to read, as far as th
 {
     if (!plat_file_open(slot, 0))
         return 0;
-    if (plat_file_read(head, DISK_HEAD) && head[0] == 'C' && head[1] == 'O' && head[2] == 'L' && head[3] == 'N' && head[4] && head[4] <= SAVE_VERSION && head[6] == (SCENARIO_SIG & 255) && head[7] == SCENARIO_SIG >> 8)
+    if (plat_file_read(head, DISK_HEAD) && head[0] == 'C' && head[1] == 'O' && head[2] == 'L' && head[3] == 'N' && VERSION && VERSION <= SAVE_VERSION && head[6] == (SCENARIO_SIG & 255) && head[7] == SCENARIO_SIG >> 8)
         return 1;
     plat_file_close(0);
     return 0;
@@ -131,7 +133,7 @@ static uint8_t save_game(uint8_t slot)
     head[1] = 'O';
     head[2] = 'L';
     head[3] = 'N';
-    head[4] = SAVE_VERSION;
+    head[4] = SAVE_VERSION | turn >> 8 << 5;
     head[5] = turn;
     head[6] = SCENARIO_SIG & 255;
     head[7] = SCENARIO_SIG >> 8;
@@ -155,7 +157,7 @@ static uint8_t load_game(uint8_t slot)
         purse[ok] = 0;
     cause_start();                                      /* (nor one of version 2, */
     burned = 0;                                         /* nor of version 3, */
-    if (head[4] < 5)                                    /* nor of version 4, where all could be seen) */
+    if (VERSION < 5)                                    /* nor of version 4, where all could be seen) */
         memset(seen_bits, 255, BITS);
     memset(tribe_foe, 0, 9);                            /* (nor one of version 5) */
     no_orders();                                        /* (nor of 6) */
@@ -164,9 +166,16 @@ static uint8_t load_game(uint8_t slot)
     memset(income, 0, 64);                              /* (nor of 10) */
     forget_names();                                     /* (nor of 11) */
     sailing = 0;
+    turn = 0;                                           /* (nor of 13) */
     ok = pass(TAKE);
     plat_file_close(0);
-    if (head[4] < 8)                                    /* (its first towns are the scenario's) */
+    if (VERSION < 14) {
+        crown[4] >>= 2;
+        for (head[0] = 0; head[0] < 6; head[0]++)
+            if (pact_until[head[0]] == 255)
+                pact_until[head[0]] = NEVER;
+    }
+    if (VERSION < 8)                                    /* (its first towns are the scenario's) */
         for (head[0] = 0; head[0] < nc0; head[0]++)
             town_name[head[0]] = head[0];
     name_nations();
@@ -182,7 +191,7 @@ void open_disk(void) __banked
     for (s = 0; s < SLOTS; s++) {
         slot_turn[s] = 0;
         if (open_slot(s)) {
-            slot_turn[s] = head[5];
+            slot_turn[s] = head[5] | (uint16_t)(head[4] >> 5) << 8;
             plat_file_close(0);
         }
     }

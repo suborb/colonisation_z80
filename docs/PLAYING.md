@@ -207,16 +207,16 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.
 - After you end a turn the computer's units move: each makes up to 3 random steps (a ship 4) under the same movement rules; land units stay near where they started (the natives
   within 2 squares, the European powers within 4), ships sail anywhere on the ocean, units aboard a ship stay aboard. A wandering brave or soldier can stand in your way. The random numbers are a fixed generator, so the same keys always give the same game (this is how it is tested).
-- The game ends after 200 turns with your score (Sym Shift 0 shows it at any time): 1 for a criminal, servant or convert, 2 for a free colonist, 4 for a skilled one; 5 for each founding father; 1 for each 1000 gold and each
-  point of rebel sentiment; less 3 for every native village you destroyed; and if you win your independence, twice all that; only half as much again if another power was free before you, or a quarter if two were. The better the score, the grander what they name after you. A War of Independence gives it until turn 250.
+- The game runs from 1492 to 1800, one turn a year until 1600 and then two, about 508 turns; you are told ten years before the end. Then comes your score (Sym Shift 0 shows it at any time): 1 for a criminal, servant or convert, 2 for a free colonist, 4 for a skilled one; 5 for each founding father; 1 for each 1000 gold and each
+  point of rebel sentiment; less 3 for every native village you destroyed; and if you win your independence, twice all that; only half as much again if another power was free before you, or a quarter if two were. The better the score, the grander what they name after you. A War of Independence begun before then gives it until 1850.
 - Your King has wars of his own: he may end your peace with a power, and sends gold and veterans to your biggest town. When enemy warships hunt your ships and you have no warship, he may offer a frigate; she waits in
-  Europe. After 1600 one power may take over all that another has in the New World. The other powers can become independent too, about turn 200 or later: you are warned when one is near.
+  Europe. After 1600 one power may take over all that another has in the New World. The other powers can become independent too, about 1645 or later: you are warned when one is near.
 - Independence: Sym Shift 3 (the Congress) shows how many of your people are for it, and how large the King's army is; it grows by one every 16 turns. Statesmen make liberty bells, and bells make rebels. From 50% on, and with a port,
   "Declare independence" in the Game menu asks whether to declare it. Prepare first. Your ships and people at sea or in Europe are lost, nobody sails to Europe again, taxes and boycotts end, custom houses go on selling, and no new
   towns can be founded. The other powers stay out of it and cannot be attacked. Angry tribes get muskets and horses from the King. Veterans in your towns become the Continental Army, others when they win a fight.
 - Every second turn some 6 of the King's men land within 2 squares of one of your ports ("the King lands!"), and attack from the next turn on. Attack them first, from outside your towns: the land then helps you as it helps
   braves. Up to four men-o-war stay to blockade your ports and attack your ships, and Parliament sends him more men every 8 turns. The Congress screen now shows what he has left. You win when he holds no town and has lost more than half of his men; so take back what he
-  takes. You lose when he has all your ports or nine tenths of your people, or when turn 250 ends. On the first turn your veterans join the Continental Army in towns where at least half the people are for independence: soldiers there first, then veterans at work if the town has 50 muskets for each. The more
+  takes. You lose when he has all your ports or nine tenths of your people, or if it is not won by 1850. On the first turn your veterans join the Continental Army in towns where at least half the people are for independence: soldiers there first, then veterans at work if the town has 50 muskets for each. The more
   rebels in a town, the harder you hit when you retake it and the less the King does when he attacks; where most are Tories, some take up arms for him. Custom houses get half price from smugglers, and France may offer you mercenaries.
   Liberty bells bring France in: cavalry, guns, regulars and a man-o-war, to your biggest port.
 
@@ -226,7 +226,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   (choose five emigrants, who wait on the docks), or nothing; or an angry tribe, or your people are never seen again. Scouts fare better, seasoned scouts best; with Hernando de Soto in the Congress it is
   always good. Burial mounds: you choose whether to dig. Games saved before this was added have no lost cities.
 
-Mines run out in the end, sooner the more is dug. A convert left outside a town for 8 turns goes home. With no town at all the game ends from 1600 on.
+Mines run out in the end, sooner the more is dug. A convert left outside a town for 8 turns goes home. With no town at all the game ends from 1600 on, and you are told why. Games saved by earlier versions still load, and go on to 1800.
 
 ## Checking it
 `python3 tools/map_check.py` (how the map is drawn, against the Amiga's rule), `tools/game_check.py [keys]` (plays a key sequence in JNext and on the Python reference and compares every unit and

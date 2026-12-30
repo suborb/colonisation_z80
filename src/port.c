@@ -213,7 +213,7 @@ void draw_europe(void) __banked
     }
     cost = shop_price(entry);                                       /* the one who came last: Enter, for another */
     para(10);
-    para_add("Enter: ");
+    para_add("Press Enter for: ");
     para_add(entry >= 3 && entry < 3 + BUY_LINES ? unit_name[spot] : spot == 28 ? "Colonist" : job_name[spot]);
     para_add(", ");
     para_num(cost);

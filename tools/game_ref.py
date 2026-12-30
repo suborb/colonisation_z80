@@ -501,7 +501,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         if k in ('o', 'p'): return self.more_key(k)
         if k == '$': return self.buy()
         if self.turn > self.last_turn or self.scoring:
-            if k in ('b', 'enter') and (self.rebellion or self.scoring): self.scoring ^= 1
+            if k in ('b', 'enter'): self.scoring ^= 1
             return
         if self.asked:
             self.answer(k)

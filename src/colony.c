@@ -447,7 +447,11 @@ void draw_colony(uint8_t k) __banked
                 net += cs_used[p];
             blank(line, 3);
             put_num(line, net > 99 ? 0 : net > 9 ? 1 : 2, net);
-            show_on((64 + c[2] + w) / 4 - 3, (9 + c[3]) >> 3, line, 3, net < (int16_t)n ? RED : WHITE, BG_FIELD);
+            tx = (64 + c[2] + w) / 4;
+            ty = (9 + c[3]) >> 3;
+            show_on(tx - 3, ty, line, 3, net < (int16_t)n ? RED : WHITE, BG_FIELD);
+            c = art_size(ART_GOODS + p);                            /* over it, what it is */
+            art_good((tx << 2) - c[0], (ty << 3) - c[1], p);
         }
     }
 

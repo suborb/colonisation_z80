@@ -29,7 +29,7 @@ class King:
 
     def king_turn(self):
         """after the powers have talked, if none has"""
-        if self.turn >= UTRECHT and not self.rebellion and not self.folk_of(0): self.last_turn = 0          # MANUAL: without a town the game ends from 1600 on
+        if self.turn >= UTRECHT and not self.rebellion and not self.folk_of(0): self.going = 0          # MANUAL: without a town the game ends from 1600 on
         if self.talk or self.rebellion > 1: return
         if self.next_free(self.turn & 3) or self.rebellion: return
         self.lost_frigate() or self.offer_navy() or self.sends_to_war() or self.succession()
@@ -48,11 +48,11 @@ class King:
         return self.tell_king(MERCY, 0, by)
 
     def offer_navy(self):
-        if self.turn & 3 != 3 or self.turn < self.crown[4]: return False
+        if self.turn & 3 != 3 or self.turn >> 2 < self.crown[4]: return False
         ours = [u[2] for u in self.units if u[3] == 0 and u[2] in mv.SHIPS]
         if not ours or max(ours) >= combat.PRIVATEER: return False
         if not any(0 < u[3] < 4 and u[0] < 240 and (u[2] == combat.PRIVATEER or u[2] == combat.FRIGATE and self.at_war(0, u[3])) for u in self.units) or self.rnd() & 1: return False
-        self.crown[4] = self.turn + COOL
+        self.crown[4] = self.turn + COOL >> 2
         return self.tell_king(NAVY, 0)
 
     def sends_to_war(self):
@@ -94,14 +94,14 @@ class King:
         for m in range(4):
             if m != n:
                 self.settle_pact(n, m, powers.PEACE)
-                self.until[powers.pair(n, m)] = 255
+                self.until[powers.pair(n, m)] = powers.NEVER
 
     def next_free(self, n):
         """does power n become independent?"""
         if not n or self.turn < 100 or self.is_free(n): return False
         people = self.folk_of(n)
         if not people: return False
-        for_it = sum(c[3] * self.colony(k).sons() for k, c in enumerate(self.cols) if c[2] == n) // 100 + people * (2 * (self.turn - 100) // 5) // 100
+        for_it = sum(c[3] * self.colony(k).sons() for k, c in enumerate(self.cols) if c[2] == n) // 100 + people * min(100, 2 * (self.turn - 100) // 5) // 100
         need = (people >> 1) + FOUNDERS
         self.shown = people, need
         if for_it >= need:

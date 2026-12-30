@@ -10,8 +10,8 @@ static void slot_line(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
     small_line(row, a, paper);
     para_num(slot);
     if (slot_turn[slot - 1]) {
-        para_add(": turn ");
-        para_num(slot_turn[slot - 1]);
+        para_add(": ");
+        para_date(slot_turn[slot - 1]);
     } else
         para_add(": empty");
     small_end();

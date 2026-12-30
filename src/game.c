@@ -23,7 +23,7 @@ uint8_t wpic[MAXV], wflag[MAXV];
 
 /* ---- the game: state ---- */
 #define MAX_COLONISTS 32
-uint8_t turn = 1;
+uint16_t turn = 1;
 uint8_t sel = 255;                /* the selected unit, or 255 */
 uint8_t curx = 28, cury = 13;     /* the map cursor, used when no unit is selected (starts at the middle of the first view) */
 uint8_t open_col = 255;           /* the colony whose screen is open, or 255 */
@@ -551,9 +551,18 @@ void new_game(void)
     select_next();
 }
 
+uint8_t ended(void) { return !going || turn > (rebellion != 0 ? WAR_ENDS : PEACE_ENDS); }
+
+void para_date(uint16_t t)
+{
+    if (t > 108)
+        para_add(t & 1 ? "Spring " : "Fall ");          /* (@TIMECHANGE) */
+    para_num(t <= 108 ? 1491 + t : 1600 + ((t - 109) >> 1));
+}
+
 static uint8_t busy(void)                               /* is there a question or a screen? */
 {
-    return title || turn > last_turn || (scoring | tax_rise | choosing | declaring | sailing | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
+    return title || ended() || (scoring | tax_rise | choosing | declaring | sailing | plea | visit | fight | talk | envoy | claim | barter | rumor | disk | in_congress | in_europe | orders) || open_col != 255;
 }
 
 static uint8_t back;
@@ -599,7 +608,7 @@ void more_key(uint8_t keys)                             /* on the colony screen:
         draw_map();
         return;
     }
-    if (open_col == 255 || claim || cnation[open_col] != PLAYER || turn > last_turn)
+    if (open_col == 255 || claim || cnation[open_col] != PLAYER || ended())
         return;
     town_key(keys);
     save_colony();
@@ -612,7 +621,7 @@ void more_key(uint8_t keys)                             /* on the colony screen:
 
 /* ---- for the front end (ui.c) ---- */
 #pragma constseg BANK_5
-const char choose_hint[] = "Arrows: choose  Enter: do it", go_hint[] = "Enter: go on";
+const char choose_hint[] = "Use the arrows, then press Enter", go_hint[] = "Press Enter to continue";
 uint8_t told_id = 255, music_on = BACKGROUND_MUSIC | EVENT_MUSIC | SOUND_EFFECTS, noise = 255;
 uint8_t options = SHOW_INDIANS | SHOW_FOREIGN | SHOW_OWN, hidden = 255;
 uint8_t quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot;

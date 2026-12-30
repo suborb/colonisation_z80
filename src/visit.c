@@ -193,15 +193,27 @@ void draw_village(void) __banked
 /* ---- @INDIANSCONVERT, @DEADCONVERTS: for news.c ---- */
 #pragma bssseg BANK_36
 
+static const uint8_t tale_text[4] = { T_DEADCONVERTS, T_TIMECHANGE, T_SOONRETIRING0, T_SOONRETIRING1 };       /* (told by news.c in a box, as EV_FAITH with these) */
+
+void tidings(void) __banked                             /* PORT: he is warned ten years before the end */
+{
+    if (turn == 108 && !(options & NO_HINTS))
+        tell_later(EV_FAITH, 255, 1, 0);
+    else if (turn == PEACE_ENDS - 20 && !rebellion)
+        tell_later(EV_FAITH, 255, 2, 0);
+    else if (turn == WAR_ENDS - 20 && rebellion == AT_WAR)
+        tell_later(EV_FAITH, 255, 3, 0);
+}
+
 void draw_converts(uint8_t k, uint8_t tribe) __banked
 {
     static char name[33];
 
-    speaker(k == 255 ? PRIEST : 2 * tribe);
+    speaker(k != 255 ? 2 * tribe : tribe ? GENTLEMAN : PRIEST);
     if (k != 255) {
         name[put_colony_name(name, 0, k)] = 0;
         told_s[0] = name;
     }
-    tell(3, k == 255 ? T_DEADCONVERTS : T_INDIANSCONVERT);
+    tell(3, k == 255 ? tale_text[tribe] : T_INDIANSCONVERT);
     para_text(23, go_hint);
 }

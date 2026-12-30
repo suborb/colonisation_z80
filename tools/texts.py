@@ -36,7 +36,10 @@ TEXTS = {                                                       # name: what is 
     'TRADEWITH': [], 'TRADEMERCANTILISM': [], 'TRADENOCARGO': [], 'TRADENOWANT': [], 'TRADEATWAR': [],
     'CARGOLOAD': [], 'CARGOUNLOAD': [], 'OVERBOARD': [], 'SUREDISBAND': [], 'DISBANDSHIP': [],
     'LOSTCITY0': [], 'RECRUITCHOOSE': [('%COUNTRY', '%STRING1')],
-    'SAILHOME': [], 'EUROPENOTLEAVE': [], 'FINDCITY': [], 'LANDFALL': [], 'LANDFALL2': [], 'PRICEUP': [], 'PRICEDOWN': [], 'TUTORIAL2': [], 'TUTORIAL3': [], 'INDIANSCONVERT': [], 'DEADCONVERTS': [],
+    'SAILHOME': [], 'EUROPENOTLEAVE': [], 'FINDCITY': [], 'LANDFALL': [], 'LANDFALL2': [], 'PRICEUP': [], 'PRICEDOWN': [], 'TUTORIAL2': [], 'TUTORIAL3': [], 'INDIANSCONVERT': [], 'TIMECHANGE': [('^^Colonization Help: Time Scale ^ ', '')],
+    'SOONRETIRING0': [('%STRING0 %STRING1 plans', 'You plan'), ('that he would postpone his', 'that you would postpone your')], 'SOONRETIRING1': [('General %STRING1', 'General')],
+    'RETIRING': [('%STRING0 %STRING1 steps', 'You step'), ('%STRING2', '%STRING0')], 'RETIRING2': [('accepts surrender from %STRING0 %STRING1, who retires to country', 'accepts your surrender, and you retire to a country'), ('%STRING2', '%STRING0')],
+    'LOSENOCOLONIES': [('%STRING0 %STRING1.  Our efforts', 'Viceroy, our efforts')], 'DEADCONVERTS': [],
     'LANDHO': [], 'COLONY': [], 'RENAMECOLONY': [], 'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
     'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to exile in %STRING2', 'You are stripped of titles, and escape to exile')],
 }

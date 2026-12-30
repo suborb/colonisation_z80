@@ -81,7 +81,7 @@ static uint8_t where(void)                                          /* in the or
         return leaf_chooses() ? ON_BACK : ON_PAGE;
     if (title && !disk)
         return title == TITLE_MENU ? ON_LIST : ON_BACK;
-    if (turn > last_turn || scoring)
+    if (ended() || scoring)
         return ON_OVER;
     if (tax_rise)
         return ON_TAX;
@@ -806,7 +806,7 @@ static void ui_key(uint8_t key)
         return;
     }
     if (key == K_ENTER) {
-        if (context == ON_OVER && turn > last_turn && (scoring || !rebellion))
+        if (context == ON_OVER && ended() && scoring)
             naming = N_OVER;                                        /* the end */
         else
             press(KEY_BUILD);
@@ -1311,7 +1311,7 @@ void ui_frame(void) __banked
     read_mouse();
     if (rebellion != VICTORY)
         won = 0;
-    else if (!won && turn > last_turn) {
+    else if (!won && ended()) {
         won = 1;
         naming |= N_WON;
     }

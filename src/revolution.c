@@ -9,7 +9,7 @@ uint8_t cause[CAUSE], declaring;
 void cause_start(void)                                  /* also for a saved game from before there was a war */
 {
     rebellion = NOT_YET;
-    last_turn = PEACE_ENDS;
+    going = 1;
     levy = 0;
     crown[0] = crown[1] = crown[2] = crown[3] = crown[4] = 0;
     force[0] = FORCE_0;
@@ -52,7 +52,6 @@ static void declare(void)
     static uint8_t i;
 
     rebellion = AT_WAR;
-    last_turn = WAR_ENDS;
     levy = 0;                                           /* (rally.c sets it on the first turn) */
     tax = 0;
     boycott = 0;
@@ -60,7 +59,7 @@ static void declare(void)
     next_father = HELP;
     for (i = 0; i < 3; i++) {                           /* (the pairs of powers with the player) */
         pact[i] = PEACE;
-        pact_until[i] = 255;
+        pact_until[i] = NEVER;
     }
     for (i = 0; i < nu; i++)
         if (unation[i] && unation[i] < 4)               /* the other powers' people go home: they stay out of it */
@@ -152,8 +151,8 @@ void revolution_turn(void) __banked                              /* after the ri
     static uint8_t i, k, here;
 
     if (!rebellion) {
-        if ((turn & 15) == 0)
-            force[(turn >> 4) & 3]++;
+        if ((TICK & 15) == 0)
+            force[(TICK >> 4) & 3]++;
         return;
     }
     if (joined == HELP) {
@@ -171,7 +170,7 @@ void revolution_turn(void) __banked                              /* after the ri
             lose_unit(i);
             force[3]++;
         }
-    if (turn & 1 && force[3] && to_land()) {
+    if (TICK & 1 && force[3] && to_land()) {
         k = rnd() % nc;
         for (i = 0; i < nc; i++) {
             if (port(k) && invade(k))
@@ -215,7 +214,7 @@ void tide(void) __banked                                         /* how the war 
         rebellion = VICTORY;
     else
         return;
-    last_turn = 0;
+    going = 0;
 }
 
 /* ---- the screens ---- */
@@ -266,7 +265,7 @@ void draw_war(void) __banked                                     /* in its place
     next();
     piece("He gives up when he holds no town and fewer than ", (levy + 1) >> 1, " of his units are left.");
     next();
-    piece("We lose if he takes all our ports, or nine tenths of our people, or by turn ", WAR_ENDS, ".");
+    piece("We lose if he takes all our ports, or nine tenths of our people, or if there is no end to the war by ", 1850, ".");
     next();
     if (next_father == HELP) {
         piece("France may join us, for more liberty bells: ", liberty, " so far");
@@ -293,9 +292,10 @@ void draw_declare(void) __banked
 void draw_end(void) __banked
 {
     planks();
-    speaker(TROOPER);
-    para(tell(3, rebellion == VICTORY ? T_WINNING : T_LOSING1) + 1);
-    piece("The year: ", turn <= 108 ? 1491 + turn : 1600 + (turn - 109) / 2, ".");
+    speaker(rebellion != 0 ? TROOPER : GENTLEMAN);
+    told_s[0] = home_port;
+    para(tell(3, rebellion == VICTORY ? T_WINNING : rebellion != 0 ? turn > WAR_ENDS ? T_RETIRING2 : T_LOSING1 : going != 0 ? T_RETIRING : T_LOSENOCOLONIES) + 1);
+    para_date(turn);
     para_end();
-    para_text(23, "Enter: your score");
+    para_text(23, "Press Enter for your score");
 }

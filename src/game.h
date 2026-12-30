@@ -51,7 +51,9 @@ extern const char new_colony_name[], nothing_name[];
 #define IN_PORT 241                      /* in Europe, */
 #define TO_AMERICA 242                   /* or on the way back */
 
-extern uint8_t turn, sel, curx, cury, news;
+extern uint16_t turn;                    /* 1 is 1492; from 109 on, which is the spring of 1600, two a year */
+#define TICK ((uint8_t)turn)             /* for what comes every so many turns */
+extern uint8_t sel, curx, cury, news;
 extern uint8_t nu, nc, nv, nc0;          /* units, colonies, native villages; nc0 the colonies the scenario started with (the later ones are named by number) */
 extern uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uspec[MAXU];      /* (uspec: what a person was trained as) */
 extern uint8_t umoves[MAXU], uboard[MAXU], uhx[MAXU], uhy[MAXU];
@@ -408,9 +410,13 @@ extern uint8_t cause[CAUSE];             /* saved as it is: */
 #define AT_WAR 1
 #define VICTORY 2
 #define DEFEAT 3
-#define last_turn cause[1]               /* the game ends after it; the score is England's total population */
-#define PEACE_ENDS 200
-#define WAR_ENDS 250
+#define going cause[1]                   /* 0: the game is over */
+#define PEACE_ENDS 508                   /* the last turn, the fall of 1799 (the Amiga's texts: he retires in 1800); */
+#define WAR_ENDS 608                     /* at war that of 1849 */
+#define NEVER 65535                      /* pact_until */
+uint8_t ended(void);                     /* is the game over? */
+void para_date(uint16_t t);              /* the year of turn t, with the season from 1600 on */
+void tidings(void) __banked;             /* visit.c: as a turn ends, what the calendar brings */
 #define levy cause[2]                    /* the King's ground forces when the war began */
 #define force (cause + 3)                /* what he can still send: regulars, cavalry, artillery, men-o-war */
 #define FORCE_0 31
@@ -529,13 +535,14 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 13                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 14                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
 #define MESSAGE 2
 enum { NOT_SAID, SAVED, FAILED, NO_GAME, DAMAGED_GAME, BROKEN };         /* disk_said */
-extern uint8_t disk, disk_pick, disk_said, slot_turn[SLOTS];     /* the turn each saved game is at, 0: none */
+extern uint8_t disk, disk_pick, disk_said;
+extern uint16_t slot_turn[SLOTS];     /* the turn each saved game is at, 0: none */
 void open_disk(void) __banked;
 void disk_key(uint16_t keys) __banked;
 void draw_disk(void) __banked;

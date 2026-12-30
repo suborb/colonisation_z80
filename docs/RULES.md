@@ -215,7 +215,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   become the Continental Army; bells bring another power's help; the land helps our attacks on the King's men outside towns; what wins and what loses the war.
 - SAVE: the King's army, four words at 0x6A of the file (regulars, cavalry, men-o-war, artillery): 31, 15, 8 and 14 at this difficulty in a new game. tools/mkdata.py refuses a save with another army.
 - PORT, the original's figures are not known: the army grows by one every 16 turns; waves of 6, every second turn, within 2 squares of a port taken at random; odds of 1 to 2 or better make them attack (tools/combat.py rival_turn), and
-  they march on any town; surrender below half; six times the bells of a first father for France's help, always France; anger of 50 for a tribe to side with the King; turn 250 as the end.
+  they march on any town; surrender below half; six times the bells of a first father for France's help, always France; anger of 50 for a tribe to side with the King; the fall of 1849 as the end (@SOONRETIRING1).
 - PORT: the other powers' units go home and their towns stand still, to make room in the table of units.
 - Simulated wars from turn 160, 6 towns near each other with 1 to 5 veterans, guns and dragoons each: who attacks what lands won 67 of 288 (51 of 96 before the rules below were added), who sat still lost all 24.
 - MANUAL: on the first turn each town where at least half are for us musters veterans into the Continental Army, more where more are for us (PORT: of its people, (percent - 40) / 60, at least one): first soldiers in
@@ -394,6 +394,12 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (LabelsENG: "Continue turn.", "Zoom to colony.", "Zoom to Europe."): what happens in a town is told with a way to go there. PORT: the Amiga has a box for each; here they are one list. The Amiga tells of
   every good but food each time it reaches another 100 tons or fills the warehouse (hunk 93). PORT: only of goods made to be shipped, once, when the warehouse becomes full of one; tools or lumber went up and down
   and were told again and again. "Waits for tools" and "no pupils" are told once while they last.
+
+## The calendar (src/game.c para_date(), src/visit.c tidings(), src/revolution.c draw_end())
+- TABLE: two turns a year from 1600, Spring and Fall (@TIMECHANGE); he retires in 1800, or in 1850 when the War of Independence goes on (@SOONRETIRING0, @SOONRETIRING1, @RETIRING, @RETIRING2); without a town he
+  is called home (@LOSENOCOLONIES).
+- PORT: the warnings come ten years before. Two figures that grew with the turns now stop: the others' towns lose at most half of what they sell, and the support for the other powers' independence rises by 100% at most.
+- PORT: the turn is two bytes since version 14 of the saved games. The games of older versions load, also those which would have ended at turn 200.
 
 ## How the map is drawn (tools/terrain.py square(), src/view.c)
 - TABLE (the Amiga's program, hunk 73): a square is its ground, the fringes of its neighbours' ground over its four edges (12 pictures for each kind of terrain, of which these four are used), then forest, plowing, hills or mountains, river, coast, what grows there, road, and who is there.

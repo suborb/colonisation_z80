@@ -1149,7 +1149,7 @@ static void arm(uint8_t k)                              /* a garrison for a town
     muskets = stock(G_MUSKETS);
     cost = 50 * (uint16_t)price[G_MUSKETS] + 50;
     n = cnation[k];
-    if (((turn + k) & 15) == 0 && muskets < 50 && purse[n] >= cost) {       /* a ship brings some */
+    if (((TICK + k) & 15) == 0 && muskets < 50 && purse[n] >= cost) {       /* a ship brings some */
         muskets += 50;
         purse[n] -= cost;
     }
@@ -1189,7 +1189,7 @@ static void sell_surplus(uint8_t n)                     /* what town rec_col has
                 made += (uint16_t)over * (price[g] - 1);
         }
     }
-    pay_in(n, (uint32_t)made * (75 - (turn >> 2)) / 100);
+    pay_in(n, (uint32_t)made * (turn > 200 ? 25 : 75 - (TICK >> 2)) / 100);
 }
 
 int16_t pilgrims[4];                                    /* crosses towards each power's next immigrant */
@@ -1245,13 +1245,13 @@ void rivals_turn(void) __banked
                 ;
             rec[R_ITEM] = i < NBUILD ? build_order[i] : NOTHING;
         }
-        if (((turn + k) & 7) == 0) {
+        if (((TICK + k) & 7) == 0) {
             plan();
             improve_land(n);
         }
         one_turn();
         pilgrims[n] += colony_net(G_CROSSES);
-        if (((turn + k) & 15) == 8)
+        if (((TICK + k) & 15) == 8)
             sell_surplus(n);
         if (rec[R_POP] >= 3)
             arm(k);
@@ -1269,7 +1269,7 @@ void rivals_turn(void) __banked
         for (i = 0; i < nu; i++)
             if (unation[i] == n)
                 people++;
-        hired = (turn & 7) == n && purse[n] >= RICH;
+        hired = (TICK & 7) == n && purse[n] >= RICH;
         if (!hired) {
             people = 2 * people + 8;
             if (power_of(n) == ENGLAND)

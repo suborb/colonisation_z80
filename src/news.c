@@ -21,12 +21,12 @@ void news_forget(void) __banked
 
 void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) __banked
 {
-    if (options & NO_REPORTS)
+    if (options & NO_REPORTS && (kind != EV_FAITH || !arg))         /* (that the end is near is always told) */
         return;
     if ((kind == EV_TOOLS || kind == EV_NO_PUPIL) && still(kind, k, arg))
         return;
-    if (rep_turn != turn) {
-        rep_turn = turn;
+    if (rep_turn != TICK) {
+        rep_turn = TICK;
         n_rep = 0;
     }
     if (n_rep == MOST)
@@ -148,5 +148,5 @@ void draw_news(void) __banked
     ev_kind = kind;
     ev_col = col;
     ev_arg = arg;
-    para_text(23, "Arrows, Enter or a click: go there  Esc: continue");
+    para_text(23, "Press Enter to go there, Esc to continue");
 }

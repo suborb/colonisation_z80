@@ -241,7 +241,7 @@ def make_europe_h(out, d, info):
         f'#define NFATHERS 25\n#define NCAT {congress.NCAT}\n#define LIBERTY0 {s["liberty"]}\n#define NEXT_FATHER0 {s["next_father"]}\n'
         f'static const uint8_t fathers0[4] = {{{row(s["fathers"].to_bytes(4, "little"))}}};\n'
         f'static const uint8_t father_cat[25] = {{{row(congress.CATEGORY)}}};\n'
-        f'static const uint8_t father_weight[50] = {{{row(w for f in congress.WEIGHT for w in f[:2])}}};      /* before 1600, after */\n'
+        f'static const uint8_t father_weight[75] = {{{row(w for f in congress.WEIGHT for w in f)}}};      /* before 1600, before 1700, after */\n'
         f'static const char *const father_name[25] = {{{words(congress.NAMES)}}};\nstatic const char *const father_effect[25] = {{{words(congress.EFFECT)}}};\n'
         f'static const char *const cat_name[NCAT] = {{{words(congress.CATEGORIES)}}};\n')
 
@@ -345,7 +345,7 @@ def make_ocean(d, info, layers):
 
 
 ART_BANK0 = 26                  # the first art bank: 8 KB pages 52, 53, ... (the code bank is 25, page 50: see zpragma.inc)
-ART_GOODS, ART_SKY = 48, 64        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37).  The people are the map's (make_atlas())
+ART_GOODS, ART_SKY = 48, 67        # sprite ids: 0-47 Building.ss, 48-63 the goods' icons (Icons.ss 22-37), 64-66 the hammer, the cross and the bell, in the order of economy.py's goods.  The people are the map's (make_atlas())
 # TABLE (the Amiga program's hunk 31): Icons.ss 81 + n, but these have others: a pioneer, a soldier, a scout and a missionary without their gear, and a convert
 PERSON = {n: 81 + n for n in range(28)} | {20: 58, 21: 59, 22: 60, 24: 61, 27: 66}
 
@@ -372,7 +372,7 @@ def pik_backdrop():
 
 def make_art(out, d, info):
     """The colony screen's sprites and the colonies' detail records, in 8 KB pages (a sprite never crosses a page: it is mapped into slot 6 to be drawn)."""
-    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [pik_backdrop(), idx_sprite('WoodTile', 0)]
+    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', n) for n in (54, 56, 62)] + [pik_backdrop(), idx_sprite('WoodTile', 0)]
     pages = [bytearray()]
     table = bytearray()
     for w, h, px in sprites:

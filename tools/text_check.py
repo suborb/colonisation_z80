@@ -36,6 +36,7 @@ def check_hints(c, draw, cu, val, put):
         if n in kinds: c.tell_later(kinds[n], k, 1, 0)
     assert c.news_due() == 4, kinds
     put(hint=4); draw('news of all sorts', c.draw_hint, 24)
+    for n in (1, 2, 3): c.tell_later(kinds['EV_FAITH'], 255, n, 0); assert c.news_due() == 5; put(hint=5); draw(f'the calendar {n}', c.draw_hint, 24); c.hint_does(13, 255)
     c.tell_later(kinds['EV_CONVERT'], ours[2], 3, 0); c.tell_later(kinds['EV_FAITH'], 255, 0, 0)
     for what in ('come', 'gone'): assert c.news_due() == 5; put(hint=5); draw(f'converts {what}', c.draw_hint, 24); assert c.hint_does(13, 255) == 2
     put(hint=4)
@@ -82,7 +83,7 @@ def check_hints(c, draw, cu, val, put):
 def main(show):
     with tempfile.TemporaryDirectory() as tmp:
         c = play_check.Both(play_check.build(Path(tmp)), 1).c
-        val = lambda n, t=u8: t.in_dll(c, n)
+        val = lambda n, t=None: (t or (u16 if n == 'turn' else u8)).in_dll(c, n)
         def put(**k):
             for n, v in k.items():
                 val(n, {'t_gold': u16, 'e_sum': u16, 'n_price': ctypes.c_int16, 'n_limit': ctypes.c_int16, 'gold': ctypes.c_uint32, 'turn': u16}.get(n, u8)).value = v
@@ -110,7 +111,7 @@ def main(show):
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
             if (not faces) != bool(re.match(r'news|prices|name|page|hall|tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             if name.startswith('europe'):               # (the harbour is its picture, and the only one; words over it are meant)
-                if [f[1] for f in faces] != [104, 104] or rows[4].split() != ['Recruit', 'Purchase', 'Train'] or not rows[10].strip().startswith('Enter: '): bad.append(f'{name}: {faces}, {rows[2:11]}')
+                if [f[1] for f in faces] != [104, 104] or rows[4].split() != ['Recruit', 'Purchase', 'Train'] or not rows[10].strip().startswith('Press Enter for: '): bad.append(f'{name}: {faces}, {rows[2:11]}')
                 faces = []
             for x0, y0, x1, y1 in faces:
                 for r in range(y0 // 8, (y1 + 7) // 8):
@@ -242,6 +243,8 @@ def main(show):
         put(naming=0)
         for w in (2, 3): cu('cause')[0] = w; draw(f'end {w}', c.draw_end, 22); draw(f'score {w}', c.draw_score, 24)
         cu('cause')[0] = 0; draw('score 0', c.draw_score, 24)
+        for on in (0, 1): cu('cause')[1] = on; put(turn=509 if on else 120); draw(f'end in peace {on}', c.draw_end, 22)
+        cu('cause')[0] = 3; put(turn=609); draw('end of a long war', c.draw_end, 22); cu('cause')[0] = 0; cu('cause')[1] = 1; put(turn=1)
         for good in (0, 13):
             for entry in (0, 8, 20): put(cur_good=good, entry=entry, cur_ship=ship); val('boycott', u16).value = 1 << 13; draw(f'europe {good} {entry}', c.draw_europe, 24)
         was = [list(cu(a)[:]) for a in ('ux', 'uy', 'utype', 'uspec', 'uboard', 'uflag')]
@@ -274,7 +277,7 @@ def main(show):
         longest = max((k for k in range(val('nc').value)), key=lambda k: len(name_of(k)))
         for kind in range(1, 38):
             for arg in (0, 1, 2, 11, 17) if kind not in (EV := {1: (0, 41, 43, 47), 3: (24, 27, 41), 19: (24, 27), 28: (0, 1, 2), 23: (0, 1, 2), 5: (0, 5, 28), 8: (0, 5, 28)}) else EV[kind]:
-                if kind == 4 and arg > 15 or kind in (14, 17) and arg > 15 or kind >= 36 and arg > 11: continue
+                if kind == 4 and arg > 15 or kind in (14, 17) and arg > 15 or kind >= 36 and arg in (0, 17): continue        # (no power is at war with itself)
                 put(news=1, ev_kind=kind, ev_arg=arg, ev_col=longest, ev_count=12); draw(f'map event {kind} {arg}', c.draw_status, 24)
                 if small.raw[65 * 23:].strip(b'\0 '): bad.append(f'map event {kind} {arg}: two lines')
         put(news=0)

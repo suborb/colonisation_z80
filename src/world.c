@@ -191,8 +191,7 @@ void draw_status(void) __banked
             para_add(" more)");
         }
     } else {
-        para_add("Turn ");
-        para_num(turn);
+        para_date(turn);
         para_add("  Gold ");
         para_gold();
         para_add("  Population ");

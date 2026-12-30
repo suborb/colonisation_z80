@@ -28,8 +28,8 @@ uint8_t answer_key(uint16_t keys) __banked           /* the keys that have just 
         draw_map();
         return 1;
     }
-    if (turn > last_turn || scoring) {              /* the game is over, or the player looks at the score */
-        if (keys & (KEY_BUILD | KEY_OPEN) && (rebellion || scoring)) {
+    if (ended() || scoring) {              /* the game is over, or the player looks at the score */
+        if (keys & (KEY_BUILD | KEY_OPEN)) {
             scoring = !scoring;
             draw_map();
         }
@@ -274,15 +274,22 @@ uint8_t still(uint8_t kind, uint8_t k, uint8_t arg) __banked                  /*
     }
     for (i = 0; i < WAITS; i++)
         if (w_kind[i] == kind && w_x[i] == cx[k] && w_y[i] == cy[k] && w_arg[i] == arg) {
-            ago = turn - w_turn[i];
-            w_turn[i] = turn;
+            ago = TICK - w_turn[i];
+            w_turn[i] = TICK;
             return ago <= A_WHILE;
         }
     w_kind[w_next] = kind;
     w_x[w_next] = cx[k];
     w_y[w_next] = cy[k];
     w_arg[w_next] = arg;
-    w_turn[w_next] = turn;
+    w_turn[w_next] = TICK;
     w_next = (w_next + 1) & (WAITS - 1);
     return 0;
+}
+
+/* ---- for pioneer.c, whose bank is full too ---- */
+void wait_for_ship(uint8_t i) __banked
+{
+    sure = 0;
+    uflag[i] ^= SENTRY;
 }

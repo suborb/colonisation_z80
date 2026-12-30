@@ -57,7 +57,7 @@ void draw_where(void) __banked
         }
     } else if (!viewing)
         para_add("End of Turn. Press Space for the next turn.");
-    else if (turn <= last_turn) {                       /* nothing selected: say what is under the cursor */
+    else if (!ended()) {                       /* nothing selected: say what is under the cursor */
         c = colony_at(curx, cury);
         if (!bit(seen_bits, (uint16_t)cury * MAP_W + curx))
             para_add("Unexplored");

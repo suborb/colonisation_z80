@@ -1,7 +1,6 @@
 /* What the keys do on the map.  In code bank L (bank 40). */
 #include "game.h"
 #include "saves.h"
-#include "sounds.h"
 #include "texts.h"
 #include "combat.h"
 
@@ -139,4 +138,12 @@ void orders_on_map(uint16_t keys) __banked                    /* the keys that h
             move_cursor(d);
     }
     draw_map();
+}
+
+void empty_hold(uint8_t n) __banked
+{
+    sure = 0;
+    add_stock(hold_good[n], hold_tons[n]);
+    drop_hold(n);
+    save_colony();
 }

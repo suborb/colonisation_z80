@@ -1613,7 +1613,7 @@ def main(keys):
     assert nu > 0 and (new or mem(sym['_nc'])[0] >= 38), f'snapshot does not look like the game (nu = {nu}): wrong address mapping?'
     if nu != len(ref.units):
         print(f'number of units: game {nu}, reference {len(ref.units)}')
-    got = dict(turn=mem(sym['_turn'])[0], sel=mem(sym['_sel'])[0])
+    got = dict(turn=int.from_bytes(mem(sym['_turn'], 2), 'little'), sel=mem(sym['_sel'])[0])
     bad = []
     if got['turn'] != ref.turn:
         bad.append(f"turn: game {got['turn']}, reference {ref.turn}")
@@ -1658,7 +1658,7 @@ def main(keys):
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
                          ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('crown', num('crown', 1, 5), ref.crown), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
-                         ('saved games', num('slot_turn', 1, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
+                         ('saved games', num('slot_turn', 2, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
                          ('open sea', list(mem(sym['_ocean_bits'], 522)), list(ref.land.ocean)), ('villages', list(zip(num('wx', 1, len(ref.vils)), num('wy', 1, len(ref.vils)), num('wpic', 1, len(ref.vils)), num('wflag', 1, len(ref.vils)))), [((255, 255) if ref.village[n]['x'] == 255 else tuple(v[:2])) + tuple(v[2:]) for n, v in enumerate(ref.vils)]), ('tribes', num('wtribe', 1, len(ref.vils)), [v['tribe'] for v in ref.village]),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('seen squares', list(mem(sym['_seen_bits'], 522)), list(ref.seen)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
@@ -1680,8 +1680,8 @@ def main(keys):
         bad.append(f"envoy: game {num('envoy', 1)[0]}, reference {ref.envoy}")
     if num('barter', 1)[0] != ref.barter:
         bad.append(f"foreign trade: game {num('barter', 1)[0]}, reference {ref.barter}")
-    if num('cause', 1, 7) != [ref.rebellion, ref.last_turn, ref.levy] + ref.force or num('burned', 1) != [ref.burned] or num('scoring', 1) != [ref.scoring]:
-        bad.append(f"war: game {num('cause', 1, 7)}, reference {[ref.rebellion, ref.last_turn, ref.levy] + ref.force}")
+    if num('cause', 1, 7) != [ref.rebellion, ref.going, ref.levy] + ref.force or num('burned', 1) != [ref.burned] or num('scoring', 1) != [ref.scoring]:
+        bad.append(f"war: game {num('cause', 1, 7)}, reference {[ref.rebellion, ref.going, ref.levy] + ref.force}")
     if num('father_bits', 4)[0] != ref.fathers:
         bad.append(f"fathers: game {num('father_bits', 4)[0]:#x}, reference {ref.fathers:#x}")
     asked = (num('tax_rise', 1)[0], num('party_good', 1)[0], num('party_col', 1)[0])

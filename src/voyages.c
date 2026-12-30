@@ -296,10 +296,10 @@ void voyages_turn(void) __banked
     for (i = 0; i < nu; i++)
         if (on_errand(i))
             sail(i);
-    g_nation = turn & 3;
+    g_nation = TICK & 3;
     if (!g_nation)
         return;
-    if (turn & 12) {
+    if (TICK & 12) {
         for (i = 0; i < nc; i++)
             if (cnation[i] == g_nation)
                 return;

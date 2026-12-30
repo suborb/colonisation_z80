@@ -96,7 +96,7 @@ void smite(void) __banked                                        /* a power at w
     static uint16_t n;
 
     p_lost = 255;
-    t = turn & 7;
+    t = TICK & 7;
     if (!tribe_foe[t])
         return;
     b = tribe_foe[t] & 3;
