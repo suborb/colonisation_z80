@@ -2,13 +2,13 @@
 """The Aquarius+ build's own part (docs/AQUARIUS.md).
   aqplus.py gen     build/aqplus/gen: which 16 KB page each of the program's banks is in (banks.inc), the text's colours and letters, letters.h
   aqplus.py pack    after linking: does it fit, and build/aqplus/sd/colony.dat, the banks one after another as plat_init() reads them
-The banks have the Next's numbers, as in src/; the tables of assets/zxn say 8 KB pages, two to a bank."""
+The banks have the Next's numbers, as in src/; the tables of assets/common say 8 KB pages, two to a bank."""
 import re, struct, sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ZXN, OUT = ROOT / 'assets/zxn', ROOT / 'build/aqplus'
+ASSETS, OUT = ROOT / 'assets/common', ROOT / 'build/aqplus'
 CODE = [25, 24, 23, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 6]
 DATA = [20, 21, 22, 26, 27, 32, 42, 43, 47, 1, 0, 30]               # 26 and 27: the town's art, packed (pack_art()); 1: the tune that plays, with its player; 0: the sound that plays; 30: the towns' records
 DISC = [12, 13, 14, 15, 16, 17, 18, 19, 44, 45, 46, 4, 29]         # read when needed, an 8 KB page at a time: pages.dat
@@ -38,21 +38,21 @@ NOT_FOR_OTHERS = (4, 15)                        # gold and HOT mark things
 
 
 def palette():
-    p = (ZXN / 'palette.pal').read_bytes()
+    p = (ASSETS / 'palette.pal').read_bytes()
     return [(p[2 * i] >> 5, p[2 * i] >> 2 & 7, (p[2 * i] & 3) << 1 | p[2 * i + 1] & 1) for i in range(256)]
 
 
 LINES = 15734.26                                # a second; a sample goes out at every second one
 
 
-def table(name, file): return [int(x) for x in re.search(rf'{name}\[\] = \{{(.*?)\}}', (ZXN / file).read_text(), re.S)[1].split(',')]
+def table(name, file): return [int(x) for x in re.search(rf'{name}\[\] = \{{(.*?)\}}', (ASSETS / file).read_text(), re.S)[1].split(',')]
 
 
 def pack_art(g):
     """The town's art, 80 KB at a byte a pixel, in two banks: half a byte a pixel, one after another without regard to lines, the high half first; 0 is transparent, 1 to 15 a colour of the picture's palette.
     Each bank ends with 16 palettes of 16 of the Next's colours; before that, in the first, art_at: for each of the eight pages where its pictures' list is, and those: where a picture begins in the page, the
     greatest first; where it is here in half bytes, bit 15 the second bank; its palette times 16"""
-    art, tab, near = b''.join((ZXN / f'art_{i}.bin').read_bytes() for i in range(5)), table('art_tab', 'art.h'), palette()
+    art, tab, near = b''.join((ASSETS / f'art_{i}.bin').read_bytes() for i in range(5)), table('art_tab', 'art.h'), palette()
     items = {}
     for i in range(0, len(tab), 5):
         page, lo, hi, w, h = tab[i:i + 5]
@@ -95,7 +95,7 @@ def pack_art(g):
 
 def tunes():
     """music.dat: the packed tunes; and where each is and its length"""
-    data, rows = b''.join((ZXN / f'music_{n}.bin').read_bytes().ljust(16384, b'\0') for n in (3, 4)), []
+    data, rows = b''.join((ASSETS / f'music_{n}.bin').read_bytes().ljust(16384, b'\0') for n in (3, 4)), []
     at = [(p - 6 << 13) + o for p, o in zip(table('tune_page', 'music.h'), table('tune_at', 'music.h'))]
     ends = {a: b for a, b in zip(sorted(at), sorted(at)[1:] + [len(data)])}
     for a in at:
@@ -146,10 +146,10 @@ def gen():
     (g / 'colours.inc').write_text('colour6:\n' + ''.join(row(two(c) for c in p) for p in pals) + 'bits6:\n' + row(sum((0, 1, 4, 9)[abs(n >> 2 * k & 3)] for k in range(3)) for n in range(64)))
     first, left = tables(pals)
     sets = b''.join(a + b + b''.join(shown(p) for p in q) + bytes(two(c) for p in q for c in p) for q in map(palettes, range(len(SETS))) for a, b in [tables(q)])
-    (g / 'records.bin').write_bytes((ZXN / 'art_4.bin').read_bytes()[:8192] + sets.ljust(8192, b'\0')); assert len(sets) == 3 * 2496
+    (g / 'records.bin').write_bytes((ASSETS / 'art_4.bin').read_bytes()[:8192] + sets.ljust(8192, b'\0')); assert len(sets) == 3 * 2496
     (g / 'tiles.bin').write_bytes((first + bytes(3 * 256) + left + bytes(v >> 4 for v in left)).ljust(8192, b'\0'))           # (target/aqplus/tiles.asm says what is where)
     (g / 'tables.inc').write_text(t)
-    entries = re.findall(r'defw    (\d+)\n\s+defb    (\d+), (\d+)\n\s+defw    (\d+)', (ZXN / 'sound_tab.inc').read_text())
+    entries = re.findall(r'defw    (\d+)\n\s+defb    (\d+), (\d+)\n\s+defw    (\d+)', (ASSETS / 'sound_tab.inc').read_text())
     (g / 'sound.inc').write_text('; made by tools/aqplus.py\n'
         + 'snd_tab:                                ; where each sound is in colony.snd (three bytes), how many samples of it for each that goes out, times 256, its length\n'
         + ''.join(f'        defw    {lo}\n        defb    {hi}\n        defw    {round(875000 / int(wait) / (LINES / 2) * 256)}, {n}\n' for lo, hi, wait, n in entries)
@@ -174,9 +174,9 @@ def pack():
     sd = OUT / 'sd'; sd.mkdir(exist_ok=True)
     (sd / 'colony.dat').write_bytes(data)
     for f in ('colony.aqx', 'colony.bin'): (sd / f).write_bytes((OUT / f).read_bytes())
-    (sd / 'pages.dat').write_bytes(b''.join((ZXN / FILES[b]).read_bytes() for b in DISC) + (ZXN / 'portraits_47.bin').read_bytes())
-    (sd / 'music.dat').write_bytes(tunes()[0]); (sd / 'colony.snd').write_bytes((ZXN / 'colony.snd').read_bytes())
-    for n in range(2): (sd / f'picture{n}.dat').write_bytes((ZXN / 'pictures.bin').read_bytes()[49152 * n:49152 * (n + 1)])
+    (sd / 'pages.dat').write_bytes(b''.join((ASSETS / FILES[b]).read_bytes() for b in DISC) + (ASSETS / 'portraits_47.bin').read_bytes())
+    (sd / 'music.dat').write_bytes(tunes()[0]); (sd / 'colony.snd').write_bytes((ASSETS / 'colony.snd').read_bytes())
+    for n in range(2): (sd / f'picture{n}.dat').write_bytes((ASSETS / 'pictures.bin').read_bytes()[49152 * n:49152 * (n + 1)])
     for name, left in rows:
         if left < 1000: print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))
     print(f'  {rows[-1][1]:6} bytes left: {rows[-1][0]}; colony.dat {len(data)} bytes')

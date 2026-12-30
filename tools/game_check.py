@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sav, game_ref, economy, europe, congress
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / 'assets/zxn'
+DATA = ROOT / 'assets/common'
 NEX = ROOT / 'build/zxn/colonisation.nex'
 MAP = ROOT / 'build/zxn/colonisation.map'
 JNEXT = os.environ.get('JNEXT', '/Applications/jnext.app/Contents/MacOS/jnext')

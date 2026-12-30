@@ -140,7 +140,7 @@ def sound():
     """each sound effect: every sample that tools/sounds.py unpacks at the rate it goes out here, two lines apart; then silence.  And one in the place of another"""
     import sounds
     s = Session(); s.click(100, 96, 100); at = symbol('_noise'); GAP = 345
-    packed = (aqplus.ZXN / 'colony.snd').read_bytes()
+    packed = (aqplus.ASSETS / 'colony.snd').read_bytes()
     entries = [tuple(map(int, m)) for m in re.findall(r'defw    (\d+)\n\s+defb    (\d+)\n\s+defw    (\d+), (\d+)', (ROOT / 'build/aqplus/gen/sound.inc').read_text())]
     with tempfile.TemporaryDirectory() as d:
         traced(s, f'{d}/a')

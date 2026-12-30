@@ -12,7 +12,7 @@ from powers import pair
 import congress, economy as ec, europe as eu, natives as na, combat as cb, revolution, score, game_check, game_ref, terrain
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / 'assets/zxn'
+DATA = ROOT / 'assets/common'
 score_names = int(re.search(r'NAMES_AT (\d+)', (DATA / 'saves.h').read_text())[1])        # the player's own name, if he gave one
 INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', seen_bits='seen.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin', texts='texts.bin', pedia='pedia.bin')
 STUBS = '''#include <stdint.h>

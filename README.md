@@ -42,7 +42,7 @@ Copy everything in `build/aqplus/sd` to the SD card and type `run "colony.aqx"`.
 
 `make dist` builds both and puts a zip file for each in `build/dist`. Their version is `VERSION`, near the top of the Makefile.
 
-The converted graphics, music and text are checked in under `assets/zxn`. To regenerate them, put the Amiga game in `poc/amiga`, install Pillow and run `make assets` first. Both versions use them.
+The converted graphics, music and text are checked in under `assets/common`. To regenerate them, put the Amiga game in `poc/amiga`, install Pillow and run `make assets` first. Both versions use them.
 
 ## Source
 
@@ -50,7 +50,7 @@ The converted graphics, music and text are checked in under `assets/zxn`. To reg
     target/zxn/     Next-specific assembler
     target/aqplus/  Aquarius+-specific assembler
     tools/          asset converters, a Python version of the rules, tests
-    assets/zxn/     converted assets
+    assets/common/  converted assets
     docs/RULES.md   the rules and where each one came from
 
 Most of the code is banked at $C000. The build prints how much space is left in each bank.

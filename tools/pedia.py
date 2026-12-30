@@ -148,7 +148,7 @@ def make(out):
     assert len(own) <= 8192
     for name, d in files.items(): (out / name).write_bytes(d)
     (out / 'pedia_own.bin').write_bytes(own)
-    (out / 'pedia.inc').write_text(f'; made by tools/pedia.py: this comes before the code in code bank H\n        SECTION BANK_{OWN_BANK}\n        BINARY "assets/zxn/pedia_own.bin"\n')
+    (out / 'pedia.inc').write_text(f'; made by tools/pedia.py: this comes before the code in code bank H\n        SECTION BANK_{OWN_BANK}\n        BINARY "assets/common/pedia_own.bin"\n')
     (out / 'pedia.bin').write_bytes(b''.join(bytes((w[0], w[1] & 255, w[1] >> 8)) + p.ljust(PIECE, b'\0') for w, p in zip(where, pieces)))      # (for the checkers)
     row, words = lambda v: ', '.join(map(str, v)), lambda v: ', '.join(f'"{w}"' for w in v)
     ground, primes = yields()

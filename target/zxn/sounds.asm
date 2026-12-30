@@ -15,8 +15,8 @@
         defc    F_SEEK = $9F
 
 ; two tables of 256 bytes, each at a page's start
-        INCLUDE "assets/zxn/sounds.inc"
-        INCLUDE "assets/zxn/sound_tab.inc"
+        INCLUDE "assets/common/sounds.inc"
+        INCLUDE "assets/common/sound_tab.inc"
 
 snd_base:       defm    "BASE"          ; where in the .nex the sounds begin: tools/sounds.py writes it here when it has put them there
 snd_on:         defb    0

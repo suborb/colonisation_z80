@@ -388,7 +388,7 @@ def make_art(out, d, info):
         '#include "art_ids.h"\n'
         'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n')
     (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_PORTRAIT {ART_PORTRAIT}\n#define ART_SKY {ART_SKY}\n#define ART_WOOD {ART_SKY + 1}\n')
-    (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "assets/zxn/art_{b}.bin"\n\n' for b in range(nbanks)))
+    (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "assets/common/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 
 

@@ -270,5 +270,5 @@ tune:                                   ; up to BUFFER bytes (tools/music.py)
         ELSE
         defs    15000
 
-        INCLUDE "assets/zxn/music.inc"
+        INCLUDE "assets/common/music.inc"
         ENDIF

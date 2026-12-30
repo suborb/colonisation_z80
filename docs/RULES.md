@@ -362,13 +362,13 @@ never mentions it, so it was probably dropped from the original, and the saves c
   the place it has taken), and the hammers when a ship has been repaired, which is not told here.
 - They are packed to 4 bits a sample at the end of the .nex, after what is loaded: its loader leaves it open for the game (a field of the header), which reads each when it is wanted; the longest have fewer samples a second (5600 at least) so that each fits in 16 KB.
 
-## Implemented: src/fame.c, target/zxn/restart.asm, assets/zxn
+## Implemented: src/fame.c, target/zxn/restart.asm, assets/common
 - WINDOWS (@LANDHO, @COLONY, @RENAMECOLONY; NamesENG @LEADERNAME; HallFame.dat): the leader, the land and each new town get a name, with one offered; the leader's surname is in the honour of the final score.
 - WINDOWS (@RETIRE, LabelsENG): retiring; the hall of fame has five entries, by rating: the name, President (the war is won), General (it was declared) or Leader, nation, year, score, rating. After a won war there is a picture (Win.pik).
 - WINDOWS (@CARGOLOAD, @CARGOUNLOAD): L and U on the map.
 - PORT: names have at most 23 letters, a town's 15. They are saved since version 12 of the saved games. The game begins again by reading its own file once more, which is still open.
 - Not in: @REFIT, a ship that has completed its repairs: here she is repaired at once in a town with a drydock, or on her arrival in Europe.
-- assets/zxn is what tools/mkdata.py makes of the Amiga game. It is in git, so that `make zxn` needs nothing of the Amiga game; most of the checkers do (the save Colony04.sav, and the texts).
+- assets/common is what tools/mkdata.py makes of the Amiga game. It is in git, so that `make zxn` needs nothing of the Amiga game; most of the checkers do (the save Colony04.sav, and the texts).
 
 ## The people's pictures
 - TABLE (the program's hunk 31): in a town, and wherever else somebody is without his gear, a hardy pioneer, a veteran soldier, a seasoned scout and a missionary are shown on foot (Icons.ss 58 to 61), and a convert is 66.

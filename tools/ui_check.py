@@ -18,7 +18,7 @@ BAR = 16
 AT = int(re.search(r'NAMES_AT (\d+)', (play_check.DATA / 'saves.h').read_text())[1])      # the player's names, in the page of the regions
 
 
-GOLD, PORTRAIT, GOODS = 4, *(int(re.search(rf'#define ART_{n} (\d+)', ''.join(f.read_text() for d in ('src', 'assets/zxn') for f in (play_check.ROOT / d).glob('*.h')))[1]) for n in ('PORTRAIT', 'GOODS'))
+GOLD, PORTRAIT, GOODS = 4, *(int(re.search(rf'#define ART_{n} (\d+)', ''.join(f.read_text() for d in ('src', 'assets/common') for f in (play_check.ROOT / d).glob('*.h')))[1]) for n in ('PORTRAIT', 'GOODS'))
 
 
 class Player(play_check.Both):

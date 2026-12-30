@@ -87,7 +87,7 @@ def make(out):
 
 def attach(zxn):
     """The .nex's header has a field for an address to which the loader writes the handle of the file, which it then leaves open; what follows the banks it does not load"""
-    nex, sounds = bytearray((zxn / 'colonisation.nex').read_bytes()), (ROOT / 'assets/zxn/colony.snd').read_bytes()
+    nex, sounds = bytearray((zxn / 'colonisation.nex').read_bytes()), (ROOT / 'assets/common/colony.snd').read_bytes()
     size = 512 + 16384 * nex[9]
     assert nex[:4] == b'Next' and len(nex) == size and nex[10] == 0 and nex[18 + 0], 'not the .nex that was expected'
     assert [n for n in (5, 2, 0, 1, 3, 4, *range(6, 112)) if nex[18 + n]] == [5, 2, 0, 1, 3, 4, 6, *range(12, 48)] and nex[14:16] == b'\0\x80', 'target/zxn/restart.asm reads other banks than these'
@@ -100,7 +100,7 @@ def attach(zxn):
     assert nex.count(b'TITL') == 1                              # (target/zxn/letters.asm)
     where = nex.index(b'TITL')
     nex[where:where + 4] = struct.pack('<I', size + len(sounds))
-    pictures = (ROOT / 'assets/zxn/pictures.bin').read_bytes()
+    pictures = (ROOT / 'assets/common/pictures.bin').read_bytes()
     (zxn / 'colonisation.nex').write_bytes(nex + sounds + pictures)
     print(f'{len(sounds)} bytes of sounds and {len(pictures)} of pictures are at the end of the .nex, {size + len(sounds) + len(pictures)} bytes in all')
 

@@ -103,7 +103,7 @@ def make(out):
     inc = '; made by tools/portraits.py\n'
     for b in BANKS:
         (out / f'portraits_{b}.bin').write_bytes(page.get(2 * b, b'') + page.get(2 * b + 1, b''))
-        inc += f'        SECTION BANK_{b}\n        BINARY "assets/zxn/portraits_{b}.bin"\n\n'
+        inc += f'        SECTION BANK_{b}\n        BINARY "assets/common/portraits_{b}.bin"\n\n'
     (out / 'portraits.inc').write_text(inc)
     (out / 'faces.h').write_text(f'/* made by tools/portraits.py */\n#define WOODCUTS {len(NAMES) - len(CUTS)}\n#define HARBOUR {NAMES.index("PortL")}\n')
     (out / 'portraits.h').write_text(
