@@ -830,7 +830,8 @@ pb_line:
         srl     a
         srl     a
         srl     a                       ; y / 32
-        add     a,ZXN_SCREEN_PAGE
+pb_page:
+        add     a,ZXN_SCREEN_PAGE       ; (plat_aside() writes here)
         nextreg $57,a
         ld      a,d
         and     31
@@ -838,6 +839,17 @@ pb_line:
         ld      d,a
         ld      a,(pb_x)
         ld      e,a
+        ret
+
+; void plat_aside(uint8_t on)
+        PUBLIC  _plat_aside
+_plat_aside:
+        ld      a,l
+        or      a
+        ld      a,ZXN_SCREEN_PAGE
+        jr      z,as_set
+        ld      a,95
+as_set: ld      (pb_page + 1),a
         ret
 
 ; void plat_slide_start(void): the cell off the screen (SPARE_ROW) is the sliding picture: pattern 17, sprite 0, under the bar and the pointer

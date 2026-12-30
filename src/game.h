@@ -787,6 +787,9 @@ void draw_title(void) __banked;
 void discover(void) __banked;
 
 /* ---- ui.c (code bank L): the keys and the mouse, turned into what game_key() and more_key() take ---- */
+extern uint8_t slide_pic;                /* slide.c, drag.c: the unit whose picture the sliding one is; 255 something else */
+#define NOT_HELD 255
+uint8_t carry(uint8_t what, uint8_t which) __banked;    /* drag.c, once a frame: what is dragged is seen instead of the arrow (0; else 1) (what, which: as town_spot() and port_spot() have them; NOT_HELD: the button is up) */
 extern uint8_t px, py;                   /* the pointer: py - BAR is the picture's line */
 extern uint8_t gold_top, gold_end;       /* the rows that were last written on GOLD (the choice in a list): the first, 255 none, and the last */
 extern uint8_t viewing;                  /* nobody is selected because the player looks round the map, and not because the turn is done */

@@ -62,7 +62,7 @@ static void show_map(void)
 void show_step(uint8_t i, uint8_t x, uint8_t y) __banked        /* unit i goes to (x, y), which is next to it: called before it is there */
 {
     static uint8_t n, k, px, py, dx, dy, from_x, from_y, wait;
-    static uint8_t has_pic, has_flag;                   /* what the sliding picture is now */
+    static uint8_t has_flag;                   /* what the sliding picture is now */
 
     n = unation[i];
     k = n == PLAYER ? SHOW_OWN : n == NATIVE ? SHOW_INDIANS : SHOW_FOREIGN;
@@ -81,8 +81,8 @@ void show_step(uint8_t i, uint8_t x, uint8_t y) __banked        /* unit i goes t
     }
     k = picture(i);
     n = flag_of(i);
-    if (k != has_pic || n != has_flag) {
-        has_pic = k;
+    if (k != slide_pic || n != has_flag) {
+        slide_pic = k;
         has_flag = n;
         dx = view_on;                                   /* (what is drawn off the screen leaves the map as it is) */
         plat_tile(0, SPARE_ROW, k);

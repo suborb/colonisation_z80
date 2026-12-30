@@ -110,6 +110,7 @@ CASES = {
     'field': (AMERICA + SHIP + TOWN + drag((8, 56), (40, 40)), {}, lambda m: field(m) == 2),        # (he worked in the south west)
     'to a building': (AMERICA + SHIP + TOWN + drag((8, 56), (100, 56)), {}, lambda m: m('open_col') != 255 and field(m) is None),
     'gear back': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)), {}, lambda m: muskets(m) == 50),           # (the soldier outside the town: to the warehouse)
+    'a new America': (click(40, 34) + click(40, 92) + click(40, 60) + click(100, 100) * 2, dict(title=0, nc=0, turn=1), lambda m: [m('unation', i) for i in range(m('nu'))].count(0) == 3),       # (nobody but the natives and his own three)
     'gear again': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)) + drag((245, 175), (166, 136)), {}, lambda m: m('open_col') != 255 and muskets(m) == 0 and m('outsider') < 254),
     'a job': (AMERICA + SHIP + TOWN + bar('Jobs') + click(100, 60), dict(menu=0), lambda m: m('open_col') != 255 and field(m) is not None and m.ram[RECORDS + m('open_col') * economy.SIZE + economy.R_FOLK] == 5),        # (a lumberjack)
     'waits for the ship': (IN_PORT + ABOARD + ABOARD, {}, lambda m: m('uflag', SOLDIER) == 16),

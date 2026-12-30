@@ -79,6 +79,12 @@ extern uint8_t mouse_x, mouse_y, mouse_b;                /* (without a mouse the
 #define BAR 16                                           /* the bar's height in pixels: it stands over the picture, which begins this far down for the pointer */
 void plat_pointer_start(void) __banked;
 void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* the arrow; y counts from the top of the bar */
+void plat_aside(uint8_t on);                             /* from now on plat_blit() draws into that cell, from line ASIDE_Y on; or (0) on the screen again */
+#ifdef AQPLUS
+#define ASIDE_Y 32
+#else
+#define ASIDE_Y 0
+#endif
 void plat_slide_start(void);                             /* what is in the cell of SPARE_ROW becomes the sliding picture, which is over the map */
 void plat_slide(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* ... at pixel (x, y) of the picture, or not to be seen */
 void plat_bar(const char *text);                         /* a line of up to 64 small letters over the picture */

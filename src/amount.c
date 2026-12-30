@@ -80,12 +80,6 @@ static void do_it(void)
     most = 200;
 }
 
-#ifdef AQPLUS
-#pragma codeseg BANK_40
-#pragma constseg BANK_40
-#pragma bssseg BANK_40
-#endif
-
 static void ask(void)
 {
     static uint8_t row;
@@ -101,6 +95,12 @@ static void ask(void)
     small_end();
     para_text(23, "Type the amount, then press Enter (Esc: none)");
 }
+
+#ifdef AQPLUS
+#pragma codeseg BANK_40
+#pragma constseg BANK_40
+#pragma bssseg BANK_40
+#endif
 
 uint8_t amount_key(uint8_t key) __banked
 {

@@ -1262,7 +1262,6 @@ static void read_mouse(void)
             py = py + dy < BAR + 192 ? py + dy : BAR + 191;
         else
             py = py > (uint8_t)-dy ? py + dy : 0;
-        plat_pointer(px, py, 1);
     }
     down = buttons & ~was & LEFT_BUTTON;
     up = was & ~buttons & LEFT_BUTTON;
@@ -1329,13 +1328,16 @@ static void wait_for_player(void)                                   /* the selec
 
 void ui_frame(void) __banked
 {
-    static uint8_t key;
+    static uint8_t key, arrow;
 
     music_frame(face_seen, cut_seen);
     face_seen = cut_seen = 255;
     set_bar();
     key = new_key(!menu && (context == ON_MAP || context == ON_AIM || context == ON_ZOOM));
     read_mouse();
+    arrow = carry(buttons & LEFT_BUTTON ? from_what : NOT_HELD, from_spot);
+    if (seen_mouse == 2)
+        plat_pointer(px, py, arrow);
     if (rebellion != VICTORY)
         won = 0;
     else if (!won && ended()) {

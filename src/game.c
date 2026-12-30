@@ -539,6 +539,7 @@ void show_town(uint8_t k)
 }
 
 uint8_t naming, name_col;
+uint8_t slide_pic = 255;
 uint16_t waited;                         /* frames at the title: no two games are the same */
 
 void new_game(void)

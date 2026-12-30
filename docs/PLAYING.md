@@ -57,7 +57,7 @@ The colony screen (your own colonies; others can only be looked at). At the left
 a turn (red: too little to work on). Below them, from the top: **the people**, those of the town at the left and those outside it at the right; **the port**, ships and wagon trains and the holds of the chosen one;
 **the warehouse**, for each good what it grows or shrinks by in a turn, and how much there is.
 
-With the mouse, click to choose, hold and carry:
+With the mouse, click to choose, hold and carry. What you carry is seen instead of the arrow until you let go (in Europe too):
 
 | Carry | to | What happens |
 |---|---|---|

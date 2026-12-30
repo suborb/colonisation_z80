@@ -113,6 +113,9 @@ ts_free:                                ; bc tiles from de on
 ; ---- what is drawn on
 ; the rectangle r_x, r_y, r_w (0: 256), r_h: its squares have changed, and the letters that are wholly under it go
 cover:
+        ld      a,(la_page + 1)
+        cp      PICTURE
+        ret     nz                      ; (plat_aside)
         call    text_blank
 ; the squares only
 changed:
@@ -210,7 +213,8 @@ line_at:
         rlca
         rlca
         and     3
-        add     a,PICTURE
+la_page:
+        add     a,PICTURE               ; (plat_aside() writes here)
         out     (P_BANK2),a
         ld      a,d
         and     63
@@ -1737,6 +1741,17 @@ al_not: inc     de
 ; ---- the sliding picture: sprites 2 to 5, patterns 506 to 509, each in the palette that suits it best
         defc    SLIDE_TILE = 506
         defc    P_SPRITE = $E4
+; void plat_aside(uint8_t on): the cell is at $A000 of page CACHE: line 32
+        PUBLIC  _plat_aside
+_plat_aside:
+        ld      a,l
+        or      a
+        ld      a,PICTURE
+        jr      z,as_set
+        ld      a,CACHE
+as_set: ld      (la_page + 1),a
+        ret
+
 ; void plat_slide_start(void): what is in the cell off the screen
         PUBLIC  _plat_slide_start
 _plat_slide_start:

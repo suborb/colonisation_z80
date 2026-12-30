@@ -417,6 +417,9 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - tools/ss.py: a sheet's picture may leave out planes: code 2 is a plane that is always set, 3 one that is never. (These were the wrong way round until 2026-12-29: orange hills, light squares in the sea, a blue and white tobacco leaf.)
 - tools/map_check.py compares the two on every square of America and six new worlds.
 
+## What is dragged (src/drag.c)
+- As on the Amiga, what the pointer drags in a town or in Europe (a good, somebody, a ship) is seen in the arrow's place until the button is let go. It is the picture that slides over the map (src/slide.c). PORT: it is seen once the pointer has moved 4 pixels: less is a click.
+
 ## How much, flags, the date and white words (src/amount.c, src/game.c, src/wood.c)
 - MANUAL (@TUTORIAL18) and TABLE (@HOWMUCH1, 2, 4 and 5; hunks 95 and 96): with Shift held while a good is carried, the game asks how much is loaded, unloaded, bought or sold; else it is up to 100 tons. PORT: Shift with L and U does the same;
   when buying, the most it offers is also what there is gold for; and it says "how many" of what is counted (tools, muskets), where the Amiga always says "how much".
