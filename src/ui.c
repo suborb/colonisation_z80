@@ -1294,6 +1294,8 @@ static void answer_hint(uint8_t key)
         picking = 0;
         return;
     }
+    if (hint == BATTLE)
+        battle_seen();
     hint = 0;
     grab = NONE_YET;
     if (does == HINT_TOWN)

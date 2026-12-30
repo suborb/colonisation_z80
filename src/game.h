@@ -122,6 +122,8 @@ void full_picture(uint8_t n) __banked;  /* plat_screen(), or the wood alone */
 extern uint8_t box_bare, box_up, boxed, box_x, box_y;    /* the map must be drawn first; a box is on the screen; a box is being drawn */
 void wood_letter(uint8_t col, uint8_t row, char c, uint8_t ink, uint8_t paper) __banked;
 uint8_t wood_put(uint8_t x, uint8_t row, char c, uint8_t ink) __banked;
+void job_title(uint8_t x, uint8_t spec) __banked;        /* raid.c: over the menu of jobs, whose they are */
+char expert_letter(uint8_t job, uint8_t n) __banked;     /* pedia.c: of what such experts are called */
 void wood_line(uint8_t col, uint8_t row, uint8_t wide, uint8_t high, uint8_t paper) __banked;
 void mark_gold(uint8_t row, uint8_t paper);
 void para_town(uint8_t k) __banked;      /* a colony's name (portrait.c) */
@@ -165,11 +167,7 @@ void stow(uint8_t ship, uint8_t good, uint8_t tons);
 void drop_hold(uint8_t i);              /* hold i of them all is empty */
 extern uint8_t most;                    /* no more tons than this are loaded or unloaded at a time */
 uint8_t take_from(uint8_t i);           /* so many tons out of hold i of them all */
-#ifdef AQPLUS
-uint8_t ask_amount(uint8_t off, uint8_t n);             /* (in the main code there) */
-#else
 uint8_t ask_amount(uint8_t off, uint8_t n) __banked;
-#endif
                                         /* amount.c: how much of the chosen good goes aboard, or (off) how much of hold n (255: the ship's first) comes out?  0: there is none */
 uint8_t amount_key(uint8_t key) __banked;               /* as name_key() */
 uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good);    /* empty its first hold, passing over the goods in the bit mask `but`: how many tons, 0 when it has none */
@@ -542,6 +540,12 @@ uint8_t news_due(void) __banked;        /* NEWS, TALE or 0 */
 void draw_news(void) __banked;
 uint8_t still(uint8_t kind, uint8_t k, uint8_t arg) __banked;        /* economy.c; kind 0: all is forgotten */
 uint8_t no_town(void) __banked;
+/* battle.c: attacks on the player, each told in a box when the map waits for him again */
+#define BATTLE 7                        /* hint */
+uint8_t battle_due(void) __banked;      /* is there one?  It is taken off the list, for draw_battle() */
+void draw_battle(void) __banked;
+void battle_seen(void) __banked;
+void battles_forget(void) __banked;
 #define EV_FULL 200                     /* only for tell_later(): the warehouse is full of good arg, and `much` tons were thrown away */
 void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) __banked;    /* this has happened in town k of the player's, or to him in Europe (255) */
 void event_words(void) __banked;        /* world.c: ev_kind and so on, in a few words */
@@ -850,7 +854,7 @@ void unit_at(uint8_t x, uint8_t y, uint8_t unit) __banked;          /* and that 
 /* the docks' list: */
 #define BUY_LINES 6                      /* and its guns and ships, after the three who wait, */
 #define SHOP_LINES 26                    /* and all of it */
-uint8_t buy_item(uint8_t pay) __banked;           /* colony.c: `buy_cost` gold to finish what the open town is building (0: nothing to buy, or not enough gold to pay) */
+uint8_t buy_item(uint8_t pay) __banked;           /* raid.c: `buy_cost` gold to finish what the open town is building (0: nothing to buy, or not enough gold to pay) */
 extern uint16_t buy_cost;
 extern uint8_t spot;                     /* which colonist, direction, job or good */
 

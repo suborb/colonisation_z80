@@ -1,4 +1,4 @@
-/* What raids do to a town, how a tribe replaces its braves and loses a village, and what a town's new owner takes: the parts of tools/combat.py that need nothing of combat.c's own variables.
+/* What raids do to a town, how a tribe replaces its braves and loses a village, and what a town's new owner takes: the parts of tools/combat.py that need nothing of combat.c's own variables; and buying what a town builds.
    In code bank M (bank 41). */
 #pragma codeseg BANK_41
 #pragma constseg BANK_41
@@ -15,6 +15,14 @@ extern int16_t t_muskets[], t_herds[], t_horses[]; /* natives.c, bank D: by d_ge
 #define BRAVE 19
 #define LACKS_BRAVE 1                   /* v_flags */
 #define JOB_NONE 19
+#define SOLDIER 1
+#define DRAGOON 4
+#define CONT_CAVALRY 7
+#define CONT_ARMY 9
+#define VETERAN 21
+#define SERVANT 25
+#define CRIMINAL 26
+#define FREE 28
 #define B_CHURCH 37
 #define B_WAREHOUSE 15
 
@@ -188,6 +196,7 @@ int8_t sack(uint8_t k, uint8_t t, uint8_t forced) __banked                /* wha
             s = range(50, most);
             if (gold >= s) {
                 gold -= s;
+                f_sum = s;
                 news_of(EV_LOOTED, k, 0);
                 return -8;
             }
@@ -195,4 +204,117 @@ int8_t sack(uint8_t k, uint8_t t, uint8_t forced) __banked                /* wha
     }
     news_of(EV_BEATEN, k, TOWNSMEN);
     return 0;
+}
+
+/* ---- and two things for fights that need nothing of combat.c's ---- */
+uint8_t improve(uint8_t i, int16_t base, int16_t bonus) __banked          /* the winner may be promoted */
+{
+    static uint8_t s, mine, hardens;
+
+    s = uspec[i];
+    mine = unation[i] == PLAYER;
+    hardens = s == VETERAN && mine && rebellion;        /* into the Continental Army */
+    if ((utype[i] != SOLDIER && utype[i] != DRAGOON) || (s != JOB_NONE && s != SERVANT && s != CRIMINAL && s != FREE && !hardens))
+        return 0;
+    base += bonus;
+    base += mine ? DIFFICULTY : -DIFFICULTY;
+    if (s == CRIMINAL)
+        base -= 10;
+    if (s == SERVANT)
+        base -= 5;
+    if (!(mine && has_father(WASHINGTON)) && range(1, base > 1 ? base : 1) > bonus)
+        return 0;
+    if (hardens) {
+        utype[i] = utype[i] == SOLDIER ? CONT_ARMY : CONT_CAVALRY;
+        return 1;
+    }
+    uspec[i] = s == CRIMINAL ? SERVANT : s == SERVANT ? FREE : VETERAN;
+    return 1;
+}
+
+uint8_t loot(uint8_t level, uint8_t capital) __banked     /* in hundreds of gold */
+{
+    static uint8_t n, cortes;
+
+    cortes = has_father(CORTES);
+    if (level < 2) {
+        n = 0;
+        if (range(0, level ? 2 : 6) == 0 || capital || cortes)
+            n = level ? range(3, 8) : range(2, 4);
+        if (capital)
+            n += n;
+        return cortes ? n + (n >> 1) : n;
+    }
+    if (level == 2) {
+        n = capital ? range(4, 10) : range(2, 6);
+        return (cortes ? n + 6 : n) * 10;
+    }
+    n = capital ? 25 : 16;
+    if (cortes)
+        n += 10;
+    return n * (uint8_t)(range(0, 4) + 2);
+}
+
+/* MANUAL: gold completes what is being built, at the end of the turn.  PORT, as no file gives the price: 10 gold and 2 more a level of difficulty for a hammer that is missing, twice that when there is
+   none yet, and for a ton of tools that is missing its price in Europe */
+uint8_t buy_item(uint8_t pay) __banked
+{
+    static uint16_t n;
+
+    if (rec[R_ITEM] >= NITEMS || (rec[R_ITEM] < UNIT_ITEM && has_building(rec[R_ITEM])))
+        return 0;
+    n = get16(R_HAMMERS);
+    buy_cost = n < cs_hammers ? (cs_hammers - n) * (10 + 2 * DIFFICULTY) : 0;
+    if (!n)
+        buy_cost *= 2;
+    if (stock(G_TOOLS) < cs_tools)
+        buy_cost += (cs_tools - stock(G_TOOLS)) * price[G_TOOLS];
+    if (!buy_cost)
+        return 0;
+    if (pay) {
+        if (gold < buy_cost)
+            return 0;
+        gold -= buy_cost;
+        if (n < cs_hammers)
+            put16(R_HAMMERS, cs_hammers);
+        if (stock(G_TOOLS) < cs_tools)
+            put16(R_GOODS + 2 * G_TOOLS, cs_tools);
+        save_colony();
+    }
+    return 1;
+}
+
+/* ---- over the menu of jobs: "Select Profession (Master Distiller)" ---- */
+static uint8_t title_x;
+
+static void to_title(const char *s)
+{
+    while (*s)
+        title_x = wood_put(title_x, 1, *s++, WHITE);
+}
+
+void job_title(uint8_t x, uint8_t spec) __banked
+{
+    static char name[28];
+    static uint8_t n;
+
+    for (n = 0; n < 24; n++) {
+        name[n] = expert_letter(spec, n);
+        if (!name[n])
+            break;
+    }
+    name[n] = 0;
+    if (name[n - 1] == 'n')                                         /* the table has them all, and one: statesmen, fishermen */
+        name[n - 2] = 'a';
+    else if (name[n - 1] == 's') {
+        name[n - 1] = 0;
+        if (name[n - 2] == 'e' && name[n - 3] == 'i') {             /* missionaries */
+            name[n - 3] = 'y';
+            name[n - 2] = 0;
+        }
+    }
+    title_x = x;
+    to_title("Select Profession (");
+    to_title(name);
+    to_title(")");
 }

@@ -19,6 +19,7 @@ AT = int(re.search(r'NAMES_AT (\d+)', (play_check.DATA / 'saves.h').read_text())
 
 
 def defined(name): return int(re.search(rf'#define {name} (\d+)', ''.join(f.read_text() for d in ('src', 'assets/common') for f in (play_check.ROOT / d).glob('*.h')))[1])
+EXPERT = re.findall('"(.*?)"', re.search(r'expert_name\[\] = \{(.*?)\}', (play_check.ROOT / 'assets/common/pedia_tab.h').read_text())[1])
 SHOPS = [(9, 1, 17), (37, 2, 16), (3, 3, 15), (35, 2, 13), (21, 3, 11), (24, 3, 10), (27, 3, 9), (32, 3, 12), (39, 3, 14)]          # building, tiers, job (colony.c)
 GOLD, TRADE, GOODS = 4, defined('PIC_TRADE'), defined('ART_GOODS')
 
@@ -262,7 +263,9 @@ class Player(play_check.Both):
         got = []
         for _ in range(2):
             text, keys = self.menu_text(), list(key[:val('menu_n').value])
-            assert text[0] == 'Select a Profession', text
+            name = EXPERT[spec if spec < 28 else ec.IDLE]
+            name = re.sub('ies$', 'y', re.sub('men$', 'man', name)) if name.endswith(('ies', 'men')) else name.removesuffix('s')
+            assert text[0] == f'Select Profession ({name})', (text[0], spec)
             got += [(k, re.search(r'\d+(/\d+)?|$', t)[0] if k < 19 else '') for k, t in zip(keys[1:], text[1:]) if k != 254]
             if 254 not in keys: break
             pages = keys
@@ -326,6 +329,7 @@ class Player(play_check.Both):
         for kind, x, y, n, w in all_:
             person = kind == 3 and TRADE <= n < TRADE + 28 and y + 2 <= PEOPLE
             if kind and not person: continue
+            if not kind and not 0 <= n < 255: continue             # (the wood round the holds: a piece of a tile)
             if person: x, y = x + 4 if x else 1 + (y + 2 == PEOPLE), y + 2                      # (art_person())
             h = 16 if person else art[5 * n + 4]
             if person:

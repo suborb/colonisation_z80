@@ -2,6 +2,7 @@
    this with it.  All of it, with its variables, is in code bank E (bank 33), but for the first lines.
    The natives' variables are in bank D: they are read and written with d_get() and the like, in natives.c.  Many variables are static: that makes much smaller code on the Z80. */
 #include "game.h"
+#include "combat.h"
 
 /* the natives' variables (bank D): a __banked call takes 7 bytes where a plain one takes 3, and there are many in this bank */
 static uint8_t e_get(const uint8_t *p) { return d_get(p); }
@@ -23,6 +24,10 @@ int16_t range(int16_t a, int16_t b)              /* a to b, both included */
 void news_of(uint8_t kind, uint8_t k, uint8_t arg)
 {
     ev_count++;
+    if (k != 255) {                                     /* (what a raid did: battle.c) */
+        f_extra = kind;
+        f_breaks = arg;
+    }
     if (kind > ev_kind) {
         ev_kind = kind;
         ev_col = k;
@@ -35,7 +40,6 @@ uint8_t count_forts(void) { return has_building(0) + has_building(1) + has_build
 #pragma codeseg BANK_33
 #pragma constseg BANK_33
 #pragma bssseg BANK_33
-#include "combat.h"
 #include "tribes.h"
 #include "combat_tab.h"
 
@@ -216,7 +220,7 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
     }
     o_sly = native || (rebellion && unation[i] == PLAYER && colony_at(ux[i], uy[i]) == NONE);
     o_who = defender(x, y, unation[i]);
-    noting = unation[i] == PLAYER;
+    noting = unation[i] == PLAYER || (o_who != NONE ? unation[o_who] == PLAYER : o_town != NONE && cnation[o_town] == PLAYER);
     if (noting)
         f_facts = 0;
     whose = THEIRS;
@@ -253,8 +257,10 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
         f_att += EASE;
         fact(F_LEVEL | POINTS, EASE);
     }
-    if (mine)
+    if (mine) {
         f_def += EASE;
+        fact(F_LEVEL | POINTS | THEIRS, EASE);
+    }
     if (umoves[i] < 3) {
         f_att = f_att * umoves[i] / 3;
         fact(F_FATIGUE | LOWER, umoves[i] == 2 ? 33 : umoves[i] ? 67 : 100);
@@ -272,8 +278,10 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
             f_def >>= 2;
             fact(F_OPEN | LOWER | THEIRS, 75);
         }
-    } else if (kind == ARTILLERY && native)
+    } else if (kind == ARTILLERY && native) {
         f_def += f_def;
+        fact(F_NATIVES | THEIRS, 100);
+    }
     if (o_town != NONE) {
         all = n = 0;
         for (k = 0; k < nc; k++)
@@ -281,14 +289,20 @@ static void odds(uint8_t i, uint8_t x, uint8_t y)       /* f_att, f_def, and the
                 n++;
                 all += cpop[k];
             }
-        if (unation[i] != PLAYER && unation[i] != KING && n == 1)
+        if (unation[i] != PLAYER && unation[i] != KING && n == 1) {
             f_att = 0;                                  /* (the last town cannot fall) */
-        if (mine && cpop[o_town] >= all >> 1)
+            fact(F_LAST_HOPE | LOWER, 100);
+        }
+        if (mine && cpop[o_town] >= all >> 1) {
             f_def += EASE * 4;
+            fact(F_LAST_HOPE | POINTS | THEIRS, EASE * 4);
+        }
         if (rebellion) {                                /* bombardment, and whoever in the town is on his side */
             s = rebels_in(o_town);
-            if (unation[i] == KING)
+            if (unation[i] == KING) {
                 f_att += f_att * (150 - s) / 100;
+                fact(F_TORIES, 150 - s);
+            }
             else if (unation[i] == PLAYER) {
                 s += next_father == HELP ? 0 : 50;
                 f_att += f_att * s / 100;
@@ -516,31 +530,6 @@ static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit 
     return GONE;
 }
 
-static uint8_t improve(uint8_t i, int16_t base, int16_t bonus)          /* the winner may be promoted */
-{
-    static uint8_t s, mine, hardens;
-
-    s = uspec[i];
-    mine = unation[i] == PLAYER;
-    hardens = s == VETERAN && mine && rebellion;        /* into the Continental Army */
-    if ((utype[i] != SOLDIER && utype[i] != DRAGOON) || (s != JOB_NONE && s != SERVANT && s != CRIMINAL && s != FREE && !hardens))
-        return 0;
-    base += bonus;
-    base += mine ? DIFFICULTY : -DIFFICULTY;
-    if (s == CRIMINAL)
-        base -= 10;
-    if (s == SERVANT)
-        base -= 5;
-    if (!(mine && has_father(WASHINGTON)) && range(1, base > 1 ? base : 1) > bonus)
-        return 0;
-    if (hardens) {
-        utype[i] = utype[i] == SOLDIER ? CONT_ARMY : CONT_CAVALRY;
-        return 1;
-    }
-    uspec[i] = s == CRIMINAL ? SERVANT : s == SERVANT ? FREE : VETERAN;
-    return 1;
-}
-
 static uint8_t ship_speed(uint8_t i)
 {
     int16_t n = full_moves(i) + 3;
@@ -597,29 +586,6 @@ void ask_fight(uint8_t i, uint8_t d) __banked
     if (o_village != NONE && f_kind != ARTILLERY)
         f_lines = 3;
     fight = ASK;
-}
-
-static uint8_t loot(uint8_t level, uint8_t capital)     /* in hundreds of gold */
-{
-    static uint8_t n, cortes;
-
-    cortes = has_father(CORTES);
-    if (level < 2) {
-        n = 0;
-        if (range(0, level ? 2 : 6) == 0 || capital || cortes)
-            n = level ? range(3, 8) : range(2, 4);
-        if (capital)
-            n += n;
-        return cortes ? n + (n >> 1) : n;
-    }
-    if (level == 2) {
-        n = capital ? range(4, 10) : range(2, 6);
-        return (cortes ? n + 6 : n) * 10;
-    }
-    n = capital ? 25 : 16;
-    if (cortes)
-        n += 10;
-    return n * (uint8_t)(range(0, 4) + 2);
 }
 
 static void take_town(uint8_t i)                        /* o_town, where unit i now is */
@@ -698,7 +664,8 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
     if (o_who != NONE) {
         f_fate = casualty(o_who, i, 0);
         f_now = f_fate == CAPTURED ? uspec[o_who] : utype[o_who];
-        if (improve(i, f_att, f_def))
+        won = improve(i, f_att, f_def);
+        if (won)
             f_extra = PROMOTED;
         return;
     }
@@ -718,7 +685,8 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         f_town = BURNT;
         lose_village(n, 1);
     }
-    if (improve(i, f_att, f_def))
+    won = improve(i, f_att, f_def);
+    if (won)
         f_extra |= PROMOTED;
     if (!(mission & 15)) {                              /* (ours) */
         t = 4;
@@ -768,6 +736,7 @@ void fight_key(uint16_t keys) __banked
 static void tell_raid(uint8_t foe, uint8_t v, uint8_t k, uint8_t what)           /* a town has lost people, or is gone: the player's, or spies report it */
 {
     if (!foe) {
+        fought(LOST, GONE, 0);
         news_of(what == RAZED ? EV_DESTROYED : EV_KILLED, k, 0);
         if (what == RAZED)
             cut(CUT_FIRE);
@@ -799,6 +768,7 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
     umoves[i] = 0;
     foe = d != NONE ? unation[d] : cnation[k];
     if (!foe) {
+        set_upon(i, kind, x, y);
         e_put16(v_anger + v, 0);
         if (k != NONE)
             cut(CUT_RAID);
@@ -806,9 +776,11 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
     less = 0;
     over = k == NONE;                                   /* a brave who fights his way into a town does not come back */
     if (won && d != NONE) {
-        casualty(d, i, 0);
-        if (!foe)
+        j = casualty(d, i, 0);
+        if (!foe) {
             news_of(EV_LOST, 255, kind);
+            fought(LOST, j, d);
+        }
         less = DIFFICULTY / 2 - 5;
         if (over) {
             if ((kind == DRAGOON || kind == SCOUT) && utype[i] <= 20) {
@@ -819,7 +791,10 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
         }
     } else if (won) {
         if (rec[R_POP] > 1) {
-            remove_colonist(range(0, rec[R_POP] - 1));
+            j = range(0, rec[R_POP] - 1);
+            f_town = SMALLER;
+            f_breaks = rec[R_FOLK + 1 + 2 * j];
+            remove_colonist(j);
             save_colony();
             tell_raid(foe, v, k, HAVOC);
             less = DIFFICULTY - 10;
@@ -834,6 +809,7 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
                 d_add(t_muskets + tribe, 1);
             cx[k] = cy[k] = 255;
             cnation[k] = DEAD;
+            f_town = BURNT;
             tell_raid(foe, v, k, RAZED);
             less = -50;
             over = 1;
@@ -846,9 +822,12 @@ static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the p
             if (k == NONE && !foe)
                 news_of(EV_BEATEN, 255, kind);
         }
-        casualty(i, d != NONE ? d : i, won);
-        if (!won && k != NONE && !foe)
-            less = sack(k, tribe, forced);
+        j = casualty(i, d != NONE ? d : i, won);
+        if (!won && !foe) {
+            if (k != NONE)
+                less = sack(k, tribe, forced);
+            fought(WON, j, i);
+        }
     }
     if (less && !foe)
         offend(tribe, less);
@@ -976,16 +955,21 @@ static uint8_t foes_near(uint8_t i)                     /* in one pass over them
 static void storm(uint8_t i, uint8_t x, uint8_t y)      /* one of them attacks an enemy at (x, y): odds() has been called */
 {
     static uint8_t j, kind, foe, d, k;
+    static uint32_t purse_was;
 
     d = o_who;
     k = o_town;
     foe = d != NONE ? unation[d] : cnation[k];
     kind = d != NONE ? utype[d] : TOWNSMEN;
+    if (foe == PLAYER)
+        set_upon(i, kind, x, y);
     j = wins();
     umoves[i] = 0;
     if (slips_off(i)) {
-        if (foe == PLAYER)
+        if (foe == PLAYER) {
             news_of(EV_EVADED, NONE, kind);
+            fought(EVADED, GONE, i);
+        }
         return;
     }
     if (!j) {
@@ -994,16 +978,25 @@ static void storm(uint8_t i, uint8_t x, uint8_t y)      /* one of them attacks a
         if (foe == PLAYER)
             news_of(EV_BEATEN, k, kind);
         if (d != NONE)
-            casualty(i, d, 0);
-        else if (hurt(i) == NONE)
-            gone(i);
+            j = casualty(i, d, 0);
+        else {
+            j = hurt(i);
+            if (j == NONE) {
+                gone(i);
+                j = GONE;
+            }
+        }
+        if (foe == PLAYER)
+            fought(WON, j, i);
         return;
     }
     if (d != NONE) {
         j = casualty(d, i, 0);
         improve(i, f_att, f_def);
-        if (foe == PLAYER)
+        if (foe == PLAYER) {
             news_of(is_ship(kind) && j == DAMAGED ? EV_SHIP_HIT : EV_LOST, NONE, kind);
+            fought(LOST, j, d);
+        }
         return;
     }
     if (options)
@@ -1011,9 +1004,14 @@ static void storm(uint8_t i, uint8_t x, uint8_t y)      /* one of them attacks a
     ux[i] = uhx[i] = x;                                 /* nobody left to fight: the town is theirs */
     uy[i] = uhy[i] = y;
     uflag[i] |= FORT;
+    purse_was = gold;
     take_town(i);
-    if (foe == PLAYER)
+    if (foe == PLAYER) {
         news_of(EV_TAKEN, k, 0);
+        f_town = TAKEN;
+        f_sum = purse_was - gold;
+        fought(LOST, GONE, i);
+    }
 }
 
 static uint8_t sea_turn(uint8_t i)                      /* a warship of the computer's chases and attacks: 1 when that decided her turn */

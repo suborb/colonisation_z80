@@ -79,6 +79,8 @@ void heading(uint8_t row, const char *text)
 
 const char *expert_of(uint8_t job) { return expert_name[job < NO_SPECIALTY ? job : JOB_IDLE]; }
 
+char expert_letter(uint8_t job, uint8_t n) __banked { return expert_of(job)[n]; }        /* for other banks */
+
 void say_right(uint8_t col, int32_t n)
 {
     static uint8_t minus, thousands, wide;

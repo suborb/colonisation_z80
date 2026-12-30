@@ -48,12 +48,15 @@ void hint_forget(void) __banked
 {
     known = 0;
     news_forget();
+    battles_forget();
 }
 
 uint8_t hint_due(void) __banked
 {
     static uint8_t i;
 
+    if (battle_due())
+        return BATTLE;
     i = news_due();
     if (i)
         return i;
@@ -103,7 +106,9 @@ void draw_hint(void) __banked
         speaker(SAILOR);
         told_s[0] = unit_name[utype[sel]];
         tell(3, T_TUTORIAL1);
-    } else if (hint >= NEWS) {
+    } else if (hint == BATTLE)
+        draw_battle();
+    else if (hint >= NEWS) {
         draw_news();
         return;
     } else if (hint == PRICES) {

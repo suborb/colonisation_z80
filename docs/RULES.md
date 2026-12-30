@@ -141,7 +141,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - A village loses a size each time it is beaten, and burns at size 1: treasure by the tribe's level (most in a capital, whose fall makes the whole tribe submit), perhaps a convert when it had your mission.
 - Attacking makes a tribe angrier: 7, twice that for a village, 42 for a capital. At 75 (or 128 for one village) its braves attack. A raid that is beaten off may still steal goods or gold, burn a
   building or damage a ship; walls help. One that wins kills a colonist, or destroys a town of one; your last town cannot fall. Each raid calms the tribe. A village raises a new brave for each it lost.
-- Differences on purpose (PORT): the question before every attack; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
+- Differences on purpose (PORT): the question before every attack; attacks on the player are told together after the turn, with the table of the fight; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
   drydock, and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
 - MANUAL: a warship slows enemy ships that pass beside her, unless they slip past, and attacks those that come and go; the computer's warships chase and attack, and lie off an enemy's port. PORT: she slows ships
   with fewer guns than she has, by a square's movement, by chance from the two speeds; the computer sees ships within 6 squares and fights at 1 to 2 or better. A rival with 700 gold and no warship at sea sometimes

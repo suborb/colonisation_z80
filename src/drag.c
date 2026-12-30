@@ -1,5 +1,5 @@
 /* What is dragged in a town or in Europe is seen in the arrow's place, as on the Amiga: a good, somebody, a ship.  It is the picture that slides over the map (slide.c).
-   On the Next in bank 32, on the Aquarius+ in code bank B (bank 24). */
+   On the Next in bank 32, on the Aquarius+ in bank 43. */
 #include "plat.h"
 #include "game.h"
 #include "art_ids.h"
@@ -7,9 +7,9 @@
 #include "menu.h"
 
 #ifdef AQPLUS
-#pragma codeseg BANK_24
-#pragma constseg BANK_24
-#pragma bssseg BANK_24
+#pragma codeseg BANK_43
+#pragma constseg BANK_43
+#pragma bssseg BANK_43
 #else
 #pragma codeseg BANK_32
 #pragma constseg BANK_32

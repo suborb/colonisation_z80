@@ -1,5 +1,9 @@
-/* The screen of a fight (the rules are in combat.c), and the variables the two share.  Those are in the main memory, the rest in code bank M (bank 41). */
-#pragma constseg BANK_41
+/* The screen of a fight (the rules are in combat.c), and the variables the two share.  Those are in the main memory, the rest in bank 32 after the small letters (bank 43 on the Aquarius+). */
+#ifdef AQPLUS
+#pragma constseg BANK_43
+#else
+#pragma constseg BANK_32
+#endif
 #include <string.h>
 #include "game.h"
 #include "combat.h"
@@ -13,7 +17,13 @@ int16_t f_att, f_def;
 uint8_t f_facts, f_fact[FACTS], f_much[FACTS], f_base[2];
 uint16_t f_sum;
 
-#pragma codeseg BANK_41
+#ifdef AQPLUS
+#pragma codeseg BANK_43
+#pragma bssseg BANK_43
+#else
+#pragma codeseg BANK_32
+#pragma bssseg BANK_32
+#endif
 
 #define VETERAN 21
 #define SERVANT 25
@@ -163,7 +173,7 @@ static void to_choose(uint8_t i, const char *text)
 }
 
 /* the Amiga's combat analysis: what each side's strength is made of */
-static const char *const fact_name[] = { "Veteran", "Drake", "Cargo", "Terrain", "Colony", "Village", "Fortified", "Attack bonus", "Ambush", "Spain bonus", "Level", "Fatigue", "Unarmed", "In the open", "Natives",
+static const char *const fact_name[] = { "Veteran", "Drake", "Cargo", "Terrain", "Colony", "Village", "Fortified", "Attack", "Ambush", "Spain bonus", "Level", "Fatigue", "Unarmed", "In the open", "Natives",
     "Main colony", "Rebels", "Tories" };
 
 static void one_fact(uint8_t i)
@@ -222,14 +232,25 @@ static void analysis(void)
     line++;
 }
 
+static void the_sides(void)
+{
+    ours = people_of(PLAYER);
+    noun = adj = f_foe >= 8 ? tribe_of[f_foe - 8] : f_foe == 5 ? "Tory" : people_of(f_foe);
+    if (f_foe == 5)
+        noun = "Tories";
+    mine = f_kind == TOWNSMEN ? "townsmen" : unit_name[f_kind];
+    find_near();
+    speaker(is_ship(f_kind) ? SAILOR : TROOPER);
+}
+
 void draw_fight(void) __banked
 {
     static uint8_t i;
 
     box();
-    ours = people_of(PLAYER);
     line = 1;
     if (f_end == CASHED && fight == RESULT) {
+        ours = people_of(PLAYER);
         para_text(0, "News from Europe");
         speaker(GENTLEMAN);
         told_s[0] = ours;
@@ -241,12 +262,7 @@ void draw_fight(void) __banked
         para_text(23, go_hint);
         return;
     }
-    noun = adj = f_foe >= 8 ? tribe_of[f_foe - 8] : f_foe == 5 ? "Tory" : people_of(f_foe);
-    if (f_foe == 5)
-        noun = "Tories";
-    mine = unit_name[f_kind];
-    find_near();
-    speaker(is_ship(f_kind) ? SAILOR : TROOPER);
+    the_sides();
     para(0);
     para_add("Our ");
     para_add(mine);
@@ -277,4 +293,169 @@ void draw_fight(void) __banked
     if (f_lines > 2)
         to_choose(2, "Demand tribute.");
     para_text(23, choose_hint);
+}
+
+/* ---- attacks on the player.  TABLE (@EUROPEWIN, @EUROPELOSE, @CAPTURED, @INDIANWIN0, @INDIANLOSE, @INDIANWINCOLONY, @INDIANBURNCOLONY, @RAIDNOTHING to @RAIDGOLD): the Amiga tells each when it happens.
+   PORT: here they are told one after another when the others have moved, with the table of the fight. ---- */
+#define KEPT 8                                                      /* at most: of more, the first, and the last town that was lost */
+#define PARTS 18
+#define PART_BYTES 53
+static const struct { uint8_t *at; uint8_t n; } part[PARTS] = {
+    { &f_unit, 1 }, { &f_x, 1 }, { &f_y, 1 }, { &f_who, 1 }, { &f_end, 1 }, { &f_fate, 1 }, { &f_town, 1 }, { &f_extra, 1 }, { &f_kind, 1 }, { &f_foe, 1 }, { &f_now, 1 }, { &f_breaks, 1 },
+    { (uint8_t *)&f_att, 2 }, { (uint8_t *)&f_def, 2 }, { (uint8_t *)&f_sum, 2 }, { &f_facts, 1 }, { f_fact, FACTS }, { f_much, FACTS }
+};
+static uint8_t kept[KEPT][PART_BYTES], n_kept, bases[KEPT][2];
+
+void battles_forget(void) __banked { n_kept = 0; }
+
+static void carry_over(uint8_t back)                                /* the variables to the last on the list, or back from the first */
+{
+    static uint8_t i;
+    static uint8_t *p;
+
+    p = kept[back ? 0 : n_kept];
+    for (i = 0; i < PARTS; i++) {
+        if (back)
+            memcpy(part[i].at, p, part[i].n);
+        else
+            memcpy(p, part[i].at, part[i].n);
+        p += part[i].n;
+    }
+}
+
+uint8_t battle_due(void) __banked
+{
+    if (!n_kept)
+        return 0;
+    carry_over(1);
+    memcpy(f_base, bases[0], 2);
+    n_kept--;
+    memmove(kept[0], kept[1], (KEPT - 1) * PART_BYTES);
+    memmove(bases[0], bases[1], (KEPT - 1) * 2);
+    center_on(f_x, f_y);
+    return 1;
+}
+
+void battle_seen(void) __banked                                     /* the box is closed: after the last, back to whose turn it is */
+{
+    if (!n_kept)
+        look_at(sel);
+}
+
+void set_upon(uint8_t i, uint8_t kind, uint8_t x, uint8_t y) __banked
+{
+    f_unit = colony_at(x, y);
+    f_x = x;
+    f_y = y;
+    f_kind = kind;
+    f_who = utype[i];
+    f_foe = unation[i] == NATIVE ? 8 + wtribe[uspec[i]] : unation[i];
+    f_town = NO_TOWN;
+    f_extra = 0;
+    f_sum = 0;
+}
+
+void fought(uint8_t end, uint8_t fate, uint8_t loser) __banked
+{
+    static uint8_t i;
+    static int16_t n;
+
+    if (options & NO_REPORTS)
+        return;
+    f_end = end;
+    f_fate = fate;
+    f_now = fate == CAPTURED ? uspec[loser] : utype[loser];
+    if (n_kept == KEPT) {
+        if (f_town < BURNT)
+            return;
+        n_kept--;
+    }
+    n = f_att;                                                      /* (odds() has the attacker's first, and here his own are) */
+    f_att = f_def;
+    f_def = n;
+    for (i = 0; i < f_facts; i++)
+        f_fact[i] ^= THEIRS;
+    bases[n_kept][0] = f_base[1];
+    bases[n_kept][1] = f_base[0];
+    carry_over(0);
+    n_kept++;
+}
+
+static void words(const char *a, const char *b, const char *c)
+{
+    para_add(a);
+    para_add(b);
+    para_add(c);
+}
+
+static void raided(void)                                            /* a raid on a town that was beaten off, and what it did all the same: f_extra as ev_kind, f_breaks as ev_arg */
+{
+    words("{", noun, "{ raiding party ");
+    if (f_extra == EV_STOLEN) {
+        words("attacks stores in {", close_to, "{!  Large quantities of {");
+        words(good_name[f_breaks], "{ stolen.  Colonists outraged!", "");
+    } else if (f_extra == EV_BURNT) {
+        words("burns buildings in {", close_to, "{!  {");
+        words(build_name[f_breaks], "{ destroyed.  Colonists demand immediate vengeance!", "");
+    } else if (f_extra == EV_SHIP_HIT) {
+        words("attacks harbor in {", close_to, "{!  {");
+        words(unit_name[f_breaks], "{ damaged.  Colonists appalled!", "");
+    } else if (f_extra == EV_LOOTED) {
+        words("seizes strongboxes in {", close_to, "{!  Merchants report {");
+        para_num(f_sum);
+        para_add("${ plundered.  Colonists enraged!");
+    } else
+        words("wiped out in {", close_to, "{!  Colonists jubilant!");
+}
+
+void draw_battle(void) __banked                                     /* what battle_due() has found */
+{
+    the_sides();
+    if (f_unit != NONE)                                             /* (it may be gone from the map) */
+        close_to[put_colony_name(close_to, 0, f_unit)] = 0;
+    para(0);
+    words(f_foe < 8 ? "The " : "", adj, " ");
+    words(who(), " attack our ", mine);
+    para_end();
+    line = 1;
+    analysis();
+    told_s[0] = f_foe < 8 ? ours : noun;
+    told_s[1] = f_foe < 8 ? adj : ours;
+    told_s[2] = f_foe < 8 ? who() : mine;
+    told_s[3] = close_to;
+    if (f_end == EVADED) {
+        parties(1);
+        next(T_EVASIVE);
+    } else if (f_town || (f_end == WON && f_foe >= 8 && f_unit != NONE)) {
+        if (line >= 10)
+            para_width = 62;
+        para(line);
+        if (f_end == WON)
+            raided();
+        else if (f_town == TAKEN) {
+            words("{", noun, "{ march into {");
+            words(close_to, "{!", "");
+            if (f_sum) {
+                para_add("  {");
+                para_num(f_sum);
+                para_add("${ plundered!");
+            }
+        } else {
+            words("{", noun, "{ massacre {");
+            words(ours, "{ colonists at {", close_to);
+            para_add("{!  ");
+            if (f_town == BURNT)
+                para_add("Colony burned to the ground!  King demands explanation!");
+            else
+                words("{", f_breaks < 28 && f_breaks != NO_SPECIALTY ? job_name[f_breaks] : "Colonist", "{ dies fending off onslaught.");
+        }
+        para_end();
+    } else if (f_end == WON) {
+        next(f_foe < 8 ? T_EUROPEWIN : T_INDIANLOSE);
+        loser(0);
+    } else {
+        next(f_foe < 8 ? T_EUROPELOSE : T_INDIANWIN0);
+        loser(1);
+    }
+    para_text(23, go_hint);
 }

@@ -45,9 +45,6 @@ _v_mark:        DEFS    64
         BINARY "build/aqplus/gen/tiles.bin"     ; tiles.asm
         SECTION BANK_42
         BINARY "assets/common/texts_0.bin"
-        SECTION BANK_43
-        BINARY "assets/common/letters.bin"
-        BINARY "assets/common/portraits_43.bin"    ; (the other pictures are read when needed)
         SECTION BANK_47                         ; its lower half is for a page from pages.dat, in the upper things are unpacked
         DEFS    0x4000
         SECTION BANK_24

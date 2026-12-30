@@ -51,6 +51,8 @@ static uint8_t standing(uint8_t i)
 #define GATE 160                                                    /* pixels: from here on stands who is outside, */
 #define PORT_HOLDS 88                                               /* and from here on are the holds of the chosen ship or wagon train, */
 #define HOLD_WIDTH 28
+#define WOOD_LIGHT 24
+#define WOOD_DARK 27
 #define SHIPS_SHOWN 5
 
 static uint8_t outside(uint8_t i)                                   /* does unit i stand outside the gate? */
@@ -201,18 +203,27 @@ static void draw_port(void)
             x += 17;
         }
     n = free_holds(cur_ship);
+    skip = n;
+    for (i = 0; i < nhold; i++)
+        skip += hold_ship[i] == cur_ship;
+    if (skip) {                                                     /* the holds are dark places in the wood, as in Europe */
+        wood_line(PORT_HOLDS / 4, PORT_TOP / 8, skip * (HOLD_WIDTH / 4), 2, BG_HEAD);
+        plat_fill(PORT_HOLDS, PORT_TOP, 0, 1, BLACK);
+        plat_fill(PORT_HOLDS, PORT_TOP + 16, skip * HOLD_WIDTH, 1, WOOD_LIGHT);
+        plat_fill(PORT_HOLDS, PORT_TOP + 17, skip * HOLD_WIDTH, 1, WOOD_DARK);
+    }
     x = PORT_HOLDS;
     for (i = 0; i < nhold; i++)
         if (hold_ship[i] == cur_ship) {
-            plat_fill(x, PORT_TOP + 2, HOLD_WIDTH - 2, 16, BG_FIELD);
-            art_good(x + 1, PORT_TOP + 4, hold_good[i]);
+            plat_fill(x + 2, PORT_TOP + 3, HOLD_WIDTH - 4, 13, BLACK);
+            art_good(x + 2, PORT_TOP + 3, hold_good[i]);
             blank(line, 3);
             put_num(line, hold_tons[i] > 99 ? 0 : hold_tons[i] > 9 ? 1 : 2, hold_tons[i]);
-            show_on((x + 12) / 4, PORT_TOP / 8 + 1, line, 3, WHITE, BG_FIELD);
+            show_on((x + 12) / 4, PORT_TOP / 8 + 1, line, 3, WHITE, BLACK);
             x += HOLD_WIDTH;
         }
     while (n--) {
-        plat_fill(x, PORT_TOP + 2, HOLD_WIDTH - 2, 16, BG_FIELD);
+        plat_fill(x + 2, PORT_TOP + 3, HOLD_WIDTH - 4, 13, BLACK);
         x += HOLD_WIDTH;
     }
 }
@@ -537,33 +548,4 @@ void draw_colony(uint8_t k) __banked
         if (mine && has_building(B_CUSTOM_HOUSE) && (get16(R_CUSTOM) >> i & 1))
             plat_fill(tx, STORE_TOP + 2, 3, 3, GOLD);               /* the custom house sells it */
     }
-}
-
-/* MANUAL: gold completes what is being built, at the end of the turn.  PORT, as no file gives the price: 10 gold and 2 more a level of difficulty for a hammer that is missing, twice that when there is
-   none yet, and for a ton of tools that is missing its price in Europe */
-uint8_t buy_item(uint8_t pay) __banked
-{
-    static uint16_t n;
-
-    if (rec[R_ITEM] >= NITEMS || (rec[R_ITEM] < UNIT_ITEM && has_building(rec[R_ITEM])))
-        return 0;
-    n = get16(R_HAMMERS);
-    buy_cost = n < cs_hammers ? (cs_hammers - n) * (10 + 2 * DIFFICULTY) : 0;
-    if (!n)
-        buy_cost *= 2;
-    if (stock(G_TOOLS) < cs_tools)
-        buy_cost += (cs_tools - stock(G_TOOLS)) * price[G_TOOLS];
-    if (!buy_cost)
-        return 0;
-    if (pay) {
-        if (gold < buy_cost)
-            return 0;
-        gold -= buy_cost;
-        if (n < cs_hammers)
-            put16(R_HAMMERS, cs_hammers);
-        if (stock(G_TOOLS) < cs_tools)
-            put16(R_GOODS + 2 * G_TOOLS, cs_tools);
-        save_colony();
-    }
-    return 1;
 }

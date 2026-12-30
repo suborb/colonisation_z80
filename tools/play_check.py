@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -141,16 +141,23 @@ def table_of(c):
     names = 'VETERAN DRAKE CARGO TERRAIN COLONY VILLAGE FORTIFIED ATTACK AMBUSH SPAIN LEVEL FATIGUE UNARMED OPEN NATIVES LAST_HOPE REBELS TORIES'.split()
     for i in range(n):
         side, name, m = what[i] >> 7, names[what[i] & 31], much[i]
-        assert bool(what[i] & 64) == (name in ('CARGO', 'FATIGUE', 'UNARMED', 'OPEN')) and bool(what[i] & 32) == (name in ('CARGO', 'LEVEL')), name
+        less = bool(what[i] & 64)
+        if name == 'LAST_HOPE' and less: s[side] = 0; continue            # (the only town he has: they cannot take it)
+        assert less == (name in ('CARGO', 'FATIGUE', 'UNARMED', 'OPEN')) and bool(what[i] & 32) == (name in ('CARGO', 'LEVEL', 'LAST_HOPE')), name
         if name in ('TERRAIN', 'COLONY', 'VILLAGE'):               # (what he has dug counts with the land)
             both = m + (50 if i + 1 < n and names[what[i + 1] & 31] == 'FORTIFIED' else 0); s[side] = (100 + both) * s[side] // 100; land = 1
         elif name == 'FORTIFIED': s[side] = s[side] if land else 150 * s[side] // 100
         elif name == 'CARGO': s[side] -= m
-        elif name == 'LEVEL': s[side] += m
+        elif name in ('LEVEL', 'LAST_HOPE'): s[side] += m
         elif name == 'FATIGUE': s[side] = s[side] * {33: 2, 67: 1, 100: 0}[m] // 3
         elif name in ('UNARMED', 'OPEN'): s[side] = s[side] >> (1 if name == 'UNARMED' else 2)
         else: s[side] = (100 + m) * s[side] // 100
     return s, [i16.in_dll(c, 'f_att').value, i16.in_dll(c, 'f_def').value]
+
+
+KING = 5
+TOLD = Counter()
+REPORT = [(a, 1) for a in 'f_unit f_x f_y f_who f_end f_fate f_town f_extra f_kind f_foe f_now f_breaks f_facts vx vy'.split()] + [(a, 2) for a in ('f_att', 'f_def', 'f_sum', 'f_base')] + [('f_fact', 16), ('f_much', 16)]
 
 
 class Both:
@@ -194,6 +201,19 @@ class Both:
         self.g.key(k)
         self.c_key(k)
 
+    def reports(self, lost, over):
+        """attacks on the player are kept to be told (src/battle.c): a town he has lost is always among them, and their tables come to the strengths they give"""
+        if not lost and not over or self.val('options').value & 16: return
+        kept = [(a, (ctypes.c_uint8 * n).in_dll(self.c, a)) for a, n in REPORT]; was = [v[:] for _, v in kept]
+        told = []
+        while self.c.battle_due() & 255:
+            got, want = table_of(self.c); end, town = self.val('f_end').value, self.val('f_town').value
+            assert got == want, f'the table of a fight comes to {got}, not {want}'
+            assert town != 3 or self.val('f_unit').value < 64
+            told.append((town, self.val('f_unit').value)); TOLD[('lost', 'won', 'evaded')[end] + ('', ', one killed', ', burnt', ', taken')[town]] += 1
+        assert len(told) <= 8 and all((3, n) in told for n in lost), f'towns {lost} were taken, and only {told} told'
+        for (_, v), o in zip(kept, was): v[:] = o
+
     def c_key(self, k):
         if k == '$':
             if self.g.open is not None and not self.g.claim and self.g.cols[self.g.open][2] == 0 and self.g.turn <= self.g.last_turn: self.c.buy_item(1); self.val('sure').value = 0
@@ -201,7 +221,9 @@ class Both:
         else:
             if self.val('at_order').value != 255: self.ended = True
             turn, load = self.val('turn').value, self.val('disk').value          # (a game that is loaded has its own view)
+            nation = (ctypes.c_uint8 * 64).in_dll(self.c, 'cnation'); before = nation[:self.val('nc').value]
             self.c.game_key(ctypes.c_uint16(KEYS[k]))
+            self.reports([n for n in range(len(before)) if not before[n] and nation[n] in (1, 2, 3, KING)] if not load else [], self.val('turn').value != turn)
             if self.val('turn').value != turn: self.ended = not load
             if self.ended and self.val('at_order').value == 255 and not self.busy():       # whoever is to move next is in the view, though others have moved since
                 self.ended, at = False, self.val('sel').value
@@ -2529,6 +2551,7 @@ def main(games=12, nkeys=2500, first=1):
             copy.write_bytes(lib.read_bytes())
             if not play(copy, s, nkeys, seen):
                 return 1
+    seen.update({f'told: {k}': v for k, v in TOLD.items()})
     print(f'{games} games of {nkeys} random keys: the C game and tools/game_ref.py have the same state after every key\n  ' + ', '.join(f'{k} {v}' for k, v in sorted(seen.items())))
     return 0
 

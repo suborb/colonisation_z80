@@ -93,13 +93,15 @@ A click on a good tells how much of it is made and used, a click on a ship choos
 | U with nothing to unload | the same for the chosen good |
 | Enter or Esc | close |
 
-The list of professions (a second click on somebody, J, or Jobs in the bar), for the people of the town and for those outside: every job there is work for, with what he would make; the one he is an expert in is in yellow. For the fields there are two figures, 3/4 Food: on the square where he is, and on the best
+The list of professions (a second click on somebody, J, or Jobs in the bar), for the people of the town and for those outside: at the top who he is (Master Distiller), then every job there is work for, with what he would make; the one he is an expert in is in yellow. For the fields there are two figures, 3/4 Food: on the square where he is, and on the best
 one that is free. Whoever has a square stays on it and changes what he grows there; if nothing of that kind grows on it, or he comes from a building or from outside, he goes to the best square. Then what he can be outside the town, if the gear is in the warehouse: colonist, pioneer,
 soldier, scout, dragoon, missionary (with a church). (CLEAR SPECIALTY) makes him an ordinary free colonist, after a question. (More) turns the page when the list is long.
 
 After a turn a list tells what happened in your towns and in Europe: something is built, a new colonist, no tools, a famine, a warehouse that has become full of something made to be shipped (sugar, tobacco, cotton, furs, silver, rum, cigars, cloth or coats) and what was lost, an emigrant, a ship in port. What goes on for many turns, such as waiting for tools, is told once. Take a line (arrows and
 Enter, or a click) to go there; what the list has of other places is there again afterwards. "Continue turn." or Esc closes it. Prices in Europe that have changed are told too. **Options** in the Game menu switches both off (Turn Reports), and the
 three hints for beginners (Tutorial Hints: your ship is at sea, land is found, and a good place for the first town). The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
+
+When somebody attacks you, a box tells it after the turn, one for each attack (8 at most): who attacked whom, what each side's strength was made of, and what was lost. Turn Reports switches these off too.
 
 The Europe screen: at the top three buttons, Recruit, Purchase and Train, each with a menu of who or what can be had and the price (dim: too dear); below them the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
 the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). An S beside somebody on the quay: boards the next ship that sails. With the mouse:

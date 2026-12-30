@@ -8,6 +8,24 @@
 
 uint8_t menu, menu_pick, menu_key;
 
+enum { COLONIST, SOLDIER, DIGGER, PRIEST_TYPE, DRAGOON, SCOUT };    /* unit types */
+/* (these two in the main code, as the bank is full) */
+static uint8_t outside(void) { return outsider < A_GOODS_LINE; }
+
+static uint8_t has_kit(uint8_t t)                                   /* is there what a unit of type t takes with it?  (one outside gives back what he has) */
+{
+    static uint8_t was;
+
+    was = outside() ? utype[outsider] : 0;
+    if (t == PRIEST_TYPE)
+        return has_building(37);
+    if (t == DIGGER && was != DIGGER && stock(G_TOOLS) < 100)
+        return 0;
+    if ((t == SOLDIER || t == DRAGOON) && was != SOLDIER && was != DRAGOON && stock(G_MUSKETS) < 50)
+        return 0;
+    return (t != SCOUT && t != DRAGOON) || was == SCOUT || was == DRAGOON || stock(G_HORSES) >= 50;
+}
+
 #pragma codeseg BANK_37
 #pragma constseg BANK_37
 #pragma bssseg BANK_37
@@ -20,7 +38,6 @@ uint8_t menu, menu_pick, menu_key;
 #define FRAME_DARK 27
 #define TAN 97                          /* what he cannot pay */
 #define YELLOW 34
-enum { COLONIST, SOLDIER, DIGGER, PRIEST_TYPE, DRAGOON, SCOUT };    /* unit types */
 #define JOB_TEACHER 18
 #define BUY_TEXT 3                      /* BUY_MENU: lines that only tell, before those to choose */
 #define MOST_LINES 21
@@ -92,22 +109,6 @@ static uint8_t offered(uint8_t key)
 }
 
 /* ---- the jobs, as the Amiga has them (hunk 95 of its program): what the chosen one would make at each on his own square and on the best that is free ---- */
-static uint8_t outside(void) { return outsider < A_GOODS_LINE; }
-
-static uint8_t has_kit(uint8_t t)                                   /* is there what a unit of type t takes with it?  (one outside gives back what he has) */
-{
-    static uint8_t was;
-
-    was = outside() ? utype[outsider] : 0;
-    if (t == PRIEST_TYPE)
-        return has_building(37);
-    if (t == DIGGER && was != DIGGER && stock(G_TOOLS) < 100)
-        return 0;
-    if ((t == SOLDIER || t == DRAGOON) && was != SOLDIER && was != DRAGOON && stock(G_MUSKETS) < 50)
-        return 0;
-    return (t != SCOUT && t != DRAGOON) || was == SCOUT || was == DRAGOON || stock(G_HORSES) >= 50;
-}
-
 static void job_keys(void)
 {
     static uint8_t i, n, was, t;
@@ -155,7 +156,7 @@ static void job_line(char *line, uint8_t key)
     }
     put_str(line, 1, job_name[key]);
     if (key >= JOB_OUTSIDE) {
-        put_str(line, 20, kit_text[key - JOB_OUTSIDE]);
+        put_str(line, 17, kit_text[key - JOB_OUTSIDE]);         /* (put_str() stops at 32) */
         return;
     }
     if (key == JOB_TEACHER)
@@ -232,11 +233,13 @@ static void menu_row(uint8_t i)
             ink = RED;
         break;
     case JOB_MENU:
-        if (!i)
-            put_str(line, 1, "Select a Profession");
-        else
-            job_line(line, key);
-        if (i && !gold_one && key == skill())           /* what he has learnt stands out */
+        if (!i) {
+            plank(1, BG_HEAD);
+            job_title(menu_left + 5, outside() ? uspec[outsider] : rec[R_FOLK + 1 + 2 * csel]);
+            return;
+        }
+        job_line(line, key);
+        if (!gold_one && key == skill())           /* what he has learnt stands out */
             ink = YELLOW;
         break;
     case LOAD_MENU:
@@ -305,7 +308,7 @@ void open_menu(uint8_t which) __banked
     menu = which;
     menu_n = 0;
     menu_pick = first_line();
-    menu_wide = which == JOB_MENU ? 196 : which == CLEAR_MENU ? 216 : 148;
+    menu_wide = which == JOB_MENU ? 204 : which == CLEAR_MENU ? 216 : 148;
     menu_tab = which == JOB_MENU ? 100 : 110;
     menu_left = menu_col[which] << 2;
     if (menu_left > (uint8_t)(256 - menu_wide))

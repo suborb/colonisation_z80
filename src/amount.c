@@ -1,10 +1,14 @@
 /* How much of a good is loaded or unloaded, in a town or in Europe: asked when it is carried with Shift held, as on the Amiga (@HOWMUCH1 to 5, @TUTORIAL18).  ui.c gives it the keys.
-   On the Next in bank 32, after the small letters; on the Aquarius+ the first part in the main code, the rest in code bank L (bank 40). */
+   On the Next in bank 32, after the small letters; in bank 43 on the Aquarius+. */
 #include "plat.h"
 #include "game.h"
 #include "texts.h"
 
-#ifndef AQPLUS
+#ifdef AQPLUS
+#pragma codeseg BANK_43
+#pragma constseg BANK_43
+#pragma bssseg BANK_43
+#else
 #pragma codeseg BANK_32
 #pragma constseg BANK_32
 #pragma bssseg BANK_32
@@ -13,11 +17,7 @@
 extern char name_line[24];                                          /* fame.c */
 static uint8_t from, out, limit, amount, fresh;             /* fresh: the first digit takes the place of what is there */
 
-#ifdef AQPLUS
-uint8_t ask_amount(uint8_t off, uint8_t n)
-#else
 uint8_t ask_amount(uint8_t off, uint8_t n) __banked
-#endif
 {
     static uint8_t g, price;
     static uint16_t shut;                                           /* what Europe does not trade */
@@ -95,12 +95,6 @@ static void ask(void)
     small_end();
     para_text(23, "Type the amount, then press Enter (Esc: none)");
 }
-
-#ifdef AQPLUS
-#pragma codeseg BANK_40
-#pragma constseg BANK_40
-#pragma bssseg BANK_40
-#endif
 
 uint8_t amount_key(uint8_t key) __banked
 {

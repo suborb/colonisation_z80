@@ -80,6 +80,42 @@ def check_hints(c, draw, cu, val, put):
     put(hint=0); val('options').value = old
 
 
+def check_battles(c, draw, cu, val, put):
+    """what is told of attacks on the player: by whom, on whom, how it ended, with the longest table there is"""
+    e = {}
+    for first in ('LOST', 'GONE', 'NO_TOWN'): e |= enum('src/combat.h', first)
+    kinds = {m[1]: int(m[2]) for m in re.finditer(r'^#define (EV_\w+) (\d+)', (ROOT / 'src/game.h').read_text(), re.M)}
+    ours = next(k for k in range(val('nc').value) if cu('cnation')[k] == 0); x, y = cu('cx')[ours], cu('cy')[ours]
+    old, val('options').value = val('options').value, 0
+    was = [cu(a)[159] for a in ('utype', 'unation', 'uspec')]
+    def one(name, foe, theirs, mine, end, fate, now, town=0, extra=0, arg=0, gold=0, at=(x, y), facts=9):
+        cu('utype')[159], cu('unation')[159], cu('uspec')[159] = theirs, 4 if foe >= 8 else foe, 0 if foe >= 8 else 28
+        c.set_upon(159, mine, *at)
+        put(f_foe=foe, f_town=town, f_extra=extra, f_breaks=arg, f_facts=facts); val('f_sum', u16).value = gold
+        for i in range(facts): cu('f_fact')[i], cu('f_much')[i] = (i % 5) | (i & 1) << 7, 100
+        val('f_att', u16).value = val('f_def', u16).value = 288
+        cu('utype')[159] = now; c.fought(end, fate, 159)
+        assert c.battle_due() == 1 and not c.battle_due(), name
+        put(hint=7); draw(name, c.draw_hint, 24)
+    for foe, theirs in ((1, 4), (3, 11), (5, 1), (8, 19), (11, 20), (15, 21)):
+        for mine in (255, 0, 4, 11):
+            for facts in (2, 9):
+                n = f'battle {foe} {theirs} on {mine}, {facts} facts:'
+                for fate in ('GONE', 'CAPTURED', 'DEMOTED'):
+                    for at in ((x, y), (x + 3, y)): one(f'{n} lost, {fate}', foe, theirs, mine, e['LOST'], e[fate], 0, at=at, facts=facts); one(f'{n} won, {fate}', foe, theirs, mine, e['WON'], e[fate], 0, at=at, facts=facts)
+                if foe < 8: one(f'{n} town taken', foe, theirs, mine, e['LOST'], 0, 0, e['TAKEN'], gold=60000, facts=facts)
+                else:
+                    one(f'{n} town burnt', foe, theirs, mine, e['LOST'], 0, 0, e['BURNT'], facts=facts)
+                    for job in range(29): one(f'{n} killed {job}', foe, theirs, mine, e['LOST'], 0, 0, e['SMALLER'], arg=job, facts=facts)
+                    for what, args in (('EV_STOLEN', range(16)), ('EV_BURNT', range(42)), ('EV_SHIP_HIT', range(13, 19)), ('EV_LOOTED', (0,))):
+                        for a in args: one(f'{n} {what} {a}', foe, theirs, mine, e['WON'], 0, 0, extra=kinds[what], arg=a, gold=60000, facts=facts)
+    for theirs in range(13, 19):
+        for mine in range(13, 19):
+            for end, fate in (('EVADED', 'GONE'), ('LOST', 'GONE'), ('LOST', 'DAMAGED'), ('WON', 'DAMAGED')): one(f'battle at sea {theirs} {mine} {end} {fate}', 2, theirs, mine, e[end], e[fate], theirs, at=(x + 2, y))
+    for a, v in zip(('utype', 'unation', 'uspec'), was): cu(a)[159] = v
+    put(hint=0, f_facts=0); c.hint_forget(); val('options').value = old
+
+
 def main(show):
     with tempfile.TemporaryDirectory() as tmp:
         c = play_check.Both(play_check.build(Path(tmp)), 1).c
@@ -236,6 +272,7 @@ def main(show):
             for w in (0, 1): put(sailing=s, l_pick=w); draw(f'landfall {s} {w}', c.draw_sail, 13)
         put(sailing=0)
         check_hints(c, draw, cu, val, put)
+        check_battles(c, draw, cu, val, put)
         for n in range(13): val('cuts_due', u16).value = 1 << n; draw(f'woodcut {n}', c.next_cut, 24)
         for bit in (1, 2, 4): put(naming=bit, name_col=0); draw(f'name {bit}', lambda: c.name_key(0), 24)
         for bit in (16, 64): put(naming=bit); draw(f'page {bit}', lambda: c.name_key(0), 24)
