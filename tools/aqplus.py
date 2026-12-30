@@ -136,7 +136,7 @@ def gen():
     s = '; made by tools/aqplus.py\n'
     for b, p in PAGE.items(): s += f'        SECTION BANK_{b}\n        org     ${p:02X}0000 + ${0x8000 if b == 5 else 0xC000:04X}\n'
     (g / 'banks.inc').write_text(s)
-    where = lambda p: PAGE[p >> 1] | (p & 1) << 7 if p >> 1 in PAGE and p >> 1 != 5 and p != CACHE else 0x40 | 2 * DISC.index(p >> 1) + (p & 1) if p >> 1 in DISC else 0x40 | 2 * len(DISC) if p == CACHE else 0
+    where = lambda p: PAGE[p >> 1] | (p & 1) << 7 if p >> 1 in PAGE and p >> 1 not in DISC and p >> 1 != 5 and p != CACHE else 0x40 | 2 * DISC.index(p >> 1) + (p & 1) if p >> 1 in DISC else 0x40 | 2 * len(DISC) if p == CACHE else 0
     t = '; made by tools/aqplus.py\npage_of:                                ; where each of the Next\'s 8 KB pages is: the page here, +$80 its upper half; $40 on, the number in pages.dat; 0 nowhere\n' + row(where(p) for p in range(96))
     t += 'dat_pages:                              ; what is in colony.dat\n' + row([PAGE[b] for b in CODE + DATA + [5]] + [0])
     t += 'palettes:                               ; green and blue, red\n' + ''.join(row(shown(p)) for p in pals)
