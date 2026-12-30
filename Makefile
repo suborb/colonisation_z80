@@ -2,7 +2,11 @@
 #   make assets   decode the Amiga game's art (tools/) into build/next: only to change what is in assets/zxn; needs the Amiga game in poc/amiga, and Pillow
 #   make zxn      build/zxn/colonisation.nex, the ZX Spectrum Next prototype (Layer 2, 256 colours)
 #   make aqplus   build/aqplus/sd, the Aquarius+ version (docs/AQUARIUS.md)
+#   make dist     both, as zip files to upload, in build/dist
 #   python3 tools/map_check.py  how the map is drawn, against the rules of the Amiga (tools/terrain.py)
+
+# the version in the names of the zip files: change it here for a new release
+VERSION = 0.1
 
 AMIGA = poc/amiga/Colonization/Exe
 SAVE ?= $(AMIGA)/Colony04.sav
@@ -69,7 +73,19 @@ aqplus: $(AQ_GEN)
 	$(ZCC) $(AQ_FLAGS) $(AQ_OBJ) -m -create-app -o build/aqplus/colony.bin
 	@python3 tools/aqplus.py pack
 
-clean:
-	rm -rf build/zxn build/aqplus
+# a zip file for each machine, with a folder in it
+DIST = build/dist
+dist: zxn aqplus
+	rm -rf $(DIST)
+	mkdir -p $(DIST)/zxn/colonisation $(DIST)/aqplus/colonisation
+	cp $(ZXN) target/zxn/README.txt docs/PLAYING.md $(DIST)/zxn/colonisation
+	cp build/aqplus/sd/* target/aqplus/README.txt docs/PLAYING.md $(DIST)/aqplus/colonisation
+	cd $(DIST)/zxn && zip -qrX ../colonisation-zxn-$(VERSION).zip colonisation
+	cd $(DIST)/aqplus && zip -qrX ../colonisation-aqplus-$(VERSION).zip colonisation
+	rm -rf $(DIST)/zxn $(DIST)/aqplus
+	@ls -l $(DIST)
 
-.PHONY: assets zxn clean objects aqplus aqobjects
+clean:
+	rm -rf build/zxn build/aqplus $(DIST)
+
+.PHONY: assets zxn dist clean objects aqplus aqobjects

@@ -1,7 +1,6 @@
-# Colonisation (ZX Spectrum Next prototype): how to play
+# Colonisation: how to play
 
-Build: `make zxn` (needs z88dk on the PATH with ZCCCFG set, and Python 3; the converted art, sounds and texts are in `assets/zxn`. Only to convert them again: the Amiga game in `poc/amiga`, Pillow, and `make assets` once) -> `build/zxn/colonisation.nex`.
-Run: `jnext build/zxn/colonisation.nex`, or copy the .nex to a Next.
+On the Next, open `colonisation.nex`. On the Aquarius+, type `run "colony.aqx"`.
 
 The game is played with the mouse (a Kempston mouse, or a PS/2 one on the Next); everything can also be done with keys, which are the Amiga game's where it had one.
 
