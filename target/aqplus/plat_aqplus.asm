@@ -651,6 +651,27 @@ _plat_letter:
         ret     nc
         jr      letter
 
+; void plat_sign(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink) __smallc: the same by columns
+        PUBLIC  _plat_sign
+_plat_sign:
+        ld      a,(_quiet)
+        or      a
+        ret     nz
+        ld      (_view_on),a
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)                  ; ink
+        inc     hl
+        inc     hl
+        ld      b,(hl)                  ; ch
+        inc     hl
+        inc     hl
+        ld      a,(hl)                  ; row
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; col
+        jr      letter
+
 ; the letters that are in the rectangle r_x, r_y, r_w, r_h go
         PUBLIC  text_blank
 text_blank:

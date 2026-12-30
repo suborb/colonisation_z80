@@ -164,6 +164,7 @@ static uint8_t load_game(uint8_t slot)
     no_setup();                                         /* (nor of 7) */
     cuts_seen = SCENARIO_CUTS;                          /* (nor of 9) */
     memset(income, 0, 64);                              /* (nor of 10) */
+    mark_villages();
     forget_names();                                     /* (nor of 11) */
     sailing = 0;
     turn = 0;                                           /* (nor of 13) */

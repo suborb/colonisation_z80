@@ -386,6 +386,13 @@ void tell_part(uint8_t id, uint8_t n)
 
     for (;;) {
         c = text_byte(at++);
+        if (c > 127) {                                  /* two letters */
+            uint16_t pair = PAIRS_AT + 2 * (c - 128);
+
+            if (!n)
+                para_char(text_byte(pair));
+            c = text_byte(pair + 1);
+        }
         if (!c)
             return;
         if (c == 9) {
@@ -545,6 +552,7 @@ void new_game(void)
         make_world();
     }
     discover();
+    mark_villages();
     forget_names();
     naming = N_LEADER;
     new_docks();
@@ -786,6 +794,7 @@ void main(void)
     congress_start();
     start_game();
     natives_start();
+    mark_villages();
     title = TITLE_MENU;
     draw_map();
     for (;;) {

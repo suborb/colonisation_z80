@@ -271,8 +271,8 @@ def main(show):
         for t in (0, 1): put(title=t, disk=1); [draw(f'disk {t} {p}', c.draw_disk, 24) for p in (0, 1, 4) if not put(disk_pick=p)]
         for said in range(1, 6): put(disk=2, disk_said=said); draw(f'disk says {said}', c.draw_disk, 24)
         put(disk=0)
-        for t in range(1, 8):
-            for p in range(5 if t < 3 else 4 if t == 3 else 3): put(title=t, title_pick=p); draw(f'title {t} {p}', c.draw_title, 24)
+        for t in range(1, 10):
+            for p in range(5 if t < 3 else 4 if t in (3, 8, 9) else 3): put(title=t, title_pick=p); draw(f'title {t} {p}', c.draw_title, 24)
         put(title=0, news=0); draw('map', lambda: (c.draw_status(), c.draw_where()), 24)
         longest = max((k for k in range(val('nc').value)), key=lambda k: len(name_of(k)))
         for kind in range(1, 38):

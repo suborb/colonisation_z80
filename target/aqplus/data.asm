@@ -36,6 +36,8 @@ _ocean_bits:    BINARY "assets/common/ocean.bin"
 _plow_bits:     BINARY "assets/common/plow.bin"
 _seen_bits:     BINARY "assets/common/seen.bin"
 _income:        DEFS    64
+        PUBLIC  _v_mark                 ; (src/game.c)
+_v_mark:        DEFS    64
 
         SECTION BANK_32
         BINARY "assets/common/regions.bin"
@@ -44,7 +46,7 @@ _income:        DEFS    64
         SECTION BANK_42
         BINARY "assets/common/texts_0.bin"
         SECTION BANK_43
-        BINARY "assets/common/texts_1.bin"
+        BINARY "assets/common/letters.bin"
         BINARY "assets/common/portraits_43.bin"    ; (the other pictures are read when needed)
         SECTION BANK_47                         ; its lower half is for a page from pages.dat, in the upper things are unpacked
         DEFS    0x4000

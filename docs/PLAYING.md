@@ -13,7 +13,7 @@ The game is played with the mouse (a Kempston mouse, or a PS/2 one on the Next);
 - In London: carry a good onto the ship to buy it, the ship onto the goods to sell.
 
 At the title (the arrows choose, Enter does it, Esc goes back; so in all lists):
-- **Start a Game in AMERICA**: how hard (Discoverer to Viceroy), then your nation. The English need two thirds of the crosses for an immigrant, the French alarm the natives at half the rate, the Spanish are half as strong
+- **Start a Game in AMERICA**: how hard (Discoverer to Viceroy), then your nation. Two pages tell of its history and what it is good at (Esc goes back to the choice). The English need two thirds of the crosses for an immigrant, the French alarm the natives at half the rate, the Spanish are half as strong
   again against native villages, the Dutch have steadier prices and start with a merchantman. You begin on the sea lane with a ship, a soldier and a pioneer, and have seen nothing. The other three nations arrive in the
   first turns and go on founding towns. The land and its native villages are those of the Amiga game's America.
 - **Start a Game in NEW WORLD**: the same in an imaginary world, another one each time. It takes 2 or 3 seconds to make.
@@ -99,7 +99,7 @@ soldier, scout, dragoon, missionary (with a church). (CLEAR SPECIALTY) makes him
 
 After a turn a list tells what happened in your towns and in Europe: something is built, a new colonist, no tools, a famine, a warehouse that has become full of something made to be shipped (sugar, tobacco, cotton, furs, silver, rum, cigars, cloth or coats) and what was lost, an emigrant, a ship in port. What goes on for many turns, such as waiting for tools, is told once. Take a line (arrows and
 Enter, or a click) to go there; what the list has of other places is there again afterwards. "Continue turn." or Esc closes it. Prices in Europe that have changed are told too. **Options** in the Game menu switches both off (Turn Reports), and the
-two hints for beginners (Tutorial Hints: land is found, and a good place for the first town). The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
+three hints for beginners (Tutorial Hints: your ship is at sea, land is found, and a good place for the first town). The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
 
 The Europe screen: at the top three buttons, Recruit, Purchase and Train, each with a menu of who or what can be had and the price (dim: too dear); below them the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
 the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). An S beside somebody on the quay: boards the next ship that sails. With the mouse:
@@ -143,6 +143,9 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   is in the way, and asks for orders when there is no way. A unit on sentry is passed over; it boards any ship of yours that leaves its town while there is room, sleeps aboard until the next port or until you steer the ship
   against the shore, and wakes when somebody else's unit comes next to it. A with the cursor on a unit takes back its orders, and so does a click on it.
   The flag of a unit of yours with orders has a letter: F fortified, S sentry, G on its way (or on a trade route), P plowing, R building a road.
+- On the map each town has its name under it, and a number: how many live there. The number is white, green when most of them want independence, and light blue when all do.
+- A native village has marks ("!") when towns or soldiers near it trouble it: the more marks, the greater the trouble. When it is you who trouble it the marks are on black, and their colour is its temper: green (calm), light blue, yellow, red (angry).
+  One mark on red, blue, yellow or orange is another nation's trouble (the colour of its flag). A cross is a mission, in the colour of its nation, bright when an expert missionary founded it. The marks are worked out when a turn ends.
 - Also in the Orders menu: "Pillage" for soldiers and others who can fight, on a square with a field or a road outside a town (the field goes first; it ends the turn; not beside a town of a power you have peace with); "Throw cargo
   overboard" for a ship with goods; "Disband", which asks first and cannot be undone. A ship at sea that carries people cannot be disbanded.
 - Trade routes: the Trade menu lists them; there can be twelve, each with up to four stops, by sea (your ports and Europe) or by land, and at each stop up to six goods to unload and six to

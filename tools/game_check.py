@@ -92,8 +92,8 @@ def run_emulator(keys, tmp, card=None, new=False):
 
 
 TITLE = ['x', 'x', 'x', 'b']                    # "An America already settled": what the other sessions play
-NEW = ['b', 'x', 'b', 'x', 'b']         # a new game: a Governor, the French
-CUSTOM = ['x', 'x', 'b', 'x', 'b', 'w', 'b', 'w', 'b', 'x', 'b', 'w', 'b', 'x', 'x', 'b', 'pause']          # a large, cool, wet archipelago: an Explorer, the Spanish
+NEW = ['b', 'x', 'b', 'x', 'b', 'b', 'b']         # a new game: a Governor, the French, and the two pages about them
+CUSTOM = ['x', 'x', 'b', 'x', 'b', 'w', 'b', 'w', 'b', 'x', 'b', 'w', 'b', 'x', 'x', 'b', 'b', 'b', 'pause']          # a large, cool, wet archipelago: an Explorer, the Spanish
 PAUSE = 700                     # frames for 'pause': a new world takes a while to make
 
 

@@ -265,6 +265,14 @@ class Natives:
             else: best = best >> 1 if v['mission'] & EXPERT else best - (best >> 2)
         return by, best
 
+    def mark(self, n):
+        """PROGRAM (the Amiga's hunk 31 +$AB6): the marks at a village on the map: None; how many, is the last one dark, how angry (0 to 3: green, blue, yellow, red); or another power, which has one in its colour"""
+        by, much = self.anger_by(n)
+        if by is None: return None
+        if by: return by
+        v = self.village[n]
+        return min(4, 1 + much // 4), much - 4 * min(3, much // 4) < 3, 3 if self.tribe[v['tribe']]['anger'] >= 75 else min(3, max(0, v['anger']) >> 5)
+
     def offend(self, tribe, delta):
         """WINDOWS: the tribe is angrier (or, below 0, less)"""
         t = self.tribe[tribe]

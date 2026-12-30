@@ -14,13 +14,12 @@ import economy, europe, movement as mv, newland, revolution
 LEVELS = ['Discoverer', 'Explorer', 'Conquistador', 'Governor', 'Viceroy']
 ENGLAND, FRANCE, SPAIN, NETHERLANDS = range(4)
 PORTS = ['London', 'La Rochelle', 'Seville', 'Amsterdam']
-ADVANTAGE = [('Immigrants come for two thirds', 'of the crosses.'), ('The natives are alarmed at', 'half the rate.'), ('Half as strong again against', 'native villages.'),
-             ('Steadier prices, and a', 'merchantman to begin with.')]
 GOLD = [1000, 300, 0, 0, 0]
 ROWS = 14                               # the ship starts in this row, or twice, three or four times as far down
 HARDY, VETERAN, EASY = 20, 21, 2
 CARAVEL, MERCHANTMAN, SOLDIER, PIONEER = 13, 14, 1, 2
 MENU, LEVEL, NATION, QUESTION = 1, 2, 3, 4            # self.title: the screens; QUESTION to QUESTION + 3 those about a new world (tools/newland.py)
+STORY = 8                               # and two pages about the nation: its history, and what it is good at
 AMERICA, NEW_WORLD, CUSTOM, SETTLED, LOAD = range(5)    # the menu
 HALL = 5                                                 # the hall of fame
 LINES = {MENU: 6, LEVEL: 5, NATION: 4, **{QUESTION + i: 3 for i in range(4)}}
@@ -55,7 +54,12 @@ class Start:
         self.town_name.append(next((i for i in (self.name_list[self.power_of(n)] if n < 4 else []) if i not in self.town_name), NO_NAME))
 
     def title_key(self, k):
-        if k in ('w', 'x'):
+        if self.title >= STORY:                         # (title_pick is still the nation)
+            if k == 'enter': self.title = NATION
+            elif k == 'b':
+                self.title += 1
+                if self.title == STORY + 2: self.discover(self.asked_level, self.title_pick)
+        elif k in ('w', 'x'):
             self.title_pick = (self.title_pick + (1 if k == 'x' else -1)) % LINES[self.title]
         elif k == 'enter':
             self.title, self.title_pick = MENU, 0
@@ -67,7 +71,7 @@ class Start:
             elif self.title == LEVEL:
                 self.asked_level, self.title, self.title_pick = at, NATION, 0
             elif self.title == NATION:
-                self.discover(self.asked_level, at)
+                self.title = STORY
             elif at == CUSTOM:
                 self.world_kind, self.title, self.title_pick = newland.NORMAL[:], QUESTION, 1
             elif at in (AMERICA, NEW_WORLD):

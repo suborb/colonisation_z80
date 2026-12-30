@@ -19,6 +19,7 @@ uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], wx[MAXV], wy[MAXV], wpic[MAXV], wflag
 uint16_t cuts_seen = 0xFFFF;
 uint8_t bit(const uint8_t *map, uint16_t at) { if (at >= MAP_W * MAP_H) abort(); return map[at >> 3] >> (at & 7) & 1; }
 uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
+uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (; from < n; from++) if (p[from] == v) return from; return 255; }
 uint8_t has_father(uint8_t f) { return 0; }
 uint8_t orders_of(uint8_t f) { return f & FORT ? 1 : f & SENTRY ? 2 : f & ROUTED ? 3 : f & PLOWING ? 4 : f & ROADWORK ? 5 : 0; }
 uint8_t power_of(uint8_t n) { return n; }
@@ -27,6 +28,7 @@ void sights(uint8_t x, uint8_t y, uint8_t ship) { }
 uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i] == x && cy[i] == y) return i; return 255; }
 /* the screen: for every line of every square, what has been drawn there, one after another, as a number */
 static uint32_t scr[176][16], full[176][16];
+static void part(int x, int y, int h, uint32_t what) { if (y < 0 || y + h > 176) abort(); for (; h--; y++) scr[y][x / 16] = (scr[y][x / 16] ^ what) * 2654435761u + 13; drawn++; }
 static void mark(int tx, int ty, uint32_t what, int anew) { if (tx > 15 || ty > 10) abort(); for (int l = ty * 16; l < ty * 16 + 16; l++) scr[l][tx] = ((anew ? 7 : scr[l][tx]) ^ what) * 2654435761u + 13; drawn++; }
 void plat_tile(uint8_t x, uint8_t y, uint8_t n) { mark(x, y, n, 1); }
 void plat_sprite(uint8_t x, uint8_t y, uint8_t n) { mark(x, y, 256 + n, 0); }
@@ -35,7 +37,16 @@ void plat_flag(uint8_t x, uint8_t y, uint8_t n) { mark(x, y, 768 + n, 0); }
 void plat_cursor(uint8_t x, uint8_t y, uint8_t n) { mark(x, y, 1024 + n, 0); }
 void plat_line(uint8_t fx, uint8_t fy, uint8_t x, uint8_t y) { if (fx % 16 || x % 16 || fy > 175 || y > 175) abort(); memmove(scr[y] + x / 16, scr[fy] + fx / 16, 4 * (16 - (fx | x) / 16)); }
 void plat_move(uint8_t fx, uint8_t fy, uint8_t x, uint8_t y, uint8_t n) { if (y > fy) while (n--) plat_line(fx, fy + n, x, y + n); else for (int i = 0; i < n; i++) plat_line(fx, fy + i, x, y + i); }
-void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { }
+void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { if (x % 16 + w > 16 || y % 16 + h > 16) abort(); part(x, y, h, 2048 + c + 256 * w + (x % 16 << 16)); }
+void plat_sign(uint8_t x, uint8_t y, uint8_t ch, uint8_t c) { part(x * 4, y * 8, 8, 4096 + ch + 256 * c + (x % 4 << 16)); }
+/* src/signs.c */
+uint8_t cpop[MAXC], rebel[MAXC], v_mark[MAXV], v_mission[MAXV], wtribe[MAXV]; int16_t v_anger[MAXV], t_anger[8], n_strength;
+uint8_t d_get(const uint8_t *p) { return *p; }
+int16_t d_get16(const int16_t *p) { return *p; }
+void plat_peek(uint8_t page, uint16_t at, uint8_t *to, uint16_t n) { *to = rebel[at / REC_SIZE]; }
+void colony_worths(void) { }
+uint8_t anger_by(uint8_t v) { return 255; }
+uint8_t put_colony_name(char *s, uint8_t at, uint8_t k) { return sprintf(s, "Town %d%.*s", k, k % 12, "and more of it"); }
 void plat_shrink(uint8_t x, uint8_t y, uint8_t s) { }
 void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { }
 static void load(void)
@@ -50,13 +61,15 @@ static void load(void)
 int main(int argc, char **argv)
 {
     int views = atoi(argv[1]), seed = atoi(argv[2]), n, i, what; long some = 0, all = 0;
-    srand(seed); load(); vx = 20; vy = 8;
+    srand(seed); load(); memset(v_mission, 255, MAXV); vx = 20; vy = 8;
     for (n = 0; n < views; n++) {
         for (what = R(4); what; what--) {
             int x = R(3) ? vx - 1 + R(18) : R(MAP_W), y = R(3) ? vy - 1 + R(13) : R(MAP_H);
             if (x < 1) x = 1; if (y < 1) y = 1; if (x > MAP_W - 2) x = MAP_W - 2; if (y > MAP_H - 2) y = MAP_H - 2;
             int at = y * MAP_W + x;
-            switch (R(10)) {
+            switch (R(12)) {
+            case 10: if (R(2)) cpop[R(nc)] = 1 + R(32); else rebel[R(nc)] = R(4); break;
+            case 11: i = R(nv); if (R(2)) v_mark[i] = R(3) ? R(5) + 8 * R(2) + 16 * R(4) : 64 + 16 * R(4); else v_mission[i] = R(2) ? 255 : R(4) + 16 * R(2); break;
             case 9: i = R(nu); uflag[i] = (uflag[i] & 192) | (R(3) ? 1 << R(6) & ~2 : 0); break;            /* (orders: the letter on his flag) */
             case 0: road_bits[at >> 3] ^= 1 << (at & 7); break;
             case 1: plow_bits[at >> 3] ^= 1 << (at & 7); break;
@@ -91,7 +104,7 @@ def main(views=20000, seed=1):
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 't.c').write_text(arrays + C)
         for how in ([], ['-DPLAT_MOVE']):
-            subprocess.run(['cc', '-O1', '-w', '-fsanitize=address', '-D__smallc=', '-D__banked=', *how, f'-I{ROOT}/src', f'-I{DATA}', '-o', f'{d}/t', f'{d}/t.c', str(ROOT / 'src/view.c'), str(ROOT / 'src/picture.c')], check=True)
+            subprocess.run(['cc', '-O1', '-w', '-fsanitize=address', '-D__smallc=', '-D__banked=', *how, f'-I{ROOT}/src', f'-I{DATA}', '-o', f'{d}/t', f'{d}/t.c', str(ROOT / 'src/view.c'), str(ROOT / 'src/signs.c'), str(ROOT / 'src/picture.c')], check=True)
             r = subprocess.run([f'{d}/t', str(views), str(seed)], capture_output=True, text=True, timeout=100)
             print(r.stdout.strip() or r.stderr[:1500])
             if r.returncode: return 1

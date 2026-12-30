@@ -219,6 +219,17 @@ uint8_t congress_key(uint16_t keys) __banked;
 extern uint8_t visit;                    /* a unit of the player's is in a village: which screen of the visit, 0 none */
 extern uint16_t rng;
 
+/* signs.c (code bank G): what the map writes over its squares: the towns' names and how many live there, and which power troubles a village */
+extern uint8_t v_mark[MAXV];            /* data.asm: by village, 0 or: for the player's trouble, how many marks (1 to 4), MARK_FAINT, the anger (0 to 3) << 4; for another's, MARK_OTHERS and the power << 3 (5 is the King) */
+#define MARK_FAINT 8                    /* the last one is dark */
+#define MARK_OTHERS 64
+void mark_village(uint8_t v, uint8_t by);                /* anger_by() has just answered */
+void mark_villages(void);
+uint16_t signs_sum(void) __banked;       /* another number when what signs() writes in the view may have changed */
+void signs(uint8_t tx, uint8_t ty, uint8_t over, uint8_t who) __banked;       /* (as draw_square() in view.c) */
+#define A_VILLAGE 8                     /* in `who` */
+#define A_COLONY 15
+
 void natives_start(void) __banked;                /* newland.c, in bank K */
 void natives_turn(void) __banked;
 void natives_father(uint8_t f) __banked;
@@ -722,6 +733,7 @@ extern uint8_t title, title_pick;        /* the screens before the game: 0 none,
 #define TITLE_LEVEL 2
 #define TITLE_NATION 3
 #define TITLE_WORLD 4                    /* the first of four questions about a new world */
+#define TITLE_STORY 8                    /* the first of two pages about the nation */
 #define DO_NEW 1                         /* title_key(): what the main code must do */
 #define DO_LOAD 2
 #define DO_HALL 3

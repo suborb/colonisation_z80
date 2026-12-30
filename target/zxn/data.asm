@@ -38,6 +38,8 @@ _plow_bits:     BINARY "assets/common/plow.bin"
 _seen_bits:     BINARY "assets/common/seen.bin"
         PUBLIC  _income                 ; (src/europe.c: a variable, here because there is room)
 _income:        DEFS    64
+        PUBLIC  _v_mark                 ; (src/game.c)
+_v_mark:        DEFS    64
 ; the vector of the frame's interrupt, the 12th of a table that has no others (plat_zxn.asm)
         ALIGN   32
         DEFS    22
@@ -55,7 +57,7 @@ frame_vector:   DEFW    frame_interrupt
         SECTION BANK_42
         BINARY "assets/common/texts_0.bin"
         SECTION BANK_43
-        BINARY "assets/common/texts_1.bin"
+        BINARY "assets/common/letters.bin"
 
         INCLUDE "assets/common/portraits.inc"
 

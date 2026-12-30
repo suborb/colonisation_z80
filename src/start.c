@@ -3,6 +3,7 @@
 #include <string.h>
 #include "game.h"
 #include "saves.h"
+#include "texts.h"
 
 uint8_t setup[SETUP], title, title_pick, world_kind[5], uncharted;
 const char *home_port;
@@ -85,7 +86,17 @@ void discover(void) __banked                     /* a new game: the natives are 
 
 uint8_t title_key(uint16_t keys) __banked
 {
-    if (keys & DIR_S)
+    if (title >= TITLE_STORY) {                         /* (title_pick is still his nation) */
+        if (keys & KEY_OPEN)
+            title = TITLE_NATION;
+        else if (keys & KEY_BUILD && ++title == TITLE_STORY + 2) {
+            DIFFICULTY = t_level;
+            REALM = title_pick;
+            title = 0;
+            name_nations();
+            return DO_NEW;
+        }
+    } else if (keys & DIR_S)
         title_pick = title_pick == last_line[title - 1] ? 0 : title_pick + 1;
     else if (keys & DIR_N)
         title_pick = title_pick ? title_pick - 1 : last_line[title - 1];
@@ -104,13 +115,9 @@ uint8_t title_key(uint16_t keys) __banked
             t_level = title_pick;
             title = TITLE_NATION;
             title_pick = 0;
-        } else if (title == TITLE_NATION) {
-            DIFFICULTY = t_level;
-            REALM = title_pick;
-            title = 0;
-            name_nations();
-            return DO_NEW;
-        } else if (title_pick < 3) {
+        } else if (title == TITLE_NATION)
+            title = TITLE_STORY;
+        else if (title_pick < 3) {
             memset(world_kind, title_pick ? 1 : 0, 5);
             title = title_pick == 2 ? TITLE_WORLD : TITLE_LEVEL;
             title_pick = title_pick == 2 ? 1 : CONQUISTADOR;
@@ -128,6 +135,16 @@ void draw_title(void) __banked                          /* beside the ship (tool
 {
     static uint8_t i, was, row;
 
+    if (title >= TITLE_STORY) {                         /* what the Amiga tells of the nation, and what it is good at */
+        planks();
+        para_width = 62;
+        para_in = 1;
+        para_text(1, power_name[title_pick]);
+        tell(3, T_NATION0A + 2 * title_pick + title - TITLE_STORY);
+        para_in = 0;
+        para_text(23, go_hint);
+        return;
+    }
     if (box_up != TITLE_UP || was != title) {
         full_picture(0);
         if (!quiet)
@@ -144,14 +161,6 @@ void draw_title(void) __banked                          /* beside the ship (tool
         row = para_end() + 1;
         para_paper = BG_HEAD;
         para_in = 0;
-    }
-    if (title == TITLE_NATION) {
-        wood_line(0, 16, 23, 7, BG_HEAD);
-        para(16);
-        para_add(boon[2 * title_pick]);
-        para_add(" ");
-        para_add(boon[2 * title_pick + 1]);
-        para_end();
     }
     para_width = 62;
     para_text(23, choose_hint);

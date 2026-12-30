@@ -299,6 +299,7 @@ static void village_turn(uint8_t v, uint8_t t)
             c >>= 1;
         v_anger[v] += c + t_anger[t] / 5;
     }
+    mark_village(v, by);
     while (t_calm[t] >= 8) {
         t_calm[t] -= 8;
         offend(t, -1);

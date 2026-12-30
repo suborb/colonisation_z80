@@ -39,7 +39,7 @@ def rules(text):
 ROOT = Path(__file__).resolve().parent.parent
 RULES = json.loads((ROOT / 'build/rules.json').read_text())
 PIECE = 4096
-SPARE = ('music_4.bin', 8, 16384), ('texts_1.bin', 86, 8192), ('portraits_43.bin', 87, 8192), ('art_3.bin', 58, 16384)       # what is not full: the file, its first page, its size
+SPARE = ('music_4.bin', 8, 16384), ('letters.bin', 86, 8192), ('portraits_43.bin', 87, 8192), ('art_3.bin', 58, 16384)       # what is not full: the file, its first page, its size
 OWN_BANK = 36                                                       # code bank H has room
 CATEGORIES = ('CARGO', 'UNIT', 'TERRAIN', 'JOB', 'BUILDING', 'FATHER', 'TOPIC')
 # The twelve miscellaneous topics have names in the Amiga's files and no texts: these are our own, from docs/RULES.md

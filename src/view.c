@@ -1,8 +1,55 @@
 /* The map view: terrain with its forests, hills, mountains and rivers, and what stands on it.  All of it, with its variables, is in code bank C (bank 23).  The pictures are the atlas of tools/terrain.py, whose numbers atlas.h (made by tools/mkdata.py) gives. */
+#include "game.h"
+
+static uint8_t settled(uint8_t x, uint8_t y)            /* a town or village: in the main code, where there is more room */
+{
+    uint8_t i;
+
+    if (colony_at(x, y) != 255)
+        return 1;
+    for (i = 0; i < nv; i++)
+        if (wx[i] == x && wy[i] == y)
+            return 1;
+    return 0;
+}
+
+static uint8_t ground(uint8_t v)                        /* the kind of terrain without its trees */
+{
+    v &= 31;
+    return v < 24 ? v & 7 : v;
+}
+
+static uint8_t has_trees(uint8_t v)
+{
+    v &= 31;
+    return v >= 8 && v < 24 && (v & 7) != 1;
+}
+
+#define SPOT_W (VIEW_W + 4)
+extern uint8_t anew[];
+
+static void signs_anew(void)                            /* the squares with what signs.c writes: the towns, their names, and the villages */
+{
+    uint8_t i, x, y;
+    uint8_t *p;
+
+    for (i = 0; i < nc + nv; i++) {
+        x = (i < nc ? cx[i] : wx[i - nc]) - vx + 3;     /* (a name may come in from the left, or from above) */
+        y = (i < nc ? cy[i] : wy[i - nc]) - vy + 1;
+        if (x >= VIEW_W + 3 || y >= VIEW_H + 1)
+            continue;
+        p = anew + (uint16_t)(y + 1) * SPOT_W + x;
+        p[-1] = 1;
+        if (i < nc) {
+            p += SPOT_W - 1;
+            p[0] = p[1] = p[2] = p[3] = 1;
+        }
+    }
+}
+
 #pragma codeseg BANK_23
 #pragma constseg BANK_23
 #pragma bssseg BANK_23
-#include "game.h"
 #include "atlas.h"
 #include <string.h>
 
@@ -15,23 +62,11 @@ static const uint8_t base_tile[27] = {
     9, 10, 11,
 };
 
-static uint8_t ground(uint8_t v)                        /* the kind of terrain without its trees */
-{
-    v &= 31;
-    return v < 24 ? v & 7 : v;
-}
-
 static uint8_t is_water(uint16_t at)
 {
     uint8_t k = terrain_map[at] & 31;
 
     return k == 25 || k == 26;
-}
-
-static uint8_t has_trees(uint8_t v)
-{
-    v &= 31;
-    return v >= 8 && v < 24 && (v & 7) != 1;
 }
 
 static uint16_t next_to(uint16_t at, uint8_t d)         /* the neighbour in direction d (of a square that has one) */
@@ -135,7 +170,7 @@ static void draw_shore(uint8_t tx, uint8_t ty, uint16_t at, uint8_t land)
 /* What is drawn on each square of the view: (picture + 1) | flag << 5, or 0 (picture numbers: tools/mkdata.py; flag 0 none, else 1 + the nation, 5-7 a tribe's).
    Several things on one square: the highest priority is drawn (a colony, a ship, a village, any other unit; the first at a priority wins). */
 static uint8_t vis_over[VIEW_W * VIEW_H], vis_pri[VIEW_W * VIEW_H];     /* the picture of who is there (0: nobody); who he is (below), and in bits 4 to 6 his flag, 1 + the power */
-enum { A_UNIT = 1, A_VILLAGE = 8, A_SHIP = 9, A_COLONY = 15 };           /* (the highest is drawn; to the units' and ships' is added what they have been told: orders_of()) */
+enum { A_UNIT = 1, A_SHIP = 9 };          /* with A_VILLAGE and A_COLONY (the highest is drawn; to the units' and ships' is added what they have been told: orders_of()) */
 #define LETTERS 5                       /* F S G P R */
 
 #define WATCHED 0x80                    /* in vis_pri: the square is in somebody's sight now */
@@ -245,6 +280,8 @@ static uint8_t in_view(uint8_t x, uint8_t y)            /* (left of the view or 
     return at_y < VIEW_H;
 }
 
+static uint16_t signs_were;                              /* signs_sum() */
+
 static void put(uint8_t pri, uint8_t pic, uint8_t flag, uint8_t told)
 {
     static uint8_t k, v;
@@ -280,18 +317,6 @@ static void build_overlay(void)
         t = utype[i];
         put(t >= 13 && t <= 18 ? A_SHIP : A_UNIT, picture(i), unation[i] != NATIVE ? unation[i] + 1 : 0, unation[i] == PLAYER ? orders_of(uflag[i]) : 0);
     }
-}
-
-static uint8_t settled(uint8_t x, uint8_t y)            /* a town or village */
-{
-    uint8_t i;
-
-    if (colony_at(x, y) != 255)
-        return 1;
-    for (i = 0; i < nv; i++)
-        if (wx[i] == x && wy[i] == y)
-            return 1;
-    return 0;
 }
 
 /* a road runs to each neighbour with a road or a town; a town has one to each neighbour with a road */
@@ -403,10 +428,10 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
 /* Drawing a square takes long, so a square of a map that is still on the screen is drawn again only when it, or one next to it, is not as it was: roads, coasts and forests join. */
 #define EDGE_W (VIEW_W + 2)             /* the view and a square round it */
 #define EDGE_H (VIEW_H + 2)
-#define SPOT_W (VIEW_W + 4)
 #define ROW_WAS (EDGE_W + EDGE_W / 2 + 1)               /* a row of the terrain, and of the resources, two to a byte */
 #define BITS_WAS (EDGE_H * MAP_W / 8 + 2)               /* a map of bits, from the first of those squares to the last */
-static uint8_t rows_was[EDGE_H * ROW_WAS], bits_was[3 * BITS_WAS], over_was[VIEW_W * VIEW_H], flag_was[VIEW_W * VIEW_H], anew[SPOT_W * (VIEW_H + 4)];
+static uint8_t rows_was[EDGE_H * ROW_WAS], bits_was[3 * BITS_WAS], over_was[VIEW_W * VIEW_H], flag_was[VIEW_W * VIEW_H];
+uint8_t anew[SPOT_W * (VIEW_H + 4)];
 static uint8_t was_vx, was_vy, was_nc, was_nv, frame_x, frame_y;        /* (the frame: its square in the view) */
 
 static void changed(uint8_t *p)         /* the square and the eight round it; p: the first of them in anew[] */
@@ -618,6 +643,7 @@ static void selected(uint8_t on)        /* his square: with him, or without: the
     else if (!on)
         over = 0;
     draw_square(frame_x, frame_y, x, y, (uint16_t)y * MAP_W + x, over, vis_pri[k]);
+    signs(frame_x, frame_y, over, vis_pri[k]);
     if (on == 3)
         plat_sprite(frame_x, frame_y, picture(sel));
     plat_cursor(frame_x, frame_y, 4);
@@ -651,6 +677,10 @@ void draw_view(void) __banked
     if (any_differs)
         maps(KEEP);
     compare();
+    at = signs_sum();
+    if (at != signs_were)
+        signs_anew();
+    signs_were = at;
     if (frame_x != 255)
         anew[(uint16_t)(frame_y + 2) * SPOT_W + frame_x + 2] = 1;
     frame_x = 255;
@@ -659,8 +689,11 @@ void draw_view(void) __banked
     k = 0;
     for (ty = 0; ty < VIEW_H; ty++) {
         for (tx = 0; tx < VIEW_W; tx++, k++)
-            if (*p++)
+            if (*p++) {
                 draw_square(tx, ty, vx + tx, vy + ty, at + tx, vis_over[k], vis_pri[k]);
+                if (!bare)
+                    signs(tx, ty, vis_over[k], vis_pri[k]);
+            }
         p += SPOT_W - VIEW_W;
         at += MAP_W;
     }

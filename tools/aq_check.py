@@ -324,12 +324,12 @@ def turns():
 
 
 def names():
-    """a new game: the leader's name with a capital, the apostrophe and a letter taken back"""
+    """a new game: the two pages about the nation, and the leader's name with a capital, the apostrophe and a letter taken back"""
     s = Session()
-    for _ in range(3): s.key('enter', 100); s.look()
+    for _ in range(5): s.key('enter', 100); s.look()
     for k in ('shift o', "'", 'shift b', 'x', 'back', 'e'): s.key(k, 20)
     s.look()
-    r = s.run(); has(r[0], 'Difficulty'); has(r[1], 'nation')
+    r = s.run(); has(r[0], 'Difficulty'); has(r[1], 'nation'); has(r[2], 'The Age of Expansion', 'the Old World.'); has(r[3], 'To reflect the great flow')
     has(r[-1], "O'Be")
 
 

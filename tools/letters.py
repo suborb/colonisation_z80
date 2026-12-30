@@ -31,6 +31,6 @@ def small():
 
 def make(out):
     sets = [amiga(ROOT / 'poc/amiga/Colonization/Fonts/fontintr/9'), small()]
-    (out / 'letters.bin').write_bytes(b''.join(bytes(rows) for s in sets for _, rows in s))
+    (out / 'letters.bin').write_bytes(b''.join(bytes(rows) for s in sets for _, rows in s).ljust(8192, b'\0'))     # (a page: the rest is for tools/pedia.py)
     (out / 'letters.h').write_text('/* made by tools/letters.py: how many pixels to the next letter, in the Amiga\'s set and in the small one */\nstatic const uint8_t letter_w[192] = {\n    '
                                    + ', '.join(str(w) for s in sets for w, _ in s) + '\n};\n')

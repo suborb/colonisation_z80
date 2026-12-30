@@ -1,6 +1,6 @@
-; The letters on the wood (src/wood.c), and the pictures that fill the screen, which are read from the end of the .nex.  At the start of code bank G: all of it must be below $E000, as the screen's pages go to
-; slot 7 while it runs.
-        SECTION BANK_35
+; The letters on the wood (src/wood.c), and the pictures that fill the screen, which are read from the end of the .nex.  The first are in the main code, with
+; their pixels in slot 6 and the screen in slot 7; the second at the start of code bank G: all of it must be below $E000, as the screen's pages go to slot 7 while it runs.
+        SECTION code_user
         EXTERN  _quiet
         EXTERN  _small_letters
         EXTERN  _nex_file
@@ -11,7 +11,8 @@
         defc    BLACK_INK = 1
         defc    ROWS = 9                ; tools/letters.py
 
-letter_rows:    BINARY "assets/common/letters.bin"
+        defc    LETTER_PAGE = 86        ; assets/common/letters.bin (data.asm)
+        defc    letter_rows = $C000
 
 ; void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc: one letter at pixel x of row `row` of characters, over what is there; a white one has a black shadow
         PUBLIC  _plat_letter
@@ -61,6 +62,7 @@ lt_set: pop     de
         add     a,a
         add     a,a
         ld      d,a                     ; d = the line, e = x
+        nextreg $56,LETTER_PAGE
         ld      a,c
         cp      WHITE_INK
         jr      nz,lt_ink
@@ -111,6 +113,7 @@ lt_skip:
         ret
 lt_left:        defb    0
 
+        SECTION BANK_35
 ; uint8_t plat_screen(uint8_t n): the whole screen from the .nex itself, picture n: 0 when it is not there.  tools/sounds.py: attach() puts them there and writes where they begin
         PUBLIC  _plat_screen
 _plat_screen:

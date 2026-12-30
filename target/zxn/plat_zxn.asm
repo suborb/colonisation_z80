@@ -635,6 +635,11 @@ _plat_small:
         inc     hl
         inc     hl
         ld      b,(hl)                  ; col
+        call    glyph_at
+        ld      c,8                     ; lines
+        jr      pch_line
+
+glyph_at:                               ; letter c for row e, column b: hl = its lines, de = where they go
         ld      a,e
         srl     a
         srl     a
@@ -668,7 +673,8 @@ pch_glyph:
         nextreg $56,a
         ld      bc,$C000
         add     hl,bc                   ; hl = the glyph
-        ld      c,8                     ; lines
+        ret
+
 pch_line:
         ld      a,(hl)
         inc     hl
@@ -691,6 +697,75 @@ pch_put:
         dec     c
         jr      nz,pch_line
         jp      pages_back
+
+; void plat_sign(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink) __smallc: the same over what is there, with a black edge that stays in the cell
+        PUBLIC  _plat_sign
+_plat_sign:
+        ld      a,(_quiet)
+        or      a
+        ret     nz
+        ld      (_view_on),a
+        ld      (sg_above),a
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)                  ; ink
+        ld      (pch_ink),a
+        inc     hl
+        inc     hl
+        ld      c,(hl)                  ; the character
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; row
+        inc     hl
+        inc     hl
+        ld      b,(hl)                  ; col
+        call    glyph_at
+        ld      b,8                     ; lines
+sg_line:
+        push    bc
+        ld      a,(hl)
+        and     $F0
+        ld      c,a                     ; c = the letter's pixels
+        rrca
+        ld      b,a
+        ld      a,c
+        add     a,a
+        or      b
+        ld      b,a
+        ld      a,(sg_above)
+        or      b
+        inc     hl
+        or      (hl)                    ; (after the last line another letter's first, which is empty)
+        ld      b,a                     ; b = those beside one, above or below
+        ld      a,c
+        ld      (sg_above),a
+        push    de
+        push    hl
+        ld      h,4
+sg_bit:
+        sla     b
+        ld      a,1                     ; (black)
+        rl      l                       ; (keeps the carry: is it at the edge?)
+        sla     c
+        jr      nc,sg_edge
+        ld      a,(pch_ink)
+        jr      sg_put
+sg_edge:
+        bit     0,l
+        jr      z,sg_next
+sg_put:
+        ld      (de),a
+sg_next:
+        inc     e
+        dec     h
+        jr      nz,sg_bit
+        pop     hl
+        pop     de
+        inc     d
+        pop     bc
+        djnz    sg_line
+        jp      pages_back
+sg_above:       defb    0
 
 pch_ink:        defb    0
 pch_paper:      defb    0

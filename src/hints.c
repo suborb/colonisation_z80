@@ -1,6 +1,6 @@
-/* What the player is told on the map between his moves: the prices in Europe that have changed, and two of the Amiga's hints, once in a game.  Nothing here changes the game.
+/* What the player is told on the map between his moves: the prices in Europe that have changed, and three of the Amiga's hints, once in a game.  Nothing here changes the game.
    In code bank J (bank 38); only `hint` is in the main memory.
-   When and what: the Amiga's program, hunk 96 +$39C (@PRICEUP, @PRICEDOWN; not during the War of Independence, and a box for each), hunk 15 +$30 (@TUTORIAL2: land has been found) and +$2F0
+   When and what: the Amiga's program, hunk 96 +$39C (@PRICEUP, @PRICEDOWN; not during the War of Independence, and a box for each), hunk 15 +$A6 (@TUTORIAL1: the ship is at sea on the first turn), +$30 (@TUTORIAL2: land has been found) and +$2F0
    (@TUTORIAL3: a pioneer stands where a first colony would do well).  PORT: the prices are together in one box, when the map is next there; a land of 7 squares or more, which counts there as one more good
    square, is taken for granted. */
 #include "plat.h"
@@ -8,24 +8,10 @@
 #include "texts.h"
 
 uint8_t hint;
+extern uint8_t was[16], known, sea_told;
+extern uint16_t rose, fell;
 
-#pragma codeseg BANK_38
-#pragma constseg BANK_38
-#pragma bssseg BANK_38
-
-enum { PRICES = 1, NEW_LAND, GOOD_PLACE };                /* hint; or NEWS, which is news.c's */
-#define PIONEER 2
-
-static uint8_t was[16], known, was_turn, was_sel, was_x, was_y, what_good;
-static uint16_t rose, fell;
-
-void hint_forget(void) __banked
-{
-    known = 0;
-    news_forget();
-}
-
-static uint8_t prices(void)
+static uint8_t prices(void)                             /* (in the main code, as its own bank is full, which is there when this is called) */
 {
     static uint8_t g, any;
 
@@ -41,10 +27,27 @@ static uint8_t prices(void)
         }
         was[g] = price[g];
     }
-    if (!known || rebellion || options & NO_REPORTS)
-        any = 0;
+    if (!known)
+        any = sea_told = 0;
     known = 1;
-    return any;
+    return rebellion || options & NO_REPORTS ? 0 : any;
+}
+
+#pragma codeseg BANK_38
+#pragma constseg BANK_38
+#pragma bssseg BANK_38
+
+enum { PRICES = 1, NEW_LAND, GOOD_PLACE, AT_SEA = 6 };    /* hint; or NEWS and TALE, which are news.c's */
+#define PIONEER 2
+
+uint8_t was[16], known, sea_told;
+uint16_t rose, fell;
+static uint8_t was_turn, was_sel, was_x, was_y, what_good;
+
+void hint_forget(void) __banked
+{
+    known = 0;
+    news_forget();
 }
 
 uint8_t hint_due(void) __banked
@@ -70,6 +73,10 @@ uint8_t hint_due(void) __banked
     }
     if (options & NO_HINTS || sel == 255 || rebellion || !no_town())
         return 0;
+    if (turn == 1 && !sea_told && is_ship(utype[sel])) {
+        sea_told = 1;
+        return AT_SEA;
+    }
     if (!(options & LAND_TOLD) && cuts_seen & 1 << CUT_LAND && is_ship(utype[sel]))
         for (i = 0; i < nu; i++)
             if (uboard[i] == sel + 1) {
@@ -92,11 +99,14 @@ void draw_hint(void) __banked
     static uint16_t bit_of;
 
     box();
-    if (hint >= NEWS) {
+    if (hint == AT_SEA) {
+        speaker(SAILOR);
+        told_s[0] = unit_name[utype[sel]];
+        tell(3, T_TUTORIAL1);
+    } else if (hint >= NEWS) {
         draw_news();
         return;
-    }
-    if (hint == PRICES) {
+    } else if (hint == PRICES) {
         row = 3;
         bit_of = 1;
         for (g = 0; g < 16; g++) {

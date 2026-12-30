@@ -92,7 +92,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   a missionary, sell all cargo. 50 muskets, 50 horses, 100 tools at what Europe asks, sold at what it pays; tools always as 100, however many are used up. No tax is taken, though the adviser's figures are
   less the tax; the tons count for the market, and the price moves when the turn ends. Nothing for converts but selling, no trade in what is boycotted, and a Jesuit stays a missionary.
   PORT: people can also go aboard a certain ship at once; the front of the docks is not offered for ships.
-- What the King, the other powers, their mayors, the villages and the tribes that come to the player say, what is told of fights, lost cities and land, trade in foreign towns, who emigrates, the questions about cargo and disbanding, the declaration of independence and how that war ends, is the Amiga's own text: tools/texts.py picks it from GameENG.txt when the data is made (it is not in the repository), and says where ours has to
+- What the King, the other powers, their mayors, the villages and the tribes that come to the player say, what is told of fights, lost cities and land, trade in foreign towns, who emigrates, the questions about cargo and disbanding, the declaration of independence and how that war ends, is the Amiga's own text: tools/texts.py picks it from GameENG.txt when the data is made (it is not in the repository), packs it (the commonest pairs of letters are one byte), and says where ours has to
   differ; tools/text_check.py draws all those screens.  The portraits beside them (tools/portraits.py) are
   chosen as the Amiga program does: the tribe's chief, angry from the third mood up; the mayor of the nation; a messenger for scouts, missions, mercenaries and rebels abroad.  The King has none there.  The founding fathers (CC-00.ss to CC-24.ss) are beside the choice of the next one, with the colours at the end of the Congress backdrop (Ccbkgd.pik).  In our own words are an offer of peace, a unit lost on land, part of a village burnt, a tribe that submits, a trade done, an offer of only goods or only gold in a foreign town, the tables and reports, which tribe or power to attack, and the lines in brackets.
 - The reasons he gives for a tax (@KINGWIFE, @KINGWAR, @KINGNAVACT, @KINGSTAMPACT) are only words: draw_tax() in src/tax.c picks one by the turn and the rebels.
@@ -388,9 +388,16 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (@LANDFALL, @LANDFALL2): a ship with somebody aboard who can move, that goes against the shore, is asked "Shall we make landfall?" (at a river: the ships cannot go up it). "Stay With Ships" comes first. With "Make Landfall" all
   aboard wake and the first goes ashore; the others have their own turn.
 
+## Implemented: src/signs.c (what the map writes over its squares; checked by tools/play_check.py and tools/scroll_check.py)
+- TABLE (hunk 31 +$D84): a town's name and number, and the number's colour: white, green with a rebel majority, light blue when all are rebels. PORT: the name is left out of squares where somebody stands and is at most 16 letters;
+  the Amiga shows another nation's town as the player last saw it, here it is as it is now.
+- TABLE (hunk 31 +$7F4 and hunk 90 +$450, the rule by which villages grow angry): one "!" for each 4 of the trouble, the last one dark when there is little left over; the colour is the village's anger / 32, or red when its tribe's is 75 or more.
+  Another power has one "!" in its colour. A cross is a mission. PORT: 4 marks at most, worked out at the end of the turn and when a game is loaded.
+- TABLE (hunk 54 +$1AB2, @NATION0A to @NATION3B in GameSmallENG.txt): the two pages about the nation when a game starts (src/start.c). The file's "An Audience With The King" is not shown: the Amiga's program never asks for it.
+
 ## Implemented: src/hints.c, src/news.c (nothing here changes the game)
 - TABLE (the program's hunk 96, @PRICEUP, @PRICEDOWN): prices that have changed in Europe are told, but not in the War of Independence. PORT: all in one box, when the map is next there.
-- TABLE (hunk 15, @TUTORIAL2, @TUTORIAL3): two hints, once in a game and only before the first town: land has been found; a pioneer stands where a town would do well (a prime resource, enough food, the coast).
+- TABLE (hunk 15, @TUTORIAL1 to @TUTORIAL3): three hints, once in a game and only before the first town: the ship is at sea on the first turn; land has been found; a pioneer stands where a town would do well (a prime resource, enough food, the coast).
 - TABLE (LabelsENG: "Continue turn.", "Zoom to colony.", "Zoom to Europe."): what happens in a town is told with a way to go there. PORT: the Amiga has a box for each; here they are one list. The Amiga tells of
   every good but food each time it reaches another 100 tons or fills the warehouse (hunk 93). PORT: only of goods made to be shipped, once, when the warehouse becomes full of one; tools or lumber went up and down
   and were told again and again. "Waits for tools" and "no pupils" are told once while they last.

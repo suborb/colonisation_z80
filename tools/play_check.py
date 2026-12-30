@@ -31,6 +31,7 @@ extern uint8_t small_letters; extern int end[24]; int cell[24]; void plat_letter
 uint8_t plat_screen(uint8_t n) { return 0; }
 void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; view_on = 0; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet) for (int r = (y + 7) / 8; r < (y + h) / 8 && r < 24; r++) if (end[r] = 0, 1) for (int q = (x + 3) / 4; q < (x + (w ? w : 256)) / 4 && q < 64; q++) small[r][q] = 0; }
+uint8_t v_mark[64]; void plat_sign(uint8_t c, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; view_on = 0; if (c > 63 || r > 21) off_screen++; }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
@@ -44,7 +45,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', hints='J', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -105,7 +106,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -175,7 +176,7 @@ class Both:
                 g.land.road[at] = self.arr('road_bits', 522)[at] = r.randrange(256)
                 g.land.plow[at] = self.arr('plow_bits', 522)[at] = r.randrange(256)
             custom = ['x', 'x', 'b'] + [k for _ in range(4) for k in (r.choice((['b'], ['x', 'b'], ['w', 'b'])))]
-            self.go(r.choice((['b'], ['x', 'x', 'x', 'x', 'x', 'b', 'x', 'b'], ['x', 'x', 'x', 'x', 'x', 'x', 'b'], ['b', 'b', 'enter', 'b'], ['x', 'b'], ['x', 'b'], ['w', 'w', 'w', 'w', 'b', 'x', 'b', 'enter', 'x', 'b'], custom, custom, custom, custom)) + [r.choice('wx')] * r.randrange(7) + ['b'] + [r.choice('wx')] * r.randrange(6) + ['b'])
+            self.go(r.choice((['b'], ['x', 'x', 'x', 'x', 'x', 'b', 'x', 'b'], ['x', 'x', 'x', 'x', 'x', 'x', 'b'], ['b', 'b', 'enter', 'b'], ['x', 'b'], ['x', 'b'], ['w', 'w', 'w', 'w', 'b', 'x', 'b', 'enter', 'x', 'b'], custom, custom, custom, custom)) + [r.choice('wx')] * r.randrange(7) + ['b'] + [r.choice('wx')] * r.randrange(6) + r.choice((['b'], ['b', 'enter', 'x', 'b'], ['b', 'x', 'b', 'enter', 'b'])) + ['b', 'w', 'b'])
         else:                                           # (the scenario is a game of England's at Conquistador: here it may be anybody's)
             g.hard, g.realm = self.arr('setup', 66)[0], self.arr('setup', 66)[1] = self.rnd.randrange(5), self.rnd.randrange(4)
             c.name_nations()
@@ -336,8 +337,10 @@ class Both:
         alive = [n for n, v in enumerate(g.village) if v['x'] != 255]
         for n in alive:
             by = self.c.anger_by(n) & 255
-            got.append((None if by == 255 else by, self.val('n_strength', ctypes.c_int16).value))
-        want = [g.anger_by(n) for n in alive]
+            self.c.mark_village(n, by)
+            m = self.arr('v_mark', 64)[n]
+            got.append((None if by == 255 else by, self.val('n_strength', ctypes.c_int16).value, m >> 3 & 7 if m & 64 else (m & 7, m & 8 != 0, m >> 4) if m else None))
+        want = [(*g.anger_by(n), g.mark(n)) for n in alive]
         g.cols, g.recs, g.units = was[:3]
         page[:] = was[3]
         for a, b in zip(xy, was[4]):
