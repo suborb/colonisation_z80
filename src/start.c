@@ -40,6 +40,8 @@ void no_setup(void)
 #define MERCHANTMAN 14
 #define SOLDIER 1
 #define SEA_LANE 26
+#define HARDY 20
+#define VETERAN 21
 
 uint8_t t_level;                        /* the difficulty chosen, while he chooses his nation */
 static const uint8_t last_line[7] = { 5, 4, 3, 2, 2, 2, 2 };
@@ -66,14 +68,17 @@ void discover(void) __banked                     /* a new game: the natives are 
     gold = gold_of[DIFFICULTY];
     for (i = 0; i < 4; i++)
         force[i] = force[i] * (DIFFICULTY + 2) >> 2;
-    y = row_of[REALM];
+    y = 1 + (rnd() & 3);                                /* one of four rows; in a new world one of the middle two */
+    if (world_kind[0])
+        y = 2 + (y - 1 & 1);
+    y *= ROWS;
     for (x = MAP_W - 2; (terrain_map[(uint16_t)y * MAP_W + x - 1] & 31) == SEA_LANE; x--)
         ;
     port_x = x;
     port_y = y;
     i = new_unit(REALM == NETHERLANDS ? MERCHANTMAN : CARAVEL, x, y, NO_SPECIALTY);
-    uboard[new_unit(SOLDIER, x, y, NO_SPECIALTY) - 1] = i;
-    uboard[new_unit(PIONEER, x, y, NO_SPECIALTY) - 1] = i;
+    uboard[new_unit(SOLDIER, x, y, REALM == SPAIN || DIFFICULTY < 2 ? VETERAN : NO_SPECIALTY) - 1] = i;
+    uboard[new_unit(PIONEER, x, y, REALM == FRANCE ? HARDY : NO_SPECIALTY) - 1] = i;
     need = REALM == ENGLAND ? 9 : 14;                   /* (three people) */
     sel = 255;
 }

@@ -1074,7 +1074,8 @@ class Both:
             yield 'fight: breaks the peace', v('f_breaks'), int(g.breaks)
             at, n = (g.bat['x'], g.bat['y']), g.village_at(g.bat['x'], g.bat['y'])
             k = g.town_at(*at)
-            who = [(u[3], g.spec[i]) for i, u in enumerate(g.units) if (u[0], u[1]) == at and 0 < u[3] < 7]
+            d = g.odds(g.bat['unit'], *at)[2]                   # the one who defends the square
+            who = [(g.units[d][3], g.spec[d])] if d is not None else []
             yield 'fight: the enemy', v('f_foe'), 8 + g.village[n]['tribe'] if n is not None else 8 + g.village[who[0][1]]['tribe'] if who and who[0][0] == 4 else who[0][0] if who else g.cols[k][2]
         if g.talk:
             yield 'talk', (v('t_them'), v('t_say')) + ((v('t_gold', ctypes.c_uint16),) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ()), (g.them, g.reply) + ((g.demand,) if g.talk in (2, 8, 9, 10, 11, 13, 15, 16) else ())

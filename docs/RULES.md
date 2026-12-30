@@ -270,7 +270,10 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (@DIFFICULTY, @COUNTRY, @HOMEPORT): five levels, four nations with their ports. Every rule with the difficulty in it follows the level chosen; the scenario is a game at Conquistador.
 - TABLE (GameSmallENG @NATION0B ... @NATION3B): England 2/3 of the crosses; France half the alarm (with Pocahontas a quarter: PORT); Spain 50% against villages; the Dutch, prices that fall slower and recover faster (how
   much is PORT: half, and twice). The computer's English and French have theirs too; its Spanish and Dutch do not. MANUAL: the Dutch start with a merchantman.
-- MANUAL: a ship with a soldier and a pioneer to begin with; any colonist but a convert founds a town. PORT: where the ship starts, 1000 gold for a Discoverer and 300 for an Explorer, the size of the King's army by
+- MANUAL: a ship with a soldier and a pioneer to begin with; any colonist but a convert founds a town.
+- AMIGA (hunks 52, 54): the ship starts at the west side of the sea lane in row 14, 28, 42 or 56, drawn by lot; in a new world in row 28 or 42. The French pioneer is a hardy one. The Spanish soldiers are veterans, and so
+  are anybody's as Discoverer or Explorer.
+- PORT: 1000 gold for a Discoverer and 300 for an Explorer, the size of the King's army by
   level, the names of the towns (from the Amiga saves, by nation) and their order.
 - PORT: the others' first ship is free, and so are settlers while a power has fewer towns than one for every 16 turns gone by, up to 8 (13 to 15 towns between them at turn 195 in our trials).
 

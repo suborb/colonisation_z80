@@ -4,7 +4,8 @@
     "do not collapse as quickly" and "recover more quickly".  MANUAL: the Dutch start with a merchantman.  PORT: how much for the Dutch: sales and purchases move a price half as far, and what makes
     prices rise by themselves counts double.
   * The player is always power 0 in the state, and the nation he has chosen changes places with England: power_of().  So the other three are the other three, with their names, colours and advantages.
-  * A new game: MANUAL: a ship with a soldier and a pioneer.  PORT: where each nation's ship starts (the west side of the sea lane in a row of its own), 1000 gold for a Discoverer, 300 for an
+  * A new game: MANUAL: a ship with a soldier and a pioneer.  AMIGA (hunk 52 +$1BB0): the ship starts at the west side of the sea lane in one of four rows, a fifth of the map apart, drawn by lot: in America any of them, in a new world one of the middle two.
+    AMIGA (hunk 54 +$2DB0): the French pioneer is a hardy one; the Spanish soldiers are veterans, and so are anybody's at the two easiest levels.  PORT: 1000 gold for a Discoverer, 300 for an
     Explorer, none for the rest; the King's army grows with the difficulty (the save's, at Conquistador, is the middle one).  The natives of America are where the saved game has them (a new world's: tools/newland.py), in peace, and nobody
     has met anybody.  The other powers have no town: each one's first ship costs nothing (tools/voyages.py).
   * PORT: a town is called the next name on its founder's list that no town has had, or "New colony n".  The names are those of the Amiga saves; the lists and their order are ours."""
@@ -16,7 +17,8 @@ PORTS = ['London', 'La Rochelle', 'Seville', 'Amsterdam']
 ADVANTAGE = [('Immigrants come for two thirds', 'of the crosses.'), ('The natives are alarmed at', 'half the rate.'), ('Half as strong again against', 'native villages.'),
              ('Steadier prices, and a', 'merchantman to begin with.')]
 GOLD = [1000, 300, 0, 0, 0]
-ROW = [28, 20, 48, 36]                  # where the ship starts
+ROWS = 14                               # the ship starts in this row, or twice, three or four times as far down
+HARDY, VETERAN, EASY = 20, 21, 2
 CARAVEL, MERCHANTMAN, SOLDIER, PIONEER = 13, 14, 1, 2
 MENU, LEVEL, NATION, QUESTION = 1, 2, 3, 4            # self.title: the screens; QUESTION to QUESTION + 3 those about a new world (tools/newland.py)
 AMERICA, NEW_WORLD, CUSTOM, SETTLED, LOAD = range(5)    # the menu
@@ -93,12 +95,12 @@ class Start:
             for n, v in enumerate(self.village): self.add_brave(n)
         self.gold = GOLD[hard]
         self.force = [n * (hard + 2) // 4 for n in revolution.FORCE0]
-        y = ROW[nation]
+        y = ROWS * (2 + (self.rnd() & 1) if self.world_kind else 1 + (self.rnd() & 3))
         x = mv.W - 2
         while self.land.t[y * mv.W + x - 1] & 31 == 26: x -= 1
         self.port = [x, y]
         ship = self.new_unit(MERCHANTMAN if nation == NETHERLANDS else CARAVEL, x, y)
-        for kind in (SOLDIER, PIONEER): self.board[self.new_unit(kind, x, y) - 1] = ship
+        for kind, skill in (SOLDIER, VETERAN if nation == SPAIN or hard < EASY else 28), (PIONEER, HARDY if nation == FRANCE else 28): self.board[self.new_unit(kind, x, y, skill) - 1] = ship
         self.need = self.threshold(0, 3)
         self.recruit = [28] * 3
         for n in range(3): self.recruit[n] = self.fill_docks(False)

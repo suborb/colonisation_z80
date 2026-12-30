@@ -427,7 +427,7 @@ def make_start_h(out, scenario):
         f'static const uint8_t name_list[] = {{ {row(sum(lists, []))} }}, name_first[4] = {{ {row(sum(map(len, lists[:n])) for n in range(4))} }};\n')
     assert all(len(l) < 32 for a in start.ADVANTAGE for l in a)
     (out / 'start_tab.h').write_text('/* made by tools/mkdata.py from tools/start.py */\n'
-        f'static const uint16_t gold_of[5] = {{ {row(start.GOLD)} }};\nstatic const uint8_t row_of[4] = {{ {row(start.ROW)} }};\n'
+        f'static const uint16_t gold_of[5] = {{ {row(start.GOLD)} }};\n\n#define ROWS {start.ROWS}\n'
         f'static const char *const level_word[5] = {{ {words(start.LEVELS)} }};\nstatic const char *const boon[8] = {{ {words(l for a in start.ADVANTAGE for l in a)} }};\n')
 
 
