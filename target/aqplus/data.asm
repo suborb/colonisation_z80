@@ -3,6 +3,12 @@
         INCLUDE "build/aqplus/gen/banks.inc"
 
         INCLUDE "assets/zxn/art.inc"
+        SECTION BANK_20
+        BINARY "assets/zxn/atlas_0.bin"
+        SECTION BANK_21
+        BINARY "assets/zxn/atlas_1.bin"
+        SECTION BANK_22
+        BINARY "assets/zxn/atlas_2.bin"
 
         SECTION BANK_5
         PUBLIC  _terrain_map
@@ -25,12 +31,14 @@ _income:        DEFS    64
 
         SECTION BANK_32
         BINARY "assets/zxn/regions.bin"
+        DEFS    0x2000 - $
+        BINARY "build/aqplus/gen/tiles.bin"     ; tiles.asm
         SECTION BANK_42
         BINARY "assets/zxn/texts_0.bin"
         SECTION BANK_43
         BINARY "assets/zxn/texts_1.bin"
-        BINARY "assets/zxn/portraits_43.bin"    ; (the other pictures are not in the memory; every half page that is must have what the tables say)
-        SECTION BANK_47
-        BINARY "assets/zxn/portraits_47.bin"    ; and in its other half things are unpacked
+        BINARY "assets/zxn/portraits_43.bin"    ; (the other pictures are read when needed)
+        SECTION BANK_47                         ; its lower half is for a page from pages.dat, in the upper things are unpacked
+        DEFS    0x4000
         SECTION BANK_24
 _scenario:      BINARY "assets/zxn/scenario.bin"

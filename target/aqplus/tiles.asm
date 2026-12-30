@@ -1,0 +1,1524 @@
+; The picture on the Aquarius+.  The game draws as on the Next: into 256 x 192 bytes, each the Next's colour, but in ordinary memory (pages PICTURE on, 64 lines each).  What is drawn on is noted in squares of
+; 8 x 8 pixels; tiles_show, once a frame, makes hardware tiles of 16 colours of those, and squares that are the same share one.  The letters are not in the picture but in the text layer over it.
+;
+; While something is drawn: the picture in slot 2 ($8000), what is drawn from in slot 3 ($C000).  So nothing here may touch bank 5, or a code bank once the page is changed.
+;
+; The tiles' tables are in the upper half of page TILES, $A000 in slot 2 (tools/aqplus.py makes the first ones):
+        defc    T_EXACT = $A0           ; 256: which palettes (bits) have the colour
+        defc    T_ERROR = $A1           ; 4 x 256: by palette, how far off its nearest is
+        defc    T_FIRST = $A6           ; 256 low bytes and 256 high: the first tile with this sum, 0 for none
+        defc    T_LEFT = $A8            ; 4 x 256: by palette, which of its colours, for the left one of two pixels
+        defc    T_RIGHT = $AC           ;                                            ... for the right one: T_LEFT with bit 2
+        defc    T_NEXT = $B0            ; by tile, 512 low bytes and 512 high: the next with the same sum
+        defc    T_USED = $B4            ; the same: how many squares have it
+        defc    T_SUM = $B8             ; 512
+        defc    T_SQUARE = $BA          ; by square, 768 low bytes and 768 high: its entry in the video RAM's map: the tile, and the palette in bits 12 and 13; 0 for none yet
+
+        SECTION code_user
+        INCLUDE "target/aquarius/def/aqplus.def"
+        EXTERN  _quiet
+        EXTERN  pen
+        EXTERN  find_page
+        EXTERN  text_blank
+        EXTERN  text_move
+        EXTERN  page_was
+        EXTERN  read_whole
+        PUBLIC  _view_on
+        defc    P_BANK2 = $F2
+        defc    P_BANK3 = $F3
+        defc    MAIN2 = 58
+        defc    VIDEO_PAGE = 20
+        defc    TRANSPARENT = $E3
+        defc    SHORT = 2               ; in square_new: it shows a tile that is only like its own
+        defc    BLACK_TILE = 128        ; round the picture
+        defc    BAR_TILE = 129          ; behind the bar
+        defc    MAP_AT = $C000 + 128 + 8        ; the picture's first square in the map: row 1, column 4
+        INCLUDE "build/aqplus/gen/pages.inc"
+
+; ---- the start: every square of the map black, the bar's row, the free tiles
+        PUBLIC  tiles_start
+tiles_start:
+        in      a,(P_BANK3)
+        push    af
+        ld      a,VIDEO_PAGE
+        out     (P_BANK3),a
+        ld      hl,$C000 + BLACK_TILE * 32
+        ld      b,32
+ts_black:
+        ld      (hl),0
+        inc     hl
+        djnz    ts_black
+        ld      b,32
+ts_bar: ld      (hl),BAR_PEN * 17
+        inc     hl
+        djnz    ts_bar
+        ld      hl,$C000
+        ld      bc,40 * 256 + 25        ; (the rest of each row has tiles in it)
+ts_row: push    bc
+        push    hl
+ts_cell:
+        ld      (hl),BLACK_TILE
+        inc     hl
+        ld      (hl),0
+        inc     hl
+        djnz    ts_cell
+        pop     hl
+        ld      de,128
+        add     hl,de
+        pop     bc
+        dec     c
+        jr      nz,ts_row
+        ld      hl,$C000 + 8
+        ld      b,32
+ts_top: ld      (hl),BAR_TILE
+        inc     hl
+        inc     hl
+        djnz    ts_top
+        pop     af
+        out     (P_BANK3),a
+        ld      hl,free                 ; which tiles are free: 130 to 503, the last of four in the map's first 25 rows, all of the rows after those
+        ld      de,130
+        ld      bc,504 - 130
+        call    ts_free
+        ld      de,100
+        ld      bc,28
+        call    ts_free
+        ld      de,3
+ts_gap: ld      bc,1
+        call    ts_free
+        inc     de
+        inc     de
+        inc     de
+        ld      a,e
+        cp      100
+        jr      c,ts_gap
+        ld      (free_top),hl
+        ret
+ts_free:                                ; bc tiles from de on
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        inc     hl
+        inc     de
+        dec     bc
+        ld      a,b
+        or      c
+        jr      nz,ts_free
+        ret
+
+; ---- what is drawn on
+; the rectangle r_x, r_y, r_w (0: 256), r_h: its squares have changed, and the letters that are wholly under it go
+cover:
+        call    text_blank
+; the squares only
+changed:
+        ld      a,(r_h)
+        or      a
+        ret     z
+        ld      b,a
+        ld      a,(r_y)
+        cp      192
+        ret     nc
+        ld      c,a
+        add     a,b
+        jr      c,ch_low
+        cp      192
+        jr      c,ch_in
+ch_low: ld      a,192
+ch_in:  dec     a
+        rrca
+        rrca
+        rrca
+        and     31
+        ld      b,a                     ; the last row
+        ld      a,c
+        rrca
+        rrca
+        rrca
+        and     31
+        ld      c,a                     ; the first
+        ld      a,b
+        sub     c
+        inc     a
+        ld      b,a                     ; rows
+        ld      a,(r_x)
+        ld      d,a
+        rrca
+        rrca
+        rrca
+        and     31
+        ld      e,a                     ; the first column
+        ld      a,(r_w)
+        dec     a
+        add     a,d
+        rrca
+        rrca
+        rrca
+        and     31
+        sub     e
+        inc     a
+        ld      d,a                     ; columns
+        ld      a,1
+        ld      (any_new),a
+        ld      l,c                     ; its row's note
+        ld      h,0
+        push    de
+        ld      de,row_new
+        add     hl,de
+        pop     de
+        push    bc
+ch_note:
+        ld      (hl),a
+        inc     hl
+        djnz    ch_note
+        pop     bc
+        ld      l,c
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      a,l
+        or      e
+        ld      l,a
+        ld      a,d
+        ld      de,square_new
+        add     hl,de                   ; the first square
+        ld      d,a
+ch_row: push    bc
+        push    hl
+        ld      b,d
+ch_square:
+        ld      (hl),1
+        inc     hl
+        djnz    ch_square
+        pop     hl
+        ld      bc,32
+        add     hl,bc
+        pop     bc
+        djnz    ch_row
+        ret
+
+; line a, pixel e of the picture: its page into slot 2, de = the address.  Keeps bc and hl
+line_at:
+        ld      d,a
+        rlca
+        rlca
+        and     3
+        add     a,PICTURE
+        out     (P_BANK2),a
+        ld      a,d
+        and     63
+        or      $80
+        ld      d,a
+        ret
+
+draw_start:
+        in      a,(P_BANK3)
+        ld      (page_was),a
+        ret
+draw_end:
+        ld      a,(page_was)
+        out     (P_BANK3),a
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        ret
+
+; ---- squares of 16 x 16 of the map
+_view_on:       defb    0
+
+square:                                 ; (one call deeper, tx, ty, n on the stack) c = n, de = its first pixel; SPARE_ROW is off the screen, where things are unpacked
+        xor     a
+        ld      (_view_on),a
+        call    draw_start
+        ld      hl,4
+        add     hl,sp
+        ld      c,(hl)
+        inc     hl
+        inc     hl
+        ld      a,(hl)                  ; ty
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; tx
+        cp      12
+        jr      nc,sq_spare
+        rlca
+        rlca
+        rlca
+        rlca
+        ld      (r_y),a
+        ld      a,e
+        rlca
+        rlca
+        rlca
+        rlca
+        ld      (r_x),a
+        ld      a,16
+        ld      (r_w),a
+        ld      (r_h),a
+        push    bc
+        call    cover
+        pop     bc
+        ld      a,(r_x)
+        ld      e,a
+        ld      a,(r_y)
+        jr      line_at
+sq_spare:
+        ld      a,CACHE
+        out     (P_BANK2),a
+        ld      de,$A000
+        ret
+
+atlas_at:                               ; picture c of the atlas: hl, in slot 3
+        ld      a,c
+        rlca
+        rlca
+        and     3
+        add     a,ATLAS
+        out     (P_BANK3),a
+        ld      a,c
+        and     63
+        or      $C0
+        ld      h,a
+        ld      l,0
+        ret
+
+; void plat_tile(uint8_t tx, uint8_t ty, uint8_t pic) __smallc
+        PUBLIC  _plat_tile
+_plat_tile:
+        call    square
+        call    atlas_at
+        ld      a,16
+pt_line:
+        push    de
+        REPT    16
+        ldi
+        ENDR
+        pop     de
+        inc     d
+        dec     a
+        jp      nz,pt_line
+        jp      draw_end
+
+        MACRO   OVER_PIXEL
+        LOCAL   op_not
+        ld      a,(hl)
+        cp      c
+        jr      z,op_not
+        ld      (de),a
+op_not: inc     l
+        inc     e
+        ENDM
+
+; void plat_sprite(uint8_t tx, uint8_t ty, uint8_t pic) __smallc: TRANSPARENT is not drawn
+        PUBLIC  _plat_sprite
+_plat_sprite:
+        call    square
+        call    atlas_at
+        ld      bc,16 * 256 | TRANSPARENT
+ps_line:
+        push    de
+        REPT    16
+        OVER_PIXEL
+        ENDR
+        pop     de
+        inc     d
+        dec     b
+        jp      nz,ps_line
+        jp      draw_end
+
+; void plat_piece(uint8_t tx, uint8_t ty, uint8_t piece) __smallc: of the atlas's last page (tools/mkdata.py make_pieces()), which is made for $C000 and here is at $E000
+        PUBLIC  _plat_piece
+_plat_piece:
+        call    square
+        ld      a,ATLAS + 2
+        out     (P_BANK3),a
+        ld      l,c
+        ld      h,0
+        add     hl,hl
+        ld      b,h
+        ld      c,l
+        add     hl,hl
+        add     hl,bc                   ; 6 bytes each
+        ld      a,h
+        or      $E0
+        ld      h,a
+        ld      a,(hl)
+        inc     hl
+        add     a,e
+        ld      e,a
+        ld      a,(hl)
+        inc     hl
+        add     a,d
+        ld      d,a                     ; its place
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)
+        inc     hl
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a
+        set     5,h
+pp_line:
+        push    bc
+        push    de
+        call    over
+        pop     de
+        pop     bc
+        inc     d
+        djnz    pp_line
+        jp      draw_end
+
+over:                                   ; c pixels from hl to de (c = 0: 256), but not the transparent ones
+        ld      b,c
+ov_pixel:
+        ld      a,(hl)
+        cp      TRANSPARENT
+        jr      z,ov_not
+        ld      (de),a
+ov_not: inc     hl
+        inc     e
+        djnz    ov_pixel
+        ret
+
+; void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc: 5 x 5, a black edge round it
+        PUBLIC  _plat_flag
+_plat_flag:
+        call    square
+        ex      de,hl
+        ld      e,l
+        ld      b,c
+        call    pf_edge
+        call    pf_mid
+        call    pf_mid
+        call    pf_mid
+        call    pf_edge
+        jp      draw_end
+pf_edge:
+        ld      a,b
+        ld      b,1
+        call    pf_mid
+        ld      b,a
+        ret
+pf_mid: ld      (hl),1
+        inc     l
+        ld      (hl),b
+        inc     l
+        ld      (hl),b
+        inc     l
+        ld      (hl),b
+        inc     l
+        ld      (hl),1
+        ld      l,e
+        inc     h
+        ret
+
+; void plat_cursor(uint8_t tx, uint8_t ty, uint8_t colour) __smallc: a line round the square
+        PUBLIC  _plat_cursor
+_plat_cursor:
+        call    square
+        call    pc_line
+        ld      b,14
+pc_side:
+        ld      a,c
+        ld      (de),a
+        ld      a,e
+        add     a,15
+        ld      l,a
+        ld      h,d
+        ld      (hl),c
+        inc     d
+        djnz    pc_side
+        call    pc_line
+        jp      draw_end
+pc_line:
+        ld      h,d
+        ld      l,e
+        ld      b,16
+pc_pixel:
+        ld      (hl),c
+        inc     l
+        djnz    pc_pixel
+        inc     d
+        ret
+
+; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc: the square off the screen, a pixel of every `step` each way
+        PUBLIC  _plat_shrink
+_plat_shrink:
+        xor     a
+        ld      (_view_on),a
+        call    draw_start
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)                  ; step
+        ld      (ks_col+1),a
+        ld      (ks_row+1),a
+        inc     hl
+        inc     hl
+        ld      b,(hl)                  ; y
+        inc     hl
+        inc     hl
+        ld      c,(hl)                  ; x
+        ld      e,a
+        ld      a,16
+ks_size:
+        srl     e
+        jr      c,ks_sized
+        rra
+        jr      ks_size
+ks_sized:
+        ld      (r_w),a
+        ld      (r_h),a
+        ld      a,c
+        ld      (r_x),a
+        ld      a,b
+        ld      (r_y),a
+        push    bc
+        call    cover
+        pop     bc
+        ld      a,CACHE
+        out     (P_BANK3),a
+        ld      a,(ks_col+1)
+        srl     a
+        ld      (ks_first+1),a
+        ld      h,a                     ; hl = the middle of the first `step` lines
+ks_line:
+        ld      e,c
+        ld      a,b
+        cp      192
+        jp      nc,draw_end
+        call    line_at
+ks_first:
+        ld      a,0
+ks_pixel:
+        ld      l,a
+        set     5,h
+        set     6,h
+        set     7,h
+        ex      af,af'
+        ld      a,(hl)
+        ld      (de),a
+        ex      af,af'
+        inc     e
+ks_col: add     a,0
+        cp      16
+        jr      c,ks_pixel
+        inc     b
+        ld      a,h
+        and     31
+ks_row: add     a,0
+        ld      h,a
+        cp      16
+        jr      c,ks_line
+        jp      draw_end
+
+; void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour) __smallc: w = 0 is 256
+        PUBLIC  _plat_fill
+_plat_fill:
+        ld      a,(_quiet)
+        or      a
+        ret     nz
+        ld      (_view_on),a
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        ld      (r_h),a
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        ld      (r_w),a
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        ld      (r_y),a
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        ld      (r_x),a
+        PUBLIC  fill
+; r_x, r_y, r_w and r_h in colour c.  Keeps nothing
+fill:
+        push    bc
+        call    cover
+        pop     bc
+        ld      a,(r_h)
+        or      a
+        ret     z
+        ld      b,a
+        ld      a,(r_y)
+fi_line:
+        cp      192
+        jr      nc,fi_done
+        push    af
+        push    bc
+        ld      l,a
+        ld      a,(r_x)
+        ld      e,a
+        ld      a,l
+        call    line_at
+        ld      a,c
+        ld      (de),a
+        ld      h,d
+        ld      l,e
+        inc     de
+        ld      a,(r_w)
+        dec     a
+        jr      z,fi_next
+        ld      c,a
+        ld      b,0
+        ldir
+fi_next:
+        pop     bc
+        pop     af
+        inc     a
+        djnz    fi_line
+fi_done:
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        ret
+
+; void plat_clear(uint8_t colour)
+        PUBLIC  _plat_clear
+_plat_clear:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)
+        xor     a
+        ld      (_view_on),a
+        ld      (r_x),a
+        ld      (r_y),a
+        ld      (r_w),a
+        ld      a,192
+        ld      (r_h),a
+        jr      fill
+
+; void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc) __smallc: desc = page, offset, w, h, which may be in the code bank
+        PUBLIC  _plat_blit
+_plat_blit:
+        ld      a,(_quiet)
+        or      a
+        ret     nz
+        ld      (_view_on),a
+        call    draw_start
+        ld      hl,2
+        add     hl,sp
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      a,(hl)
+        ld      (r_y),a
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        ld      (r_x),a
+        ex      de,hl
+        ld      a,(hl)
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      b,(hl)
+        inc     hl
+        ld      c,(hl)
+        ld      l,a
+        ld      a,b
+        ld      (r_w),a
+        ld      a,c
+        ld      (r_h),a
+        ld      a,l
+        call    find_page
+        jr      c,pb_done
+        out     (P_BANK3),a
+        push    de
+        call    cover                   ; (it leaves slot 3 as it is)
+        pop     hl
+        ld      a,(r_h)
+        or      a
+        jr      z,pb_done
+        ld      b,a
+        ld      a,(r_y)
+pb_line:
+        cp      192
+        jr      nc,pb_done
+        push    af
+        push    bc
+        ld      b,a
+        ld      a,(r_x)
+        ld      e,a
+        ld      a,b
+        call    line_at
+        ld      a,(r_w)
+        ld      c,a
+        call    over
+        pop     bc
+        pop     af
+        inc     a
+        djnz    pb_line
+pb_done:
+        jp      draw_end
+
+; void plat_line(uint8_t from_x, uint8_t from_y, uint8_t to_x, uint8_t to_y) __smallc: 256 - from_x - to_x pixels of a line.  The picture moves by whole map squares, so with
+; the first line of a row of 8 x 8 squares go its tiles and its letters, and nothing has to be made again
+        PUBLIC  _plat_line
+_plat_line:
+        call    draw_start
+        ld      hl,2
+        add     hl,sp
+        ld      b,(hl)                  ; to_y
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; to_x
+        inc     hl
+        inc     hl
+        ld      c,(hl)                  ; from_y
+        inc     hl
+        inc     hl
+        ld      l,(hl)                  ; from_x
+        ld      h,c
+        ld      d,b
+        ld      a,d
+        and     7
+        jr      nz,pl_pixels
+        push    hl
+        push    de
+        call    row_move
+        pop     de
+        pop     hl
+        push    hl
+        push    de
+        call    text_move
+        pop     de
+        pop     hl
+pl_pixels:                              ; from l, h to e, d
+        ld      a,h
+        rlca
+        rlca
+        and     3
+        add     a,PICTURE
+        out     (P_BANK3),a
+        ld      a,h
+        and     63
+        or      $C0
+        ld      h,a
+        ld      a,d
+        call    line_at
+        xor     a
+        sub     l
+        sub     e
+        ld      c,a
+        ld      b,0
+        jr      nz,pl_some
+        inc     b
+pl_some:
+        ld      a,e
+        or      a
+        jr      z,pl_left
+        ld      e,255                   ; to the right: the last pixel first
+        dec     c
+        ld      l,c
+        inc     c
+        lddr
+        jp      draw_end
+pl_left:
+        ldir
+        jp      draw_end
+
+; the row of squares of line h from pixel l on becomes that of line d from e on
+row_move:
+        ld      a,TILES
+        out     (P_BANK2),a
+        ld      a,VIDEO_PAGE
+        out     (P_BANK3),a
+        xor     a
+        sub     l
+        sub     e
+        rrca
+        rrca
+        rrca
+        and     31
+        jr      nz,rm_some
+        ld      a,32
+rm_some:
+        ld      b,a                     ; how many
+        ld      a,e
+        or      a
+        ld      a,1
+        jr      z,rm_way
+        ld      a,b                     ; to the right: the last first
+        dec     a
+        add     a,a
+        add     a,a
+        add     a,a
+        push    af
+        add     a,l
+        ld      l,a
+        pop     af
+        add     a,e
+        ld      e,a
+        ld      a,-1
+rm_way: ld      (rm_step),a
+        push    de
+        call    square_of
+        ld      (rm_from),de
+        pop     hl
+        call    square_of
+        ld      (rm_to),de
+rm_square:
+        push    bc
+        ld      hl,(rm_from)
+        ld      de,square_new
+        add     hl,de
+        ld      c,(hl)                  ; is it to be made anew?
+        ld      hl,(rm_to)
+        add     hl,de
+        ld      (hl),c
+        ld      hl,(rm_from)
+        ld      a,h
+        add     a,T_SQUARE
+        ld      h,a
+        ld      e,(hl)
+        inc     h
+        inc     h
+        inc     h
+        ld      d,(hl)                  ; de = what it has
+        ld      a,d
+        or      e
+        call    nz,tile_more
+        ld      hl,(rm_to)
+        call    square_set
+        ld      a,(rm_step)
+        ld      e,a
+        rla
+        sbc     a,a
+        ld      d,a
+        ld      hl,(rm_from)
+        add     hl,de
+        ld      (rm_from),hl
+        ld      hl,(rm_to)
+        add     hl,de
+        ld      (rm_to),hl
+        pop     bc
+        djnz    rm_square
+        ld      a,(page_was)            ; (text_move reads nothing from it, but puts it back)
+        out     (P_BANK3),a
+        ret
+
+square_of:                              ; de = the number of the square with pixel l of line h.  Keeps bc
+        ld      a,h
+        and     $F8
+        ld      e,a
+        ld      d,0
+        ex      de,hl
+        add     hl,hl
+        add     hl,hl
+        ld      a,e
+        rrca
+        rrca
+        rrca
+        and     31
+        or      l
+        ld      l,a
+        ex      de,hl
+        ret
+
+; ---- the tiles.  All of this with TILES in slot 2 and the video RAM in slot 3
+; square hl (0 to 767) has entry de from now on (its use is counted already); the tile it had has one use fewer
+square_set:
+        push    hl
+        ld      a,h
+        add     a,T_SQUARE
+        ld      h,a
+        ld      c,(hl)
+        ld      (hl),e
+        inc     h
+        inc     h
+        inc     h
+        ld      b,(hl)
+        ld      (hl),d
+        pop     hl
+        push    bc
+        ld      a,l                     ; the map: rows of 128 bytes
+        and     31
+        ld      c,a
+        ld      a,l
+        and     $E0
+        ld      l,a
+        add     hl,hl
+        add     hl,hl                   ; 128 * the row
+        ld      b,0
+        add     hl,bc
+        add     hl,bc
+        ld      bc,MAP_AT
+        add     hl,bc
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        pop     de
+; one use fewer of the tile of entry de.  Keeps nothing
+tile_less:
+        ld      a,d
+        and     1
+        ld      d,a
+        or      e
+        ret     z
+        ld      h,d
+        ld      l,e
+        ld      a,h
+        or      T_USED
+        ld      h,a
+        ld      a,(hl)
+        dec     (hl)
+        inc     h
+        inc     h
+        or      a
+        jr      nz,tl_low
+        dec     (hl)
+        ret
+tl_low: dec     a
+        ret     nz
+        or      (hl)
+        ret     nz                      ; still in use
+        ld      a,d
+        or      T_SUM
+        ld      h,a
+        ld      l,(hl)                  ; its sum
+        ld      h,T_FIRST
+        ld      c,(hl)
+        inc     h
+        ld      b,(hl)                  ; bc = the first tile with that
+        ld      a,c
+        cp      e
+        jr      nz,tl_walk
+        ld      a,b
+        cp      d
+        jr      nz,tl_walk
+        push    hl
+        call    next_of                 ; it is the first: the next is now
+        pop     hl
+        ld      (hl),b
+        dec     h
+        ld      (hl),c
+        jr      tl_free
+tl_walk:                                ; bc is another: go on from it
+        ld      a,b
+        or      T_NEXT
+        ld      h,a
+        ld      l,c
+        ld      c,(hl)
+        inc     h
+        inc     h
+        ld      b,(hl)
+        ld      a,c
+        cp      e
+        jr      nz,tl_walk
+        ld      a,b
+        cp      d
+        jr      nz,tl_walk
+        push    hl
+        call    next_of
+        pop     hl
+        ld      (hl),b
+        dec     h
+        dec     h
+        ld      (hl),c
+tl_free:
+        ld      hl,(free_top)
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        inc     hl
+        ld      (free_top),hl
+        ret
+next_of:                                ; bc = the one after tile de
+        ld      a,d
+        or      T_NEXT
+        ld      h,a
+        ld      l,e
+        ld      c,(hl)
+        inc     h
+        inc     h
+        ld      b,(hl)
+        ret
+
+tile_more:                              ; one use more of the tile of entry de.  Keeps de and bc
+        ld      a,d
+        and     1
+        or      T_USED
+        ld      h,a
+        ld      l,e
+        inc     (hl)
+        ret     nz
+        inc     h
+        inc     h
+        inc     (hl)
+        ret
+
+; void tiles_show: makes tiles of all that has changed
+        PUBLIC  tiles_show
+tiles_show:
+        ld      a,(any_short)
+        or      a
+        call    nz,short_again
+        ld      a,(any_new)
+        or      a
+        ret     z
+        xor     a
+        ld      (any_new),a
+        push    ix
+        in      a,(P_BANK3)
+        ld      (show_was),a
+        ld      a,TILES
+        out     (P_BANK2),a
+        ld      hl,row_new
+        ld      bc,24 * 256
+sh_row: ld      a,(hl)
+        or      a
+        jr      z,sh_no_row
+        ld      (hl),0
+        push    hl
+        push    bc
+        ld      l,c
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      (sh_square),hl
+        ld      de,square_new
+        add     hl,de
+        ld      b,32
+sh_one: ld      a,(hl)
+        dec     a
+        jr      nz,sh_same              ; (nothing new, or SHORT)
+        ld      (hl),a
+        push    hl
+        push    bc
+        call    make_square
+        pop     bc
+        pop     hl
+sh_same:
+        inc     hl
+        push    hl
+        ld      hl,(sh_square)
+        inc     hl
+        ld      (sh_square),hl
+        pop     hl
+        djnz    sh_one
+        pop     bc
+        pop     hl
+sh_no_row:
+        inc     hl
+        inc     c
+        djnz    sh_row
+        ld      a,(show_was)
+        out     (P_BANK3),a
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        pop     ix
+        ret
+
+; squares that found no tile: again, when there are some
+short_again:
+        ld      hl,(free_top)
+        ld      de,free + 2 * 32
+        or      a
+        sbc     hl,de
+        ret     c
+        xor     a
+        ld      (any_short),a
+        inc     a
+        ld      (any_new),a
+        ld      hl,square_new
+        ld      de,row_new
+        ld      c,24
+sa_row: ld      b,32
+sa_square:
+        ld      a,(hl)
+        cp      SHORT
+        jr      nz,sa_not
+        ld      a,1
+        ld      (hl),a
+        ld      (de),a
+sa_not: inc     hl
+        djnz    sa_square
+        inc     de
+        dec     c
+        jr      nz,sa_row
+        ret
+
+make_square:                            ; the square (sh_square)
+        ld      hl,(sh_square)
+        ld      a,l
+        and     $E0
+        ld      d,a                     ; (the row is hl / 32: its low 3 bits are here, its high 2 in h)
+        ld      a,h
+        add     a,PICTURE
+        out     (P_BANK3),a
+        ld      a,d
+        rrca
+        rrca                            ; 8 * (the row & 7)
+        or      $C0
+        ld      d,a
+        ld      a,l
+        and     31
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      e,a                     ; de = its first pixel
+        ld      (ms_pixels),de
+        ld      h,T_EXACT               ; which palettes have all its colours?
+        ld      c,15
+        ld      b,8
+ms_look:
+        REPT    8
+        ld      a,(de)
+        ld      l,a
+        ld      a,c
+        and     (hl)
+        ld      c,a
+        inc     e
+        ENDR
+        ld      a,c
+        or      a
+        jr      z,ms_none
+        ld      a,e
+        sub     8
+        ld      e,a
+        inc     d
+        djnz    ms_look
+        ld      a,c
+        ld      c,-1
+ms_first:
+        inc     c
+        rrca
+        jr      nc,ms_first
+        jr      ms_palette
+ms_none:                                ; none: the one that is least wrong
+        ld      hl,$FFFF
+        ld      (ms_best),hl
+        ld      c,3
+ms_try: ld      de,(ms_pixels)
+        ld      a,T_ERROR
+        add     a,c
+        ld      h,a
+        push    bc
+        exx
+        ld      hl,0
+        ld      d,h
+        exx
+        ld      b,8
+ms_error:
+        REPT    8
+        ld      a,(de)
+        ld      l,a
+        ld      a,(hl)
+        inc     e
+        exx
+        ld      e,a
+        add     hl,de
+        exx
+        ENDR
+        ld      a,e
+        sub     8
+        ld      e,a
+        inc     d
+        djnz    ms_error
+        exx
+        push    hl
+        exx
+        pop     hl
+        pop     bc
+        ld      de,(ms_best)
+        or      a
+        sbc     hl,de
+        jr      nc,ms_worse
+        add     hl,de
+        ld      (ms_best),hl
+        ld      a,c
+        ld      (ms_which),a
+ms_worse:
+        dec     c
+        jp      p,ms_try
+        ld      a,(ms_which)
+        ld      c,a
+ms_palette:                             ; c = the palette
+        ld      a,c
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      (ms_colours),a
+        ld      a,c
+        or      T_LEFT
+        ld      h,a
+        ld      de,(ms_pixels)
+        ld      ix,pattern
+        ld      b,8
+        exx
+        ld      c,0                     ; the sum
+        exx
+ms_line:
+        REPTI   at, 0, 1, 2, 3
+        ld      a,(de)
+        ld      l,a
+        ld      c,(hl)
+        inc     e
+        set     2,h
+        ld      a,(de)
+        ld      l,a
+        ld      a,(hl)
+        res     2,h
+        inc     e
+        or      c
+        ld      (ix+at),a
+        exx
+        rrc     c
+        add     a,c
+        ld      c,a
+        exx
+        ENDR
+        ld      a,e
+        sub     8
+        ld      e,a
+        inc     d
+        inc     ix
+        inc     ix
+        inc     ix
+        inc     ix
+        dec     b
+        jp      nz,ms_line
+        ld      a,VIDEO_PAGE
+        out     (P_BANK3),a
+        exx
+        ld      a,c
+        exx
+        ld      (ms_sum),a
+        ld      l,a                     ; is there such a tile?
+        ld      h,T_FIRST
+        ld      e,(hl)
+        inc     h
+        ld      d,(hl)
+ms_find:
+        ld      a,d
+        or      e
+        jr      z,ms_new
+        push    de
+        ex      de,hl
+        call    pattern_of
+        ld      de,pattern
+        ld      b,32
+ms_same:
+        ld      a,(de)
+        cp      (hl)
+        jr      nz,ms_other
+        inc     hl
+        inc     de
+        djnz    ms_same
+        pop     de
+ms_have:                                ; de = the tile
+        call    tile_more
+        jr      ms_set
+ms_other:
+        pop     de
+        call    next_of
+        ld      d,b
+        ld      e,c
+        jr      ms_find
+ms_new: ld      hl,(sh_square)          ; the tile it had may be free now
+        ld      a,h
+        add     a,T_SQUARE
+        ld      h,a
+        ld      e,(hl)
+        ld      (hl),0
+        inc     h
+        inc     h
+        inc     h
+        ld      d,(hl)
+        ld      (hl),0
+        call    tile_less
+        ld      hl,(free_top)
+        ld      de,free
+        or      a
+        sbc     hl,de
+        jr      z,ms_full
+        add     hl,de
+        dec     hl
+        ld      d,(hl)
+        dec     hl
+        ld      e,(hl)
+        ld      (free_top),hl
+        push    de
+        ld      h,d
+        ld      l,e
+        call    pattern_of
+        ex      de,hl
+        ld      hl,pattern
+        ld      bc,32
+        ldir
+        pop     de
+        ld      a,(ms_sum)              ; the first with its sum
+        ld      c,a
+        ld      a,d
+        or      T_SUM
+        ld      h,a
+        ld      l,e
+        ld      (hl),c
+        ld      a,d
+        or      T_NEXT
+        ld      h,a
+        push    hl
+        ld      l,c
+        ld      h,T_FIRST
+        ld      c,(hl)
+        ld      (hl),e
+        inc     h
+        ld      b,(hl)
+        ld      (hl),d
+        pop     hl
+        ld      (hl),c
+        inc     h
+        inc     h
+        ld      (hl),b
+        ld      a,d
+        or      T_USED
+        ld      h,a
+        ld      (hl),1
+        inc     h
+        inc     h
+        ld      (hl),0
+        ld      hl,tile_palette         ; (for alike)
+        add     hl,de
+        ld      a,(ms_colours)
+        ld      (hl),a
+ms_set: ld      a,(ms_colours)
+        or      d
+        ld      d,a
+        ld      hl,(sh_square)
+        jp      square_set
+ms_full:                                ; no tile left: one that is most like it, in that one's colours
+        ld      hl,(short_of)
+        inc     hl
+        ld      (short_of),hl
+        ld      hl,(sh_square)
+        ld      de,square_new
+        add     hl,de
+        ld      a,SHORT
+        ld      (hl),a
+        ld      (any_short),a
+        call    alike
+        call    tile_more
+        ld      hl,tile_palette
+        add     hl,de
+        ld      a,(hl)
+        ld      (ms_colours),a
+        jr      ms_set
+
+pattern_of:                             ; hl = the address of tile hl's 32 bytes
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        set     7,h
+        set     6,h
+        ret
+
+; de = the tile in use that is most like the one in `pattern`, by eight of its pixels: how many bits of their colours (two each for red, green and blue: colour6) are not the same
+alike:
+        ld      hl,pattern + 1
+        ld      de,wanted
+        ld      b,8
+        ld      a,(ms_colours)
+        ld      c,a
+al_want:
+        ld      a,(hl)
+        and     15
+        or      c
+        push    hl
+        ld      hl,colour6
+        add     a,l
+        ld      l,a
+        jr      nc,al_page
+        inc     h
+al_page:
+        ld      a,(hl)
+        ld      (de),a
+        inc     de
+        pop     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        ld      a,b                     ; (3 bytes on, 5 at the middle: not all in the same columns)
+        cp      5
+        jr      nz,al_on
+        inc     hl
+        inc     hl
+al_on:  djnz    al_want
+        ld      a,255
+        ld      (al_best),a
+        ld      de,3
+al_tile:
+        ld      a,d
+        or      T_USED
+        ld      h,a
+        ld      l,e
+        ld      a,(hl)
+        inc     h
+        inc     h
+        or      (hl)
+        jr      z,al_not
+        push    de
+        ld      hl,tile_palette
+        add     hl,de
+        ld      a,(hl)
+        ld      (al_colours),a
+        ex      de,hl
+        call    pattern_of
+        inc     hl
+        ld      de,wanted
+        ld      bc,8 * 256
+al_pixel:
+        push    bc
+        ld      a,(al_colours)
+        ld      c,a
+        ld      a,(hl)
+        and     15
+        or      c
+        inc     hl
+        inc     hl
+        inc     hl
+        push    hl
+        ld      hl,colour6
+        add     a,l
+        ld      l,a
+        jr      nc,al_page2
+        inc     h
+al_page2:
+        ld      a,(de)
+        inc     de
+        xor     (hl)
+        ld      hl,bits6
+        add     a,l
+        ld      l,a
+        jr      nc,al_page3
+        inc     h
+al_page3:
+        ld      a,(hl)
+        pop     hl
+        pop     bc
+        add     a,c
+        ld      c,a
+        ld      a,b
+        cp      5
+        jr      nz,al_on2
+        inc     hl
+        inc     hl
+al_on2: djnz    al_pixel
+        pop     de
+        ld      a,(al_best)
+        cp      c
+        jr      c,al_not
+        jr      z,al_not
+        ld      a,c
+        ld      (al_best),a
+        ld      (al_which),de
+al_not: inc     de
+        ld      a,d
+        dec     a
+        jr      nz,al_tile
+        ld      a,e
+        cp      504 - 256
+        jr      nz,al_tile
+        ld      de,(al_which)
+        ret
+
+; uint8_t plat_screen(uint8_t n): a picture that fills the screen, from its file: 0 when it is not there
+        PUBLIC  _plat_screen
+_plat_screen:
+        pop     bc
+        pop     hl
+        push    hl
+        push    bc
+        ld      a,(_quiet)
+        or      a
+        ld      h,a
+        ld      a,l
+        ld      l,1
+        ret     nz
+        ld      (_view_on),a
+        add     a,'0'
+        ld      (sc_number),a
+        xor     a
+        ld      (_view_on),a
+        ld      (r_x),a
+        ld      (r_y),a
+        ld      (r_w),a
+        ld      a,192
+        ld      (r_h),a
+        call    draw_start
+        ld      hl,sc_name
+        ld      bc,sc_name_end - sc_name
+        ld      de,PICTURE * 256 + 3
+        call    read_whole
+        push    af
+        call    draw_end
+        pop     af
+        ld      hl,0
+        ret     c
+        push    hl
+        call    cover
+        pop     hl
+        inc     l
+        ret
+sc_name:        defm    "picture"
+sc_number:      defm    "0.dat"
+                defb    0
+sc_name_end:
+
+        SECTION rodata_user
+        INCLUDE "build/aqplus/gen/colours.inc"
+
+        SECTION data_user
+free_top:       defw    0
+
+        SECTION bss_user
+        PUBLIC  r_x
+        PUBLIC  r_y
+        PUBLIC  r_w
+        PUBLIC  r_h
+        PUBLIC  _tiles_short
+_tiles_short:                              ; how many squares had to do with one that is like them
+short_of:       defw    0
+r_x:            defb    0
+r_y:            defb    0
+r_w:            defb    0
+r_h:            defb    0
+any_new:        defb    0
+any_short:      defb    0
+row_new:        defs    24
+square_new:     defs    768
+free:           defs    2 * 434
+tile_palette:   defs    512
+pattern:        defs    34
+wanted:         defs    8
+show_was:       defb    0
+sh_square:      defw    0
+ms_pixels:      defw    0
+ms_best:        defw    0
+ms_which:       defb    0
+ms_colours:     defb    0
+ms_sum:         defb    0
+rm_step:        defb    0
+rm_from:        defw    0
+rm_to:          defw    0
+al_best:        defb    0
+al_which:       defw    0
+al_colours:     defb    0

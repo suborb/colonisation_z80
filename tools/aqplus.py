@@ -9,16 +9,24 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ZXN, OUT = ROOT / 'assets/zxn', ROOT / 'build/aqplus'
 CODE = [25, 24, 23, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 6]
-DATA = [26, 27, 28, 29, 30, 32, 42, 43, 47]
+DATA = [20, 21, 22, 26, 27, 28, 29, 30, 32, 42, 43, 47]
+DISC = [12, 13, 14, 15, 16, 17, 18, 19, 44, 45, 46, 4]         # read when needed, an 8 KB page at a time: pages.dat
+FILES = {b: f'portraits_{b}.bin' for b in DISC} | {4: 'music_4.bin'}
 FIRST, MAIN5 = 32, 58                           # the RAM's first page; bank 5's, which is always at $8000 (the bootstrap has the program in pages 56 to 59)
-PAGE = {b: FIRST + i for i, b in enumerate(CODE + DATA)} | {5: MAIN5}
-NBANKS = 48
+PAGE = {b: FIRST + i + 4 * (i > 23) - (i > 23) for i, b in enumerate(CODE + DATA)} | {5: MAIN5}         # (not 56 to 58)
+PICTURE = 61                                    # the picture in the memory, three pages: 256 x 192, a byte a pixel, the Next's colours
+CACHE = 2 * 47                                  # the 8 KB page where one from the disc is; in the bank's other half things are unpacked
+assert max(PAGE.values()) < PICTURE
 
-# ---- the text layer: 16 colours, out of the Next's palette: these entries exactly, the others as the nearest
-PENS = [1, 2, 4, 30, 7, 24, 27, 15, 32, 33, 34, 35, 36, 3, 38, 23]
+# ---- 4 palettes of 16 (red, green, blue, 0 to 7).  The first is the text's: its entry 0 is where the tiles are seen through the text.  A tile may use any one.
+# The other three were chosen by trying (all the tiles of America with units and flags, a town, London, an envoy, the full pictures): 5 of 6 tiles are exact, the rest get their nearest colours
+PENS = [1, 1, 2, 4, 30, 7, 24, 27, 15, 32, 33, 34, 35, 36, 38, 23]              # the Next's colours in the first
+PICTURES = [
+    '000 121 124 141 234 310 321 346 421 456 532 553 640 654 667 777',
+    '000 010 012 100 121 124 141 210 234 310 321 421 530 532 553 654',
+    '000 012 100 123 124 234 310 346 421 456 526 600 654 667 761 777',
+]
 NOT_FOR_OTHERS = (4, 15)                        # gold and HOT mark things
-UNITS = 'co so pi mi dr sc re cc ca ar tr gu wa cv me ga pr fr mw br ab mb mw'.split()          # by unit type
-TRADE = 'co'
 
 
 def palette():
@@ -26,62 +34,38 @@ def palette():
     return [(p[2 * i] >> 5, p[2 * i] >> 2 & 7, (p[2 * i] & 3) << 1 | p[2 * i + 1] & 1) for i in range(256)]
 
 
-def nearest(rgb, pal, among=range(16)):
-    return min(among, key=lambda n: sum(w * (a - b) ** 2 for w, a, b in zip((3, 6, 1), rgb, pal[PENS[n]])))
-
-
-def looks(pal, pen):
-    """how each atlas picture is shown until there are tiles: its colours (ink, paper; 255: the paper stays) and two letters"""
-    atlas = b''.join((ZXN / f'atlas_{n}.bin').read_bytes() for n in range(3))
-    def mean(n):
-        px = [pal[v] for v in atlas[256 * n:256 * n + 256] if v != 0xE3]
-        return [sum(c[k] for c in px) / max(1, len(px)) for k in range(3)]
-    fill = [n for n in range(16) if n not in NOT_FOR_OTHERS]
-    white, black = PENS.index(2), PENS.index(1)
-    out = []
-    for n in range(160):
-        c = nearest(mean(n), pal, fill)
-        if n < 12: out.append((black, c if n > 8 else nearest(mean(n), pal, [p for p in fill if PENS[p] not in (3, 33, 30)]), '  '))         # (land is not blue)
-        elif n < 28: out.append((white, 255, '/\\'))
-        elif n < 44: out.append((black, 255, 'nn'))
-        elif n < 60: out.append((PENS.index(36), 255, '%%'))
-        elif n == 60: out.append((black, black, '  '))
-        elif n < 76: out.append((PENS.index(33), 255, '~~'))
-        elif n == 76: out.append((PENS.index(27), 255, '=='))
-        elif n < 92: out.append((PENS.index(33), 255, '~~'))
-        elif n == 92: out.append((black, white, '[]'))
-        elif n < 97: out.append((black, white, '/\\'))
-        elif n < 120: out.append((white, black, UNITS[n - 97]))
-        elif n == 120: out.append((black, white, '??'))
-        elif n < 125: out.append((black, 255, '  '))
-        else: out.append((white, black, TRADE if n < 153 else UNITS[n - 152] if n < 158 else 'gu'))
-    return [((ink << 4 | paper & 15, paper == 255), text) for ink, paper, text in out]
+def error(a, b): return sum(w * (x - y) ** 2 for w, x, y in zip((3, 4, 2), a, b))
 
 
 def gen():
     g = OUT / 'gen'; g.mkdir(parents=True, exist_ok=True)
     row = lambda v: '        defb    ' + ', '.join(map(str, v)) + '\n'
     pal = palette()
-    pens = [PENS.index(i) if i in PENS else nearest(pal[i], pal, [n for n in range(16) if n not in NOT_FOR_OTHERS]) for i in range(256)]
-    pens[8] = pens[2]
+    ink = [n for n in range(1, 16) if PENS[n] not in NOT_FOR_OTHERS]
+    pens = [PENS.index(i, 1) if i in PENS else min(ink, key=lambda n: error(pal[i], pal[PENS[n]])) for i in range(256)]
+    pals = [[pal[i] for i in PENS]] + [[tuple(map(int, c)) for c in p.split()] for p in PICTURES]
+    assert all(len(p) == 16 for p in pals)
     s = '; made by tools/aqplus.py\n'
     for b, p in PAGE.items(): s += f'        SECTION BANK_{b}\n        org     ${p:02X}0000 + ${0x8000 if b == 5 else 0xC000:04X}\n'
     (g / 'banks.inc').write_text(s)
-    t = '; made by tools/aqplus.py\npage_of:                                ; the page of each of the Next\'s banks; 0: not here\n' + row(PAGE.get(b, 0) for b in range(NBANKS))
+    where = lambda p: PAGE[p >> 1] | (p & 1) << 7 if p >> 1 in PAGE and p >> 1 != 5 and p != CACHE else 0x40 | 2 * DISC.index(p >> 1) + (p & 1) if p >> 1 in DISC else 0x40 | 2 * len(DISC) if p == CACHE else 0
+    t = '; made by tools/aqplus.py\npage_of:                                ; where each of the Next\'s 8 KB pages is: the page here, +$80 its upper half; $40 on, the number in pages.dat; 0 nowhere\n' + row(where(p) for p in range(96))
     t += 'dat_pages:                              ; what is in colony.dat\n' + row([PAGE[b] for b in CODE + DATA + [5]] + [0])
-    t += 'text_palette:                           ; green and blue, red\n' + row(v for i in PENS for r, gr, b in [[c * 15 // 7 for c in pal[i]]] for v in (gr << 4 | b, r))
+    t += 'palettes:                               ; green and blue, red\n' + ''.join(row(v for c in p for r, gr, b in [[x * 15 // 7 for x in c]] for v in (gr << 4 | b, r)) for p in pals)
     t += 'pen_of:                                 ; the text\'s colour for each of the Next\'s\n' + row(pens)
-    art = [int(v) for v in re.search(r'art_tab\[\] = \{([^}]*)\}', (ZXN / 'art.h').read_text())[1].split(',')]
-    wood = 5 * int(re.search(r'ART_WOOD (\d+)', (ZXN / 'art_ids.h').read_text())[1])
-    t += f'        defc    WOOD_PAGE = {art[wood]}\n        defc    WOOD_AT = {art[wood + 1] + 256 * art[wood + 2]}\n        defc    WOOD_LEN = {art[wood + 3] * art[wood + 4]}\n'
-    t += f'        defc    WHITE_PEN = {PENS.index(2)}\n        defc    WOOD_PEN = {PENS.index(24)}\n        defc    BAR_PEN = {PENS.index(23)}\n'
-    t += 'looks:                                  ; ink and paper, 1: the paper stays, two letters\n' + ''.join(row([a, int(k), ord(x[0]), ord(x[1])]) for (a, k), x in looks(pal, pens))
+    (g / 'pages.inc').write_text(f'        defc    PICTURE = {PICTURE}\n        defc    CACHE = {PAGE[CACHE >> 1]}\n        defc    TILES = {PAGE[32]}\n        defc    ATLAS = {PAGE[20]}\n        defc    WHITE_PEN = {PENS.index(2)}\n        defc    BAR_PEN = {PENS.index(23)}\n')
+    two = lambda c: sum((v >> 1) << 2 * k for k, v in enumerate(c))
+    (g / 'colours.inc').write_text('colour6:\n' + ''.join(row(two(c) for c in p) for p in pals) + 'bits6:\n' + row(sum((0, 1, 4, 9)[abs(n >> 2 * k & 3)] for k in range(3)) for n in range(64)))
+    near = [[min((error(c, q), n) for n, q in enumerate(p)) for c in pal] for p in pals]
+    tables = bytes(sum(1 << p for p in range(4) if near[p][c][0] == 0) for c in range(256)) \
+        + b''.join(bytes(min(255, near[p][c][0]) for c in range(256)) for p in range(4)) + bytes(3 * 256) \
+        + b''.join(bytes(near[p][c][1] << 4 for c in range(256)) for p in range(4)) + b''.join(bytes(near[p][c][1] for c in range(256)) for p in range(4))
+    (g / 'tiles.bin').write_bytes(tables.ljust(8192, b'\0'))           # (target/aqplus/tiles.asm says what is where)
     (g / 'tables.inc').write_text(t)
     font = (ROOT / 'target/zxn/font_4x8.bin').read_bytes()             # four pixels wide: each twice as wide in 80 columns
     wide = lambda v: sum(3 << 2 * b for b in range(4) if v >> 4 + b & 1)
     chars = bytes(8 * 32) + bytes(wide(v) for v in font[:768])
-    chars = bytearray(chars.ljust(2048, b'\0')); chars[127 * 8:128 * 8] = b'\xff' * 5 + bytes(3)          # 127: a flag
-    (g / 'chars.bin').write_bytes(chars)
+    (g / 'chars.bin').write_bytes(chars.ljust(2048, b'\0'))
     (g / 'letters.h').write_text('/* made by tools/aqplus.py: the letters are the text layer\'s, all as wide */\nstatic const uint8_t letter_w[192] = { ' + ', '.join(['4'] * 192) + ' };\n')
 
 
@@ -98,6 +82,8 @@ def pack():
     sd = OUT / 'sd'; sd.mkdir(exist_ok=True)
     (sd / 'colony.dat').write_bytes(data)
     for f in ('colony.aqx', 'colony.bin'): (sd / f).write_bytes((OUT / f).read_bytes())
+    (sd / 'pages.dat').write_bytes(b''.join((ZXN / FILES[b]).read_bytes() for b in DISC) + (ZXN / 'portraits_47.bin').read_bytes())
+    for n in range(2): (sd / f'picture{n}.dat').write_bytes((ZXN / 'pictures.bin').read_bytes()[49152 * n:49152 * (n + 1)])
     for name, left in rows:
         if left < 1000: print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))
     print(f'  {rows[-1][1]:6} bytes left: {rows[-1][0]}; colony.dat {len(data)} bytes')

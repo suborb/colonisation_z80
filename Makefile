@@ -47,7 +47,7 @@ $(ZXN): assets/zxn/atlas_0.bin $(ZXN_SRC) $(ZXN_HEADERS) target/zxn/font_4x8.bin
 	@python3 tools/mem_check.py && python3 tools/sounds.py attach || (rm -f $@; false)
 
 # the Aquarius+ (docs/AQUARIUS.md): build/aqplus/sd has what goes on its card
-AQ_SRC = target/aqplus/data.asm $(filter src/%.c,$(ZXN_SRC)) target/aqplus/plat_aqplus.asm
+AQ_SRC = target/aqplus/data.asm $(filter src/%.c,$(ZXN_SRC)) target/aqplus/plat_aqplus.asm target/aqplus/tiles.asm
 AQ_OBJ = $(addprefix build/aqplus/obj/,$(addsuffix .o,$(notdir $(AQ_SRC))))
 AQ_FLAGS = +aquarius -clib=aqplus -subtype=allram -compiler=$(COMPILER) -Ibuild/aqplus/gen -Isrc -Iassets/zxn -pragma-include:target/aqplus/zpragma.inc
 AQ_GEN = build/aqplus/gen/banks.inc
@@ -63,7 +63,7 @@ build/aqplus/obj/%.asm.o: target/aqplus/%.asm $(AQ_HEADERS)
 aqobjects: $(AQ_OBJ)
 aqplus: $(AQ_GEN)
 	@$(MAKE) --no-print-directory -j$(JOBS) aqobjects
-	rm -f build/aqplus/colony*.bin
+	rm -rf build/aqplus/colony*.bin build/aqplus/sd
 	$(ZCC) $(AQ_FLAGS) $(AQ_OBJ) -m -create-app -o build/aqplus/colony.bin
 	@python3 tools/aqplus.py pack
 

@@ -5,6 +5,8 @@ import re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import aqplus
+
 ROOT = Path(__file__).resolve().parent.parent
 EMU, SD = ROOT / 'build/aqemu/aqemu', ROOT / 'build/aqplus/sd'
 MAP = (ROOT / 'build/aqplus/colony.map').read_text()
@@ -36,6 +38,13 @@ class Session:
         a = symbol(name); assert a < 0xC000, f'{name} is in a code bank'
         self.lines.append(f'{self.t} peek {56 + (a >> 14)} {a & 0x3FFF} {n}'); self.looks.append('bytes')
 
+    def picture(self):
+        """the picture in the memory, the video RAM, and how many squares found no tile of their own"""
+        a = symbol('_tiles_short')
+        for page, n in [(aqplus.PICTURE + i, 16384) for i in range(3)] + [(20, 16384)]:
+            self.lines.append(f'{self.t} peek {page} 0 {n}'); self.looks.append('bytes')
+        self.lines.append(f'{self.t} peek {56 + (a >> 14)} {a & 0x3FFF} 2'); self.looks.append('bytes')
+
     def run(self):
         """what each look() and var() saw: a screen as 25 lines, the bytes of a variable"""
         with tempfile.TemporaryDirectory() as d:
@@ -60,13 +69,70 @@ def has(screen, *words):
     for w in words: assert w in text, f'"{w}" is not on the screen:\n' + '\n'.join(l.rstrip() for l in screen if l.strip())
 
 
+def right(seen):
+    """does every square of the screen show what is in the picture, in the palette that does it best?  (`seen`: the five things of picture()).  How many do not do it exactly, and how many had to share"""
+    a, b, c, v, short = seen
+    px, pal = a + b + c, aqplus.palette()
+    pals = [[pal[i] for i in aqplus.PENS]] + [[tuple(map(int, x)) for x in q.split()] for q in aqplus.PICTURES]
+    near = [[min((aqplus.error(x, q), n) for n, q in enumerate(q4)) for x in pal] for q4 in pals]
+    inexact = wrong = 0
+    for sq in range(768):
+        x, y = sq % 32 * 8, sq // 32 * 8
+        want = [px[(y + j) * 256 + x + i] for j in range(8) for i in range(8)]
+        lo, hi = v[(y // 8 + 1) * 128 + (x // 8 + 4) * 2:][:2]
+        t, p = lo | (hi & 1) << 8, hi >> 4 & 3
+        has = [n for q in v[t * 32:t * 32 + 32] for n in (q >> 4, q & 15)]
+        cost = [sum(min(255, near[k][w][0]) for w in want) for k in range(4)]
+        inexact += min(cost) > 0
+        wrong += cost[p] != min(cost) or any(has[i] != near[p][want[i]][1] for i in range(64))
+    return inexact, wrong, int.from_bytes(short, 'little')
+
+
+def pictures():
+    """the map while it is scrolled to and fro and turns go by, menus over it, a town, Europe, a report, the title"""
+    s = Session(); s.picture(); settled(s); s.picture()
+    s.key('v', 20)
+    for way in 'left up right down'.split():
+        for i in range(12):
+            s.key(way, 25)
+            if i % 4 == 3: s.picture()
+    s.key('ctrl g'); s.picture(); s.key('esc', 60)
+    for _ in range(6): s.key('n', 60); s.key('enter', 60)
+    s.picture(); s.click(180, 100, 60); s.picture(); s.key('esc', 60); s.key('e', 80); s.picture(); s.key('esc', 60); s.key('ctrl 6', 60); s.picture()
+    seen = s.run(); said = []
+    for i in range(0, len(seen), 5):
+        inexact, wrong, short = right(seen[i:i + 5]); said.append(inexact)
+        assert not wrong and not short, f'picture {i // 5}: {wrong} squares are wrong, {short} without a tile'
+    return f'{len(said)} pictures; squares with a near colour in each: {said}'
+
+
+def america():
+    """all of America in view, from end to end: where there are more different squares than tiles, some show one that is like them"""
+    s = Session(); s.click(100, 96, 150); a = symbol('_seen_bits')
+    s.lines.append(f'{s.t} poke {aqplus.MAIN5} {a & 0x3FFF} ' + ' '.join(['255'] * 522))
+    s.key('v', 30)
+    way = ['left'] * 60 + ['up'] * 40
+    for i in range(5): way += ['down'] * 14 + [('right', 'left')[i % 2]] * 50
+    for i, k in enumerate(way):
+        s.key(k, 25)
+        if i % 7 == 6: s.picture()
+    seen = s.run(); last = 0; used = []; bad = []; least = 999
+    for i in range(0, len(seen), 5):
+        inexact, wrong, short = right(seen[i:i + 5])
+        v = seen[i + 3]; used.append(len({(v[p], v[p + 1] & 1) for y in range(1, 25) for p in range(y * 128 + 8, y * 128 + 72, 2)}))
+        bad.append(wrong)
+        assert short or not wrong, f'{wrong} squares are wrong'
+        last = short
+    return f'{len(used)} views; tiles in use: {min(used)} to {max(used)}; squares that show one like theirs: {bad}; in all {last}'
+
+
 def menus():
     s = Session(); s.look(); settled(s); s.look()
     s.key('ctrl g'); s.look(); s.key('esc')
     s.click(86, 4); s.look(); s.key('esc'); s.look()
     a, b, c, d, e = s.run()
     has(a, 'Start a Game in', 'America already', 'Enter: do it')
-    has(b, 'Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn', 'Turn 1 ', 'Caravel  moves 4', '[  ]')
+    has(b, 'Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn', 'Turn 1 ', 'Caravel  moves 4')
     has(c, 'Retire', 'Declare independence'); has(d, 'Sail to Europe', 'shift G')
     assert b == e, 'the map is not as it was after two menus'
 
@@ -141,7 +207,7 @@ def no_file():
     has(s.run()[0], 'colony.dat could not be read')
 
 
-CASES = dict(menus=menus, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(pictures=pictures, america=america, menus=menus, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

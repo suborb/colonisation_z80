@@ -1,10 +1,11 @@
-; Aquarius+ platform.  Implements src/plat.h: until now the start, the calls between banks, the keyboard, the mouse and the text; pictures are only
-; coloured cells and letters (the tables of tools/aqplus.py), and there is no sound and no file but colony.dat.
+; Aquarius+ platform.  Implements src/plat.h, with tiles.asm, which has the picture: the start, the calls between banks, what is in other pages or on the disc, the text, the
+; keyboard and the mouse.  There is no sound and no saved game yet.
 ;
 ; Memory: $0000 the bootstrap (z88dk's), $0200 the stack, $1000-$7FFF the program and its variables, $8000 bank 5 (data.asm), $C000 a code bank or what is read.
 ; What the routines here read from slot 3 has gone while another page is there; slot 2 is also taken by plat_unpack.
 ;
-; The screen: 80 x 25 characters of 8 x 8 (half as wide as high).  The game's 256 x 192 pixels are columns 8 to 71 and rows 1 to 24; the bar is row 0.
+; The text: 80 x 25 characters of 8 x 8 (half as wide as high).  The game's 256 x 192 pixels are columns 8 to 71 and rows 1 to 24; the bar is row 0.
+; It is over the picture, and its paper is always colour 0, which lets the picture through: a letter's paper is drawn there (so the pointer, a sprite, is under the letters only).
 
         SECTION code_user
         INCLUDE "target/aquarius/def/aqplus.def"
@@ -21,10 +22,12 @@
         defc    CHARS_PAGE = 21
         defc    MAIN2 = 58              ; what is in slot 2 but for plat_unpack: bank 5
         defc    TEXT = $F000            ; in slot 3, when bit 6 of its register is set
-        defc    SHOW = $69              ; text, 80 columns, sprites, the border the last character's; bit 7: the colours are at TEXT and not the letters
+        defc    SHOW = $7B              ; text, 80 columns, over the tiles, sprites, the border the last character's; bit 7: the colours are at TEXT and not the letters
         defc    CMD_GETMOUSE = $0C
         defc    CMD_OPEN = $10
+        defc    CMD_CLOSE = $11
         defc    CMD_READ = $12
+        defc    CMD_SEEK = $14
         defc    CMD_CLOSEALL = $1F
 
         EXTERN  __esp_send_cmd
@@ -33,6 +36,15 @@
         EXTERN  __esp_read_byte
         EXTERN  __esp_read_bytes
         EXTERN  _quiet
+        EXTERN  _view_on
+        EXTERN  fill
+        EXTERN  tiles_start
+        EXTERN  tiles_show
+        EXTERN  r_x
+        EXTERN  r_y
+        EXTERN  r_w
+        EXTERN  r_h
+        INCLUDE "build/aqplus/gen/pages.inc"
 
 ; void plat_init(void): the speed, the text's letters and colours, the banks from colony.dat
         PUBLIC  _plat_init
@@ -48,8 +60,8 @@ _plat_init:
         ld      de,$C000
         ld      bc,2048
         ldir
-        ld      hl,text_palette
-        ld      bc,32 * 256
+        ld      hl,palettes
+        ld      bc,128 * 256
 pi_pen: ld      a,c
         out     (P_PALETTE),a
         ld      a,(hl)
@@ -77,11 +89,12 @@ pi_sprite:
         call    text_all
         ld      a,SHOW
         out     (P_VCTRL),a
+        call    tiles_start
         ld      hl,dat_name
         ld      bc,dat_name_end - dat_name
         call    file_open
         jp      m,pi_failed
-        ld      (dat_file),a
+        ld      (file),a
         ld      hl,dat_pages
 pi_page:
         ld      a,(hl)
@@ -89,27 +102,11 @@ pi_page:
         jr      z,pi_loaded
         inc     hl
         push    hl
-        out     (P_BANK3),a
-        ld      a,CMD_READ
-        call    __esp_send_cmd
-        ld      a,(dat_file)
-        call    __esp_send_byte
-        xor     a
-        call    __esp_send_byte
-        ld      a,$40
-        call    __esp_send_byte
-        call    __esp_read_byte
-        or      a
-        jp      m,pi_failed
-        call    __esp_read_byte
-        ld      c,a
-        call    __esp_read_byte
         ld      b,a
-        ld      hl,$C000
-        call    __esp_read_bytes
-        bit     7,h                     ; all 16 KB: hl has gone round to 0
+        ld      a,(file)
+        call    read_page
         pop     hl
-        jr      z,pi_page
+        jr      nc,pi_page
 pi_failed:                              ; colony.dat is not there, or too short
         ld      hl,failed
         ld      de,TEXT + 80 + 8
@@ -152,12 +149,83 @@ file_open:                              ; the name at hl, bc bytes with its 0, t
         or      a
         ret
 
+read_page:                              ; 16 KB of file a into page b; carry when there are not as many
+        ld      c,a
+        ld      a,b
+        out     (P_BANK3),a
+        ld      a,c
+        ld      hl,$C000
+        ld      bc,$4000
+; bc bytes of file a to hl; carry when there are not as many
+read_file:
+        push    bc
+        push    af
+        ld      a,CMD_READ
+        call    __esp_send_cmd
+        pop     af
+        call    __esp_send_byte
+        ld      a,c
+        call    __esp_send_byte
+        ld      a,b
+        call    __esp_send_byte
+        call    __esp_read_byte
+        or      a
+        jp      m,rf_failed
+        call    __esp_read_byte
+        ld      c,a
+        call    __esp_read_byte
+        ld      b,a
+        push    bc
+        call    __esp_read_bytes
+        pop     bc
+        pop     hl
+        or      a
+        sbc     hl,bc
+        ret     z
+        scf
+        ret
+rf_failed:
+        pop     bc
+        scf
+        ret
+
+close_file:                             ; keeps af
+        push    af
+        ld      a,CMD_CLOSE
+        call    __esp_send_cmd
+        ld      a,(file)
+        call    __esp_send_byte
+        call    __esp_read_byte
+        pop     af
+        ret
+
+; the file named at hl (bc bytes with its 0), e times 16 KB, into the pages from d on.  Carry: it went wrong
+        PUBLIC  read_whole
+read_whole:
+        push    de
+        call    file_open
+        pop     de
+        scf
+        ret     m
+        ld      (file),a
+rw_page:
+        push    de
+        ld      b,d
+        ld      a,(file)
+        call    read_page
+        pop     de
+        jr      c,close_file
+        inc     d
+        dec     e
+        jr      nz,rw_page
+        jr      close_file              ; (no carry)
+
 dat_name:       defm    "colony.dat"
                 defb    0
 dat_name_end:
 failed:         defm    "colony.dat could not be read"
 failed_end:
-dat_file:       defb    0
+file:           defb    0
 
 ; void plat_restart(void): the bootstrap once more, which reads the program again
         PUBLIC  _plat_restart
@@ -215,12 +283,9 @@ call_hl:
 calls_top:      defw    calls
 
 ; ---- what is in the other pages.  The game's pages are the Next's, of 8 KB
-; In: a = such a page, de = an offset.  Out: a = the page here, de = the address in slot 3; carry when it is not in the memory
+; In: a = such a page, de = an offset.  Out: a = the page here, de = the address in slot 3; carry when it is nowhere.  One that is on the disc is read into the lower half of CACHE, unless it is there still
+        PUBLIC  find_page
 find_page:
-        srl     a
-        jr      nc,fp_even
-        set     5,d                     ; the upper half
-fp_even:
         ld      hl,page_of
         add     a,l
         ld      l,a
@@ -232,13 +297,79 @@ fp_same:
         ld      d,a
         ld      a,(hl)
         cp      1
+        ret     c
+        bit     6,a
+        jr      nz,fp_disc
+        bit     7,a
+        ret     z
+        set     5,d
+        and     $7F
         ret
+fp_disc:
+        ld      hl,cached
+        cp      (hl)
+        jr      z,fp_there
+        push    de
+        push    bc
+        ld      (hl),a
+        ld      hl,pages_name
+        ld      bc,pages_name_end - pages_name
+        call    file_open
+        jp      m,fp_failed
+        ld      (file),a
+        ld      a,CMD_SEEK
+        call    __esp_send_cmd
+        ld      a,(file)
+        call    __esp_send_byte
+        xor     a                       ; 8192 * its number
+        call    __esp_send_byte
+        ld      a,(cached)
+        and     7
+        rrca
+        rrca
+        rrca
+        call    __esp_send_byte
+        ld      a,(cached)
+        rrca
+        rrca
+        rrca
+        and     7
+        call    __esp_send_byte
+        xor     a
+        call    __esp_send_byte
+        call    __esp_read_byte
+        ld      a,CACHE
+        out     (P_BANK3),a
+        ld      a,(file)
+        ld      hl,$C000
+        ld      bc,$2000
+        call    read_file
+        call    close_file
+        jr      nc,fp_read
+fp_failed:
+        xor     a
+        ld      (cached),a
+        pop     bc
+        pop     de
+        scf
+        ret
+fp_read:
+        pop     bc
+        pop     de
+fp_there:
+        ld      a,CACHE
+        or      a
+        ret
+pages_name:     defm    "pages.dat"
+                defb    0
+pages_name_end:
+cached:         defb    0
 
 ; void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len) __smallc
         PUBLIC  _plat_peek
 _plat_peek:
         call    page_args
-        ret     c
+        jr      c,page_back
         ldir
         jr      page_back
 
@@ -246,7 +377,7 @@ _plat_peek:
         PUBLIC  _plat_poke
 _plat_poke:
         call    page_args
-        ret     c
+        jr      c,page_back
         ex      de,hl
         ldir
 page_back:
@@ -297,7 +428,7 @@ _plat_unpack:
         push    hl
         call    find_page
         pop     hl
-        ret     c
+        jr      c,page_back
         push    de
         ld      b,a
         dec     hl
@@ -306,7 +437,6 @@ _plat_unpack:
         ld      de,0
         call    find_page
         pop     hl                      ; the packed bytes
-        ret     c
         out     (P_BANK2),a
         ld      a,b
         out     (P_BANK3),a
@@ -360,9 +490,11 @@ find_none:
 ; void plat_frame(void): returns as the first line below the picture starts
         PUBLIC  _plat_frame
 _plat_frame:
+        call    tiles_show
+pf_leave:
         in      a,(P_LINE)
         cp      216
-        jr      z,_plat_frame
+        jr      z,pf_leave
 pf_wait:
         in      a,(P_LINE)
         cp      216
@@ -377,28 +509,12 @@ text_on:
         out     (P_BANK3),a
         ret
 
-; letter b in colours c (ink, paper) at hl.  Keeps all but a
+; letter b in colour c (in the high four bits) at hl.  Keeps all but a
 text_put:
         ld      (hl),b
-text_colour:
         ld      a,SHOW | $80
         out     (P_VCTRL),a
         ld      (hl),c
-        ld      a,SHOW
-        out     (P_VCTRL),a
-        ret
-
-; the same, but the paper stays
-text_over:
-        ld      (hl),b
-text_ink:
-        ld      a,SHOW | $80
-        out     (P_VCTRL),a
-        ld      a,(hl)
-        xor     c
-        and     $0F
-        xor     c
-        ld      (hl),a
         ld      a,SHOW
         out     (P_VCTRL),a
         ret
@@ -423,6 +539,7 @@ cell_at:
         add     hl,de
         ret
 
+        PUBLIC  pen
 pen:                                    ; a = the text's colour for the Next's colour a.  Keeps the rest
         push    hl
         ld      hl,pen_of
@@ -444,31 +561,48 @@ _plat_small:
         ld      (_view_on),a
         ld      hl,2
         add     hl,sp
-        ld      a,(hl)                  ; paper
-        call    pen
-        ld      c,a
-        inc     hl
-        inc     hl
-        ld      a,(hl)                  ; ink
-        call    pen
+        ld      c,(hl)                  ; paper
+        ld      de,6
+        add     hl,de
+        ld      a,(hl)                  ; row
+        cp      24
+        ret     nc
         add     a,a
         add     a,a
         add     a,a
+        ld      (r_y),a
+        inc     hl
+        inc     hl
+        ld      a,(hl)                  ; col
         add     a,a
-        or      c
-        ld      c,a
-        inc     hl
-        inc     hl
-        ld      b,(hl)
-        inc     hl
-        inc     hl
+        add     a,a
+        ld      (r_x),a
+        ld      a,4
+        ld      (r_w),a
+        add     a,a
+        ld      (r_h),a
+        call    fill                    ; the paper, in the picture
+        ld      hl,8
+        add     hl,sp
         ld      a,(hl)                  ; row
         inc     hl
         inc     hl
         ld      e,(hl)                  ; col
-        cp      24
-        ret     nc
+        ld      bc,-4
+        add     hl,bc
+        ld      b,(hl)                  ; ch
+        dec     hl
+        dec     hl
+        ld      c,(hl)                  ; ink
+letter:                                 ; b in the Next's colour c, in row a and column e
         call    cell_at
+        ld      a,c
+        call    pen
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      c,a
         call    text_on
         call    text_put
         jp      page_back
@@ -482,13 +616,7 @@ _plat_letter:
         ld      (_view_on),a
         ld      hl,2
         add     hl,sp
-        ld      a,(hl)                  ; ink
-        call    pen
-        add     a,a
-        add     a,a
-        add     a,a
-        add     a,a
-        ld      c,a
+        ld      c,(hl)                  ; ink
         inc     hl
         inc     hl
         ld      b,(hl)                  ; ch
@@ -502,46 +630,22 @@ _plat_letter:
         srl     e
         cp      24
         ret     nc
-        call    cell_at
-        call    text_on
-        call    text_over
-        jp      page_back
+        jr      letter
 
-; void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour) __smallc: the cells that are all inside
-        PUBLIC  _plat_fill
-_plat_fill:
-        ld      a,(_quiet)
-        or      a
-        ret     nz
-        ld      (_view_on),a
-        ld      hl,2
-        add     hl,sp
-        ld      a,(hl)
-        call    pen
-        or      WHITE_PEN << 4
-        ld      c,a                     ; the colours
-        inc     hl
-        inc     hl
-        ld      b,(hl)                  ; h
-        inc     hl
-        inc     hl
-        ld      d,(hl)                  ; w
-        inc     hl
-        inc     hl
-        ld      a,(hl)                  ; y
-        inc     hl
-        inc     hl
-        ld      e,(hl)                  ; x
-; the same in registers: x in e, y in a, w in d (0: 256), h in b, the colours in c
-fill:
+; the letters that are wholly in the rectangle r_x, r_y, r_w, r_h go
+        PUBLIC  text_blank
+text_blank:
+        ld      a,(r_h)
+        ld      b,a
+        ld      a,(r_y)
         ld      l,a
         add     a,b
-        jr      nc,fl_low
+        jr      nc,tb_low
         ld      a,192
-fl_low: cp      193
-        jr      c,fl_in
+tb_low: cp      193
+        jr      c,tb_in
         ld      a,192
-fl_in:  rrca
+tb_in:  rrca
         rrca
         rrca
         and     31
@@ -558,15 +662,18 @@ fl_in:  rrca
         ret     z
         ret     c
         ld      b,a                     ; rows
-        ld      a,d
+        ld      a,(r_x)
+        ld      e,a
+        ld      a,(r_w)
+        ld      d,a
         add     a,e
         rra                             ; (the carry is 256)
         srl     a
         inc     d
         dec     d
-        jr      nz,fl_wide
+        jr      nz,tb_wide
         set     6,a                     ; w was 0
-fl_wide:
+tb_wide:
         ld      h,a                     ; the column after the last
         ld      a,e
         add     a,3
@@ -582,54 +689,29 @@ fl_wide:
         push    de
         call    cell_at
         pop     de
-        call    text_on
-        ld      e,b
-        push    hl
-        push    de
-        ld      a,' '
-        call    fl_all
-        pop     de
-        pop     hl
-        ld      a,SHOW | $80
-        out     (P_VCTRL),a
-        ld      a,c
-        call    fl_all
-        ld      a,SHOW
-        out     (P_VCTRL),a
-        jp      page_back
-fl_all:                                 ; d columns and e rows of a.  Keeps c
-        push    hl
+        in      a,(P_BANK3)             ; (page_was may be somebody's: this is called while things are drawn)
+        push    af
+        ld      a,$40 | MAIN2 + 1
+        out     (P_BANK3),a
+        ld      c,b                     ; rows
+tb_row: push    hl
         ld      b,d
-fl_cell:
-        ld      (hl),a
+tb_cell:
+        ld      (hl),' '
         inc     hl
-        djnz    fl_cell
+        djnz    tb_cell
         pop     hl
         push    de
         ld      de,80
         add     hl,de
         pop     de
-        dec     e
-        jr      nz,fl_all
+        dec     c
+        jr      nz,tb_row
+        pop     af
+        out     (P_BANK3),a
         ret
 
-; void plat_clear(uint8_t colour)
-        PUBLIC  _plat_clear
-_plat_clear:
-        xor     a
-        ld      (_view_on),a
-        ld      hl,2
-        add     hl,sp
-        ld      a,(hl)
-        call    pen
-        or      WHITE_PEN << 4
-        ld      c,a
-        ld      de,0
-        ld      b,192
-        xor     a
-        jp      fill
-
-; void plat_bar(const char *text): up to 64 letters in the row over the picture
+; void plat_bar(const char *text): up to 64 letters in the row over the picture, whose tiles tiles_start has put there
         PUBLIC  _plat_bar
 _plat_bar:
         pop     bc
@@ -648,7 +730,7 @@ pb_next:
 pb_space:
         ld      b,' '
 pb_put: push    bc
-        ld      c,WHITE_PEN << 4 | BAR_PEN
+        ld      c,WHITE_PEN << 4
         call    text_on
         call    text_put
         call    page_back
@@ -658,186 +740,23 @@ pb_put: push    bc
         jr      nz,pb_next
         ret
 
-; ---- the pictures, for now: a square is 4 x 2 cells
-        PUBLIC  _view_on
-_view_on:       defb    0
-
-square_args:                            ; (one call deeper) c = the picture, hl = the square's first cell; carry when it is not on the screen
-        xor     a
-        ld      (_view_on),a
-        ld      hl,4
-        add     hl,sp
-        ld      c,(hl)
-        inc     hl
-        inc     hl
-        ld      a,(hl)
-        inc     hl
-        inc     hl
-        ld      e,(hl)
-        cp      12
-        ccf
-        ret     c
-        add     a,a
-        sla     e
-        sla     e
-        call    cell_at
-        call    text_on
-        or      a
-        ret
-
-look:                                   ; de = the four bytes of picture c in `looks`
+; the letters of line h from pixel l on go to line d from e on: 256 - l - e pixels (tiles.asm: plat_line)
+        PUBLIC  text_move
+text_move:
         push    hl
-        ld      l,c
-        ld      h,0
-        add     hl,hl
-        add     hl,hl
-        ld      de,looks
-        add     hl,de
-        ex      de,hl
-        pop     hl
-        ret
-
-; void plat_tile(uint8_t tx, uint8_t ty, uint8_t pic) __smallc
-        PUBLIC  _plat_tile
-_plat_tile:
-        call    square_args
-        jr      c,tile_spare
-        call    look
-        ld      a,(de)
-        ld      c,a
-        ld      b,' '
-        call    pt_row
-        ld      de,80 - 4
-        add     hl,de
-        call    pt_row
-        jp      page_back
-pt_row: call    text_put
-        inc     hl
-        call    text_put
-        inc     hl
-        call    text_put
-        inc     hl
-        call    text_put
-        inc     hl
-        ret
-tile_spare:                             ; the cell off the screen, for plat_shrink
-        call    look
-        ld      a,(de)
-        ld      (spare),a
-        ret
-spare:  defb    0
-
-; void plat_sprite(uint8_t tx, uint8_t ty, uint8_t pic) __smallc: its two letters in the middle of the square
-        PUBLIC  _plat_sprite
-_plat_sprite:
-        call    square_args
-        ret     c
-        call    look
-        inc     hl
-        ld      a,(de)
-        ld      c,a
-        inc     de
-        ld      a,(de)
-        inc     de
-        or      a
-        ld      a,(de)
-        ld      b,a
-        inc     de
-        ld      a,(de)
-        jr      nz,sp_over
-        call    sp_first
-        call    text_put
-        jp      page_back
-sp_first:
-        push    af
-        call    text_put
-        pop     af
-        ld      b,a
-        inc     hl
-        ret
-sp_over:
-        push    af
-        call    text_over
-        pop     af
-        ld      b,a
-        inc     hl
-        call    text_over
-        jp      page_back
-
-; void plat_flag(uint8_t tx, uint8_t ty, uint8_t colour) __smallc
-        PUBLIC  _plat_flag
-_plat_flag:
-        call    square_args
-        ret     c
-        ld      a,c
-        call    pen
-        add     a,a
-        add     a,a
-        add     a,a
-        add     a,a
-        ld      c,a
-        ld      b,127
-        call    text_over
-        jp      page_back
-
-; void plat_cursor(uint8_t tx, uint8_t ty, uint8_t colour) __smallc: brackets round the square
-        PUBLIC  _plat_cursor
-_plat_cursor:
-        call    square_args
-        ret     c
-        ld      a,c
-        call    pen
-        add     a,a
-        add     a,a
-        add     a,a
-        add     a,a
-        ld      c,a
-        ld      de,80
-        add     hl,de
-        ld      b,'['
-        call    text_over
-        inc     hl
-        inc     hl
-        inc     hl
-        ld      b,']'
-        call    text_over
-        jp      page_back
-
-; void plat_line(uint8_t from_x, uint8_t from_y, uint8_t to_x, uint8_t to_y) __smallc: the picture is moved by whole squares, so every eighth line is a row
-        PUBLIC  _plat_line
-_plat_line:
-        ld      hl,2
-        add     hl,sp
-        ld      a,(hl)                  ; to_y
-        and     7
-        ret     nz
-        ld      a,(hl)
-        inc     hl
-        inc     hl
-        ld      e,(hl)                  ; to_x
-        inc     hl
-        inc     hl
-        ld      c,(hl)                  ; from_y
-        inc     hl
-        inc     hl
-        ld      b,(hl)                  ; from_x
-        push    bc
         push    de
-        srl     e
-        srl     e
+        ld      a,d
         call    line_cell
+        ld      (tm_to),hl
         pop     de
-        pop     bc
-        push    hl                      ; to
-        push    de
-        ld      e,b
-        srl     e
-        srl     e
-        ld      a,c
+        pop     hl
+        ld      a,l
+        add     a,e
+        push    af
+        ld      a,h
+        ld      e,l
         call    line_cell               ; hl = from
-        pop     de
-        ld      a,e
-        add     a,b
+        pop     af
         rrca
         rrca
         and     63
@@ -845,10 +764,11 @@ _plat_line:
         add     a,64
         ld      c,a
         ld      b,0                     ; how many
-        ld      a,e
-        pop     de
-        call    text_on
-        or      a
+        ld      de,(tm_to)
+        in      a,(P_BANK3)
+        push    af
+        ld      a,$40 | MAIN2 + 1
+        out     (P_BANK3),a
         push    bc
         push    de
         push    hl
@@ -861,8 +781,13 @@ _plat_line:
         call    pl_move
         ld      a,SHOW
         out     (P_VCTRL),a
-        jp      page_back
-line_cell:                              ; of line a, column e
+        pop     af
+        out     (P_BANK3),a
+        ret
+tm_to:  defw    0
+line_cell:                              ; of line a, pixel e
+        srl     e
+        srl     e
         rrca
         rrca
         rrca
@@ -884,122 +809,6 @@ pl_down:
         ex      de,hl
         inc     bc
         lddr
-        ret
-
-; void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc: that cell's colour, where a letter's corner is
-        PUBLIC  _plat_shrink
-_plat_shrink:
-        xor     a
-        ld      (_view_on),a
-        ld      hl,2
-        add     hl,sp
-        ld      a,16
-        ld      b,(hl)                  ; step
-ks_size:
-        srl     b
-        jr      c,ks_sized
-        srl     a
-        jr      ks_size
-ks_sized:
-        cp      8
-        jr      nc,ks_big
-        ld      a,8
-ks_big: ld      b,a                     ; how high, at least a letter
-        srl     a
-        cp      8
-        jr      z,ks_wide
-        ld      a,4
-ks_wide:
-        add     a,a
-        ld      d,a
-        ld      a,b
-        cp      16
-        jr      z,ks_go
-        ld      d,8
-ks_go:  inc     hl
-        inc     hl
-        ld      a,(hl)                  ; y
-        inc     hl
-        inc     hl
-        ld      e,(hl)                  ; x
-        ld      c,a
-        and     7
-        ret     nz
-        ld      a,e
-        and     3
-        ret     nz
-        ld      a,(spare)
-        ld      l,a
-        ld      a,c
-        ld      c,l
-        jp      fill
-
-; void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc) __smallc: only the wood, a colour
-        PUBLIC  _plat_blit
-_plat_blit:
-        ld      a,(_quiet)
-        or      a
-        ret     nz
-        ld      (_view_on),a
-        pop     bc
-        pop     hl                      ; desc
-        pop     de                      ; e = y
-        ld      a,e
-        pop     de                      ; e = x
-        push    de
-        push    de
-        push    hl
-        push    bc
-        ld      b,a                     ; (the two arguments pushed back for the caller to drop need not be right)
-        ld      a,(hl)
-        cp      WOOD_PAGE
-        ret     nz
-        inc     hl
-        ld      c,(hl)
-        inc     hl
-        push    hl
-        ld      h,(hl)
-        ld      l,c
-        push    bc
-        ld      bc,-WOOD_AT
-        add     hl,bc
-        jr      nc,bl_other
-        ld      bc,-WOOD_LEN
-        add     hl,bc
-        jr      c,bl_other
-        pop     bc
-        pop     hl
-        inc     hl
-        ld      d,(hl)                  ; w
-        inc     hl
-        ld      a,(hl)                  ; h
-        cp      8
-        jr      nc,bl_high
-        ld      a,8                     ; (a line at a time: the first stands for the row)
-bl_high:
-        ld      c,a
-        ld      a,b
-        ld      b,c
-        ld      c,WHITE_PEN << 4 | WOOD_PEN
-        ld      h,a
-        and     7
-        ret     nz
-        ld      a,h
-        jp      fill
-bl_other:
-        pop     bc
-        pop     hl
-        ret
-
-; void plat_piece(...): not yet
-        PUBLIC  _plat_piece
-_plat_piece:
-        ret
-
-; uint8_t plat_screen(uint8_t n): not yet
-        PUBLIC  _plat_screen
-_plat_screen:
-        ld      hl,0
         ret
 
 ; ---- no sound yet
@@ -1158,19 +967,10 @@ _mouse_x:       defb    128
 _mouse_y:       defb    -112
 _mouse_b:       defb    0
 
-; void plat_pointer_start(void) __banked: the arrow, sprites 0 and 1: patterns 504 and 505, in palette 3
+; void plat_pointer_start(void) __banked: the arrow, sprites 0 and 1: patterns 504 and 505, in the text's colours
         PUBLIC  _plat_pointer_start
-        defc    ARROW = $B1             ; shown, palette 3, the pattern's top bit
+        defc    ARROW = $81             ; shown, palette 0, the pattern's top bit
 _plat_pointer_start:
-        ld      hl,arrow_pens
-        ld      bc,4 * 256 | $62
-ps_pen: ld      a,c
-        out     (P_PALETTE),a
-        ld      a,(hl)
-        out     (P_PALETTE + 1),a
-        inc     hl
-        inc     c
-        djnz    ps_pen
         in      a,(P_BANK3)
         ld      (page_was),a
         ld      a,VIDEO_PAGE
@@ -1227,13 +1027,13 @@ pp_half:
         ld      a,c
         out     (P_SPRITE + 5),a
         ret
-arrow_pens:     defb    $00,$00, $FF,$0F        ; 1 black, 2 white
-arrow:                                  ; a pixel a digit
+arrow:                                  ; a pixel a digit: 1 black, 2 white
         defb    $10,$00,$00,$00, $11,$00,$00,$00, $12,$10,$00,$00, $12,$21,$00,$00
         defb    $12,$22,$10,$00, $12,$22,$21,$00, $12,$22,$22,$10, $12,$22,$22,$21
         defb    $12,$22,$11,$11, $12,$12,$10,$00, $11,$01,$21,$00, $10,$01,$21,$00
         defb    $00,$00,$12,$10, $00,$00,$12,$10, $00,$00,$01,$00, $00,$00,$00,$00
 
+        PUBLIC  page_was
 page_was:       defb    0
 
         SECTION rodata_user
