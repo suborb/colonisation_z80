@@ -1018,6 +1018,31 @@ pk_alt: bit     6,d
 pk_symbol:
         set     7,l
         ret
+
+; uint8_t plat_arrows(void): the arrows held, as in plat.h
+        PUBLIC  _plat_arrows
+_plat_arrows:
+        ld      hl,0
+        ld      bc,$FD00 | P_KEYS       ; bit 6 up, bit 7 right; 0 is held
+        in      a,(c)
+        rla
+        jr      c,pa_up
+        set     1,l
+pa_up:  rla
+        jr      c,pa_down
+        set     2,l
+pa_down:
+        ld      b,$FB                   ; bit 6 left, bit 7 down
+        in      a,(c)
+        rla
+        jr      c,pa_left
+        set     3,l
+pa_left:
+        rla
+        ret     c
+        set     0,l
+        ret
+
 key_table:                              ; K_LEFT 1, K_RIGHT 2, K_UP 3, K_DOWN 4, K_BOTH 5 (the menu key); with $80, what the apostrophe, full stop and hyphen are on the Next
         defb    0, 8, $80 | '7', 13, 0, $80 | 'm', 0, 8
         defb    $80 | 'j', 0, '0', 'p', 'l', 0, 3, 2

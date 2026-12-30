@@ -265,8 +265,10 @@ void draw_europe(void) __banked
     for (i = 0; i < nu; i++)
         if (on_quay(i)) {
             who_is(i, x, FEET - 16);
-            if (i == outsider || !(uflag[i] & FORT))                /* (white: boards the next ship) */
-                plat_fill(x, FEET, 11, 2, i == outsider ? GOLD : WHITE);
+            if (!(uflag[i] & FORT))
+                show_letter(x, FEET / 8 - 2, 2);                    /* (S: boards the next ship) */
+            if (i == outsider)
+                plat_fill(x, FEET, 11, 2, GOLD);
             x += step;
         }
 

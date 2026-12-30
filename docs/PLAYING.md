@@ -25,7 +25,7 @@ On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same)
 
 | Key | What it does |
 |---|---|
-| arrows, or 1 to 9 as on a number pad | move the selected unit (7 9 1 3 are the diagonals), into a native village to visit it; with nobody selected, move the cursor |
+| arrows, or 1 to 9 as on a number pad | move the selected unit (7 9 1 3 are the diagonals, or two arrows together), into a native village to visit it; with nobody selected, move the cursor |
 | W | wait: the next of your units that has movement left |
 | Space | no orders for this unit this turn; with nobody selected: the next unit, or the end of the turn when all have moved |
 | N | end the turn |
@@ -102,7 +102,7 @@ Enter, or a click) to go there; what the list has of other places is there again
 two hints for beginners (Tutorial Hints: land is found, and a good place for the first town). The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
 
 The Europe screen: at the top three buttons, Recruit, Purchase and Train, each with a menu of who or what can be had and the price (dim: too dear); below them the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
-the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). A white line under somebody on the quay: boards the next ship that sails. With the mouse:
+the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). An S beside somebody on the quay: boards the next ship that sails. With the mouse:
 
 - a click on a button opens its menu, a click on a line there pays for it;
 - goods onto the ship or its holds: buys up to 100 tons; a hold onto the goods: sells it; the ship onto the goods: sells all she has;

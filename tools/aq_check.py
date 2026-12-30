@@ -383,7 +383,20 @@ def silent():
     has(s.run()[0], 'Save or load a game')
 
 
-CASES = dict(letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+def arrows():
+    """two arrows together are a diagonal, one alone is not"""
+    s = Session(); settled(s)
+    def see(): s.var('_curx'); s.var('_cury')
+    for name, v in (('_sel', 255), ('_viewing', 1), ('_curx', 30), ('_cury', 40)):              # the cursor alone, in the middle of the map
+        a = symbol(name); s.lines.append(f'{s.t} poke {56 + (a >> 14)} {a & 0x3FFF} {v}')
+    s.t += 20; see()
+    for keys in ('up right', 'right down', 'down left', 'left up', 'up', 'left'): s.key(keys, 60); see()
+    at = [v[0] for v in s.run()]; at = list(zip(at[::2], at[1::2]))
+    went = [(c - a, d - b) for (a, b), (c, d) in zip(at, at[1:])]
+    assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
+
+
+CASES = dict(arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

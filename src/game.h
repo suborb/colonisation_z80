@@ -527,6 +527,7 @@ void event_words(void) __banked;        /* world.c: ev_kind and so on, in a few 
 void picture_at(uint8_t x, uint8_t y, uint8_t pic) __banked;       /* view.c: one of the atlas's */
 void blink(uint8_t on) __banked;        /* view.c: the selected unit is seen, or what is under it */
 extern uint8_t hidden;
+uint8_t new_key(uint8_t both);                           /* the key that has just gone down; `both`: two arrows together are a diagonal */
 extern uint8_t arriving;                 /* the unit that slid last */                  /* while a unit slides: which, the map is drawn without it; or NO_UNIT.  Else 255 */
 #define NO_UNIT 254
 void show_step(uint8_t i, uint8_t x, uint8_t y) __banked;
@@ -776,6 +777,7 @@ void redraw_town(void);
 void go_out_as(uint8_t what) __banked;                              /* the chosen colonist, or the one outside, takes up another trade out there */
 uint8_t orders_of(uint8_t f);
 void town_letter(uint8_t x, uint8_t row, uint8_t i);
+void show_letter(uint8_t x, uint8_t row, uint8_t k);
 void board_next(uint8_t i, uint8_t on);
 void send_out(uint8_t aboard);
 extern uint8_t refused;

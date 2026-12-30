@@ -58,7 +58,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 #define ROUTES_LINE 0x93
 #define FIND_LINE   0x94
 
-static uint8_t context, shown_bar = NONE_YET, last_key;
+static uint8_t context, shown_bar = NONE_YET;
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
 static uint8_t won, cut_up, peek, mid_x, mid_y, zoom_x, zoom_y;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
 #define BARE (ZOOMS + 1)
@@ -1310,11 +1310,7 @@ void ui_frame(void) __banked
     music_frame(face_seen, cut_seen);
     face_seen = cut_seen = 255;
     set_bar();
-    key = plat_key();
-    if (key == last_key)                                            /* act once when a key goes down */
-        key = 0;
-    else
-        last_key = key;
+    key = new_key(!menu && (context == ON_MAP || context == ON_AIM || context == ON_ZOOM));
     read_mouse();
     if (rebellion != VICTORY)
         won = 0;

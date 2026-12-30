@@ -665,9 +665,13 @@ uint8_t orders_of(uint8_t f)            /* the letter on the flag, as on the Ami
 
 void town_letter(uint8_t x, uint8_t row, uint8_t i)     /* unit i's, beside its picture at x */
 {
-    static uint8_t k, d;
+    show_letter(x, row, orders_of(uflag[i]));
+}
 
-    k = orders_of(uflag[i]);
+void show_letter(uint8_t x, uint8_t row, uint8_t k)     /* the one with number k, as orders_of() has them */
+{
+    static uint8_t d;
+
     d = power_of(PLAYER);
     if (k)
         plat_small((x + 1) >> 2, row, "FSGPR"[k - 1], d == 2 ? BLACK : WHITE, d + FLAG_COLOUR_0);
@@ -728,6 +732,51 @@ void redraw_town(void)                                  /* (somebody or somethin
 {
     sure = 0;
     show_colony();
+}
+
+#define TOGETHER 5                                                  /* frames: how long an arrow waits for a second one */
+static uint8_t last_key, held, new_ones, waits;                     /* the arrows held, those that went down together, and the frames left for another */
+
+uint8_t new_key(uint8_t both)
+{
+    static uint8_t key, now;
+
+    now = plat_arrows();
+    key = plat_key();
+    if (key == last_key)                                            /* act once when a key goes down */
+        key = 0;
+    else
+        last_key = key;
+    if (key && key <= K_DOWN && (both || (held & 1 << (key - 1))))  /* (held already: one of two was let go) */
+        key = 0;
+    if (!both) {
+        held = now;
+        waits = 0;
+        return key;
+    }
+    if (now & ~held) {
+        if (!waits) {
+            waits = TOGETHER;
+            new_ones = 0;
+        }
+        new_ones |= now;
+    }
+    held = now;
+    if (!waits || key)
+        return key;
+    waits--;
+    if ((new_ones & 3) && (new_ones & 12)) {
+        key = new_ones & 4 ? '7' : '1';
+        if (new_ones & 2)
+            key += 2;
+    } else if (waits && now)
+        return 0;
+    else if (new_ones & 3)                                          /* one alone: when the time is up, or it is let go */
+        key = new_ones & 1 ? K_LEFT : K_RIGHT;
+    else
+        key = new_ones & 4 ? K_UP : K_DOWN;
+    waits = 0;
+    return key;
 }
 
 void main(void)

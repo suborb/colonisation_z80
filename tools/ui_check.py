@@ -918,10 +918,43 @@ def play(a):
     return True, p.seen
 
 
+def pairs(lib):
+    """PORT: two arrows together are a diagonal: every way two of them can go down and up again, a frame or more apart"""
+    c = ctypes.CDLL(lib)
+    the_key, arrows = (ctypes.c_uint8.in_dll(c, n) for n in ('the_key', 'the_arrows'))
+    c.new_key.restype = ctypes.c_uint8
+    def played(frames, both=1):
+        told = []
+        for held in frames + [0] * 12:
+            arrows.value, the_key.value = held, next((k for k in (4, 3, 2, 1) if held >> k - 1 & 1), 0)
+            k = c.new_key(both)
+            if k: told.append(k)
+        return told
+    ok, n = True, 0
+    def want(frames, keys, both=1):
+        nonlocal ok, n
+        n += 1
+        got = played(frames, both)
+        if got != keys: ok = False; print(f'arrows {frames}, both {both}: {got}, not {keys}')
+    for v, h, both in ((4, 1, '7'), (4, 2, '9'), (8, 1, '1'), (8, 2, '3')):
+        for a, b in ((v, h), (h, v)):
+            one, two = a.bit_length(), b.bit_length()
+            for t in range(1, 21): want([a] * t, [one]); want([a] * t, [one], 0)             # one alone: once, however long
+            for gap in range(5):
+                for t in range(1, 12):
+                    for end in range(4): want([a] * gap + [a | b] * t + [a] * end, [ord(both)]); want([a] * gap + [a | b] * t + [b] * end, [ord(both)])
+            for gap in range(5, 12): want([a] * gap + [a | b] * 9 + [a] * 3, [one, ord(both)])         # the second came late
+            want(([a] * 9 + [a | b] * 3) * 3 + [a] * 9, [one] + [ord(both)] * 3)            # one held, the other again and again
+            want([a] * 3 + [0] * 2 + [b] * 3, [one, two])
+    print(f'{n} ways to press one arrow or two: ' + ('each does what it ought to' if ok else 'FAILED'))
+    return ok
+
+
 def main(first=1, last=8, count=1500):
     seen, ok = Counter(), True
     with tempfile.TemporaryDirectory(prefix='colon_ui_') as tmp:
         lib = str(play_check.build(tmp))
+        ok = pairs(lib)
         with ProcessPoolExecutor(4) as x:
             for good, s in x.map(play, [(lib, s, count) for s in range(first, last + 1)]):
                 ok &= good

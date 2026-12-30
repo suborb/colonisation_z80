@@ -1231,7 +1231,28 @@ ks_row: add     a,0
         nextreg $51,$FF
         ret
 
-        SECTION BANK_40
+        SECTION code_user
+
+; uint8_t plat_arrows(void): the arrows held, as in plat.h: Caps Shift with 5 to 8
+        PUBLIC  _plat_arrows
+_plat_arrows:
+        ld      hl,0
+        ld      bc,$FEFE
+        in      a,(c)
+        rra
+        ret     c
+        ld      b,$EF                   ; 0 9 8 7 6 from bit 0
+        in      a,(c)
+        cpl
+        and     $1C
+        rrca
+        ld      l,a                     ; 2 right, 4 up, 8 down
+        ld      b,$F7                   ; 5 is bit 4
+        in      a,(c)
+        and     $10
+        ret     nz
+        inc     l
+        ret
 
 ; uint8_t plat_key(void): the key held now, as in plat.h; 0 for none
         PUBLIC  _plat_key
@@ -1309,6 +1330,8 @@ pk_symbol:
 
 key_table:                              ; a half row each, bit 0 first
         defb    1,"zxcv", "asdfg", "qwert", "12345", "09876", "poiuy", 13,"lkjh", ' ',2,"mnb"
+
+        SECTION BANK_40
 
 ; void plat_mouse(void): the Kempston mouse's counters, as they are; and its buttons, 1 the left and 2 the right
         PUBLIC  _plat_mouse

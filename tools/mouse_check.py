@@ -15,11 +15,13 @@ SYMS = {m[1]: int(m[2], 16) for m in re.finditer(r'^_(\w+)\s*= \$([0-9A-F]+)', g
 
 
 def script(events):
-    """events: ('move', x, y), ('down',), ('up',), ('right',), ('poke', [(variable, index, value) ...]); y 0 is the top of the picture below the bar"""
+    """events: ('move', x, y), ('down',), ('up',), ('right',), ('poke', [(variable, index, value) ...]), ('arrows', which, frames); y 0 is the top of the picture below the bar"""
     at = SYMS['plat_mouse']
     page, at = (at >> 16) + (at >> 13 & 1), at & 0xFFFF
     out = ['var mx = 0', 'var my = 0', 'var mb = 255']
     out += [f'on execute {at + off:#x} when nextreg[{0x50 + (at >> 13):#x}] == {page} do set A = {v} end' for off, v in ((5, 'mx'), (12, 'my'), (19, 'mb'))]
+    at = SYMS['plat_arrows']                            # (in main code, always in place)
+    out += ['var ks = 255', 'var kr = 255', 'var kl = 255'] + [f'on execute {at + off:#x} do set A = {v} end' for off, v in ((8, 'ks'), (14, 'kr'), (23, 'kl'))]
     f, cx, cy, (px, py) = BOOT + FIRST, 0, 0, START
     for e, after in zip(events, events[1:] + [('end',)]):
         g = f
@@ -30,6 +32,9 @@ def script(events):
                 px, py, cx, cy = px + dx, py + dy, cx + dx & 255, cy - dy & 255
                 out.append(f'on frame {g} once do set mx = {cx} set my = {cy} end')
                 g += 8
+        elif e[0] == 'arrows':                          # held: 1 left, 2 right, 4 up, 8 down
+            out.append(f'on frame {f} once do set ks = {254 if e[1] else 255} set kr = {255 - (e[1] >> 1 << 2)} set kl = {255 - (e[1] & 1) * 16} end')
+            f += e[2] - STEP
         elif e[0] == 'poke': out.append(f'on frame {f} once do ' + ' '.join(f'set mem[{SYMS[n] + i:#x}] = {v}' for n, i, v in e[1]) + ' end')
         else: out.append(f'on frame {f} once do set mb = {dict(down=253, up=255, right=254)[e[0]]} end')
         f += 10 if after[0] == 'up' and e[0] != 'move' else STEP        # (longer is "go there")
@@ -57,6 +62,7 @@ def bar(word, beside=''):
     text = next(t for t in re.findall(r'^    "(.*)",?$', (gc.ROOT / 'src/ui.c').read_text(), re.M) if word in t.split('|') and beside in t)
     return click(4 * len(text[:f'|{text}|'.index(f'|{word}|')]) + 6, -9)
 def drag(a, b): return [('move', *a), ('down',), ('move', *b), ('up',)]
+def arrows(*held): return [('arrows', h, n) for h, n in held] + [('arrows', 0, STEP)]        # (which, for how many frames)
 def right(x, y): return [('move', x, y), ('right',), ('up',)]
 
 
@@ -87,6 +93,9 @@ HOME = gc.new_game().units[0][:2]
 PORT, SOLDIER = (47, 41), 71
 IN_PORT = AMERICA + [('poke', [(n, N, v) for n, v in (('ux', 47), ('uy', 41), ('utype', 13), ('uspec', 19), ('unation', 0), ('uboard', 0), ('uflag', 0), ('umoves', 12))] + [('nu', 0, N + 1)])] + SHIP + TOWN
 ABOARD = drag((166, 136), (10, 152))
+# the cursor alone, in the middle of the view
+LOOK = 30, 40
+LOOKING = AMERICA + [('poke', [('sel', 0, 255), ('viewing', 0, 1), ('curx', 0, LOOK[0]), ('cury', 0, LOOK[1])])]
 CASES = {
     'title': (AMERICA, dict(title=0, turn=1, px=40, py=117)),
     'wait': (AMERICA + SHIP, dict(sel=0)),
@@ -118,6 +127,9 @@ CASES = {
     'menu closed': (AMERICA + SHIP + bar('Orders') + click(20, 150), dict(sel=0, menu=0)),
     'sentry by menu': (AMERICA + SHIP + bar('Orders') + click(100, 20), dict(menu=0), lambda m: m('sel') != 0 and m('uflag', 0) != 0),
     'go there': (AMERICA + SHIP + drag((200, 60), (200, 62)), {}, lambda m: [m('ux'), m('uy')] != HOME),          # (held: the ship sets off)
+    **{f'arrows {name}': (LOOKING + arrows(*held), dict(sel=255), lambda m, to=to: (m('curx') - LOOK[0], m('cury') - LOOK[1]) == to) for name, held, to in (
+        ('up and left', [(5, 10)], (-1, -1)), ('up and right', [(4, 2), (6, 10), (2, 2)], (1, -1)), ('down and left', [(1, 3), (9, 10), (8, 3)], (-1, 1)), ('down and right', [(10, 30)], (1, 1)),
+        ('right', [(2, 30)], (1, 0)), ('up, a tap', [(4, 2)], (0, -1)), ('up, then left', [(4, 10), (0, 10), (1, 10)], (-1, -1)))},
     'look round': (AMERICA + SHIP + right(100, 100), dict(sel=255, viewing=1)),
 }
 
