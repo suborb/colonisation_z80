@@ -40,6 +40,8 @@ uint8_t free_holds(uint8_t ship)
     return n;
 }
 
+uint8_t most = 200;
+
 uint8_t hold_room(uint8_t ship, uint8_t good)
 {
     uint8_t i;
@@ -48,7 +50,7 @@ uint8_t hold_room(uint8_t ship, uint8_t good)
     for (i = 0; i < nhold; i++)
         if (hold_ship[i] == ship && hold_good[i] == good)
             n += 100 - hold_tons[i];
-    return n > 200 ? 200 : n;
+    return n > most ? most : n;
 }
 
 void stow(uint8_t ship, uint8_t good, uint8_t tons)
@@ -81,17 +83,27 @@ void drop_hold(uint8_t i)
     }
 }
 
+uint8_t take_from(uint8_t i)
+{
+    uint8_t n = hold_tons[i];
+
+    if (n > most) {
+        hold_tons[i] = n - most;
+        return most;
+    }
+    drop_hold(i);
+    return n;
+}
+
 uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good)
 {
-    uint8_t i, tons;
+    uint8_t i;
 
     *good = 0;
     for (i = 0; i < nhold; i++)
         if (hold_ship[i] == ship && !(but >> hold_good[i] & 1)) {
             *good = hold_good[i];
-            tons = hold_tons[i];
-            drop_hold(i);
-            return tons;
+            return take_from(i);
         }
     return 0;
 }
@@ -514,10 +526,9 @@ void sell_one(uint8_t n) __banked                        /* what is in hold n of
     static uint8_t g, tons;
 
     g = hold_good[n];
-    tons = hold_tons[n];
     if (boycott >> g & 1)
         return;
-    drop_hold(n);
+    tons = take_from(n);
     earn(g, tons);
     adjust_prices(g);
 }

@@ -35,7 +35,7 @@ uint8_t v_mark[64]; void plat_sign(uint8_t c, uint8_t r, uint8_t ch, uint8_t i) 
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
-uint8_t file_error, files[4][40000], file_new[40000], card_full; int file_len[4], restarts; void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
+uint8_t file_error, files[4][40000], file_new[40000], card_full; int file_len[4], restarts; uint8_t shift_held; uint8_t plat_shift(void) { return shift_held; } void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
 uint8_t plat_file_open(uint8_t s, uint8_t w) { file_slot = s; file_writes = w; file_at = 0; return w || file_len[s]; }
 uint8_t plat_file_read(uint8_t *to, uint8_t n) { if (file_writes || file_at + n > file_len[file_slot]) return 0; memcpy(to, files[file_slot] + file_at, n); file_at += n; return 1; }
 uint8_t plat_file_write(const uint8_t *p, uint8_t n) { if (card_full && file_at > 9000) return 0; memcpy(file_new + file_at, p, n); file_at += n; return 1; }
@@ -44,8 +44,8 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32)
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='M', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', amount='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -71,17 +71,18 @@ def check_asm(syms):
 def check_banks():
     """What the compiler does not say: a function that is called from outside its code bank must be __banked, in its prototype and where it is written, and be given no pointers but those we know of,
     as the caller's constants and variables are gone while it runs"""
+    next_only = lambda s: re.sub(r'^#ifndef AQPLUS\n(.*?)^#endif\n', r'\1', re.sub(r'^#ifdef AQPLUS\n((?:(?!^#e).*\n)*)(?:#else\n((?:(?!^#e).*\n)*))?#endif\n', lambda m: m[2] or '', s, flags=re.M), flags=re.M | re.S)
     plain = lambda s: re.sub(r'/\*.*?\*/|"(?:\\.|[^"\\])*"', '', s, flags=re.S)
     parts, home, pointers = {}, {}, {}
     for f in (ROOT / 'src').glob('*.c'):
-        s = plain(f.read_text())
+        s = plain(next_only(f.read_text()))
         main_part, _, rest = s.partition('#pragma codeseg ')
         parts[f.stem] = [('main', main_part), (rest.split('\n')[0], rest)]
         assert rest.split('\n')[0] in ('', *(f'BANK_{n}' for n in BANK_NUMBER.values())) and (not rest or BANK_NUMBER[BANK[f.stem]] == int(rest.split('\n')[0][5:])), f'{f.name}: which bank is it in?'
         for where, text in parts[f.stem]:
             for static, name, args, banked in re.findall(r'^(static )?(?:const )?\w+ \*?(\w+)\(([^;{}]*?)\)( __banked)?\s*\{', text, re.M):
                 if not static: home[name], pointers[name] = (where, bool(banked)), '*' in args
-    headers = ''.join(plain(f.read_text()) for f in (ROOT / 'src').glob('*.h')) + ''.join(t for p in parts.values() for _, t in p)
+    headers = ''.join(plain(next_only(f.read_text())) for f in (ROOT / 'src').glob('*.h')) + ''.join(t for p in parts.values() for _, t in p)
     protos = {n: b for n, b in re.findall(r'(?:^|; )(?:extern )?(?:const )?\w+ \*?(\w+)\([^{};=]*\)( __banked)?;', headers, re.M) if n in home}
     for f, two in parts.items():
         own = set(re.findall(r'^static (?:const )?\w+ \*?(\w+)\(', two[0][1] + two[1][1], re.M))
@@ -106,7 +107,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'

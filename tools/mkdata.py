@@ -110,7 +110,7 @@ def placed16(sheet, n):
     return b''.join(bytes(r) for r in canvas)
 
 
-LETTERS = '####..##.#..#..', '####..###..####', '####..#.##.####', '####.#####..#..', '##.#.###.#.##.#'         # F S G P R, 3 x 5: src/view.c orders_of()
+LETTERS = '......###......', '####..##.#..#..', '####..###..####', '####..#.##.####', '####.#####..#..', '##.#.###.#.##.#'         # - F S G P R, 3 x 5: src/view.c orders_of()
 
 
 def make_pieces():
@@ -120,7 +120,7 @@ def make_pieces():
         w, h, x, y, px = sheet_picture('Phys0', 108 + n)
         pieces.append((w, h, x + (8 if n & 3 in (1, 2) else 0), y + (8 if n & 3 > 1 else 0), px))
     pieces += [sheet_picture('Phys0', n) for n in list(range(140, 148)) + list(range(80, 89)) + [terrain.PHYS0_FOR_RESOURCE[r] for r in range(1, 14)]]
-    pieces += [(3, 5, 2, 1, bytes(ink if c == '#' else mknext.TRANSPARENT for c in letter)) for ink in (2, 14) for letter in LETTERS]
+    pieces += [(3, 5, 2, 1, bytes(ink if c == '#' else mknext.TRANSPARENT for c in letter)) for ink in (2, 1) for letter in LETTERS]
     assert len(pieces) == terrain.NPIECES
     table, pixels = b'', b''
     for w, h, x, y, px in pieces:

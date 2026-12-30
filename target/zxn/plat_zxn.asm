@@ -1308,6 +1308,17 @@ ks_row: add     a,0
 
         SECTION code_user
 
+; uint8_t plat_shift(void): Caps Shift
+        PUBLIC  _plat_shift
+_plat_shift:
+        ld      bc,$FEFE
+        in      a,(c)
+        cpl
+        and     1
+        ld      l,a
+        ld      h,0
+        ret
+
 ; uint8_t plat_arrows(void): the arrows held, as in plat.h: Caps Shift with 5 to 8
         PUBLIC  _plat_arrows
 _plat_arrows:
@@ -1435,6 +1446,7 @@ _plat_mouse:
         ld      (_mouse_b),a
         ret
 
+        SECTION BANK_32                 ; (there is room, after the small letters)
 ; void plat_pointer_start(void): the sprites' pens, the arrow (pattern 0), the bar's sprites (patterns and sprites 1 to 16) over the picture, the mouse's speed
         defc    PEN_CLEAR = $E3
         PUBLIC  _plat_pointer_start
@@ -1530,6 +1542,14 @@ read_reg:                               ; a = NextReg a
         inc     b
         in      a,(c)
         ret
+
+arrow_rows:                             ; outline, fill: a word each, the leftmost pixel the top bit
+        defw    $8000,$0000, $C000,$0000, $A000,$4000, $9000,$6000
+        defw    $8800,$7000, $8400,$7800, $8200,$7C00, $8100,$7E00
+        defw    $8080,$7F00, $8040,$7F80, $83E0,$7C00, $9200,$6C00
+        defw    $A900,$4600, $C900,$0600, $8480,$0300, $0700,$0000
+
+        SECTION BANK_40
 
 ; void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc: the arrow's tip (sprite 17, over the bar's) at x, y - 16 of the picture
         PUBLIC  _plat_pointer
@@ -1651,8 +1671,3 @@ _mouse_x:       defb    0
 _mouse_y:       defb    0
 _mouse_b:       defb    0
 
-arrow_rows:                             ; outline, fill: a word each, the leftmost pixel the top bit
-        defw    $8000,$0000, $C000,$0000, $A000,$4000, $9000,$6000
-        defw    $8800,$7000, $8400,$7800, $8200,$7C00, $8100,$7E00
-        defw    $8080,$7F00, $8040,$7F80, $83E0,$7C00, $9200,$6C00
-        defw    $A900,$4600, $C900,$0600, $8480,$0300, $0700,$0000

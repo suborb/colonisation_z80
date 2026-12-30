@@ -20,6 +20,8 @@ uint8_t wooden, picking, small_letters, boxed, box_bare, box_up, box_x, box_y, b
 #define TAB 1                           /* in para_line: the next byte is the column to go on at, + 128 */
 #define TILE_W 32                       /* and three rows of characters high */
 
+#define STRESS '{'                      /* in a text: what stands out begins, or ends */
+static uint8_t bright;
 static uint16_t line_w;                 /* on the wood: how wide the line is until now */
 
 static void boards(uint8_t y, const uint8_t *tile)       /* a row of tiles */
@@ -239,6 +241,9 @@ static void show(uint8_t n)
         for (c = 0; c < n; c++)
             sum = (sum << 5) + sum + (uint8_t)para_line[c];
         if (picking && sum == row_sum[para_row]) {
+            for (c = 0; c < n; c++)
+                if (para_line[c] == STRESS)
+                    bright ^= 1;
             para_row++;
             return;
         }
@@ -257,11 +262,15 @@ static void show(uint8_t n)
             plat_small(c + 1 + para_in, para_row, para_line[c], para_ink, para_paper);
     else {
         left = x = (boxed ? left_x + 4 : 4) + (para_in << 2);
-        ink = para_paper == GOLD ? BLACK : INK;
         for (c = 0; c < n; c++)
             if (para_line[c] == TAB)
                 x = left + ((para_line[++c] & 127) << 2);
+            else if (para_line[c] == STRESS)
+                bright ^= 1;
             else {
+                ink = bright ? INK : TEXT_INK;
+                if (para_paper == GOLD)
+                    ink = BLACK;
                 plat_letter(x, para_row, para_line[c], ink);
                 x += wide(para_line[c]);
             }
@@ -298,6 +307,8 @@ void para_char(char c) __banked
 {
     static uint8_t n, i, room;
 
+    if (c == STRESS && !on_wood())
+        return;
     if (c == ' ' && !para_at && para_row != para_top)
         return;                                         /* (the line was broken between two spaces) */
     if (!para_at)
@@ -325,7 +336,7 @@ void para_char(char c) __banked
 
 void para(uint8_t row) __banked
 {
-    para_at = 0;
+    para_at = bright = 0;
     if (boxed && row == HINT_ROW) {
         hint_at = 1;
         if (!unseen && !picking)

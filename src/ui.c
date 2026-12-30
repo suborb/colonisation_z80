@@ -104,6 +104,20 @@ static uint8_t is_town(uint8_t x, uint8_t y)                        /* one of th
     return x != 255 && cnation[x] == PLAYER;
 }
 
+static void show_again(void);
+
+static uint8_t part(uint8_t off, uint8_t n)                         /* with Shift only some of it is loaded or unloaded: how much? */
+{
+    if (!plat_shift())
+        return 0;
+    n = ask_amount(off, n);
+    if (n)
+        naming = N_AMOUNT;
+    else
+        show_again();
+    return 1;
+}
+
 static uint8_t trader(void) { return utype[sel] >= 12 && utype[sel] <= 18; }
 
 /* ---- lists ---- */
@@ -529,7 +543,8 @@ static void load_there(uint8_t what)                                /* the chose
 {
     if (what == THE_SHIP)
         cur_ship = spot;
-    press(KEY_LOAD);
+    if (!part(0, 0))
+        press(KEY_LOAD);
 }
 
 /* somebody from outside, let go of over `what` */
@@ -617,7 +632,7 @@ static void town_up(void)
             press(KEY_UNLOAD);
         return;
     case A_HOLD:
-        if (what == A_GOOD && from_spot != 255) {
+        if (what == A_GOOD && from_spot != 255 && !part(1, from_spot)) {
             empty_hold(from_spot);
             redraw_town();
         }
@@ -723,10 +738,10 @@ static void europe_up(void)
             cur_ship = there;
         else if (what != A_HOLD && what != A_PASSENGER)
             return;
-        if (!(boycott >> from_spot & 1))                            /* (the back taxes are not paid by mistake) */
-            press(KEY_LOAD);
-        else
+        if (boycott >> from_spot & 1)                               /* (the back taxes are not paid by mistake) */
             break;
+        if (!part(0, 0))
+            press(KEY_LOAD);
         return;
     case AN_OUTSIDER:
         if (what == A_GOOD)
@@ -745,7 +760,7 @@ static void europe_up(void)
         outsider = from_spot;
         break;
     case A_HOLD:
-        if (from_spot == 255 || what != A_GOOD)
+        if (from_spot == 255 || what != A_GOOD || part(1, from_spot))
             return;
         sell_one(from_spot);
         break;
@@ -783,6 +798,10 @@ static void next_outsider(void)                                     /* the next 
 /* ---- any key ---- */
 static void ui_key(uint8_t key)
 {
+    if ((key == 'L' || key == 'U') && (context == ON_TOWN || context == ON_EUROPE)) {
+        part(key == 'U', 255);
+        return;
+    }
     if (key >= 'A' && key <= 'Z' && context != ON_MAP)
         key += 32;
     switch (context) {
@@ -1112,6 +1131,11 @@ static void cut_frame(uint8_t key)                                  /* the woodc
     show_again();
 }
 
+static uint8_t name_or_amount(uint8_t key)
+{
+    return naming == N_AMOUNT ? amount_key(key) : name_key(key);
+}
+
 static void naming_frame(uint8_t key)                               /* a name is asked for, or a page of fame.c is shown */
 {
     static uint8_t asked;
@@ -1119,7 +1143,7 @@ static void naming_frame(uint8_t key)                               /* a name is
     if (!asked) {
         asked = 1;
         grab = NONE_YET;
-        name_key(0);
+        name_or_amount(0);
         return;
     }
     if (down | right) {
@@ -1129,7 +1153,7 @@ static void naming_frame(uint8_t key)                               /* a name is
     }
     if (!key)
         return;
-    key = name_key(key);
+    key = name_or_amount(key);
     if (!key)
         return;
     asked = 0;

@@ -563,8 +563,7 @@ uint8_t ended(void) { return !going || turn > (rebellion != 0 ? WAR_ENDS : PEACE
 
 void para_date(uint16_t t)
 {
-    if (t > 108)
-        para_add(t & 1 ? "Spring " : "Fall ");          /* (@TIMECHANGE) */
+    para_add(t <= 108 || t & 1 ? "Spring " : "Autumn ");      /* (@SEASONS) */
     para_num(t <= 108 ? 1491 + t : 1600 + ((t - 109) >> 1));
 }
 
@@ -681,8 +680,34 @@ void show_letter(uint8_t x, uint8_t row, uint8_t k)     /* the one with number k
     static uint8_t d;
 
     d = power_of(PLAYER);
-    if (k)
-        plat_small((x + 1) >> 2, row, "FSGPR"[k - 1], d == 2 ? BLACK : WHITE, d + FLAG_COLOUR_0);
+    plat_small((x + 1) >> 2, row, "-FSGPR"[k], d == 2 ? BLACK : WHITE, d + FLAG_COLOUR_0);
+}
+
+uint8_t flag_of(uint8_t i)
+{
+    static uint8_t n, f;
+
+    n = unation[i];
+    f = uflag[i];
+    if (n == NATIVE)
+        return wflag[uspec[i]] & 7;
+    if (n != PLAYER)                    /* (what else is there means other things to them) */
+        f &= FORT;
+    return n + 1 | orders_of(f) << 3;
+}
+
+#define LETTERS 6                       /* - F S G P R */
+
+void draw_flag(uint8_t tx, uint8_t ty, uint8_t f)
+{
+    static uint8_t d;
+
+    d = power_of((f & 7) - 1);
+    plat_flag(tx, ty, (d + FLAG_COLOUR_0) | LARGE_FLAG);
+    f >>= 3;
+    if (d == 2 || d == 6)               /* (black on the light ones: Spain's yellow, a tribe's white) */
+        f += LETTERS;
+    plat_piece(tx, ty, PIECE_LETTER + f);
 }
 
 void board_next(uint8_t i, uint8_t on)  /* he goes aboard the next ship that leaves, or no longer */

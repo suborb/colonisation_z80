@@ -7,14 +7,15 @@
         EXTERN  pages_back
         EXTERN  music_go
         defc    ZXN_SCREEN_PAGE = 18
-        defc    WHITE_INK = 8           ; INK of src/game.h: only this has a shadow
+        defc    WHITE_INK = 8           ; INK of src/game.h: only this and the next have a shadow
+        defc    TEXT_INK = 20
         defc    BLACK_INK = 1
         defc    ROWS = 9                ; tools/letters.py
 
         defc    LETTER_PAGE = 86        ; assets/common/letters.bin (data.asm)
         defc    letter_rows = $C000
 
-; void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc: one letter at pixel x of row `row` of characters, over what is there; a white one has a black shadow
+; void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc: one letter at pixel x of row `row` of characters, over what is there; a white or a light brown one has a black shadow
         PUBLIC  _plat_letter
         EXTERN  _view_on
 _plat_letter:
@@ -64,8 +65,12 @@ lt_set: pop     de
         ld      d,a                     ; d = the line, e = x
         nextreg $56,LETTER_PAGE
         ld      a,c
+        cp      TEXT_INK
+        jr      z,lt_shade
         cp      WHITE_INK
         jr      nz,lt_ink
+lt_shade:
+        push    bc
         push    hl
         push    de
         inc     d
@@ -74,7 +79,7 @@ lt_set: pop     de
         call    lt_draw
         pop     de
         pop     hl
-        ld      c,WHITE_INK
+        pop     bc
 lt_ink: call    lt_draw
         jp      pages_back
 

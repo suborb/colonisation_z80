@@ -80,14 +80,13 @@ void show_step(uint8_t i, uint8_t x, uint8_t y) __banked        /* unit i goes t
             wait = options & FAST_SLIDE ? 6 : 12;       /* (frames, to see where that is) */
     }
     k = picture(i);
-    n = n == NATIVE ? 0 : FLAG_COLOUR_0 + power_of(n);
+    n = flag_of(i);
     if (k != has_pic || n != has_flag) {
         has_pic = k;
         has_flag = n;
         dx = view_on;                                   /* (what is drawn off the screen leaves the map as it is) */
         plat_tile(0, SPARE_ROW, k);
-        if (n)
-            plat_flag(0, SPARE_ROW, n);
+        draw_flag(0, SPARE_ROW, n);
         plat_slide_start();
         view_on = dx;
     }

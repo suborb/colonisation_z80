@@ -1040,6 +1040,17 @@ pk_symbol:
         set     7,l
         ret
 
+; uint8_t plat_shift(void): Shift
+        PUBLIC  _plat_shift
+_plat_shift:
+        ld      bc,$7F00 | P_KEYS
+        in      a,(c)
+        cpl
+        and     16
+        ld      l,a
+        ld      h,0
+        ret
+
 ; uint8_t plat_arrows(void): the arrows held, as in plat.h
         PUBLIC  _plat_arrows
 _plat_arrows:

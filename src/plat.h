@@ -61,6 +61,7 @@ uint8_t plat_file_close(uint8_t keep);                   /* ... until now: `keep
 void plat_clear(uint8_t colour);                         /* fill the whole screen (all 256x192) with palette entry `colour` */
 /* the front end (ui.c) asks for these, once a frame, with its code bank in place */
 uint8_t plat_key(void);                                  /* the key held now, 0 for none: a letter or digit as ASCII (a capital with Caps Shift), ... */
+uint8_t plat_shift(void);                                /* is Shift held (the Next's Caps Shift)? */
 uint8_t plat_arrows(void);                               /* the arrows held now: 1 left, 2 right, 4 up, 8 down */
 #define SYM 0x80                /* ... with this added when Symbol Shift is held too, or one of */
 #define K_LEFT 1

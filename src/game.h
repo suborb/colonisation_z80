@@ -42,6 +42,7 @@ extern const char new_colony_name[], nothing_name[];
 #define BG_FIELD 7
 #define BLACK 1
 #define WHITE 2
+#define TEXT_INK 20                     /* what is said on the wood; what stands out in it is in INK */
 #define GOLD 4
 #define RED FLAG_COLOUR_0
 
@@ -162,6 +163,15 @@ uint8_t free_holds(uint8_t ship);        /* in the main code */
 uint8_t hold_room(uint8_t ship, uint8_t good);                   /* tons, up to 200 */
 void stow(uint8_t ship, uint8_t good, uint8_t tons);
 void drop_hold(uint8_t i);              /* hold i of them all is empty */
+extern uint8_t most;                    /* no more tons than this are loaded or unloaded at a time */
+uint8_t take_from(uint8_t i);           /* so many tons out of hold i of them all */
+#ifdef AQPLUS
+uint8_t ask_amount(uint8_t off, uint8_t n);             /* (in the main code there) */
+#else
+uint8_t ask_amount(uint8_t off, uint8_t n) __banked;
+#endif
+                                        /* amount.c: how much of the chosen good goes aboard, or (off) how much of hold n (255: the ship's first) comes out?  0: there is none */
+uint8_t amount_key(uint8_t key) __banked;               /* as name_key() */
 uint8_t take_hold(uint8_t ship, uint16_t but, uint8_t *good);    /* empty its first hold, passing over the goods in the bit mask `but`: how many tons, 0 when it has none */
 void next_ship(uint8_t x, uint8_t y);
 uint8_t bid(uint8_t good);               /* what Europe pays */
@@ -746,6 +756,7 @@ extern uint8_t title, title_pick;        /* the screens before the game: 0 none,
 #define N_RETIRES 16                    /* the score, then as N_OVER */
 #define N_OVER 32                       /* he goes into the hall of fame, which is shown, and the game begins again */
 #define N_HALL 64                       /* the hall alone */
+#define N_AMOUNT 128                    /* how much is loaded or unloaded: amount.c */
 #define N_NAMES (N_LEADER | N_LAND | N_TOWN)
 #define A_CLICK 255                     /* for name_key(): a button of the mouse */
 extern uint8_t naming, name_col;
@@ -790,6 +801,8 @@ void go_out_as(uint8_t what) __banked;                              /* the chose
 uint8_t orders_of(uint8_t f);
 void town_letter(uint8_t x, uint8_t row, uint8_t i);
 void show_letter(uint8_t x, uint8_t row, uint8_t k);
+uint8_t flag_of(uint8_t i);             /* unit i's flag: 1 + the power, or its tribe's number; + 8 * orders_of() */
+void draw_flag(uint8_t tx, uint8_t ty, uint8_t f);      /* that, in a square of the view */
 void board_next(uint8_t i, uint8_t on);
 void send_out(uint8_t aboard);
 extern uint8_t refused;

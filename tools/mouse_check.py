@@ -15,13 +15,16 @@ SYMS = {m[1]: int(m[2], 16) for m in re.finditer(r'^_(\w+)\s*= \$([0-9A-F]+)', g
 
 
 def script(events):
-    """events: ('move', x, y), ('down',), ('up',), ('right',), ('poke', [(variable, index, value) ...]), ('arrows', which, frames); y 0 is the top of the picture below the bar"""
+    """events: ('move', x, y), ('down',), ('up',), ('right',), ('poke', [(variable, index, value) ...]), ('arrows', which, frames), ('shift', is it held), ('key', which); y 0 is the top of the picture below the bar"""
     at = SYMS['plat_mouse']
     page, at = (at >> 16) + (at >> 13 & 1), at & 0xFFFF
     out = ['var mx = 0', 'var my = 0', 'var mb = 255']
     out += [f'on execute {at + off:#x} when nextreg[{0x50 + (at >> 13):#x}] == {page} do set A = {v} end' for off, v in ((5, 'mx'), (12, 'my'), (19, 'mb'))]
     at = SYMS['plat_arrows']                            # (in main code, always in place)
     out += ['var ks = 255', 'var kr = 255', 'var kl = 255'] + [f'on execute {at + off:#x} do set A = {v} end' for off, v in ((8, 'ks'), (14, 'kr'), (23, 'kl'))]
+    at = SYMS['plat_shift']
+    out += ['var kc = 255', f'on execute {at + 5:#x} do set A = kc end']
+    keys = []
     f, cx, cy, (px, py) = BOOT + FIRST, 0, 0, START
     for e, after in zip(events, events[1:] + [('end',)]):
         g = f
@@ -35,17 +38,19 @@ def script(events):
         elif e[0] == 'arrows':                          # held: 1 left, 2 right, 4 up, 8 down
             out.append(f'on frame {f} once do set ks = {254 if e[1] else 255} set kr = {255 - (e[1] >> 1 << 2)} set kl = {255 - (e[1] & 1) * 16} end')
             f += e[2] - STEP
+        elif e[0] == 'shift': out.append(f'on frame {f} once do set kc = {255 - e[1]} end')
+        elif e[0] == 'key': keys += ['--delayed-keypress-frames', str(f - BOOT), e[1]]
         elif e[0] == 'poke': out.append(f'on frame {f} once do ' + ' '.join(f'set mem[{SYMS[n] + i:#x}] = {v}' for n, i, v in e[1]) + ' end')
         else: out.append(f'on frame {f} once do set mb = {dict(down=253, up=255, right=254)[e[0]]} end')
         f += 10 if after[0] == 'up' and e[0] != 'move' else STEP        # (longer is "go there")
-    return '\n'.join(out) + '\n', f - BOOT
+    return '\n'.join(out) + '\n', f - BOOT, keys
 
 
 def run(events, tmp, name):
-    text, end = script(events)
+    text, end, keys = script(events)
     js, snap = Path(tmp) / f'{name}.jds', Path(tmp) / f'{name}.jns'
     js.write_text(text)
-    subprocess.run([gc.JNEXT, '--headless', '--speed', '1000', '--load', str(gc.nex()), '--script', str(js), '--delayed-snapshot', str(snap), '--delayed-snapshot-frames', str(end + 60),
+    subprocess.run([gc.JNEXT, '--headless', '--speed', '1000', '--load', str(gc.nex()), '--script', str(js), *keys, '--delayed-snapshot', str(snap), '--delayed-snapshot-frames', str(end + 60),
                     '--delayed-automatic-exit-frames', str(end + 80)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
     with zipfile.ZipFile(snap) as z: ram, b5 = z.read('mem/ram.bin'), z.read('mem/bank5-vram.bin')
     def mem(name, i=0):
@@ -62,6 +67,7 @@ def bar(word, beside=''):
     text = next(t for t in re.findall(r'^    "(.*)",?$', (gc.ROOT / 'src/ui.c').read_text(), re.M) if word in t.split('|') and beside in t)
     return click(4 * len(text[:f'|{text}|'.index(f'|{word}|')]) + 6, -9)
 def drag(a, b): return [('move', *a), ('down',), ('move', *b), ('up',)]
+def shift_drag(a, b, *keys): return [('shift', 1)] + drag(a, b) + [('shift', 0)] + [('key', k) for k in keys]          # (and what is typed when it is asked how much)
 def arrows(*held): return [('arrows', h, n) for h, n in held] + [('arrows', 0, STEP)]        # (which, for how many frames)
 def right(x, y): return [('move', x, y), ('right',), ('up',)]
 
@@ -121,6 +127,11 @@ CASES = {
     'and sell the muskets': (DOCKS + drag((245, 175), (168, 150)) + drag((168, 150), (20, 175)), {}, lambda m: m('utype', N) == 0 and money(m) < 1800),
     'stay on the docks': (DOCKS + click(168, 150) + click(200, 12) + bar('Sail'), dict(menu=0, in_europe=1), lambda m: m('ux', N) == 241 and m('ux', N + 1) == 242),
     'buy and sail': (DOCKS + drag((232, 175), (90, 120)) + drag((90, 120), (60, 130)), dict(nhold=1), lambda m: m('ux', N) == 242 and m('ux', N + 1) == 242 and money(m) < 1800),
+    'buy 30': (DOCKS + shift_drag((232, 175), (90, 120), '3', '0', 'ENTER'), dict(nhold=1, hold_tons=30, naming=0, in_europe=1), lambda m: money(m) < 1800),
+    'buy none': (DOCKS + shift_drag((232, 175), (90, 120), '3', '0', 'caps+1'), dict(nhold=0, naming=0, in_europe=1), lambda m: money(m) == 1800),
+    'sell 10 of 100': (DOCKS + drag((232, 175), (90, 120)) + shift_drag((88, 152), (20, 175), '1', '0', 'ENTER'), dict(nhold=1, hold_tons=90, naming=0)),
+    'all, by OK': (DOCKS + drag((232, 175), (90, 120)) + shift_drag((88, 152), (20, 175)) + bar('OK'), dict(nhold=0, naming=0)),
+    'load 7 and unload 5': (IN_PORT + drag((166, 136), (100, 175)) + shift_drag((245, 175), (10, 152), '7', 'ENTER') + shift_drag((95, 152), (100, 175), '5', 'ENTER'), dict(nhold=1, hold_tons=2, naming=0), lambda m: m('open_col') != 255),
     'leave europe': (AMERICA + bar('Europe') + bar('Exit'), dict(in_europe=0)),
     'next turn': (AMERICA + bar('Next turn'), dict(turn=2)),
     'menu': (AMERICA + SHIP + bar('Orders'), dict(sel=0), lambda m: m('menu') != 0),

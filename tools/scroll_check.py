@@ -21,8 +21,8 @@ uint8_t bit(const uint8_t *map, uint16_t at) { if (at >= MAP_W * MAP_H) abort();
 uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (; from < n; from++) if (p[from] == v) return from; return 255; }
 uint8_t has_father(uint8_t f) { return 0; }
-uint8_t orders_of(uint8_t f) { return f & FORT ? 1 : f & SENTRY ? 2 : f & ROUTED ? 3 : f & PLOWING ? 4 : f & ROADWORK ? 5 : 0; }
 uint8_t power_of(uint8_t n) { return n; }
+@FLAGS@
 void cut(uint8_t n) { }
 void sights(uint8_t x, uint8_t y, uint8_t ship) { }
 uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i] == x && cy[i] == y) return i; return 255; }
@@ -102,7 +102,9 @@ def main(views=20000, seed=1):
     names = dict(terrain_map='terrain', resource_map='resource_map', road_bits='road', plow_bits='plow', seen_bits='seen', scenario='scenario')
     arrays = '#include <stdint.h>\nstatic long drawn;\n' + ''.join(f'uint8_t {n}[] = {{{",".join(map(str, (DATA / f"{f}.bin").read_bytes()))}}};\n' for n, f in names.items())
     with tempfile.TemporaryDirectory() as d:
-        (Path(d) / 't.c').write_text(arrays + C)
+        game = (ROOT / 'src/game.c').read_text()
+        own = '#include "atlas.h"\n' + re.search(r'^#define LETTERS.*', game, re.M)[0] + '\n' + '\n'.join(re.search(rf'^\w+ {n}\(.*?^\}}', game, re.M | re.S)[0] for n in ('orders_of', 'flag_of', 'draw_flag'))
+        (Path(d) / 't.c').write_text(arrays + C.replace('@FLAGS@', own))
         for how in ([], ['-DPLAT_MOVE']):
             subprocess.run(['cc', '-O1', '-w', '-fsanitize=address', '-D__smallc=', '-D__banked=', *how, f'-I{ROOT}/src', f'-I{DATA}', '-o', f'{d}/t', f'{d}/t.c', str(ROOT / 'src/view.c'), str(ROOT / 'src/signs.c'), str(ROOT / 'src/picture.c')], check=True)
             r = subprocess.run([f'{d}/t', str(views), str(seed)], capture_output=True, text=True, timeout=100)

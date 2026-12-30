@@ -30,8 +30,8 @@ PIECE_COAST = 48                                        # 32: a quarter of a sea
 PIECE_MOUTH = 80                                        # 8: a river's mouth: the side, and 4 for a small river
 PIECE_ROAD = 88                                         # 9: a road on its own, then one towards each neighbour that has one (N NE E SE S SW W NW)
 PIECE_RESOURCE = 97                                     # 13: resource n is PIECE_RESOURCE + n - 1
-PIECE_LETTER = 110                                      # 10: the letter on a unit's flag, for its orders (F S G P R): white, and red for the yellow flag
-NPIECES = 120
+PIECE_LETTER = 110                                      # 12: the letter on a unit's flag, for its orders (- F S G P R): white, and black for the light flags
+NPIECES = 122
 
 
 ARCTIC, OCEAN, SEALANE = 24, 25, 26

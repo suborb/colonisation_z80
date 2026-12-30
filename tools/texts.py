@@ -23,11 +23,11 @@ TEXTS = {                                                       # name: what is 
     'VILLAGEHAPPY': [], 'VILLAGEMEDIUM': [], 'VILLAGEBAD': [], 'VILLAGEWAR': [], 'INDIANPEACE': [], 'TRADEWHICH': [], 'BUYWHICH': [], 'TRADE0': [], 'TRADE1': [], 'BUY0': [], 'BUY1': [],
     'DONTKNOWSHIPS': [('We must', '"We must')], 'MADATSHIPS': [], 'MADATWAGONS': [], 'BADCARGO': [], 'BADHAGGLE0': [], 'BADHAGGLE1': [], 'BADHAGGLE2': [], 'DEFICIT': [], 'BRING': [], 'NOTENOUGH': [],
     'LEARNMAD': [('leave_._._._your', 'leave... your')], 'LEARNCRIMINAL': [], 'TEACHCONVERT': [], 'LEARNMASTER': [], 'LEARNALREADY': [], 'LEARNSLOW': [], 'LEARNDONE': [],
-    'CHIEFHOWDY': [('known for our %STRING0.', 'that could teach one of you to be a %STRING0.'), ('or %STRING3.', 'or %STRING3."')],     # (our trades have no plural)
+    'CHIEFHOWDY': [('known for our {%STRING0{.', 'that could teach one of you to be a {%STRING0{.'), ('or {%STRING3{.', 'or {%STRING3{."')],     # (our trades have no plural)
     'CHIEFBORED': [], 'CHIEFKILL': [], 'CHIEFGUIDES': [], 'CHIEFAREA': [], 'CHIEFGIFT': [],
     **{f'MISSION{n}': [('%STRING0 %STRING1 mission founded in %STRING2, %NUMBER0.  ', '%STRING0 mission founded.  The ')] for n in range(4)},
     'EXTORTSTUFF': [], 'EXTORTPOOR': [], 'EXTORTLAUGH': [], 'EXTORTNO': [('indeed, %STRING0 %STRING1.', 'indeed.')],
-    'INDIANCITY': [('The %STRING0 settlers', '"The %STRING0 settlers')], 'INDIANGOLD': [], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
+    'INDIANCITY': [('The {%STRING0{ settlers', '"The {%STRING0{ settlers')], 'INDIANGOLD': [], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
     'INDIANWARFARE': [], 'INDIANBURNCOLONY2': [], 'RAIDWREAK': [], 'HERESY0': [], 'HERESY1': [],
     'INDIANLAND': [], 'INDIANFOREST': [('errrrrrrrrrrr!', 'errrrrrrrrr!')],      # (it must fit beside the widest chief)
     'INDIANROAD': [],
@@ -38,12 +38,12 @@ TEXTS = {                                                       # name: what is 
     'TRADEWITH': [], 'TRADEMERCANTILISM': [], 'TRADENOCARGO': [], 'TRADENOWANT': [], 'TRADEATWAR': [],
     'CARGOLOAD': [], 'CARGOUNLOAD': [], 'OVERBOARD': [], 'SUREDISBAND': [], 'DISBANDSHIP': [],
     'LOSTCITY0': [], 'RECRUITCHOOSE': [('%COUNTRY', '%STRING1')],
-    'SAILHOME': [], 'EUROPENOTLEAVE': [], 'FINDCITY': [], 'LANDFALL': [], 'LANDFALL2': [], 'PRICEUP': [], 'PRICEDOWN': [], 'TUTORIAL1': [], 'TUTORIAL2': [], 'TUTORIAL3': [], 'INDIANSCONVERT': [], 'TIMECHANGE': [('^^Colonization Help: Time Scale ^ ', '')],
+    'SAILHOME': [], 'EUROPENOTLEAVE': [], 'HOWMUCH1': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH2': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH4': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH5': [('Amount:', ''), ('How much', 'How %STRING3')], 'LANDFALL': [], 'LANDFALL2': [], 'PRICEUP': [], 'PRICEDOWN': [], 'TUTORIAL1': [], 'TUTORIAL2': [], 'TUTORIAL3': [], 'INDIANSCONVERT': [], 'TIMECHANGE': [('^^Colonization Help: Time Scale ^ ', '')],
     'SOONRETIRING0': [('%STRING0 %STRING1 plans', 'You plan'), ('that he would postpone his', 'that you would postpone your')], 'SOONRETIRING1': [('General %STRING1', 'General')],
     'RETIRING': [('%STRING0 %STRING1 steps', 'You step'), ('%STRING2', '%STRING0')], 'RETIRING2': [('accepts surrender from %STRING0 %STRING1, who retires to country', 'accepts your surrender, and you retire to a country'), ('%STRING2', '%STRING0')],
     'LOSENOCOLONIES': [('%STRING0 %STRING1.  Our efforts', 'Viceroy, our efforts')], 'DEADCONVERTS': [],
     'LANDHO': [], 'COLONY': [], 'RENAMECOLONY': [], 'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
-    'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to exile in %STRING2', 'You are stripped of titles, and escape to exile')],
+    'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to {exile{ in %STRING2', 'You are stripped of titles, and escape to {exile{')],
     **{f'NATION{n}{p}': [] for n in range(4) for p in 'AB'},
 }
 
@@ -62,7 +62,7 @@ def pack(texts):
         for t in texts:
             i = 0
             while i < len(t) - 1:                                                       # (three of a kind are one pair)
-                if 32 <= t[i] < 128 and 32 <= t[i + 1] < 128:
+                if 32 <= t[i] < 128 and (0 < t[i + 1] < 9 or 32 <= t[i + 1] < 128):       # (the second may be one that the screen fills in)
                     n[t[i:i + 2]] += 1
                     i += t[i] == t[i + 1]
                 i += 1
@@ -73,7 +73,7 @@ def pack(texts):
 
 
 def encode(text, differ):
-    text = re.sub(r'^@.*\n', '', text, flags=re.M).strip('\n').replace('{', '').replace('}', '')
+    text = re.sub(r'^@.*\n', '', text, flags=re.M).strip('\n').replace('}', '{')              # (a { before and after what stands out)
     body, _, answers = text.partition('\n\n')
     body = re.sub(r'\s*\n\s*', lambda m: '  ' if body[m.start() - 1] in '.!?' else ' ', body)
     for a, b in differ:

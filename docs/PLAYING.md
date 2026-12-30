@@ -71,7 +71,7 @@ With the mouse, click to choose, hold and carry:
 | a colonist | a ship | he leaves the town and boards, all at once (the last one cannot while a ship is in port; with a stockade three must stay) |
 | somebody of the town | a square or a building | he works there |
 | somebody of the town | outside (right of the line), or the town in the middle of the land | he leaves the town. With a stockade three must stay. The last one twice abandons the town, unless a ship is in port |
-| a good | a ship or its holds | loads up to 100 tons |
+| a good | a ship or its holds | loads up to 100 tons; with Shift held you are asked how much |
 | a hold | the warehouse | unloads that hold |
 
 A click on a good tells how much of it is made and used, a click on a ship chooses it, a click on what is being built opens the list. The keys do the same:
@@ -88,7 +88,7 @@ A click on a good tells how much of it is made and used, a click on a ship choos
 | C / N | the list of what can be built / the next thing on it |
 | S | with ships or wagons in port: the next one |
 | down or G / up | the next / the previous good in the warehouse (gold) |
-| L / U | load up to 100 tons of that good / unload the ship's first hold |
+| L / U | load up to 100 tons of that good / unload the ship's first hold; with Shift you are asked how much |
 | H, or a click on the custom house | the list of what it sells: Enter or a click turns a good on or off, Esc closes it (a gold mark on the good in the warehouse: it is sold) |
 | U with nothing to unload | the same for the chosen good |
 | Enter or Esc | close |
@@ -105,7 +105,7 @@ The Europe screen: at the top three buttons, Recruit, Purchase and Train, each w
 the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). An S beside somebody on the quay: boards the next ship that sails. With the mouse:
 
 - a click on a button opens its menu, a click on a line there pays for it;
-- goods onto the ship or its holds: buys up to 100 tons; a hold onto the goods: sells it; the ship onto the goods: sells all she has;
+- goods onto the ship or its holds: buys up to 100 tons; a hold onto the goods: sells it (with Shift held, either asks how much); the ship onto the goods: sells all she has;
 - muskets, tools or horses onto somebody on the quay: equips them, paid at once (50 muskets, 100 tools, 50 horses); somebody onto the goods: sells what they carry. The King takes no tax of that;
 - somebody onto the ship: goes aboard; from a hold to the quay: ashore again;
 - a click on somebody (or O on the keyboard): a menu, with staying on the docks, going to the front (who boards first when the holds are few) and becoming a missionary, which needs no church here;
@@ -120,7 +120,7 @@ the quay; at the bottom the goods in one row, with what Europe pays (black) and 
 | C / O | the next one on the quay / the menu of what can be done with them |
 | left / right | the good (its line says what Europe pays / asks) |
 | A | sell all the ship has |
-| U / L | sell the ship's first hold / buy up to 100 tons of the good |
+| U / L | sell the ship's first hold / buy up to 100 tons of the good; with Shift you are asked how much |
 | L on a boycotted good (red) | pay the back taxes, 500 times its price, to end the boycott |
 | S | the ship sails for the New World; whoever waits on the docks, and was not told to stay, boards while there are holds free |
 | Esc or E | back to the map |
@@ -142,7 +142,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Standing orders: the Orders menu. A unit can go to one of your towns, or to a place you choose with the cursor (Enter or a click sets it, Esc gives up); a ship can sail to Europe by itself. It goes on every turn until it is there, waits when somebody
   is in the way, and asks for orders when there is no way. A unit on sentry is passed over; it boards any ship of yours that leaves its town while there is room, sleeps aboard until the next port or until you steer the ship
   against the shore, and wakes when somebody else's unit comes next to it. A with the cursor on a unit takes back its orders, and so does a click on it.
-  The flag of a unit of yours with orders has a letter: F fortified, S sentry, G on its way (or on a trade route), P plowing, R building a road.
+  Every unit has a flag in its nation's or tribe's colour. A letter on yours tells its orders: - none, F fortified, S sentry, G on its way (or on a trade route), P plowing, R building a road.
 - On the map each town has its name under it, and a number: how many live there. The number is white, green when most of them want independence, and light blue when all do.
 - A native village has marks ("!") when towns or soldiers near it trouble it: the more marks, the greater the trouble. When it is you who trouble it the marks are on black, and their colour is its temper: green (calm), light blue, yellow, red (angry).
   One mark on red, blue, yellow or orange is another nation's trouble (the colour of its flag). A cross is a mission, in the colour of its nation, bright when an expert missionary founded it. The marks are worked out when a turn ends.

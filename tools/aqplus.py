@@ -21,7 +21,7 @@ assert max(PAGE.values()) < PICTURE
 
 # ---- 4 palettes of 16 (red, green, blue, 0 to 7).  The first is the text's: its entry 0 is where the tiles are seen through the text.  A tile may use any one.
 # The other three were chosen by trying (all the tiles of America with units and flags, a town, London, an envoy, the full pictures): 5 of 6 tiles are exact, the rest get their nearest colours
-PENS = [1, 1, 2, 4, 30, 7, 24, 27, 15, 32, 33, 34, 35, 36, 38, 23]              # the Next's colours in the first
+PENS = [1, 1, 2, 4, 30, 7, 24, 27, 15, 32, 33, 34, 35, 36, 20, 23]              # the Next's colours in the first
 PICTURES = [
     '000 121 124 141 234 310 321 346 421 456 532 553 640 654 667 777',
     '000 010 012 100 121 124 141 210 234 310 321 421 530 532 553 654',
@@ -160,7 +160,7 @@ def gen():
     wide = lambda v: sum(3 << 2 * b for b in range(4) if v >> 4 + b & 1)
     chars = bytes(8 * 32) + bytes(wide(v) for v in font[:768])
     (g / 'chars.bin').write_bytes(chars.ljust(2048, b'\0'))
-    (g / 'letters.h').write_text('/* made by tools/aqplus.py: the letters are the text layer\'s, all as wide */\nstatic const uint8_t letter_w[192] = { ' + ', '.join(['4'] * 192) + ' };\n')
+    (g / 'letters.h').write_text('/* made by tools/aqplus.py: the letters are the text layer\'s, all as wide */\nstatic const uint8_t letter_w[192] = { ' + ', '.join('0' if i % 96 == ord('{') - 32 else '4' for i in range(192)) + ' };\n')
 
 
 def pack():

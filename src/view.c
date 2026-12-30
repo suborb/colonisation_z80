@@ -171,7 +171,6 @@ static void draw_shore(uint8_t tx, uint8_t ty, uint16_t at, uint8_t land)
    Several things on one square: the highest priority is drawn (a colony, a ship, a village, any other unit; the first at a priority wins). */
 static uint8_t vis_over[VIEW_W * VIEW_H], vis_pri[VIEW_W * VIEW_H];     /* the picture of who is there (0: nobody); who he is (below), and in bits 4 to 6 his flag, 1 + the power */
 enum { A_UNIT = 1, A_SHIP = 9 };          /* with A_VILLAGE and A_COLONY (the highest is drawn; to the units' and ships' is added what they have been told: orders_of()) */
-#define LETTERS 5                       /* F S G P R */
 
 #define WATCHED 0x80                    /* in vis_pri: the square is in somebody's sight now */
 
@@ -299,7 +298,7 @@ static void put(uint8_t pri, uint8_t pic, uint8_t flag, uint8_t told)
 
 static void build_overlay(void)
 {
-    static uint8_t i, t;
+    static uint8_t i, t, f;
 
     memset(vis_pri, 0, sizeof vis_pri);
     memset(vis_over, 0, sizeof vis_over);
@@ -315,7 +314,8 @@ static void build_overlay(void)
         if (!in_view(ux[i], uy[i]) || i == hidden || (uboard[i] && i != arriving))     /* (nor those aboard a ship, until she has taken them along: only one who steps ashore) */
             continue;
         t = utype[i];
-        put(t >= 13 && t <= 18 ? A_SHIP : A_UNIT, picture(i), unation[i] != NATIVE ? unation[i] + 1 : 0, unation[i] == PLAYER ? orders_of(uflag[i]) : 0);
+        f = flag_of(i);
+        put(t >= 13 && t <= 18 ? A_SHIP : A_UNIT, picture(i), f & 7, f >> 3);
     }
 }
 
@@ -412,15 +412,13 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
         plat_sprite(tx, ty, over);
         d = who >> 4 & 7;
         if (d) {
-            d = power_of(d - 1);
             who &= 15;
-            if (who > A_SHIP)
+            if (who >= A_SHIP)
                 who -= A_VILLAGE;
-            if (who > A_UNIT && who < A_VILLAGE - 1) {
-                plat_flag(tx, ty, (d + FLAG_COLOUR_0) | LARGE_FLAG);
-                plat_piece(tx, ty, PIECE_LETTER - 2 + who + (d == 2 ? LETTERS : 0));      /* (Spain's flag is yellow) */
-            } else
-                plat_flag(tx, ty, d + FLAG_COLOUR_0);
+            if (who < A_VILLAGE - 1)
+                draw_flag(tx, ty, d | (who - A_UNIT) << 3);
+            else
+                plat_flag(tx, ty, power_of(d - 1) + FLAG_COLOUR_0);
         }
     }
 }

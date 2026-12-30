@@ -39,6 +39,10 @@ class Session:
         a = symbol(name); assert a < 0xC000, f'{name} is in a code bank'
         self.lines.append(f'{self.t} peek {56 + (a >> 14)} {a & 0x3FFF} {n}'); self.looks.append('bytes')
 
+    def poke(self, name, *values, at=0):
+        a = symbol(name) + at; assert a < 0xC000, f'{name} is in a code bank'
+        self.lines.append(f'{self.t} poke {aqplus.MAIN5 if a >= 0x8000 else 56 + (a >> 14)} {a & 0x3FFF} ' + ' '.join(map(str, values)))
+
     def picture(self):
         """the picture in the memory, the video RAM, and how many squares found no tile of their own"""
         a = symbol('_tiles_short')
@@ -298,6 +302,23 @@ def europe():
     has(a, 'London', 'Recruit', 'Press Enter for: '); has(r, 'Whom shall we recruit?', '164'); has(p, 'Frigate                   5000'); has(t, 'Which skill', 'Missionary'); has(b, 'Game|View')
 
 
+def amounts():
+    """with Shift it is asked how much: 30 tons are bought, 12 of them sold, and Esc buys nothing"""
+    s = Session(); settled(s); s.var('_nu'); n = s.run()[0][0]
+    s = Session(); settled(s)
+    for name, v in dict(ux=241, uy=0, utype=14, uspec=19, unation=0, uboard=0, uflag=0).items(): s.poke(f'_{name}', v, at=n)
+    s.poke('_nu', n + 1); s.poke('_gold', 8, 7, 0, 0); s.poke('_cur_good', 9); s.key('e', 80)             # (1800 gold, and rum)
+    def typed(*keys):
+        for k in keys: s.key(k, 60); s.look()
+        for v in ('_nhold', '_hold_tons', '_naming'): s.var(v)
+        return len(keys)
+    typed('shift l', '3', '0', 'enter'); typed('shift u', '1', '2', 'enter'); typed('shift l', '4', 'esc')
+    r = s.run()
+    has(r[0], 'How much Rum', 'should be', 'Amount: 100_'); has(r[2], 'Amount: 30_'); has(r[7], 'should be sold', 'Amount: 30_'); assert not any('{' in l for x in (r[0], r[7]) for l in x)
+    got = [tuple(b[0] for b in r[i:i + 3]) for i in (4, 11, 17)]
+    assert got == [(1, 30, 0), (1, 18, 0), (1, 18, 0)], got
+
+
 def news():
     """thirty turns: what they bring is told on the planks, and the town it is about is one key away"""
     s = Session(); settled(s)
@@ -396,7 +417,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

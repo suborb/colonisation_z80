@@ -142,8 +142,10 @@ void orders_on_map(uint16_t keys) __banked                    /* the keys that h
 
 void empty_hold(uint8_t n) __banked
 {
+    static uint8_t g;
+
     sure = 0;
-    add_stock(hold_good[n], hold_tons[n]);
-    drop_hold(n);
+    g = hold_good[n];
+    add_stock(g, take_from(n));
     save_colony();
 }

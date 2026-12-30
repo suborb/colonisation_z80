@@ -256,6 +256,15 @@ def main(show):
         put(outsider=255)
         town = next(k for k in range(val('nc').value) if cu('cnation')[k] == 0)
         c.load_colony(town)
+        kind, cu('utype')[ship] = cu('utype')[ship], 15            # (a galleon: his people are aboard)
+        for there in (0, 1):                                    # (how much of it: loaded, unloaded)
+            put(in_europe=there, open_col=town, cur_ship=ship, cur_good=13); val('boycott', u16).value = 0; put(nhold=0)
+            c.stow(ship, 14, 80)
+            if not there: c.add_stock(13, 50)
+            for off in (0, 1):
+                assert c.ask_amount(off, 255) & 255, f'nothing to {"un" * off}load'
+                draw(f'name how much {there} {off}', lambda: c.amount_key(0), 24)
+        put(in_europe=0, open_col=255, nhold=0); cu('utype')[ship] = kind; c.load_colony(town)
         rec = cu('rec'); R = {n: int(re.search(rf'#define {n} (\d+)', heads)[1]) for n in ('R_ITEM', 'R_HAMMERS')}
         def show_town(name, k=town):
             c.draw_colony(k); rows = [bytes(small)[65 * r:65 * r + 15] for r in range(24)]
