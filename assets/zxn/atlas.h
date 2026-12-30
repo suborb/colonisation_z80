@@ -1,4 +1,6 @@
-/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py) */
+/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py), and where it is */
+#define ATLAS_PAGE 40                    /* its first 8 KB page */
+#define SCRATCH_PAGE 95                  /* for unpacking */
 #define PIC_MOUNTAIN 12
 #define PIC_HILLS 28
 #define PIC_FOREST 44

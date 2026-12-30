@@ -149,7 +149,8 @@ def make_atlas(out):
     for bank in range(3):
         (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
     (out / 'atlas.h').write_text(
-        '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py) */\n'
+        '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py), and where it is */\n'
+        + f'#define ATLAS_PAGE 40                    /* its first 8 KB page */\n#define SCRATCH_PAGE {portraits.SCRATCH}                  /* for unpacking */\n'
         + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNEXPLORED', 'PIC_PLOWED', 'PIC_UNITS', 'PIC_LOST_CITY', 'PIC_BAY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT', 'PIECE_FRINGE', 'PIECE_COAST', 'PIECE_MOUTH', 'PIECE_ROAD', 'PIECE_RESOURCE'))
         + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
         + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')

@@ -643,16 +643,15 @@ uint8_t in_sight(uint8_t x, uint8_t y) __banked           /* (the map cursor is 
     return vis_pri[(y - vy) * VIEW_W + (x - vx)] & WATCHED;
 }
 
-/* a unit's picture at any pixel, over what is there: by way of the cell off the screen */
+/* a unit's picture at any pixel, over what is there */
 void unit_at(uint8_t x, uint8_t y, uint8_t unit) __banked
 {
-    uint8_t line[16], i, at;                            /* (on the stack, for plat_poke) */
+    static uint8_t what[5];                             /* (as plat_blit() wants it; 32 pictures on a page) */
 
-    for (i = 0; i < 16; i++) {
-        at = y + i;
-        plat_peek(SCREEN_PAGE + (at >> 5), (uint16_t)(at & 31) << 8 | x, line, 16);
-        plat_poke(SPARE_PAGE, (uint16_t)i << 8, line, 16);
-    }
-    plat_sprite(0, SPARE_ROW, picture(unit));
-    plat_shrink(x, y, 1);
+    unit = picture(unit);
+    what[0] = ATLAS_PAGE + (unit >> 5);
+    what[1] = 0;
+    what[2] = unit & 31;
+    what[3] = what[4] = 16;
+    plat_blit(x, y, what);
 }

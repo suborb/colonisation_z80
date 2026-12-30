@@ -107,7 +107,7 @@ def make(out):
     (out / 'portraits.inc').write_text(inc)
     (out / 'faces.h').write_text(f'/* made by tools/portraits.py */\n#define WOODCUTS {len(NAMES) - len(CUTS)}\n#define HARBOUR {NAMES.index("PortL")}\n')
     (out / 'portraits.h').write_text(
-        f'/* made by tools/portraits.py */\n#define SCRATCH_PAGE {SCRATCH}\n'
+        '/* made by tools/portraits.py */\n'
         'static const uint8_t face_tab[] = {           /* width, height, first strip, strips */\n    ' + ', '.join(f'{a}, {b}, {c}, {d}' for a, b, c, d in head) + '\n};\n'
         'static const uint8_t strip_page[] = { ' + ', '.join(str(w[0]) for w in where) + ' };\n'
         'static const uint16_t strip_at[] = { ' + ', '.join(str(w[1]) for w in where) + ' };\n'

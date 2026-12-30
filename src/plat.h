@@ -44,8 +44,6 @@ void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour);   /*
 void plat_letter(uint8_t x, uint8_t row, uint8_t ch, uint8_t ink) __smallc;     /* a letter of the Amiga's, or of the small ones, over what is there, from pixel x on; in wood.c's code bank */
 uint8_t plat_screen(uint8_t n);                          /* one of the pictures that fill the screen (tools/screens.py), from the disc: 0 when it is not there; in the same bank */
 void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel (x, y): desc = page, offset (u16), w, h; pixels of the transparent colour are not drawn; y + h < 256, x + w <= 256 */
-#define SCREEN_PAGE 18                                   /* the first of the picture's six pages: 32 lines of 256 pixels each */
-#define SPARE_PAGE 95
 #define SPARE_ROW 154                                    /* ty of a cell that is not on the screen (with tx 0): its page is the scratch page of tools/portraits.py */
 void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc;     /* copies that cell to pixel (x, y), one pixel of every `step` (1, 2, 4 or 8) each way; in view.c's code bank */
 void plat_unpack(uint8_t page, uint16_t off, uint8_t to);  /* unpacks (zx0) what is at offset off of 8 KB page `page` into the page `to` */

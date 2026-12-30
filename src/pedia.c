@@ -14,7 +14,6 @@ uint8_t leaf;
 #include "pedia_tab.h"
 #include "leaf.h"
 
-#define SCRATCH_PAGE 95                 /* as portraits.py has it */
 #define NONE 255
 #define NO 99                           /* in grows */
 

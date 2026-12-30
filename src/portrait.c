@@ -3,6 +3,7 @@
 #include "plat.h"
 #include "game.h"
 #include "portraits.h"
+#include "atlas.h"
 #include "faces.h"
 
 #pragma codeseg BANK_40
