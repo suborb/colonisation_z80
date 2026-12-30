@@ -304,7 +304,7 @@ def news():
     for _ in range(30): s.key('n', 240); s.look(); s.key('down', 30); s.key('enter', 80); s.look(); s.key('esc', 60); s.key('esc', 60); s.key('enter', 30)
     seen = s.run(); told = [i for i in range(0, len(seen), 2) if any('News of the colonies' in l for l in seen[i])]
     assert told, 'no news in thirty turns'
-    there = [i for i in told if any('Exit|Build' in l or 'Exit|Recruit' in l for l in seen[i + 1])]
+    there = [i for i in told if any('Exit|Build' in l or 'Exit|Sail' in l for l in seen[i + 1])]
     assert there == told, (told, there)
     return f'{len(told)} turns with news'
 

@@ -526,7 +526,8 @@ void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) __banked;   
 void event_words(void) __banked;        /* world.c: ev_kind and so on, in a few words */
 void picture_at(uint8_t x, uint8_t y, uint8_t pic) __banked;       /* view.c: one of the atlas's */
 void blink(uint8_t on) __banked;        /* view.c: the selected unit is seen, or what is under it */
-extern uint8_t hidden;                  /* while a unit slides: which, the map is drawn without it; or NO_UNIT.  Else 255 */
+extern uint8_t hidden;
+extern uint8_t arriving;                 /* the unit that slid last */                  /* while a unit slides: which, the map is drawn without it; or NO_UNIT.  Else 255 */
 #define NO_UNIT 254
 void show_step(uint8_t i, uint8_t x, uint8_t y) __banked;
 
@@ -772,6 +773,15 @@ void press(uint16_t keys);
 void press_more(uint8_t keys);
 void redraw(void);
 void redraw_town(void);
+void go_out_as(uint8_t what) __banked;                              /* the chosen colonist, or the one outside, takes up another trade out there */
+uint8_t orders_of(uint8_t f);
+void town_letter(uint8_t x, uint8_t row, uint8_t i);
+void board_next(uint8_t i, uint8_t on);
+void send_out(uint8_t aboard);
+extern uint8_t refused;
+void says_refused(void) __banked;
+void says_boarding(void) __banked;
+uint8_t left_town(void);
 uint8_t order_now(uint8_t what) __banked;         /* orders.c,: the menu of orders with this chosen; 0 when it is not on it */
 uint8_t order_row(uint8_t row) __banked;          /* the line of the list that stands there; 0 when it is not a plain list, 2 when there is nothing */
 enum { DO_TOWN, DO_PLACE, DO_EUROPE, DO_SENTRY, DO_ROUTE, DO_EDIT, DO_FOUND, DO_PILLAGE, DO_DUMP, DO_DISBAND };
@@ -787,10 +797,9 @@ extern uint8_t outsider;                 /* the one chosen outside the open town
 uint8_t take_gear(uint8_t i, uint8_t good) __banked;                /* pioneer.c: what is carried by hand on a town's screen: muskets, horses or tools to unit i outside, */
 uint8_t equip(uint8_t i, uint8_t good) __banked;                    /* or to colonist i, who leaves the town with them; */
 void hand_back(uint8_t i) __banked;                                 /* unit i gives all he has back; */
+void empty_hold(uint8_t n) __banked;                                /* hold n into the warehouse */
 uint8_t bless(uint8_t i) __banked;                                  /* he goes out as a missionary; */
 uint8_t go_inside(uint8_t i) __banked;                                 /* he joins the town: 0, or how many live there now; */
-void wait_for_ship(uint8_t i) __banked;                             /* he goes aboard the next ship that leaves, or no longer; */
-void empty_hold(uint8_t n) __banked;                                /* hold n into the warehouse */
 /* on the docks in Europe (europe.c): */
 enum { DOCK_BOARD, DOCK_STAY, DOCK_FRONT, DOCK_ARM, DOCK_SELL_ARMS, DOCK_TOOLS, DOCK_SELL_TOOLS, DOCK_HORSES, DOCK_SELL_HORSES, DOCK_BLESS, DOCK_UNBLESS, DOCK_NOTHING };
 uint8_t dock_can(uint8_t i, uint8_t what) __banked;

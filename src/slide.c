@@ -93,7 +93,7 @@ void show_step(uint8_t i, uint8_t x, uint8_t y) __banked        /* unit i goes t
     }
     px = (from_x - vx) << 4;
     py = (from_y - vy) << 4;
-    hidden = i;                                         /* the map without it */
+    hidden = arriving = i;                              /* the map without it */
     if (!view_on)
         show_map();
     plat_slide(px, py, 1);

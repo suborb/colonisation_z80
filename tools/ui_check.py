@@ -32,8 +32,36 @@ class Player(play_check.Both):
         self.frame()
         self.frame()
 
+    was_open = None
+
     def frame(self):
+        self.left()
         self.c.ui_frame()
+
+    def left(self):
+        """PORT: whoever comes out of a town finds the ship there chosen, or the next who waits for orders"""
+        g, k = self.g, self.was_open
+        self.was_open = g.open
+        if k is None or g.open is not None or g.sel != 255 or self.val('viewing').value or g.busy(): return
+        x, y = g.cols[k][:2]
+        i = g.ship
+        if i < len(g.units) and g.units[i][3] == 0 and g.moves[i] and not g.flag[i] & g.PASSED and tuple(g.units[i][:2]) == (x, y): g.sel, g.cur = i, [x, y]
+        else: g.select_next()
+        self.seen['out of a town: ' + ('nobody' if g.sel == 255 else 'the ship' if g.sel == i else 'the next')] += 1
+
+    def out(self, aboard=False):
+        """the chosen colonist is to leave the town"""
+        g = self.g
+        c = g.colony(g.open)
+        x, y = g.cols[g.open][:2]
+        if c.may_leave() if aboard else c.pop() > 1 and c.may_leave() or c.pop() == 1 and not c.level(0) and not any(tuple(u[:2]) == (x, y) and u[3] == 0 and 13 <= u[2] <= 18 for u in g.units):
+            n = len(g.outside(g.open))
+            g.key('o')
+            if aboard and len(g.outside(g.open)) > n:
+                who = next(i for i in g.outside(g.open) if i not in self.stood)
+                g.by_hand('wait', who)
+        elif aboard and c.pop() == 1 and not c.level(0): g.sure = 0
+        else: g.sure = 0
 
     def tap(self, code):
         self.val('the_key').value = code
@@ -74,7 +102,8 @@ class Player(play_check.Both):
         name = self.g.keyboard(k)
         if name is None: return False
         self.seen[name] += 1
-        self.g.key(k)
+        if k == 'o' and self.g.open is not None and not self.g.cols[self.g.open][2] and not self.g.claim: self.out()
+        else: self.g.key(k)
         self.tap(CODE.get(name) or ord(name))
         return True
 
@@ -173,10 +202,16 @@ class Player(play_check.Both):
             if to == A_FIELD: did = 'carried to a field', self.ref(NAME[there])
             elif to == A_SHOP: did = 'carried to a shop', self.send(there)
             elif to == A_PERSON and not where(there): did = 'carried to somebody', self.send(rec[ec.R_FOLK + 2 * there])
-            elif to in (THE_TOWN, THE_GATE, AN_OUTSIDER): did = 'carried out', self.ref('o')
+            elif to in (THE_TOWN, THE_GATE, AN_OUTSIDER): did = 'carried out', self.out()
+            elif to in (THE_SHIP, A_HOLD):
+                if to == THE_SHIP: g.ship = there
+                self.stood, had = set(g.outside(g.open)), g.sure
+                self.out(True)
+                did = 'carried aboard' if len(g.outside(g.open)) > len(self.stood) else 'cannot leave', None
         elif what == AN_OUTSIDER:
             if to == A_GOOD: did = 'gear back', g.by_hand('back', who)
             elif to in (THE_SHIP, A_HOLD): did = 'waits for a ship', g.by_hand('wait', who)
+            elif to == THE_GATE: did = 'waits no longer', g.by_hand('stay', who)
             elif to == A_SHOP and there == 16 and g.units[who][2] != 3: did = 'blessed', g.by_hand('bless', who)
             elif to in (A_FIELD, A_SHOP, A_PERSON, THE_LINE, THE_TOWN):
                 g.by_hand('settle', who)
@@ -194,6 +229,9 @@ class Player(play_check.Both):
         elif what == A_HOLD and to == A_GOOD:
             if who != 255: did = 'a hold unloaded', g.by_hand('empty', who)
         elif what == THE_SHIP and to == A_GOOD: did = 'unloaded', self.ref('u')
+        if not did and what == to == NO_SPOT and self.val('menu').value:           # the custom house: its list
+            assert g.colony(g.open).has(ec.CUSTOM_HOUSE) and self.menu_text()[0] == 'Which cargos shall we export?'
+            did = 'the custom house', self.tap(27)
         self.seen['in a town: ' + (did[0] if did else 'nothing')] += 1
 
     def menu_text(self):
@@ -872,6 +910,7 @@ def play(a):
         except Exception as e:
             import traceback; traceback.print_exc()
             print(f'seed {seed}, event {n}, {what}'); return False, p.seen
+        p.left()
         g.look(); p.c.look()                    # (a screen that is drawn again looks round too)
         now = [k for k in p.seen if p.seen[k] != before[k]]
         if p.differs(f'seed {seed}, event {n}, {what}, {now}'): return False, p.seen

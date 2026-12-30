@@ -83,6 +83,10 @@ def money(m): return m('gold') + 256 * m('gold', 1)
 
 
 HOME = gc.new_game().units[0][:2]
+# a caravel in the port of the town that TOWN opens, and the soldier who stands there
+PORT, SOLDIER = (47, 41), 71
+IN_PORT = AMERICA + [('poke', [(n, N, v) for n, v in (('ux', 47), ('uy', 41), ('utype', 13), ('uspec', 19), ('unation', 0), ('uboard', 0), ('uflag', 0), ('umoves', 12))] + [('nu', 0, N + 1)])] + SHIP + TOWN
+ABOARD = drag((166, 136), (10, 152))
 CASES = {
     'title': (AMERICA, dict(title=0, turn=1, px=40, py=117)),
     'wait': (AMERICA + SHIP, dict(sel=0)),
@@ -93,6 +97,12 @@ CASES = {
     'gear back': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)), {}, lambda m: muskets(m) == 50),           # (the soldier outside the town: to the warehouse)
     'gear again': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)) + drag((245, 175), (166, 136)), {}, lambda m: m('open_col') != 255 and muskets(m) == 0 and m('outsider') < 254),
     'a job': (AMERICA + SHIP + TOWN + bar('Jobs') + click(100, 60), dict(menu=0), lambda m: m('open_col') != 255 and field(m) is not None and m.ram[RECORDS + m('open_col') * economy.SIZE + economy.R_FOLK] == 5),        # (a lumberjack)
+    'waits for the ship': (IN_PORT + ABOARD + ABOARD, {}, lambda m: m('uflag', SOLDIER) == 16),
+    'and no longer': (IN_PORT + ABOARD + drag((166, 136), (230, 136)), {}, lambda m: m('uflag', SOLDIER) == 0),
+    'the ship is chosen': (IN_PORT + ABOARD + bar('Exit'), dict(open_col=255, sel=N)),
+    'they sail': (IN_PORT + ABOARD + bar('Exit') + click(152, 72), {}, lambda m: [m('ux', N), m('uy', N), m('ux', SOLDIER), m('uy', SOLDIER), m('uboard', SOLDIER)] == [48, 40, 48, 40, N + 1]),
+    'the last one stays': (IN_PORT + drag((8, 56), (10, 152)), {}, lambda m: m('open_col') != 255 and field(m) is not None),
+    'from his work to the ship': (IN_PORT + drag((166, 136), (40, 40)) + drag((8, 56), (10, 152)), {}, lambda m: m('open_col') != 255 and m('uflag', m('outsider')) == 16 and m('utype', m('outsider')) == 0),       # (the soldier goes in first, for two to be there)
     'a report': (AMERICA + bar('Reports') + click(100, 20), dict(leaf=2, menu=0)),
     'out of a report': (AMERICA + bar('Reports') + click(100, 20) + bar('Back', 'Previous'), dict(leaf=0, menu=0, turn=1)),
     'the pedia': (AMERICA + bar('Pedia') + click(150, 12) + click(20, 20), dict(leaf=8, menu=0, opened=1)),

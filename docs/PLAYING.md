@@ -50,7 +50,7 @@ On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same)
 Reports and the Colonizopedia: right or Space the next page, left the one before, Esc back; in a list the arrows and Enter, or a click. **Terrain information** in the Reports menu tells of the square under the cursor.
 In the Labor report a click on a trade shows where those people are. The Colonizopedia tells of goods, units, terrain, skills, buildings, founding fathers and twelve other matters.
 
-The unit whose turn it is blinks. Nobody is asked for orders while aboard a ship at sea. A ship with people aboard that is moved against the land asks whether they shall make landfall. A ship that goes on east along the sea lane, or off the map, is asked whether it sails for Europe.
+When you leave a town the ship in its port is selected, if it can still move; otherwise the next unit that waits for orders. The unit whose turn it is blinks. Nobody is asked for orders while aboard a ship at sea. A ship with people aboard that is moved against the land asks whether they shall make landfall. A ship that goes on east along the sea lane, or off the map, is asked whether it sails for Europe.
 **Find a town** in the View menu lists your towns and shows the one you take. The first time something important happens there is a picture; any key or click goes on.
 
 The colony screen (your own colonies; others can only be looked at). At the left the land and the food (made - eaten, and what is left over), hammers, bells and what is being built; beside it the buildings, each with what it makes in
@@ -66,7 +66,9 @@ With the mouse, click to choose, hold and carry:
 | somebody outside | the warehouse | he hands in all he has |
 | somebody outside | a square, a building, or the people of the town | he joins the town and works there |
 | somebody outside | the church | he becomes a missionary (a missionary taken there preaches in the town) |
-| somebody outside | a ship | he goes aboard the next ship that leaves (white line); again: he stays |
+| somebody outside | a ship | he will board the next ship that leaves: an S beside him, and a white line |
+| somebody outside | outside again | he stays |
+| a colonist | a ship | he leaves the town and boards, all at once (the last one cannot while a ship is in port; with a stockade three must stay) |
 | somebody of the town | a square or a building | he works there |
 | somebody of the town | outside (right of the line), or the town in the middle of the land | he leaves the town. With a stockade three must stay. The last one twice abandons the town, unless a ship is in port |
 | a good | a ship or its holds | loads up to 100 tons |

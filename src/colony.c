@@ -171,6 +171,7 @@ static void draw_people(uint8_t mine)
                 art_person(x, PEOPLE_TOP, uspec[i]);
             if (i == outsider || uflag[i] & SENTRY)                 /* (white: goes aboard the next ship that leaves) */
                 plat_fill(x, PEOPLE_TOP + 14, 14, 2, i == outsider ? GOLD : WHITE);
+            town_letter(x, PEOPLE_TOP / 8, i);
             x += step;
         }
 }
@@ -194,6 +195,7 @@ static void draw_port(void)
                 continue;
             }
             unit_at(x, PORT_TOP + 1, i);
+            town_letter(x, PORT_TOP / 8, i);
             if (i == cur_ship)
                 plat_fill(x, PORT_TOP + 17, 16, 2, GOLD);
             x += 17;
@@ -333,7 +335,9 @@ void draw_colony(uint8_t k) __banked
     para_num(rec[R_POP]);
     para_end();
     para(1);
-    if (sure)
+    if (refused)
+        says_refused();
+    else if (sure)
         para_add(sure == 2 ? "Abandon this colony and all of our hard work?  Once more: yes" : "This colonist forgets the trade?  Once more: yes");
     else if (mine && outsider < A_GOODS_LINE) {                             /* who was chosen outside the gate */
         i = outsider;
@@ -348,7 +352,7 @@ void draw_colony(uint8_t k) __banked
             para_add(" tools");
         }
         if (uflag[i] & SENTRY)
-            para_add(": goes aboard the next ship");
+            says_boarding();
         else if (!utype[i])
             para_add(": bring muskets, horses or tools");
     } else if (mine && outsider == A_GOODS_LINE) {                  /* what becomes of the chosen good */

@@ -1428,6 +1428,7 @@ def check_sight(lib, seed, count=300):
             near = i % 2 or i > 40
             u[:] = [clamp(middle[0] + r.randrange(-6, 7), 57) if near else r.randrange(58), clamp(middle[1] + r.randrange(-5, 6), 71) if near else r.randrange(72), r.randrange(23), r.choice((0, 1, 2, 3, 4, 7) if i < 60 else (1, 4))]
             if u[3] == 7 or r.random() < .1: u[0] = u[1] = 255
+            g.board[i] = b.arr('uboard', 160)[i] = 0        # (nobody is aboard a ship that is not there)
             for name, v in zip(('ux', 'uy', 'utype', 'unation'), u): b.arr(name, 160)[i] = v
             if u[3] < 4:
                 g.spec[i] = b.arr('uspec', 160)[i] = r.choice((20, 21, 22, 24, r.randrange(29)))

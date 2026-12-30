@@ -16,5 +16,4 @@ void open_menu(uint8_t which) __banked;
 void menu_again(void) __banked;                                     /* the chosen line has changed */
 uint8_t menu_does(uint8_t key, uint8_t row, uint8_t what) __banked; /* what: 1 the pointer has moved, 2 the right button, 4 the left one */
 uint8_t job_yield(uint8_t i, uint8_t job, uint8_t what) __banked;   /* economy.c; i 255: the one outside */
-void go_out_as(uint8_t what) __banked;                              /* the chosen colonist, or the one outside, takes up another trade out there */
 void customs(uint8_t click) __banked;                               /* what the custom house sells, if there is one; click: and the pointer is on it */

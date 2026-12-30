@@ -517,11 +517,13 @@ class Combat:
 
     def by_hand(self, what, who, good=0):
         """in the open town: 'take' unit who takes the good, 'equip' colonist who leaves with it, 'back' he hands in all he has, 'bless' he becomes a missionary, 'settle' he joins the town, 'wait' he
-        goes aboard the next ship that leaves (or no longer), 'empty' hold number who goes into the warehouse"""
+        goes aboard the next ship that leaves ('stay': or no longer), 'empty' hold number who goes into the warehouse"""
         self.sure = 0
         c = self.colony(self.open)
         r = c.r
-        if what == 'wait': self.flag[who] ^= SENTRY
+        if what == 'wait':
+            if self.ship != 255 and self.units[self.ship][2] != 12: self.flag[who] |= SENTRY           # (not aboard a wagon train)
+        elif what == 'stay': self.flag[who] &= ~SENTRY
         elif what == 'empty':
             _, g, n = self.holds.pop(who)
             ec.put16(r, ec.R_GOODS + 2 * g, c.stock(g) + n)

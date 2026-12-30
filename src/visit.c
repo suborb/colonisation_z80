@@ -217,3 +217,8 @@ void draw_converts(uint8_t k, uint8_t tribe) __banked
     tell(3, k == 255 ? tale_text[tribe] : T_INDIANSCONVERT);
     para_text(23, go_hint);
 }
+
+void says_boarding(void) __banked                       /* in the town's header, of one who is to go aboard */
+{
+    para_add(cur_ship != 255 && !free_holds(cur_ship) ? ": waits, for this ship is full" : ": will board the next ship to leave");
+}

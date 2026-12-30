@@ -623,7 +623,7 @@ void more_key(uint8_t keys)                             /* on the colony screen:
 #pragma constseg BANK_5
 const char choose_hint[] = "Use the arrows, then press Enter", go_hint[] = "Press Enter to continue";
 uint8_t told_id = 255, music_on = BACKGROUND_MUSIC | EVENT_MUSIC | SOUND_EFFECTS, noise = 255;
-uint8_t options = SHOW_INDIANS | SHOW_FOREIGN | SHOW_OWN, hidden = 255;
+uint8_t options = SHOW_INDIANS | SHOW_FOREIGN | SHOW_OWN, hidden = 255, arriving;
 uint8_t quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot;
 uint16_t buy_cost;                                      /* what buy_item() asks */
 
@@ -644,6 +644,84 @@ void redraw(void)
     gold_top = 255;
     para_width = PARA_WIDTH;
     draw_map();
+}
+
+/* ---- the town's gate and its port: what the screen says and does about who goes aboard (in the main code: the banks are full) ---- */
+static uint8_t was_open = 255;
+uint8_t refused;                        /* why the chosen colonist cannot leave: 1 a ship is in port and he is the last, 2 the stockade */
+
+uint8_t orders_of(uint8_t f)            /* the letter on the flag, as on the Amiga: 1 + its number, or 0 (a trade route is a G too) */
+{
+    if (f & FORT)
+        return 1;
+    if (f & SENTRY)
+        return 2;
+    if (f & ROUTED)
+        return 3;
+    if (f & PLOWING)
+        return 4;
+    return f & ROADWORK ? 5 : 0;
+}
+
+void town_letter(uint8_t x, uint8_t row, uint8_t i)     /* unit i's, beside its picture at x */
+{
+    static uint8_t k, d;
+
+    k = orders_of(uflag[i]);
+    d = power_of(PLAYER);
+    if (k)
+        plat_small((x + 1) >> 2, row, "FSGPR"[k - 1], d == 2 ? BLACK : WHITE, d + FLAG_COLOUR_0);
+}
+
+void board_next(uint8_t i, uint8_t on)  /* he goes aboard the next ship that leaves, or no longer */
+{
+    sure = 0;
+    if (!on)
+        uflag[i] &= ~SENTRY;
+    else if (cur_ship != 255 && is_ship(utype[cur_ship]))
+        uflag[i] |= SENTRY;
+}
+
+void send_out(uint8_t aboard)           /* the chosen colonist leaves the town, to go aboard the next ship or not; or the header says why he cannot */
+{
+    static uint8_t i;
+
+    refused = 0;
+    if (rec[R_POP] > (has_building(0) ? 3 : 1)) {
+        if (aboard) {
+            outsider = 255;
+            go_out_as(0);
+            if (outsider != 255)
+                board_next(outsider, 1);
+        }
+    } else if (has_building(0))
+        refused = 2;
+    else
+        for (i = 0; i < nu; i++)
+            if (unation[i] == PLAYER && is_ship(utype[i]) && ux[i] == cx[open_col] && uy[i] == cy[open_col])
+                refused = 1;
+    if (refused | aboard)
+        redraw_town();
+    else
+        press_more(KEY_OUT);
+}
+
+uint8_t left_town(void)                 /* the player has just come out of a town: the ship there is the next to be asked for orders, or whoever is.  1 when somebody is */
+{
+    static uint8_t k;
+
+    k = was_open;
+    was_open = open_col;
+    if (k == 255 || open_col != 255 || sel != 255 || viewing || busy())
+        return 0;
+    if (cur_ship < nu && unation[cur_ship] == PLAYER && umoves[cur_ship] && !(uflag[cur_ship] & PASSED) && ux[cur_ship] == cx[k] && uy[cur_ship] == cy[k]) {
+        sel = cur_ship;
+        look_at(sel);
+        curx = cx[k];
+        cury = cy[k];
+    } else
+        select_next();
+    return sel != 255;
 }
 
 void redraw_town(void)                                  /* (somebody or something else has been chosen) */

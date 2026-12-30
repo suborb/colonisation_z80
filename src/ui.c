@@ -15,7 +15,7 @@ static const char *const bar_text[] = {                             /* the bar: 
     "Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn",
     "Set the place|Cancel",
     "Exit|Build|Buy|Jobs",
-    "Exit|Recruit|Purchase|Train|Sail",
+    "Exit|Sail",
     "OK",
     "OK|Back",
     "Back|Save|Score|Powers|Independence",
@@ -31,7 +31,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
     { KEY_SYM('g'), KEY_SYM('v'), KEY_SYM('o'), KEY_SYM('r'), KEY_SYM('t'), KEY_SYM('p'), 'e', 'w', 'n', 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 'c', 'b', 'j', 0, 0, 0, 0, 0, 0 },
-    { K_ESC, 'r', 'p', 't', 's', 0, 0, 0, 0, 0 },
+    { K_ESC, 's', 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ENTER, K_ESC, 0, 0, 0, 0, 0, 0, 0, 0 },
     { K_ESC, 's', 'b', 'g', 't', 0, 0, 0, 0, 0 },
@@ -436,7 +436,7 @@ static void town_key_of(uint8_t key)
     case 's': press(KEY_SHIPS); return;
     case 'l': press(KEY_LOAD); return;
     case 'u': press(KEY_UNLOAD); return;
-    case 'o': press_more(KEY_OUT); return;
+    case 'o': send_out(0); return;
     case 'p': press_more(KEY_TRADE); return;
     case 'r': rename_town(); return;
     }
@@ -541,7 +541,9 @@ static void bring_in(uint8_t what)
     if (what == A_GOOD)
         hand_back(from_spot);
     else if (what == THE_SHIP || what == A_HOLD)
-        wait_for_ship(from_spot);
+        board_next(from_spot, 1);
+    else if (what == THE_GATE)
+        board_next(from_spot, 0);
     else if (what == A_SHOP && there == JOB_PREACHER && utype[from_spot] != MISSIONARY)
         bless(from_spot);
     else if (what == A_FIELD || what == A_SHOP || what == A_PERSON || what == THE_LINE || what == THE_TOWN) {
@@ -586,7 +588,12 @@ static void town_up(void)
         else if (what == A_PERSON && field_of(spot) == 255)         /* (to where somebody works indoors) */
             send_to(rec[R_FOLK + 2 * spot]);
         else if (what == THE_TOWN || what == THE_GATE || what == AN_OUTSIDER)
-            press_more(KEY_OUT);
+            send_out(0);
+        else if (what == THE_SHIP || what == A_HOLD) {
+            if (what == THE_SHIP)
+                cur_ship = spot;
+            send_out(1);
+        }
         return;
     case AN_OUTSIDER:
         bring_in(what);
@@ -1317,6 +1324,8 @@ void ui_frame(void) __banked
     }
     if (title | disk)
         hint_forget();
+    if (left_town())
+        redraw();
     line_y = (uint8_t)(py - BAR) >> 3;
     if (py < BAR)
         line_y = 255;

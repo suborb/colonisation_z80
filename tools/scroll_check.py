@@ -13,13 +13,14 @@ C = '''
 #include "plat.h"
 #include "game.h"
 const int8_t DX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, DY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-uint8_t nu, nc, nv, nc0, hidden = 255, sel = 255, curx, cury, vx, vy, box_up, box_bare, quiet, view_on;
+uint8_t nu, nc, nv, nc0, hidden = 255, arriving, sel = 255, curx, cury, vx, vy, box_up, box_bare, quiet, view_on;
 uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uspec[MAXU], uboard[MAXU], uflag[MAXU];
 uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], wx[MAXV], wy[MAXV], wpic[MAXV], wflag[MAXV];
 uint16_t cuts_seen = 0xFFFF;
 uint8_t bit(const uint8_t *map, uint16_t at) { if (at >= MAP_W * MAP_H) abort(); return map[at >> 3] >> (at & 7) & 1; }
 uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
 uint8_t has_father(uint8_t f) { return 0; }
+uint8_t orders_of(uint8_t f) { return f & FORT ? 1 : f & SENTRY ? 2 : f & ROUTED ? 3 : f & PLOWING ? 4 : f & ROADWORK ? 5 : 0; }
 uint8_t power_of(uint8_t n) { return n; }
 void cut(uint8_t n) { }
 void sights(uint8_t x, uint8_t y, uint8_t ship) { }

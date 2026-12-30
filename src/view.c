@@ -260,19 +260,6 @@ static void put(uint8_t pri, uint8_t pic, uint8_t flag, uint8_t told)
     }
 }
 
-static uint8_t orders_of(uint8_t f)     /* the letter on the flag, as on the Amiga: 1 + its number, or 0 (a trade route is a G too) */
-{
-    if (f & FORT)
-        return 1;
-    if (f & SENTRY)
-        return 2;
-    if (f & ROUTED)
-        return 3;
-    if (f & PLOWING)
-        return 4;
-    return f & ROADWORK ? 5 : 0;
-}
-
 static void build_overlay(void)
 {
     static uint8_t i, t;
@@ -288,7 +275,7 @@ static void build_overlay(void)
         if (in_view(wx[i], wy[i]))
             put(A_VILLAGE, PIC_UNITS + wpic[i], wflag[i], 0);
     for (i = 0; i < nu; i++) {
-        if (!in_view(ux[i], uy[i]) || i == hidden || uboard[i] == hidden + 1)     /* (and those aboard her) */
+        if (!in_view(ux[i], uy[i]) || i == hidden || (uboard[i] && i != arriving))     /* (nor those aboard a ship, until she has taken them along: only one who steps ashore) */
             continue;
         t = utype[i];
         put(t >= 13 && t <= 18 ? A_SHIP : A_UNIT, picture(i), unation[i] != NATIVE ? unation[i] + 1 : 0, unation[i] == PLAYER ? orders_of(uflag[i]) : 0);

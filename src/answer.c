@@ -286,10 +286,3 @@ uint8_t still(uint8_t kind, uint8_t k, uint8_t arg) __banked                  /*
     w_next = (w_next + 1) & (WAITS - 1);
     return 0;
 }
-
-/* ---- for pioneer.c, whose bank is full too ---- */
-void wait_for_ship(uint8_t i) __banked
-{
-    sure = 0;
-    uflag[i] ^= SENTRY;
-}
