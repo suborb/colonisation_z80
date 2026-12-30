@@ -8,6 +8,7 @@
 //   100 shot a.png      the screen
 //   100 peek 32 0 16    16 bytes of page 32 (32-63 RAM, 20 video, 21 characters; and for us 22 the text, 23 its colours) from offset 0, to the output
 //   100 poke 32 0 1 2 3 and bytes into it
+//   100 trace a.txt   from now on what the DAC and the AYs are given goes to a file: the time in lines (262 a frame), the port, the value
 //   100 exit
 #define private public
 #define protected public
@@ -108,6 +109,15 @@ int main(int argc, char **argv) {
                 a >> page >> offset;
                 while (a >> v)
                     if (auto p = at(state.get(), page, offset++)) *p = v;
+            } else if (e.what == "trace") {
+                FILE *f   = fopen(e.rest.c_str(), "w");
+                auto  s   = state.get();
+                auto  old = s->z80Core.ioWrite;
+                s->z80Core.ioWrite = [f, s, old, &frame](uint16_t addr, uint8_t data) {
+                    int port = addr & 0xFF;
+                    if (port == 0xEC || (port >= 0xF6 && port <= 0xF9)) fprintf(f, "%ld %X %d\n", frame * 262 + s->video.videoLine, port, data), fflush(f);
+                    old(addr, data);
+                };
             } else if (e.what == "exit") {
                 fflush(stdout);
                 _exit(0);

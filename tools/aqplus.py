@@ -3,15 +3,16 @@
   aqplus.py gen     build/aqplus/gen: which 16 KB page each of the program's banks is in (banks.inc), the text's colours and letters, letters.h
   aqplus.py pack    after linking: does it fit, and build/aqplus/sd/colony.dat, the banks one after another as plat_init() reads them
 The banks have the Next's numbers, as in src/; the tables of assets/zxn say 8 KB pages, two to a bank."""
-import re, sys
+import re, struct, sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ZXN, OUT = ROOT / 'assets/zxn', ROOT / 'build/aqplus'
 CODE = [25, 24, 23, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 6]
-DATA = [20, 21, 22, 26, 27, 28, 29, 30, 32, 42, 43, 47]
-DISC = [12, 13, 14, 15, 16, 17, 18, 19, 44, 45, 46, 4]         # read when needed, an 8 KB page at a time: pages.dat
-FILES = {b: f'portraits_{b}.bin' for b in DISC} | {4: 'music_4.bin'}
+DATA = [20, 21, 22, 26, 27, 32, 42, 43, 47, 1, 0, 30]               # 26 and 27: the town's art, packed (pack_art()); 1: the tune that plays, with its player; 0: the sound that plays; 30: the towns' records
+DISC = [12, 13, 14, 15, 16, 17, 18, 19, 44, 45, 46, 4, 29]         # read when needed, an 8 KB page at a time: pages.dat
+FILES = {b: f'portraits_{b}.bin' for b in DISC} | {4: 'music_4.bin', 29: 'art_3.bin'}              # (the last two for the Colonizopedia's texts in them)
 FIRST, MAIN5 = 32, 58                           # the RAM's first page; bank 5's, which is always at $8000 (the bootstrap has the program in pages 56 to 59)
 PAGE = {b: FIRST + i + 4 * (i > 23) - (i > 23) for i, b in enumerate(CODE + DATA)} | {5: MAIN5}         # (not 56 to 58)
 PICTURE = 61                                    # the picture in the memory, three pages: 256 x 192, a byte a pixel, the Next's colours
@@ -34,7 +35,74 @@ def palette():
     return [(p[2 * i] >> 5, p[2 * i] >> 2 & 7, (p[2 * i] & 3) << 1 | p[2 * i + 1] & 1) for i in range(256)]
 
 
+LINES = 15734.26                                # a second; a sample goes out at every second one
+
+
+def table(name, file): return [int(x) for x in re.search(rf'{name}\[\] = \{{(.*?)\}}', (ZXN / file).read_text(), re.S)[1].split(',')]
+
+
+def pack_art(g):
+    """The town's art, 80 KB at a byte a pixel, in two banks: half a byte a pixel, one after another without regard to lines, the high half first; 0 is transparent, 1 to 15 a colour of the picture's palette.
+    Each bank ends with 16 palettes of 16 of the Next's colours; before that, in the first, art_at: for each of the eight pages where its pictures' list is, and those: where a picture begins in the page, the
+    greatest first; where it is here in half bytes, bit 15 the second bank; its palette times 16"""
+    art, tab, near = b''.join((ZXN / f'art_{i}.bin').read_bytes() for i in range(5)), table('art_tab', 'art.h'), palette()
+    items = {}
+    for i in range(0, len(tab), 5):
+        page, lo, hi, w, h = tab[i:i + 5]
+        at = (page - 52 << 13) + lo + 256 * hi
+        items[page - 52, lo + 256 * hi] = art[at:at + w * h]
+    colours = {}
+    for k, px in items.items():
+        n = Counter(px); n.pop(0xE3, None)
+        keep = [c for c, _ in n.most_common(15)]
+        colours[k] = {c: c if c in keep else min(keep, key=lambda q: error(near[c], near[q])) for c in n}
+    pals, of = [], {}
+    for k in sorted(items, key=lambda k: -len(set(colours[k].values()))):
+        want = set(colours[k].values())
+        fits = [p for p in pals if len(p | want) <= 15]
+        p = min(fits, key=lambda p: len(p | want)) if fits else set()
+        if not fits: pals.append(p)
+        p |= want; of[k] = p
+    assert len(pals) <= 16, len(pals)
+    order = [[0xE3] + sorted(p) for p in pals]
+    first = 0x3F00 - 16 - 5 * len(items)
+    room, banks, where = [first, 0x3F00], [bytearray(), bytearray()], {}
+    for k in sorted(items, key=lambda k: -len(items[k])):
+        b = next(b for b in (1, 0) if len(banks[b]) + (len(items[k]) + 1) // 2 <= room[b])
+        n = next(i for i, p in enumerate(pals) if p is of[k])
+        half = [0 if c == 0xE3 else order[n].index(colours[k][c]) for c in items[k]] + [0]
+        where[k] = 2 * len(banks[b]) | b << 15, n << 4
+        banks[b] += bytes(x << 4 | y for x, y in zip(half[::2], half[1::2]))
+    lists, at = b'', []
+    for page in range(8):
+        at.append(0xC000 + first + 16 + len(lists))
+        for p, off in sorted((k for k in items if k[0] == page), reverse=True): lists += struct.pack('<HHB', off, *where[p, off])
+        assert (page, 0) in items
+    tables = struct.pack('<8H', *at) + lists
+    pal = b''.join(bytes(p).ljust(16, b'\0') for p in order).ljust(256, b'\0')
+    for b in (0, 1):
+        body = bytes(banks[b])
+        (g / f'art_{b}.bin').write_bytes((body.ljust(first, b'\0') + tables if b == 0 else body).ljust(0x3F00, b'\0') + pal)
+    return 0xC000 + first
+
+
+def tunes():
+    """music.dat: the packed tunes; and where each is and its length"""
+    data, rows = b''.join((ZXN / f'music_{n}.bin').read_bytes().ljust(16384, b'\0') for n in (3, 4)), []
+    at = [(p - 6 << 13) + o for p, o in zip(table('tune_page', 'music.h'), table('tune_at', 'music.h'))]
+    ends = {a: b for a, b in zip(sorted(at), sorted(at)[1:] + [len(data)])}
+    for a in at:
+        n = ends[a] - a
+        if a < 16384 < a + n: n = 16384 - a                     # (the last of the first bank)
+        rows.append((a, n))
+    return data, rows
+
+
 def error(a, b): return sum(w * (x - y) ** 2 for w, x, y in zip((3, 4, 2), a, b))
+
+
+FLAGS = range(32, 38)                           # (src/game.h: FLAG_COLOUR_0)
+def cost(i, least): return min(255, least * (5 if i in FLAGS else 1))           # what it costs a tile to have the Next's colour i as far off as that: a flag says who it is, and is only 9 pixels
 
 
 def gen():
@@ -53,15 +121,21 @@ def gen():
     t += 'dat_pages:                              ; what is in colony.dat\n' + row([PAGE[b] for b in CODE + DATA + [5]] + [0])
     t += 'palettes:                               ; green and blue, red\n' + ''.join(row(v for c in p for r, gr, b in [[x * 15 // 7 for x in c]] for v in (gr << 4 | b, r)) for p in pals)
     t += 'pen_of:                                 ; the text\'s colour for each of the Next\'s\n' + row(pens)
-    (g / 'pages.inc').write_text(f'        defc    PICTURE = {PICTURE}\n        defc    CACHE = {PAGE[CACHE >> 1]}\n        defc    TILES = {PAGE[32]}\n        defc    ATLAS = {PAGE[20]}\n        defc    WHITE_PEN = {PENS.index(2)}\n        defc    BAR_PEN = {PENS.index(23)}\n')
+    art_at = pack_art(g)
+    (g / 'pages.inc').write_text(f'        defc    ART_AT = {art_at}\n        defc    ART_PAGE = {PAGE[26]}\n        defc    TUNE_PAGE = {PAGE[1]}\n        defc    SOUND_PAGE = {PAGE[0]}\n        defc    PICTURE = {PICTURE}\n        defc    CACHE = {PAGE[CACHE >> 1]}\n        defc    TILES = {PAGE[32]}\n        defc    ATLAS = {PAGE[20]}\n        defc    WHITE_PEN = {PENS.index(2)}\n        defc    BAR_PEN = {PENS.index(23)}\n')
     two = lambda c: sum((v >> 1) << 2 * k for k, v in enumerate(c))
     (g / 'colours.inc').write_text('colour6:\n' + ''.join(row(two(c) for c in p) for p in pals) + 'bits6:\n' + row(sum((0, 1, 4, 9)[abs(n >> 2 * k & 3)] for k in range(3)) for n in range(64)))
     near = [[min((error(c, q), n) for n, q in enumerate(p)) for c in pal] for p in pals]
     tables = bytes(sum(1 << p for p in range(4) if near[p][c][0] == 0) for c in range(256)) \
-        + b''.join(bytes(min(255, near[p][c][0]) for c in range(256)) for p in range(4)) + bytes(3 * 256) \
+        + b''.join(bytes(cost(c, near[p][c][0]) for c in range(256)) for p in range(4)) + bytes(3 * 256) \
         + b''.join(bytes(near[p][c][1] << 4 for c in range(256)) for p in range(4)) + b''.join(bytes(near[p][c][1] for c in range(256)) for p in range(4))
     (g / 'tiles.bin').write_bytes(tables.ljust(8192, b'\0'))           # (target/aqplus/tiles.asm says what is where)
     (g / 'tables.inc').write_text(t)
+    entries = re.findall(r'defw    (\d+)\n\s+defb    (\d+), (\d+)\n\s+defw    (\d+)', (ZXN / 'sound_tab.inc').read_text())
+    (g / 'sound.inc').write_text('; made by tools/aqplus.py\n'
+        + 'snd_tab:                                ; where each sound is in colony.snd (three bytes), how many samples of it for each that goes out, times 256, its length\n'
+        + ''.join(f'        defw    {lo}\n        defb    {hi}\n        defw    {round(875000 / int(wait) / (LINES / 2) * 256)}, {n}\n' for lo, hi, wait, n in entries)
+        + 'tune_tab:                               ; where each tune is in music.dat, its length\n' + ''.join(f'        defw    {a}, {n}\n' for a, n in tunes()[1]))
     font = (ROOT / 'target/zxn/font_4x8.bin').read_bytes()             # four pixels wide: each twice as wide in 80 columns
     wide = lambda v: sum(3 << 2 * b for b in range(4) if v >> 4 + b & 1)
     chars = bytes(8 * 32) + bytes(wide(v) for v in font[:768])
@@ -83,6 +157,7 @@ def pack():
     (sd / 'colony.dat').write_bytes(data)
     for f in ('colony.aqx', 'colony.bin'): (sd / f).write_bytes((OUT / f).read_bytes())
     (sd / 'pages.dat').write_bytes(b''.join((ZXN / FILES[b]).read_bytes() for b in DISC) + (ZXN / 'portraits_47.bin').read_bytes())
+    (sd / 'music.dat').write_bytes(tunes()[0]); (sd / 'colony.snd').write_bytes((ZXN / 'colony.snd').read_bytes())
     for n in range(2): (sd / f'picture{n}.dat').write_bytes((ZXN / 'pictures.bin').read_bytes()[49152 * n:49152 * (n + 1)])
     for name, left in rows:
         if left < 1000: print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))

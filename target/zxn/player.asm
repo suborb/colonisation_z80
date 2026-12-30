@@ -19,8 +19,12 @@
         defc    C_SIZE = 10
         defc    CHANNELS = 6
 
-; In: a = the page, de = the offset of the packed tune (in slots 0 and 1, the ROM's: interrupts must be off)
+; In: a = the page, de = the offset of the packed tune (in slots 0 and 1, the ROM's: interrupts must be off); the Aquarius+: hl = where it is, at the end of the bank it is unpacked in
 tune_start:
+        IFDEF   AQPLUS
+        ld      de,tune
+        call    asm_dzx0_standard
+        ELSE
         nextreg $50,a
         inc     a
         nextreg $51,a
@@ -29,6 +33,7 @@ tune_start:
         call    asm_dzx0_standard
         nextreg $50,$FF
         nextreg $51,$FF
+        ENDIF
         ld      hl,channels             ; all of them from nothing
         ld      de,channels + 1
         ld      bc,CHANNELS * C_SIZE - 1
@@ -159,10 +164,18 @@ tt_next:
         call    tt_chip
         xor     a                       ; (the first is the one that is found chosen)
 ay_chip:                                ; the AY that the ports mean from now on: a = 0 or 1; changes af, bc
+        IFDEF   AQPLUS
+        add     a,a
+        add     a,$F7                   ; the ports to choose a register: $F7 and $F9; its value goes to the one before
+        ld      (ay_port),a
+        ret
+ay_port:        defb    $F7
+        ELSE
         cpl                             ; the Next: $FF the first, $FE the second, on both sides
         ld      bc,AY_REGISTER
         out     (c),a
         ret
+        ENDIF
 
 tt_chip:                                ; the three channels at ix
         ld      de,$3F00                ; d = the mixer: nothing heard; e = the channel
@@ -215,11 +228,22 @@ tt_quiet:
         ld      h,d
         ld      a,7
 ay_write:                               ; register a = h; changes bc
+        IFDEF   AQPLUS
+        ld      b,a
+        ld      a,(ay_port)
+        ld      c,a
+        ld      a,b
+        out     (c),a
+        dec     c
+        out     (c),h
+        ret
+        ELSE
         ld      bc,AY_REGISTER
         out     (c),a
         ld      b,AY_VALUE / 256
         out     (c),h
         ret
+        ENDIF
 
 tt_stop:
         xor     a
@@ -241,6 +265,10 @@ ay_silent:
 channels:
         defs    CHANNELS * C_SIZE
 tune:                                   ; up to BUFFER bytes (tools/music.py)
+        IFDEF   AQPLUS
+        defs    $4000 - $ % $4000
+        ELSE
         defs    15000
 
         INCLUDE "assets/zxn/music.inc"
+        ENDIF

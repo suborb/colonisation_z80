@@ -1,5 +1,5 @@
 ; Aquarius+ platform.  Implements src/plat.h, with tiles.asm, which has the picture: the start, the calls between banks, what is in other pages or on the disc, the text, the
-; keyboard and the mouse.  There is no sound and no saved game yet.
+; keyboard, the mouse and saved games; and sound.asm.
 ;
 ; Memory: $0000 the bootstrap (z88dk's), $0200 the stack, $1000-$7FFF the program and its variables, $8000 bank 5 (data.asm), $C000 a code bank or what is read.
 ; What the routines here read from slot 3 has gone while another page is there; slot 2 is also taken by plat_unpack.
@@ -28,7 +28,11 @@
         defc    CMD_CLOSE = $11
         defc    CMD_READ = $12
         defc    CMD_SEEK = $14
+        defc    CMD_WRITE = $13
+        defc    CMD_DELETE = $19
+        defc    CMD_RENAME = $1A
         defc    CMD_CLOSEALL = $1F
+        defc    NEW_FILE = $19          ; to open one: write, create, as long as nothing
 
         EXTERN  __esp_send_cmd
         EXTERN  __esp_send_byte
@@ -39,6 +43,8 @@
         EXTERN  _view_on
         EXTERN  fill
         EXTERN  tiles_start
+        EXTERN  sound_start
+        EXTERN  sound_stop
         EXTERN  tiles_show
         EXTERN  r_x
         EXTERN  r_y
@@ -129,7 +135,8 @@ pi_white:
 pi_loaded:
         ld      a,CMD_CLOSEALL
         call    __esp_send_cmd
-        jp      __esp_read_byte
+        call    __esp_read_byte
+        jp      sound_start
 
 text_all:
         ld      hl,TEXT
@@ -139,6 +146,11 @@ text_all:
         ldir
         ret
 
+        PUBLIC  file_open
+        PUBLIC  file_seek
+        PUBLIC  read_file
+        PUBLIC  close_file
+        PUBLIC  file
 file_open:                              ; the name at hl, bc bytes with its 0, to read: a = its number, or minus why not
         ld      a,CMD_OPEN
         call    __esp_send_cmd
@@ -148,6 +160,22 @@ file_open:                              ; the name at hl, bc bytes with its 0, t
         call    __esp_read_byte
         or      a
         ret
+
+file_seek:                              ; in the open file, to a * 65536 + de
+        push    af
+        ld      a,CMD_SEEK
+        call    __esp_send_cmd
+        ld      a,(file)
+        call    __esp_send_byte
+        ld      a,e
+        call    __esp_send_byte
+        ld      a,d
+        call    __esp_send_byte
+        pop     af
+        call    __esp_send_byte
+        xor     a
+        call    __esp_send_byte
+        jp      __esp_read_byte
 
 read_page:                              ; 16 KB of file a into page b; carry when there are not as many
         ld      c,a
@@ -230,7 +258,7 @@ file:           defb    0
 ; void plat_restart(void): the bootstrap once more, which reads the program again
         PUBLIC  _plat_restart
 _plat_restart:
-        di
+        call    sound_stop
         ld      a,CMD_CLOSEALL
         call    __esp_send_cmd
         call    __esp_read_byte
@@ -317,27 +345,18 @@ fp_disc:
         call    file_open
         jp      m,fp_failed
         ld      (file),a
-        ld      a,CMD_SEEK
-        call    __esp_send_cmd
-        ld      a,(file)
-        call    __esp_send_byte
-        xor     a                       ; 8192 * its number
-        call    __esp_send_byte
-        ld      a,(cached)
-        and     7
-        rrca
-        rrca
-        rrca
-        call    __esp_send_byte
-        ld      a,(cached)
-        rrca
-        rrca
-        rrca
-        and     7
-        call    __esp_send_byte
-        xor     a
-        call    __esp_send_byte
-        call    __esp_read_byte
+        ld      a,(cached)              ; 8192 * its number
+        and     63
+        ld      e,0
+        srl     a
+        rr      e
+        srl     a
+        rr      e
+        srl     a
+        rr      e
+        ld      d,e
+        ld      e,0
+        call    file_seek
         ld      a,CACHE
         out     (P_BANK3),a
         ld      a,(file)
@@ -811,28 +830,140 @@ pl_down:
         lddr
         ret
 
-; ---- no sound yet
-        PUBLIC  _plat_tune
-        PUBLIC  _plat_sound
-        PUBLIC  _tune_on
-_plat_tune:
-_plat_sound:
-        ret
-_tune_on:       defb    0
-
-; ---- no saved games yet
-        PUBLIC  _plat_file_open
-        PUBLIC  _plat_file_read
-        PUBLIC  _plat_file_write
-        PUBLIC  _plat_file_close
+; ---- saved games.  A new one is written to colony.new, which takes the old one's place when all of it is there
+save_name:      defm    "colony1.sav"
+                defb    0
+save_new:       defm    "colony.new"
+                defb    0
+save_end:
+save_file:      defb    0
+save_writing:   defb    0
         PUBLIC  _file_error
+_file_error:    defb    0
+
+; uint8_t plat_file_open(uint8_t slot, uint8_t write)
+        PUBLIC  _plat_file_open
 _plat_file_open:
-_plat_file_read:
-_plat_file_write:
-_plat_file_close:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)                  ; write
+        inc     hl
+        inc     hl
+        ld      a,(hl)                  ; slot
+        add     a,'1'
+        ld      (save_name + 6),a
+        ld      a,CMD_OPEN
+        call    __esp_send_cmd
+        ld      a,c
+        ld      (save_writing),a
+        or      a
+        ld      hl,save_name
+        ld      bc,save_new - save_name
+        jr      z,so_go
+        ld      a,NEW_FILE
+        ld      hl,save_new
+        ld      bc,save_end - save_new
+so_go:  call    __esp_send_byte
+        call    __esp_send_bytes
+        call    __esp_read_byte
+        ld      (save_file),a
+save_result:                            ; a: 0 or more when it went well
+        ld      hl,1
+        or      a
+        ret     p
+save_failed:
+        neg
+        ld      (_file_error),a
         ld      hl,0
         ret
-_file_error:    defb    0
+
+; uint8_t plat_file_read(uint8_t *to, uint8_t len): all of it, or 0
+        PUBLIC  _plat_file_read
+_plat_file_read:
+        call    save_args
+        ld      a,(save_file)
+        call    read_file
+        ld      hl,1
+        ret     nc
+        ld      a,-2                    ; (the file is too short)
+        jr      save_failed
+
+; uint8_t plat_file_write(const uint8_t *from, uint8_t len)
+        PUBLIC  _plat_file_write
+_plat_file_write:
+        call    save_args
+        ld      a,CMD_WRITE
+        call    __esp_send_cmd
+        ld      a,(save_file)
+        call    __esp_send_byte
+        ld      a,c
+        call    __esp_send_byte
+        xor     a
+        call    __esp_send_byte
+        push    bc
+        call    __esp_send_bytes
+        call    __esp_read_byte
+        pop     bc
+        or      a
+        jp      m,save_failed
+        call    __esp_read_byte
+        ld      e,a
+        call    __esp_read_byte
+        ld      a,e
+        cp      c
+        ld      hl,1
+        ret     z
+        ld      a,-3                    ; (the card is full)
+        jr      save_failed
+
+save_args:                              ; hl = the memory, bc = the length (one call deeper)
+        ld      hl,4
+        add     hl,sp
+        ld      c,(hl)
+        ld      b,0
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a
+        ret
+
+; uint8_t plat_file_close(uint8_t keep)
+        PUBLIC  _plat_file_close
+_plat_file_close:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)
+        push    bc
+        ld      a,CMD_CLOSE
+        call    __esp_send_cmd
+        ld      a,(save_file)
+        call    __esp_send_byte
+        call    __esp_read_byte
+        pop     bc
+        or      a
+        jp      m,save_failed
+        ld      a,(save_writing)
+        and     c
+        ld      hl,1
+        ret     z
+        ld      a,CMD_DELETE
+        call    __esp_send_cmd
+        ld      hl,save_name
+        ld      bc,save_new - save_name
+        call    __esp_send_bytes
+        call    __esp_read_byte         ; (it may not exist)
+        ld      a,CMD_RENAME
+        call    __esp_send_cmd
+        ld      hl,save_new
+        ld      bc,save_end - save_new
+        call    __esp_send_bytes
+        ld      hl,save_name
+        ld      bc,save_new - save_name
+        call    __esp_send_bytes
+        call    __esp_read_byte
+        jp      save_result
 
 ; ---- the keyboard: a PC's keys in the Aquarius's matrix, 8 rows by port $FF and the upper half of the address, a bit that is 0 is held
 ; uint8_t plat_key(void): as in plat.h.  Ctrl and Alt do what Symbol Shift does on the Next; Esc comes as Ctrl and C

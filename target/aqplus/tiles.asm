@@ -633,8 +633,12 @@ _plat_blit:
         ld      a,c
         ld      (r_h),a
         ld      a,l
+        sub     52                      ; the town's art is packed
+        cp      8
+        jp      c,art_blit
+        ld      a,l
         call    find_page
-        jr      c,pb_done
+        jp      c,pb_done
         out     (P_BANK3),a
         push    de
         call    cover                   ; (it leaves slot 3 as it is)
@@ -662,6 +666,123 @@ pb_line:
         inc     a
         djnz    pb_line
 pb_done:
+        jp      draw_end
+
+; the same with a picture of the town's art, or a part of one: a = its page, 0 to 7, de = where in it (tools/aqplus.py pack_art() says how it is packed)
+art_blit:
+        add     a,a
+        add     a,ART_AT % 256
+        ld      l,a
+        ld      a,ART_AT / 256
+        adc     a,0
+        ld      h,a
+        ld      a,ART_PAGE
+        out     (P_BANK3),a
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a                     ; its page's list
+ab_find:
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)
+        inc     hl
+        ex      de,hl
+        or      a
+        sbc     hl,bc
+        jr      nc,ab_found
+        add     hl,bc
+        ex      de,hl
+        inc     hl
+        inc     hl
+        inc     hl
+        jr      ab_find
+ab_found:                               ; hl = how far into the picture
+        ld      a,(de)
+        ld      c,a
+        inc     de
+        ld      a,(de)
+        ld      b,a
+        inc     de
+        ld      a,(de)
+        ld      (ab_high+1),a
+        ld      (ab_low+1),a
+        ld      a,ART_PAGE
+        bit     7,b
+        jr      z,ab_page
+        inc     a
+        res     7,b
+ab_page:
+        out     (P_BANK3),a
+        add     hl,bc                   ; in half bytes
+        srl     h
+        rr      l
+        sbc     a,a
+        ld      (ab_half),a             ; not 0: it begins with the low one
+        set     7,h
+        set     6,h
+        push    hl
+        call    cover                   ; (it leaves slot 3 as it is)
+        pop     hl
+        push    ix
+        ld      a,(r_h)
+        ld      ixh,a
+        ld      a,(r_y)
+        ld      b,$FF                   ; the palettes
+ab_line:
+        cp      192
+        jr      nc,ab_done
+        push    af
+        ld      c,a
+        ld      a,(r_x)
+        ld      e,a
+        ld      a,c
+        call    line_at
+        ld      a,(r_w)
+        ld      ixl,a
+        ld      a,(ab_half)
+        or      a
+        jr      nz,ab_second
+ab_first:
+        ld      a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        and     15
+        jr      z,ab_not1
+ab_high:
+        or      0
+        ld      c,a
+        ld      a,(bc)
+        ld      (de),a
+ab_not1:
+        inc     e
+        dec     ixl
+        ld      a,1
+        jr      z,ab_next
+ab_second:
+        ld      a,(hl)
+        inc     hl
+        and     15
+        jr      z,ab_not2
+ab_low: or      0
+        ld      c,a
+        ld      a,(bc)
+        ld      (de),a
+ab_not2:
+        inc     e
+        dec     ixl
+        jp      nz,ab_first
+        xor     a
+ab_next:
+        ld      (ab_half),a
+        pop     af
+        inc     a
+        dec     ixh
+        jr      nz,ab_line
+ab_done:
+        pop     ix
         jp      draw_end
 
 ; void plat_line(uint8_t from_x, uint8_t from_y, uint8_t to_x, uint8_t to_y) __smallc: 256 - from_x - to_x pixels of a line.  The picture moves by whole map squares, so with
@@ -1516,6 +1637,7 @@ ms_best:        defw    0
 ms_which:       defb    0
 ms_colours:     defb    0
 ms_sum:         defb    0
+ab_half:        defb    0
 rm_step:        defb    0
 rm_from:        defw    0
 rm_to:          defw    0

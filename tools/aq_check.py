@@ -2,6 +2,7 @@
 """The Aquarius+ version in its emulator without a window (tools/aqemu): plays build/aqplus/sd by keys and mouse and reads the text on the screen.
   aq_check.py [name ...]     `make aqplus` first"""
 import re, shutil, subprocess, sys, tempfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def symbol(name): return int(re.search(rf'^{name}\s+= \$([0-9A-F]+) ;', MAP, re.
 
 class Session:
     def __init__(self, dat=True):
-        self.t, self.lines, self.dat, self.looks = 390, [], dat, []
+        self.t, self.lines, self.dat, self.looks, self.card, self.files = 390, [], dat, [], {}, {}           # card: files put there before (None: taken away); files: what the game has written
         self.key('enter', 60); self.lines.append(f'{self.t} type run "colony.aqx"'); self.t += 250
 
     def key(self, name, wait=40):                       # 'x', 'ctrl x' or 'shift x'
@@ -51,8 +52,10 @@ class Session:
             sd, script = Path(d) / 'sd', Path(d) / 'script'
             shutil.copytree(SD, sd); (Path(d) / 'profile').mkdir()
             if not self.dat: (sd / 'colony.dat').unlink()
+            for f, b in self.card.items(): (sd / f).write_bytes(b) if b is not None else (sd / f).unlink()
             script.write_text('\n'.join(self.lines + [f'{self.t} exit']) + '\n')
             r = subprocess.run([EMU, sd, Path(d) / 'profile', script], capture_output=True, text=True, timeout=100)
+            self.files = {f.name: f.read_bytes() for f in sd.iterdir() if f.name.endswith(('.sav', '.new'))}
         seen = [bytes.fromhex(m) for m in re.findall(r'^\d+ \d+:\w+ ([0-9A-F ]+)$', r.stdout, re.M)]
         assert r.returncode == 0 and len(seen) == len(self.looks), r.stderr or 'the emulator stopped'
         return [[''.join(chr(c) if 32 <= c < 127 else ' ' for c in v[80 * i:80 * i + 80]) for i in range(25)] if k == 'text' else v for k, v in zip(self.looks, seen)]
@@ -82,7 +85,7 @@ def right(seen):
         lo, hi = v[(y // 8 + 1) * 128 + (x // 8 + 4) * 2:][:2]
         t, p = lo | (hi & 1) << 8, hi >> 4 & 3
         has = [n for q in v[t * 32:t * 32 + 32] for n in (q >> 4, q & 15)]
-        cost = [sum(min(255, near[k][w][0]) for w in want) for k in range(4)]
+        cost = [sum(aqplus.cost(w, near[k][w][0]) for w in want) for k in range(4)]
         inexact += min(cost) > 0
         wrong += cost[p] != min(cost) or any(has[i] != near[p][want[i]][1] for i in range(64))
     return inexact, wrong, int.from_bytes(short, 'little')
@@ -124,6 +127,104 @@ def america():
         assert short or not wrong, f'{wrong} squares are wrong'
         last = short
     return f'{len(used)} views; tiles in use: {min(used)} to {max(used)}; squares that show one like theirs: {bad}; in all {last}'
+
+
+def traced(s, name):
+    """what the sound chips were given, from now on: read after run()"""
+    s.lines.append(f'{s.t} trace {name}')
+
+
+def heard(name): return [(int(t), int(p, 16), int(v)) for t, p, v in (l.split() for l in Path(name).read_text().splitlines())]
+
+
+def sound():
+    """each sound effect: every sample that tools/sounds.py unpacks at the rate it goes out here, two lines apart; then silence.  And one in the place of another"""
+    import sounds
+    s = Session(); s.click(100, 96, 100); at = symbol('_noise'); GAP = 345
+    packed = (aqplus.ZXN / 'colony.snd').read_bytes()
+    entries = [tuple(map(int, m)) for m in re.findall(r'defw    (\d+)\n\s+defb    (\d+)\n\s+defw    (\d+), (\d+)', (ROOT / 'build/aqplus/gen/sound.inc').read_text())]
+    with tempfile.TemporaryDirectory() as d:
+        traced(s, f'{d}/a')
+        begin = []
+        for n in list(range(len(entries))) + [7, 1]:
+            begin.append(s.t); s.lines.append(f'{s.t} poke {56 + (at >> 14)} {at & 0x3FFF} {n}'); s.t += GAP if n != 7 or len(begin) < 20 else 60
+        s.look(); s.run()
+        dac = [(t, v) for t, p, v in heard(f'{d}/a') if p == 0xEC]
+    worst, whole = 0, 0
+    for i, n in enumerate(list(range(len(entries))) + [7, 1]):
+        got = [x for x in dac if begin[i] * 262 <= x[0] < (begin[i + 1] if i + 1 < len(begin) else 1 << 30) * 262]
+        got = got[next(j for j, (x, y) in enumerate(zip(got, got[1:])) if y[0] - x[0] > 100) + 1:]           # (it is read from the card)
+        lo, hi, step, size = entries[n]
+        mine, now, k = sounds.unpack(packed[(hi << 16) + lo:][:size]), 128, 0
+        want, part = [], 0
+        while k < len(mine):
+            part += step; k += part >> 8; part &= 255
+            if k: now = mine[min(k, len(mine)) - 1]
+            want.append(now)
+        cut = i == len(entries)
+        assert cut and 6000 < len(got) or len(got) >= len(want), f'sound {n}: {len(got)} samples of {len(want)}'
+        m = min(len(got), len(want))
+        bad = next((j for j in range(m) if got[j][1] != want[j]), None)
+        assert bad is None or cut and bad > m - 300, f'sound {n}: sample {bad} of {len(want)} is {got[bad][1]}, not {want[bad]}'
+        assert cut or got[-1][1] == 128 and len(got) - len(want) < 900, f'sound {n} does not end well: {len(got)} samples of {len(want)}, the last {got[-1][1]}'
+        gaps = Counter(b[0] - a[0] for a, b in zip(got, got[1:m])); whole += sum(gaps.values()); worst += sum(c for g, c in gaps.items() if not 1 <= g <= 3)
+    assert worst < 60, f'{worst} of {whole} samples come at a wrong time'
+    return f'{len(entries)} sounds, {whole} samples; {worst} more than a line early or late'
+
+
+def tune():
+    """the title's tune for a minute: in each frame the AYs have what the stream says, and it is 50 of its frames a second"""
+    import music
+    s = Session()
+    with tempfile.TemporaryDirectory() as d:
+        s.lines.append(f'{s.t - 200} trace {d}/a'); s.t += 3600
+        s.look(); s.run()
+        ay = heard(f'{d}/a')
+    data, _ = music.one(3); want = music.decode(data)
+    regs, chosen, ticks, last = {0xF6: [0] * 16, 0xF8: [0] * 16}, {}, [], None
+    for t, p, v in ay:
+        if p == 0xEC: continue
+        if p in (0xF7, 0xF9):
+            if p == 0xF7 and v == 0 or (last is not None and t - last > 100): ticks.append((t, {k: r[:] for k, r in regs.items()}))
+            chosen[p - 1] = v; last = t
+        else: regs[p][chosen[p]] = v
+    # the state after a tick is there when the next begins
+    def state(r): return [(r[k][8 + c] & 15, (r[k][2 * c] | r[k][2 * c + 1] << 8) if r[k][8 + c] else 0) for k in (0xF6, 0xF8) for c in range(3)]
+    seen = [(t, state(r)) for t, r in ticks]
+    frames = [[(v, p if v else 0) for v, p, _ in f] for f in zip(*want)]
+    first = next(i for i in range(len(seen)) if seen[i + 1:i + 61] and [x for _, x in seen[i:i + 60]] == frames[:60])
+    n = next((k for k in range(min(len(seen) - first, len(frames))) if seen[first + k][1] != frames[k]), min(len(seen) - first, len(frames)))
+    assert n > 2500 or n == len(frames), f'{n} frames of the tune, then {seen[first + n][1]}, not {frames[n]}'
+    pace = (n - 1) * 262 * 60 / (seen[first + n - 1][0] - seen[first][0])
+    assert 49.5 < pace < 50.5, pace
+    return f'{n} frames, {pace:.1f} a second'
+
+
+def saving():
+    """a game is saved, goes on, and is loaded again; the file, on another card, is loaded from the title; a second save takes the first's place; one with a wrong byte is refused"""
+    def slot(s, line):                                  # of the Game menu's first: 1 to 3 save, 4 to 6 load
+        s.key('ctrl g'); s.key('enter', 60)
+        for _ in range(line): s.key('down', 30)
+        s.key('enter', 120); s.look(); s.key('enter', 80)
+    def sail(s, way): s.key(way, 80)                    # the caravel
+    def state(s):
+        for v, n in (('_turn', 1), ('_gold', 4), ('_nu', 1), ('_ux', 256), ('_uy', 256), ('_terrain_map', 4176), ('_seen_bits', 522)): s.var(v, n)
+    s = Session(); settled(s); sail(s, 'left')
+    state(s); slot(s, 1); sail(s, 'up'); state(s); slot(s, 4); state(s); slot(s, 5)
+    r = s.run(); one = s.files['colony1.sav']
+    before, saved, later, loaded, back, none = r[:7], r[7], r[8:15], r[15], r[16:23], r[23]
+    assert later[3:5] != before[3:5] and back == before, 'what is loaded is not what was saved'
+    assert set(s.files) == {'colony1.sav'} and one[:4] == b'COLN' and one[5] == before[0][0], s.files.keys()
+    nu = before[2][0]
+    t = Session(); t.card = {'colony1.sav': one}; t.click(100, 124, 100); t.look()          # (the title's Load a game)
+    t.key('down', 30); t.key('enter', 200); t.look(); t.key('enter', 80); state(t); sail(t, 'up'); slot(t, 1)
+    q = t.run(); has(q[0], 'Load 1')
+    assert q[2:9] == before, 'on another card it is not the same'
+    assert t.files['colony1.sav'][:8] == one[:8] and t.files['colony1.sav'] != one and len(t.files['colony1.sav']) == len(one)
+    bad = bytearray(one); bad[3000] ^= 1
+    u = Session(); u.card = {'colony1.sav': bytes(bad)}; settled(u); state(u); slot(u, 4); state(u)
+    w = u.run(); assert w[:7] == w[8:], 'a damaged game was taken'
+    return f'{len(one)} bytes, {nu} units'
 
 
 def menus():
@@ -207,7 +308,14 @@ def no_file():
     has(s.run()[0], 'colony.dat could not be read')
 
 
-CASES = dict(pictures=pictures, america=america, menus=menus, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+def silent():
+    """without the files of the sounds and the tunes the game goes on"""
+    s = Session(); s.card = {'colony.snd': None, 'music.dat': None}; settled(s); a = symbol('_noise')
+    s.lines.append(f'{s.t} poke {56 + (a >> 14)} {a & 0x3FFF} 1'); s.t += 60; s.key('ctrl g'); s.look()
+    has(s.run()[0], 'Save or load a game')
+
+
+CASES = dict(silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

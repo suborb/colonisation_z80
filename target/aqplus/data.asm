@@ -2,7 +2,15 @@
 ; Bank 5, what the program reads and writes without paging, is at $8000-$BFFF here.
         INCLUDE "build/aqplus/gen/banks.inc"
 
-        INCLUDE "assets/zxn/art.inc"
+        SECTION BANK_26
+        BINARY "build/aqplus/gen/art_0.bin"     ; the town's art (tools/aqplus.py pack_art())
+        SECTION BANK_27
+        BINARY "build/aqplus/gen/art_1.bin"
+        SECTION BANK_30
+        BINARY "assets/zxn/art_4.bin"           ; the towns' records
+        SECTION BANK_0                          ; the sound that plays, after the tables to unpack it (sound.asm)
+        INCLUDE "assets/zxn/sounds.inc"
+        DEFS    0x4000 - 512
         SECTION BANK_20
         BINARY "assets/zxn/atlas_0.bin"
         SECTION BANK_21
