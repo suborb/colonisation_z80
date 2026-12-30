@@ -56,7 +56,7 @@ void draw_where(void) __banked
                 para_add("  R: Europe");
         }
     } else if (!viewing)
-        para_add("End of turn. Space: the next");
+        para_add("End of Turn. Press Space for the next turn.");
     else if (turn <= last_turn) {                       /* nothing selected: say what is under the cursor */
         c = colony_at(curx, cury);
         if (!bit(seen_bits, (uint16_t)cury * MAP_W + curx))
