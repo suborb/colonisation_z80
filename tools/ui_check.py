@@ -329,7 +329,7 @@ class Player(play_check.Both):
             if person: x, y = x + 4 if x else 1 + (y + 2 == PEOPLE), y + 2                      # (art_person())
             h = 16 if person else art[5 * n + 4]
             if person:
-                what, who = self.spot(x if y == PEOPLE else x + 1, y + 4)               # (they may stand close)
+                what, who = self.spot(x - 4 if y == PEOPLE and x > 160 else x if y == PEOPLE else x + 1, y + 4)       # (they may stand close: outside by his flag)
                 if y == PEOPLE and x > 160:
                     assert what == AN_OUTSIDER and g.units[who][2] == 0, f'nobody is found outside at {x}'
                     self.seen['found: one outside'] += 1

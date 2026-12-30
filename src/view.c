@@ -790,7 +790,7 @@ void draw_land(uint8_t k) __banked
         y = cy[k] + DY[d];
         draw_square(1 + DX[d], 2 + DY[d], x, y, (uint16_t)y * MAP_W + x, 0, 0);
     }
-    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, (cnation[k] + 1) << 4);
+    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, (cnation[k] + 1) << 4 | A_COLONY);
 }
 
 void blink(uint8_t on) __banked         /* only his square is drawn, and the map stays as it is */

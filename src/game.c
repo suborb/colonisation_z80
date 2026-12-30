@@ -703,6 +703,8 @@ void draw_flag(uint8_t tx, uint8_t ty, uint8_t f)
 {
     static uint8_t d;
 
+    if (!(f & 7))                       /* (the Inca and the Aztec have none) */
+        return;
     d = power_of((f & 7) - 1);
     plat_flag(tx, ty, (d + FLAG_COLOUR_0) | LARGE_FLAG);
     f >>= 3;

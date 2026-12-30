@@ -168,7 +168,7 @@ static void draw_people(uint8_t mine)
             if (utype[i])
                 unit_at(x, PEOPLE_TOP, i);
             else
-                art_person(x, PEOPLE_TOP, uspec[i]);
+                art_person(x + 4, PEOPLE_TOP, uspec[i]);          /* (beside his flag) */
             if (i == outsider || uflag[i] & SENTRY)                 /* (white: goes aboard the next ship that leaves) */
                 plat_fill(x, PEOPLE_TOP + 14, 14, 2, i == outsider ? GOLD : WHITE);
             town_letter(x, PEOPLE_TOP / 8, i);
