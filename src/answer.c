@@ -260,7 +260,7 @@ uint8_t answer_key(uint16_t keys) __banked           /* the keys that have just 
 }
 
 /* ---- for news.c, whose bank is full ---- */
-#define WAITS 16
+#define WAITS 32
 static uint8_t w_kind[WAITS], w_x[WAITS], w_y[WAITS], w_arg[WAITS], w_turn[WAITS], w_next;                      /* what goes on for many turns: when it was last so */
 #define A_WHILE 10                      /* turns */
 

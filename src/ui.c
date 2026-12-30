@@ -50,6 +50,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 #define MUSIC_LINE  0x95
 #define RETIRE_LINE 0x96
 #define OPTIONS_LINE 0x97
+#define TOWNS_LINE  0x98
 #define CONGRESS_KEY KEY_SYM('3')                                   /* the Amiga's F3, F8 and F10 */
 #define POWERS_KEY  KEY_SYM('8')
 #define SCORE_KEY   KEY_SYM('0')
@@ -302,6 +303,7 @@ static void map_key(uint8_t key)
     case SAVE_LOAD: in_the_congress(KEY_SHIPS); return;
     case MUSIC_LINE: open_menu(MUSIC_MENU); return;
     case OPTIONS_LINE: open_menu(OPTIONS_MENU); return;
+    case TOWNS_LINE: open_menu(TOWNS_MENU); return;
     case RETIRE_LINE: open_menu(QUIT_MENU); return;
     case LIBERTY: in_the_congress(KEY_ENDTURN); return;
     case ROUTES_LINE:
@@ -880,6 +882,11 @@ static void take_line(void)
     }
     if (menu == OPTIONS_MENU) {
         options ^= 1 << menu_pick;
+        menu_again();
+        return;
+    }
+    if (menu == TOWNS_MENU) {
+        town_off ^= 1 << menu_pick;
         menu_again();
         return;
     }

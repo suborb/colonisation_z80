@@ -122,7 +122,7 @@ void full_picture(uint8_t n) __banked;  /* plat_screen(), or the wood alone */
 extern uint8_t box_bare, box_up, boxed, box_x, box_y;    /* the map must be drawn first; a box is on the screen; a box is being drawn */
 void wood_letter(uint8_t col, uint8_t row, char c, uint8_t ink, uint8_t paper) __banked;
 uint8_t wood_put(uint8_t x, uint8_t row, char c, uint8_t ink) __banked;
-void job_title(uint8_t x, uint8_t spec) __banked;        /* raid.c: over the menu of jobs, whose they are */
+void job_title(uint8_t x, uint8_t spec) __banked;        /* amount.c: over the menu of jobs, whose they are */
 char expert_letter(uint8_t job, uint8_t n) __banked;     /* pedia.c: of what such experts are called */
 void wood_line(uint8_t col, uint8_t row, uint8_t wide, uint8_t high, uint8_t paper) __banked;
 void mark_gold(uint8_t row, uint8_t paper);
@@ -547,6 +547,23 @@ void draw_battle(void) __banked;
 void battle_seen(void) __banked;
 void battles_forget(void) __banked;
 #define EV_FULL 200                     /* only for tell_later(): the warehouse is full of good arg, and `much` tons were thrown away */
+#define EV_SONS_UP 201                   /* and these as well: Sons of Liberty, arg per cent, */
+#define EV_SONS_DOWN 202
+#define EV_MAJORITY 203                  /* more than half, */
+#define EV_ALL_REBELS 204
+#define EV_NOT_ALL 205                   /* no longer all, */
+#define EV_NO_MAJORITY 206
+#define EV_INEFFICIENT 207               /* arg Tories are too many */
+#define EV_EFFICIENT 208
+#define EV_NO_FOOD 209
+#define EV_LOW_FOOD 210                  /* `much` is left */
+#define EV_OUT_OF 211                    /* there is no raw material arg at all */
+#define EV_CARGO 212                     /* another 100 tons of good arg */
+uint8_t unwanted(uint8_t kind, uint8_t k, uint8_t arg) __banked;     /* notice.c */
+void town_words(uint8_t much) __banked;
+void sentiment(int16_t made) __banked;   /* liberty.c */
+uint8_t town_sons(void) __banked;        /* economy.c */
+extern uint8_t town_off;                 /* the kinds that are not told, a bit each in the order of the menu; saved */
 void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) __banked;    /* this has happened in town k of the player's, or to him in Europe (255) */
 void event_words(void) __banked;        /* world.c: ev_kind and so on, in a few words */
 void picture_at(uint8_t x, uint8_t y, uint8_t pic) __banked;       /* view.c: one of the atlas's */
@@ -562,7 +579,7 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 14                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 15                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

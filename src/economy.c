@@ -8,8 +8,6 @@
 
 #define NOBODY 255
 #define NOTHING 255
-#define ST_MAJORITY 1
-#define ST_UNANIMOUS 2
 #define CONVERT 27
 #define ROW_ARCTIC 16
 #define ROW_MOUNTAINS 19
@@ -95,6 +93,8 @@ uint8_t sons(void)
         n += 20;
     return n > 100 ? 100 : (uint8_t)n;
 }
+
+uint8_t town_sons(void) __banked { return sons(); }              /* the open town's, for liberty.c */
 
 uint8_t rebels_in(uint8_t k) __banked                            /* town k's Sons of Liberty: per cent */
 {
@@ -761,37 +761,22 @@ static void event(uint8_t kind, uint8_t arg)
     tell_later(kind, rec_col, arg, 0);
 }
 
-static void sentiment(void)                              /* both counts fade by a 64th */
+static void shortages(uint8_t had_food)                /* TABLE (hunk 93 +$13BA to +$1728): what is told of them */
 {
-    uint16_t bells = get16(R_BELLS), cap = get16(R_BELLS_CAP);
-    int16_t made = prod[G_BELLS];
-    uint8_t s = sons(), st = rec[R_STATUS];
+    static uint8_t g;
+    static int16_t n;
 
-    if ((int16_t)rec[R_POP] > made)
-        made -= s / 20;
-    cap -= cap >> 6;
-    if (cap == 0)
-        cap = 1;
-    cap += 2 * (uint16_t)rec[R_POP];
-    bells -= bells >> 6;
-    if (made < 0 && bells < (uint16_t)-made)
-        bells = 0;
-    else
-        bells += made;
-    if (bells > cap)
-        bells = cap;
-    put16(R_BELLS, bells);
-    put16(R_BELLS_CAP, cap);
-    s = sons();
-    if (s >= 50 && !(st & ST_MAJORITY))
-        st |= ST_MAJORITY;
-    else if (s >= 100 && !(st & ST_UNANIMOUS))
-        st |= ST_UNANIMOUS;
-    else if (s < 95 && (st & ST_UNANIMOUS))
-        st &= ~ST_UNANIMOUS;
-    else if (s < 50 && (st & ST_MAJORITY))
-        st &= ~ST_MAJORITY;
-    rec[R_STATUS] = st;
+    if (shrt[G_FOOD]) {
+        if (had_food || rec[R_POP] == 1)                /* (else somebody starves) */
+            tell_later(EV_NO_FOOD, rec_col, 0, 0);
+    } else {
+        n = -colony_net(G_FOOD);
+        if (n > 0 && stock(G_FOOD) < (uint16_t)n * 4)
+            tell_later(EV_LOW_FOOD, rec_col, 0, stock(G_FOOD));      /* (32 people eat 64, so it is less than 256) */
+    }
+    for (g = 1; g < 16; g++)
+        if (shrt[g] && shrt[g] >= used[g])              /* none at all */
+            tell_later(EV_OUT_OF, rec_col, g, 0);
 }
 
 static void construct(void)
@@ -947,6 +932,7 @@ static void dig_out(void)                               /* the deposits that are
 
 static void one_turn(void)
 {
+    static uint8_t had[16];                             /* hundreds */
     uint8_t g, had_food, rival = cnation[rec_col] != PLAYER;
     uint16_t cap, s, was_full = 0;
     int16_t n;
@@ -957,6 +943,7 @@ static void one_turn(void)
     for (g = 0; g < 16; g++) {
         if (stock(g) == cap)
             was_full |= (uint16_t)1 << g;
+        had[g] = stock(g) / 100;
         n = stock(g) + colony_net(g);
         if (rival && !g)
             n += DIFFICULTY / 2;
@@ -966,8 +953,10 @@ static void one_turn(void)
             put16(R_GOODS + 2 * g, 50);
         }
     }
+    if (!rival)
+        shortages(had_food);
     dig_out();
-    sentiment();
+    sentiment(prod[G_BELLS]);
     if (stock(G_FOOD) >= GROWTH_FOOD && (rival ? settle() : new_unit(0, cx[rec_col], cy[rec_col], NO_SPECIALTY))) {
         put16(R_GOODS, stock(G_FOOD) - GROWTH_FOOD);
         event(EV_COLONIST, 0);
@@ -982,8 +971,11 @@ static void one_turn(void)
     cap = warehouse();                                  /* what does not fit is thrown away; food is not limited */
     for (g = 1; g < 16; g++) {
         s = stock(g);
-        if (s < cap)
+        if (s < cap) {
+            if (!rival && FOR_SALE >> g & 1 && s / 100 > had[g])        /* TABLE (hunk 93 +$1BAA), there for every good */
+                tell_later(EV_CARGO, rec_col, g, 0);
             continue;
+        }
         put16(R_GOODS + 2 * g, cap);
         s -= cap;
         if (!rival && (uint16_t)(FOR_SALE & ~was_full) >> g & 1)            /* (told when it becomes full, not each turn) */

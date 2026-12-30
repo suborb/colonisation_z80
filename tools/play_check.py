@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', liberty='M', notice='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -457,9 +457,9 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 160000), self.arr('file_len', 4, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] & 31 == 14 and g.slots[s][0] < 256:
-                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 14))         # (there was no war before version 3)
-                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069}[old] - 1074]          # (the last are the names, 48 + 64 * 16, the options and the turn's high byte)
+            if data[4] & 31 == 15 and g.slots[s][0] < 256:
+                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 15))         # (there was no war before version 3)
+                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069, 14: 1070}[old] - 1075]          # (the last are the names, 48 + 64 * 16, the options and the turn's high byte)
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF

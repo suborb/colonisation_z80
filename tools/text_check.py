@@ -31,6 +31,19 @@ def check_hints(c, draw, cu, val, put):
         c.hint_forget(); val('turn').value += 1
         for g in range(16): c.tell_later(kinds['EV_FULL'], ours[g % len(ours)], g, much)
         assert c.news_due() == 4; put(hint=4); draw(f'news full {much}', c.draw_hint, 24)
+    # each kind that has an option is told, unless it is off; no more of them than leave room for other news
+    option = [('EV_TAUGHT',), ('EV_LOW_FOOD',), ('EV_OUT_OF',), ('EV_TOOLS',), ('EV_INEFFICIENT', 'EV_EFFICIENT'), ('EV_CARGO',), ('EV_SONS_UP', 'EV_SONS_DOWN'), ('EV_MAJORITY', 'EV_ALL_REBELS', 'EV_NOT_ALL', 'EV_NO_MAJORITY')]
+    for bit, names in [*enumerate(option), (None, ('EV_NO_FOOD',))]:
+        for n in names:
+            for off in (0, 255 if bit is None else 1 << bit, 255 if bit is None else 255 ^ 1 << bit):
+                c.hint_forget(); val('turn').value += 1; put(town_off=off)
+                for k in ours[:3]: c.tell_later(kinds[n], k, {'EV_OUT_OF': 1 + k % 6, 'EV_CARGO': 13, 'EV_TOOLS': 5}.get(n, 9), 255)
+                assert bool(c.news_due()) == (bit is None or not off >> bit & 1), (n, off)
+                if c.news_due(): put(hint=4); draw(f'news {n} {off}', c.draw_hint, 24)
+    put(town_off=0); c.hint_forget(); val('turn').value += 1
+    for n in range(20): c.tell_later(kinds['EV_SONS_UP'], ours[0], 100, 0)
+    c.tell_later(kinds['EV_BUILT'], ours[1], 1, 0); assert c.news_due() == 4; put(hint=4)
+    draw('news of 13', c.draw_hint, 24); assert sum('%' in l for l in bytes(small_now(c)).decode('latin1').split('\0')) <= 12
     c.hint_forget(); val('turn').value += 1
     for n, k in {'EV_PORT': 255, 'EV_EMIGRANT': 255, 'EV_BUILT': ours[0], 'EV_COLONIST': ours[0], 'EV_STARVED': ours[0]}.items():
         if n in kinds: c.tell_later(kinds[n], k, 1, 0)
@@ -78,6 +91,9 @@ def check_hints(c, draw, cu, val, put):
     cu('cnation')[:] = towns; put(sel=was)
     for a, v in zip(('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves'), units): cu(a)[:] = v
     put(hint=0); val('options').value = old
+
+
+def small_now(c): return (ctypes.c_char * (24 * 65)).in_dll(c, 'small')
 
 
 def check_battles(c, draw, cu, val, put):

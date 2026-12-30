@@ -311,11 +311,18 @@ class Colony:
         r, events = self.r, []
         self.compute()
         had_food = self.stock(FOOD)
+        self.told, hundreds = [], [self.stock(g) // 100 for g in range(16)]          # what else he hears of (the news, not the status line): (kind, of what, how much)
         for g in range(16):
             put16(r, R_GOODS + 2 * g, max(0, self.stock(g) + self.net(g) + (0 if self.human or g else self.hard // 2)))        # WINDOWS, SAVE: the computer's towns get some food
             if self.human and self.has(CUSTOM_HOUSE) and u16(r, R_CUSTOM) >> g & 1 and self.stock(g) >= 100:          # WINDOWS: down to 50
                 sell(g, self.stock(g) - 50)
                 put16(r, R_GOODS + 2 * g, 50)
+        # TABLE (hunk 93 of the Amiga's program, +$13BA to +$1728): food, and the raw materials of which there is nothing at all
+        loss = -self.net(FOOD)
+        if self.short[FOOD]:
+            if had_food or self.pop() == 1: self.told.append(('NO_FOOD', 0, 0))
+        elif loss > 0 and self.stock(FOOD) < 4 * loss: self.told.append(('LOW_FOOD', 0, min(255, self.stock(FOOD))))
+        self.told += [('OUT_OF', g, 0) for g in range(1, 16) if self.short[g] and self.short[g] >= self.used[g]]
         self.dig_out(rnd, events)
         # liberty (WINDOWS): both counts fade by a 64th
         bells, cap, sons = u16(r, R_BELLS), u16(r, R_BELLS_CAP), self.sons()
@@ -325,11 +332,13 @@ class Colony:
         cap = max(1, cap - (cap >> 6)) + 2 * self.pop()
         put16(r, R_BELLS_CAP, cap)
         put16(r, R_BELLS, min(cap, max(0, bells - (bells >> 6) + made)))
-        sons, st = self.sons(), r[R_STATUS]
+        was, sons, st = sons, self.sons(), r[R_STATUS]
+        self.told_of_liberty(was, sons, st)
         if sons >= 50 and not st & ST_MAJORITY: st |= ST_MAJORITY
         elif sons >= 100 and not st & ST_UNANIMOUS: st |= ST_UNANIMOUS
         elif sons < 95 and st & ST_UNANIMOUS: st &= ~ST_UNANIMOUS
         elif sons < 50 and st & ST_MAJORITY: st &= ~ST_MAJORITY
+        if self.human: st = st & ~4 | (4 if self.pop() * (100 - sons) // 100 >= 10 - self.hard else 0)      # TABLE (hunk 93 +$DFE): an inefficient government; only told
         r[R_STATUS] = st
         if self.stock(FOOD) >= GROWTH_FOOD and make_unit(0):
             put16(r, R_GOODS, self.stock(FOOD) - GROWTH_FOOD)
@@ -361,9 +370,21 @@ class Colony:
         for g in range(1, 16):
             if self.stock(g) > self.cap():
                 put16(r, R_GOODS + 2 * g, self.cap())
+        # TABLE (hunk 93 +$1BAA): another hundred tons; PORT: only of what is made to be sold, and not when the warehouse is full, which is told as well
+        self.told += [('CARGO', g, 0) for g in (1, 2, 3, 4, 7, 9, 10, 11, 12) if self.stock(g) // 100 > hundreds[g] and self.stock(g) < self.cap()]
         if not self.human:
+            self.told = []
             put16(r, R_GOODS, min(self.stock(FOOD), GROWTH_FOOD))                   # PORT
         return events
+
+    def told_of_liberty(self, was, sons, st):
+        """TABLE (hunk 93 +$C3C to +$EC2)"""
+        kind = ('MAJORITY' if sons >= 50 and not st & 1 else 'ALL_REBELS' if sons >= 100 and not st & 2 else 'NOT_ALL' if sons < 95 and st & 2 else 'NO_MAJORITY' if sons < 50 and st & 1
+                else 'SONS_UP' if sons // 10 > was // 10 else 'SONS_DOWN' if (sons + 4) // 10 < was // 10 else None)
+        if kind: self.told.append((kind, sons, 0))
+        limit = 10 - self.hard
+        behind = self.pop() * (100 - sons) // 100 >= limit
+        if behind != bool(st & 4): self.told.append(('INEFFICIENT' if behind else 'EFFICIENT', limit, 0))
 
     def dig_out(self, rnd, events):
         """MANUAL: silver, ore and mineral deposits are used up by mining.  SAVE: a silver mine is left as a depleted one, of the others nothing.  PORT: each turn 1 chance in 512 for each ton mined"""

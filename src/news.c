@@ -23,13 +23,13 @@ void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) __banked
 {
     if (options & NO_REPORTS && (kind != EV_FAITH || !arg))         /* (that the end is near is always told) */
         return;
-    if ((kind == EV_TOOLS || kind == EV_NO_PUPIL) && still(kind, k, arg))
+    if (unwanted(kind, k, arg))
         return;
     if (rep_turn != TICK) {
         rep_turn = TICK;
         n_rep = 0;
     }
-    if (n_rep == MOST)
+    if (n_rep >= (kind > EV_FULL ? MOST - 4 : MOST))    /* (room is kept for what matters more) */
         return;
     r_kind[n_rep] = kind;
     r_x[n_rep] = r_y[n_rep] = 255;
@@ -132,16 +132,9 @@ void draw_news(void) __banked
         ev_kind = r_kind[i];
         ev_col = where_is(i);
         ev_arg = r_arg[i];
-        if (ev_kind == EV_FULL) {
-            para_town(ev_col);
-            para_add(": the warehouse is full of ");
-            para_add(good_name[ev_arg]);
-            if (r_much[i]) {
-                para_add(", ");
-                para_num(r_much[i]);
-                para_add(" lost");
-            }
-        } else
+        if (ev_kind >= EV_FULL)
+            town_words(r_much[i]);
+        else
             event_words();
         small_end();
     }

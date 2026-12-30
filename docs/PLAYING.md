@@ -97,7 +97,8 @@ The list of professions (a second click on somebody, J, or Jobs in the bar), for
 one that is free. Whoever has a square stays on it and changes what he grows there; if nothing of that kind grows on it, or he comes from a building or from outside, he goes to the best square. Then what he can be outside the town, if the gear is in the warehouse: colonist, pioneer,
 soldier, scout, dragoon, missionary (with a church). (CLEAR SPECIALTY) makes him an ordinary free colonist, after a question. (More) turns the page when the list is long.
 
-After a turn a list tells what happened in your towns and in Europe: something is built, a new colonist, no tools, a famine, a warehouse that has become full of something made to be shipped (sugar, tobacco, cotton, furs, silver, rum, cigars, cloth or coats) and what was lost, an emigrant, a ship in port. What goes on for many turns, such as waiting for tools, is told once. Take a line (arrows and
+After a turn a list tells what happened in your towns and in Europe: something is built, a new colonist, no tools, a famine, a warehouse that has become full of something made to be shipped (sugar, tobacco, cotton, furs, silver, rum, cigars, cloth or coats) and what was lost, an emigrant, a ship in port. What goes on for many turns, such as waiting for tools, is told once.
+It also tells when a town's Sons of Liberty go up or down by ten per cent, when a town gets or loses a majority of rebels (they make more), when its government becomes inefficient (too many Tories: everybody makes less) or efficient again, when food or a raw material runs out, and when another 100 tons of a good for sale are ready. **Colony reports** in the Game menu switches each kind on or off. Take a line (arrows and
 Enter, or a click) to go there; what the list has of other places is there again afterwards. "Continue turn." or Esc closes it. Prices in Europe that have changed are told too. **Options** in the Game menu switches both off (Turn Reports), and the
 three hints for beginners (Tutorial Hints: your ship is at sea, land is found, and a good place for the first town). The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
 
@@ -161,8 +162,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   preachers and time bring emigrants for nothing: each needs more crosses than the last as you grow, and people left on the docks keep others away. A person takes a hold, like 100 tons
   of a good. A voyage takes a turn, sometimes two with three ships or more; ships come back where the last one left.
 - Founding fathers: your towns' liberty bells add up in the Congress. When there is nobody to work towards, you are asked to choose among up to five. When
-  there are enough bells he joins, and you choose the next, who costs more. Those marked "nothing to do here yet" change things that are not in the game (land, exploration, diplomacy):
-  they cost as much as the others. With William Brewster you also choose who emigrates, on the same screen.
+  there are enough bells he joins, and you choose the next, who costs more. With William Brewster you also choose who emigrates, on the same screen.
 - A custom house (needs Peter Stuyvesant) sells the marked goods by itself when the town has 100 tons, and keeps 50; no ship is needed.
 - Natives: step into a village (also straight from a ship beside it) and its screen opens. The visit ends the unit's turn, and he stays outside.
   A colonist or pioneer without a trade learns one (each village teaches once, a capital always); a scout speaks with the chief, who may give gold, or kill him if his tribe is angry; a missionary

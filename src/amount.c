@@ -134,3 +134,38 @@ uint8_t amount_key(uint8_t key) __banked
     picking = 0;
     return 0;
 }
+
+/* ---- over the menu of jobs: "Select Profession (Master Distiller)" ---- */
+static uint8_t title_x;
+
+static void to_title(const char *s)
+{
+    while (*s)
+        title_x = wood_put(title_x, 1, *s++, WHITE);
+}
+
+void job_title(uint8_t x, uint8_t spec) __banked
+{
+    static char name[28];
+    static uint8_t n;
+
+    for (n = 0; n < 24; n++) {
+        name[n] = expert_letter(spec, n);
+        if (!name[n])
+            break;
+    }
+    name[n] = 0;
+    if (name[n - 1] == 'n')                                         /* the table has them all, and one: statesmen, fishermen */
+        name[n - 2] = 'a';
+    else if (name[n - 1] == 's') {
+        name[n - 1] = 0;
+        if (name[n - 2] == 'e' && name[n - 3] == 'i') {             /* missionaries */
+            name[n - 3] = 'y';
+            name[n - 2] = 0;
+        }
+    }
+    title_x = x;
+    to_title("Select Profession (");
+    to_title(name);
+    to_title(")");
+}

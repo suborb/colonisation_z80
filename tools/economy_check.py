@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare src/economy.c with the reference tools/economy.py: compiles the C for this computer, gives both the same random colonies (on the real map, with random buildings,
 people, goods) and the same orders and turns, and compares every byte of the colonies' records, the events and the units made.  Usage: economy_check.py [colonies] [seed]"""
-import ctypes, random, subprocess, sys, tempfile
+import ctypes, random, re, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import economy as ec, rivals
@@ -13,6 +13,7 @@ HARNESS = r'''
 #define __smallc
 #define const          /* the map is filled in from Python */
 #include "economy.c"
+#include "liberty.c"
 uint8_t terrain_map[4176], resource_map[2088], road_bits[522], plow_bits[522], ocean_bits[522];
 uint8_t bit(const uint8_t *map, uint16_t at) { return (map[at >> 3] >> (at & 7)) & 1; }
 uint8_t nu, nc, nv, cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC], wx[MAXV], wy[MAXV], ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uflag[MAXU], uspec[MAXU];
@@ -33,10 +34,13 @@ uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) ret
 uint8_t claimed(uint8_t x, uint8_t y) { return 0; } uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) { return 0; }
 uint8_t open_col = 255, csel, outsider = 255, price[16]; void pay_in(uint8_t n, uint16_t m) { }
 uint8_t embattled(uint8_t n) { return 0; } uint8_t free_slot(void) { return nu; }
-uint16_t warehouse_now(void) { return warehouse(); } uint8_t full_told; uint16_t full_goods; void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) { if (kind == EV_FULL) { full_told++; full_goods |= 1 << arg; } }
+uint16_t warehouse_now(void) { return warehouse(); } uint8_t full_told, heard[64][3], nheard; uint16_t full_goods; void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) { if (kind == EV_FULL) { full_told++; full_goods |= 1 << arg; } if (kind > EV_FULL && nheard < 64) { heard[nheard][0] = kind; heard[nheard][1] = arg; heard[nheard++][2] = much; } }
 void turn_of_town(void) { one_turn(); save_colony(); }
 void plan_town(void) { plan(); save_colony(); }
 '''
+
+
+KIND = {int(v): k for k, v in re.findall(r'^#define EV_(\w+) (2\d\d)', (ROOT / 'src/game.h').read_text(), re.M)}
 
 
 class Rng:
@@ -151,7 +155,7 @@ def main(count, seed):
                     c.turn_of_town(); col.turn(lambda t: col.pop() < rivals.LIMIT and (col.join(ec.NO_SPECIALTY, free) or True), prng)
                 elif op == 'turn':
                     
-                    val('ev_kind').value = val('ev_count').value = val('full_told').value = 0; ctypes.c_uint16.in_dll(c, 'full_goods').value = 0; cap0 = c.warehouse_now()
+                    val('nheard').value = 0; val('ev_kind').value = val('ev_count').value = val('full_told').value = 0; ctypes.c_uint16.in_dll(c, 'full_goods').value = 0; cap0 = c.warehouse_now()
                     ctypes.c_int16.in_dll(c, 'crosses').value = ctypes.c_int16.in_dll(c, 'liberty').value = ctypes.c_uint32.in_dll(c, 'soldsum').value = 0
                     c.colony_turn(); sales = []; ev = col.turn(make_unit, prng, lambda g, n: sales.append((g, n)))
                     # the warehouse: told once, when a good that is made to be sold reaches what it holds
@@ -160,6 +164,10 @@ def main(count, seed):
                     told = ctypes.c_uint16.in_dll(c, 'full_goods').value
                     if val('full_told').value != len(filled) or told != sum(1 << g for g in filled):
                         print(f'colony {n}: full of', filled, 'told', val('full_told').value, hex(told)); return 1
+                    news = (ctypes.c_uint8 * 192).in_dll(c, 'heard'); news = [(KIND[news[3 * q]], news[3 * q + 1], news[3 * q + 2]) for q in range(val('nheard').value)]
+                    if sorted(news) != sorted(col.told):
+                        print(f'colony {n}: told', sorted(news), 'not', sorted(col.told)); return 1
+                    for q in news: seen['told ' + q[0]] = seen.get('told ' + q[0], 0) + 1
                     if filled: seen['full'] = seen.get('full', 0) + 1
                     total = 0
                     for g_, n_ in sales: total = (total * 31 + g_ * 1000 + n_) & 0xFFFFFFFF; seen['custom'] = seen.get('custom', 0) + 1

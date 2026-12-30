@@ -9,7 +9,9 @@
 uint8_t menu, menu_pick, menu_key;
 
 enum { COLONIST, SOLDIER, DIGGER, PRIEST_TYPE, DRAGOON, SCOUT };    /* unit types */
-/* (these two in the main code, as the bank is full) */
+/* (these in the main code, as the bank is full) */
+static const char *const report_text[] = { "Colonists trained", "Food shortages", "Raw material shortages", "Tools needed", "Inefficient government", "New cargos", "Sons of Liberty", "Rebel majorities" };     /* (the bits of town_off) */
+
 static uint8_t outside(void) { return outsider < A_GOODS_LINE; }
 
 static uint8_t has_kit(uint8_t t)                                   /* is there what a unit of type t takes with it?  (one outside gives back what he has) */
@@ -44,7 +46,7 @@ static uint8_t has_kit(uint8_t t)                                   /* is there 
 #define LINE 40
 #define NOTHING 255                     /* the key of a line that only tells */
 static const char *const menu_line[] = {
-    "\x91" "Save or load a game", "\x96" "Retire", "\x95" "Music", "\x97" "Options", "\x92" "Declare independence", "nEnd the turn        N", 0,
+    "\x91" "Save or load a game", "\x96" "Retire", "\x95" "Music", "\x97" "Options", "\x98" "Colony reports", "\x92" "Declare independence", "nEnd the turn        N", 0,
     "mMove pieces         M", "vView the map        V", "cCentre the view     C", "eEurope              E", "\x94" "Find a town", "xZoom out            X", "hHidden terrain      H", 0,
     "aActivate            A", "wWait                W", "fFortify             F", "sSentry              S", "bFound a colony      B", "jJoin the colony     B", "pClear or plow       P",
     "rBuild a road        R", "RSail to Europe      R", "gGo to a town        G", "GGo to a place  shift G", "tTrade route         T", "PPillage       shift P",
@@ -62,7 +64,7 @@ static const uint8_t shop_from[] = { 0, 3, 3 + BUY_LINES, SHOP_LINES };        /
 static const char *const kit_text[] = { "", "100 Tools", "50 Muskets", "50 Horses", "Muskets, Horses", "" };       /* what each trade outside takes with it */
 static const char *const option_text[] = { "Show Indian Moves", "Show Foreign Moves", "Show My Moves", "Fast Piece Slide", "Turn Reports", "Tutorial Hints" };        /* (the bits of options) */
 static const uint8_t type_of[] = { COLONIST, DIGGER, SOLDIER, SCOUT, DRAGOON, PRIEST_TYPE };                   /* the trades outside, as the Amiga lists them */
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, DOCK_COL, 5, 5, 0, 5, 10, 10, 2, 23, 44 };     /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, 0, DOCK_COL, 5, 5, 0, 5, 10, 10, 2, 23, 44 };     /* below its word in the bar */
 
 static uint8_t menu_n, menu_from, find_from, menu_page, menu_keys[MOST_LINES], menu_left, menu_wide, menu_tab;  /* (menu_from: where it begins in menu_line; left, wide and tab, where the second column is: pixels) */
 
@@ -212,6 +214,10 @@ static void menu_row(uint8_t i)
         put_str(line, 1, option_text[i]);
         put_str(line, 23, (options ^ (NO_REPORTS | NO_HINTS)) & 1 << i ? "on" : "off");
         break;
+    case TOWNS_MENU:                                                /* @COLONYOPTIONS */
+        put_str(line, 1, report_text[i]);
+        put_str(line, 25, town_off >> i & 1 ? "off" : "on");
+        break;
     case CUSTOM_MENU:                                               /* @CUSTOM */
         put_str(line, 1, i ? good_name[i - 1] : "Which cargos shall we export?");
         if (i)
@@ -334,6 +340,8 @@ void open_menu(uint8_t which) __banked
         menu_n = 3 + NAMED_TUNES;
     } else if (which == OPTIONS_MENU) {
         menu_n = 6;
+    } else if (which == TOWNS_MENU) {
+        menu_n = 8;
     } else if (which == CUSTOM_MENU) {
         menu_n = 17;
     } else if (which == LOAD_MENU || which == UNLOAD_MENU) {

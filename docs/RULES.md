@@ -59,6 +59,9 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
 
 - MANUAL, TABLE (@BUYME0, @BUYME1): gold completes what a town is building; a dialog tells the price and the treasury, and offers it only when there is enough. PORT, as no file gives the price: 10 gold and 2 more a level of
   difficulty for each missing hammer, twice that when there is none yet, and Europe's price for each missing ton of tools; the town gets them at once and has the building at the end of the turn. (buy() in tools/game_ref.py, buy_item() in src/colony.c)
+- TABLE (hunk 93 +$C3C to +$1D3A): what is told of a town: Sons of Liberty at every ten per cent, 50 and 100 per cent reached or lost, an inefficient government (10 Tories, less the difficulty), a raw material of which there is
+  nothing at all, food for less than 4 turns, another 100 tons of a good. PORT: lines in the list of news instead of a box each; new cargoes only of goods made to be sold; shortages once while they last.
+- TABLE (@COLONYOPTIONS): each kind can be switched off. The two options for labels are left out: the town's screen has none.
 
 ## Implemented: tools/movement.py (adjacency, entering, cost, moves per turn, paths, Europe)
 Python reference for movement, tagged KNOWN / ASSUMED in the code; checked by `tools/movement_check.py` against all saves.
