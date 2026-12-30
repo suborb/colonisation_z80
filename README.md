@@ -38,7 +38,7 @@ For the Aquarius+:
 
     make aqplus
 
-Copy everything in `build/aqplus/sd` to the SD card and type `run "colony.aqx"`. [docs/AQUARIUS.md](docs/AQUARIUS.md) says how that version works.
+Copy everything in `build/aqplus/sd` to the SD card and type `run "colony.aqx"`.
 
 `make dist` builds both and puts a zip file for each in `build/dist`. Their version is `VERSION`, near the top of the Makefile.
 

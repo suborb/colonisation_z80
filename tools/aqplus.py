@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Aquarius+ build's own part (docs/AQUARIUS.md).
+"""The Aquarius+ build's own part.
   aqplus.py gen     build/aqplus/gen: which 16 KB page each of the program's banks is in (banks.inc), the text's colours and letters, letters.h
   aqplus.py pack    after linking: does it fit, and build/aqplus/sd/colony.dat, the banks one after another as plat_init() reads them
 The banks have the Next's numbers, as in src/; the tables of assets/common say 8 KB pages, two to a bank."""

@@ -1,7 +1,7 @@
 # Colonisation.  Needs z88dk (~/z88dk) on the PATH with ZCCCFG set, and Python 3.
 #   make assets   decode the Amiga game's art (tools/) into build/next: only to change what is in assets/common; needs the Amiga game in poc/amiga, and Pillow
 #   make zxn      build/zxn/colonisation.nex, the ZX Spectrum Next prototype (Layer 2, 256 colours)
-#   make aqplus   build/aqplus/sd, the Aquarius+ version (docs/AQUARIUS.md)
+#   make aqplus   build/aqplus/sd, the Aquarius+ version
 #   make dist     both, as zip files to upload, in build/dist
 #   python3 tools/map_check.py  how the map is drawn, against the rules of the Amiga (tools/terrain.py)
 
@@ -50,7 +50,7 @@ $(ZXN): assets/common/atlas_0.bin $(ZXN_SRC) $(ZXN_HEADERS) target/zxn/font_4x8.
 	$(ZCC) $(ZXN_FLAGS) -subtype=nex $(ZXN_OBJ) -m -create-app -o build/zxn/colonisation.bin
 	@python3 tools/mem_check.py && python3 tools/sounds.py attach || (rm -f $@; false)
 
-# the Aquarius+ (docs/AQUARIUS.md): build/aqplus/sd has what goes on its card
+# the Aquarius+: build/aqplus/sd has what goes on its card
 AQ_SRC = target/aqplus/data.asm $(filter src/%.c,$(ZXN_SRC)) target/aqplus/plat_aqplus.asm target/aqplus/tiles.asm target/aqplus/sound.asm target/zxn/player.asm
 AQ_OBJ = $(addprefix build/aqplus/obj/,$(addsuffix .o,$(notdir $(AQ_SRC))))
 AQ_FLAGS = +aquarius -clib=aqplus -subtype=allram -compiler=$(COMPILER) -Ibuild/aqplus/gen -Isrc -Iassets/common -pragma-include:target/aqplus/zpragma.inc -DAQPLUS -Ca-DAQPLUS
