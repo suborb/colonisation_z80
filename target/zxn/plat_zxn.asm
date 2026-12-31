@@ -332,6 +332,14 @@ small_glyphs:   defs    32
 code_page:      defb    CODE_PAGE
 calls_top:      defw    calls
         SECTION bss_user
+        PUBLIC  _mouse_x
+        PUBLIC  _mouse_y
+        PUBLIC  _mouse_b
+        PUBLIC  _mouse_out
+_mouse_x:       defs    1
+_mouse_y:       defs    1
+_mouse_b:       defs    1
+_mouse_out:     defs    1
         PUBLIC  calls
 calls:  defs    3 * MOST_CALLS
         SECTION code_user
@@ -1612,33 +1620,6 @@ key_table:                              ; a half row each, bit 0 first
 
         SECTION BANK_40
 
-; void plat_mouse(void): the Kempston mouse's counters, as they are; and its buttons, 1 the left and 2 the right
-        PUBLIC  _plat_mouse
-        PUBLIC  _mouse_x
-        PUBLIC  _mouse_y
-        PUBLIC  _mouse_b
-_plat_mouse:
-        ld      bc,$FBDF
-        in      a,(c)
-        ld      (_mouse_x),a
-        ld      b,$FF
-        in      a,(c)
-        ld      (_mouse_y),a
-        ld      b,$FA
-        in      a,(c)
-        cpl
-        and     3
-        ld      c,a                     ; bit 0 the right button, bit 1 the left
-        rrca
-        and     1
-        ld      b,a
-        ld      a,c
-        and     1
-        rlca
-        or      b
-        ld      (_mouse_b),a
-        ret
-
         SECTION BANK_32                 ; (there is room, after the small letters)
 ; void plat_pointer_start(void): the sprites' pens, the arrow (pattern 0), the bar's sprites (patterns and sprites 1 to 16) over the picture, the mouse's speed
         defc    PEN_CLEAR = $E3
@@ -1744,36 +1725,6 @@ arrow_rows:                             ; outline, fill: a word each, the leftmo
 
         SECTION BANK_40
 
-; void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc: the arrow's tip (sprite 64, over the bar's and the strip's) at x, y - 16 of the picture
-        PUBLIC  _plat_pointer
-_plat_pointer:
-        ld      bc,$303B
-        ld      a,64
-        out     (c),a
-        ld      hl,2
-        add     hl,sp
-        ld      e,(hl)                  ; show
-        inc     hl
-        inc     hl
-        ld      a,(hl)
-        add     a,16
-        ld      d,a                     ; y
-        inc     hl
-        inc     hl
-        ld      a,(hl)
-        add     a,32
-        ld      bc,$57
-        out     (c),a
-        out     (c),d
-        ld      a,0
-        rla
-        out     (c),a                   ; x's top bit
-        ld      a,e
-        rrca
-        and     $80
-        out     (c),a                   ; pattern 0
-        ret
-
 ; void plat_bar(const char *text): a line of up to 64 small letters over the picture, white on grey, in the middle of the bar's 16 lines
         PUBLIC  _plat_bar
 _plat_bar:
@@ -1860,7 +1811,4 @@ pb2_put:
         ret
 pb2_rules:      defs    4
 
-_mouse_x:       defb    0
-_mouse_y:       defb    0
-_mouse_b:       defb    0
 

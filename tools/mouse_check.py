@@ -150,6 +150,11 @@ CASES = {
         ('up and left', [(5, 10)], (-1, -1)), ('up and right', [(4, 2), (6, 10), (2, 2)], (1, -1)), ('down and left', [(1, 3), (9, 10), (8, 3)], (-1, 1)), ('down and right', [(10, 30)], (1, 1)),
         ('right', [(2, 30)], (1, 0)), ('up, a tap', [(4, 2)], (0, -1)), ('up, then left', [(4, 10), (0, 10), (1, 10)], (-1, -1)))},
     'look round': (AMERICA + SHIP + right(100, 100), dict(sel=255, viewing=1)),
+    'the little map': (LOOKING + click(232, 184), dict(sel=255, curx=12, cury=20, vx=4, vy=15)),              # (at the end of the wood: two squares to a pixel)
+    'the little map, a unit chosen': (AMERICA + SHIP + click(241, 199), dict(sel=0, vx=22, vy=45)),           # (below the picture)
+    'beside the little map': (AMERICA + SHIP + click(100, 199), dict(sel=0, menu=0, turn=1, mouse_out=8)),
+    'back from the strip': (LOOKING + [('move', 100, 205), ('move', 100, 60)], dict(px=100, py=76, mouse_out=0)),
+    'no strip in a town': (AMERICA + SHIP + TOWN + [('move', 100, 205)], dict(py=207, mouse_out=0)),
 }
 
 

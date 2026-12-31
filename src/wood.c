@@ -378,8 +378,10 @@ void para(uint8_t row) __banked
 #ifndef AQPLUS
         para_ink = INK;
         para_paper = PAPER;
-#endif
+        para_width = UNDER_MAP;
+#else
         para_width = PARA_WIDTH;
+#endif
     } else if (boxed) {                                             /* one after the other, with a row between them where there was any */
         if (begun && row != told && (little < TIGHT || flow > 3))
             flow++;
@@ -397,6 +399,7 @@ uint8_t para_end(void) __banked
     show(para_at);
     if (hint_at) {
         hint_at = 0;
+        para_width = PARA_WIDTH;
         para_ink = BLACK;
         para_paper = BG_HEAD;
     } else if (boxed) {

@@ -38,6 +38,7 @@ extern const char new_colony_name[], nothing_name[];
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
 #define INK 8                            /* the status line: white (PAPER: on the wood below the map) */
 #define PAPER 1
+#define UNDER_MAP 55                     /* the Next: letters in a line on the wood below the map, beside the little one */
 #define BG_HEAD 30                       /* the Amiga colony screen's light blue and field green */
 #define BG_FIELD 7
 #define BLACK 1
@@ -149,6 +150,9 @@ void start_game(void) __banked;
 void ai_turn(void) __banked;
 #ifndef AQPLUS
 void show_panel(void) __banked;         /* target/zxn/strip.c: the chosen unit and its holds, below the map */
+void little_map(uint8_t on) __banked;   /* target/zxn/little.c: the world, at its right end; */
+uint8_t little_click(void) __banked;    /* a click on it, */
+uint8_t mouse_below(uint8_t dy) __banked;     /* and the pointer there */
 #endif
 #ifdef AQPLUS                           /* panel.c: */
 #define IN_PANEL 63                     /* para_in, when a paragraph is there */

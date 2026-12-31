@@ -1041,10 +1041,8 @@ static uint8_t map_square(uint8_t *x, uint8_t *y)
 {
     if (py < BAR || line_y >= 2 * VIEW_H)
         return 0;
-#ifdef AQPLUS
     if (mouse_out)
         return 0;
-#endif
     *x = vx + (px >> 4);
     *y = vy + ((py - BAR) >> 4);
     return 1;
@@ -1076,7 +1074,9 @@ static void map_click(void)
         } else if ((mouse_out || line_y >= 2 * VIEW_H) && py >= BAR && sel == 255)      /* below it, or below the map: on with the turn */
             go_on();
 #else
-        if (line_y >= 2 * VIEW_H && sel == 255)                     /* the lines below the map: on with the turn */
+        if (little_click())
+            redraw();
+        else if ((mouse_out || line_y >= 2 * VIEW_H) && sel == 255)
             go_on();
 #endif
         return;
@@ -1278,6 +1278,9 @@ static void read_mouse(void)
     plat_mouse();
     dx = mouse_x - old_x;
     dy = old_y - mouse_y;
+#ifndef AQPLUS
+    dy = mouse_below(dy);
+#endif
     old_x = mouse_x;
     old_y = mouse_y;
     was = buttons;

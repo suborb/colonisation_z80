@@ -106,7 +106,7 @@ void status(uint8_t row) __banked
     wood_line(0, row, 64, 1, PAPER);
     para_ink = INK;
     para_paper = PAPER;
-    para_width = 62;
+    para_width = UNDER_MAP;
     para(row);
 }
 

@@ -268,7 +268,7 @@ tune:                                   ; up to BUFFER bytes (tools/music.py)
         IFDEF   AQPLUS
         defs    $4000 - $ % $4000
         ELSE
-        defs    15000
+        defs    13500
 
         INCLUDE "assets/common/music.inc"
         ENDIF

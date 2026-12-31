@@ -259,7 +259,7 @@ NAMES = ('Smoky Tune', 'Cornwall', 'Shady Grove', "Fiddler's Dance", 'Jine the C
          'Independence Way', 'The Reveille', 'Successful Campaign', "Morelli's Lesson", 'To Arms', 'Indian Victory', 'Natives', 'Tenochtitlan')
 # the background music (TABLE: hunk 65 +0 and +$AE, by way of the files in hunk 9 +$18A): 26 pieces, some more than once
 PIECES = [6, 6, 13, 10, 6, 6, 4, 22, 3, 25, 19, 24, 7, 7, 20, 20, 23, 14, 26, 11, 16, 21, 5, 8, 12, 17]
-BANKS, BUFFER = (3, 4), 15000                   # where the packed tunes are; how long one may be (the rest of bank 1 is the player's: target/zxn/player.asm)
+BANKS, BUFFER = (3, 4), 13500                   # where the packed tunes are; how long one may be (the rest of bank 1 is the player's: target/zxn/player.asm)
 
 
 def pack(data, n):

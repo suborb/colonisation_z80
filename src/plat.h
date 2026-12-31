@@ -78,13 +78,19 @@ uint8_t plat_arrows(void);                               /* the arrows held now:
 #define K_DELETE 8
 #define K_ENTER 13
 #define K_ESC 27                /* Break, or Edit */
-void plat_mouse(void);                                   /* a mouse's counters (8 bits, they wrap; up counts up) and buttons, into: */
-extern uint8_t mouse_x, mouse_y, mouse_b;                /* (without a mouse they never change; in ui.c's code bank) */
+#ifdef AQPLUS
+#define NEXT_BANKED
+#else
+#define NEXT_BANKED __banked
+#endif
+void plat_mouse(void) NEXT_BANKED;                                   /* a mouse's counters (8 bits, they wrap; up counts up) and buttons, into: */
+extern uint8_t mouse_x, mouse_y, mouse_b;                /* (without a mouse they never change) */
+extern uint8_t mouse_out;                                /* how far it is to the right of the picture (the Aquarius+) or below it (the Next), where there is something to click on: 0, or from 1 on in pixels */
 #define LEFT_BUTTON 1
 #define RIGHT_BUTTON 2
 #define BAR 16                                           /* the bar's height in pixels: it stands over the picture, which begins this far down for the pointer */
 void plat_pointer_start(void) __banked;
-void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* the arrow; y counts from the top of the bar */
+void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc NEXT_BANKED;      /* the arrow; y counts from the top of the bar */
 void plat_aside(uint8_t on);                             /* from now on plat_blit() draws into that cell, from line ASIDE_Y on; or (0) on the screen again */
 #ifdef AQPLUS
 #define ASIDE_Y 32
@@ -104,7 +110,6 @@ void plat_panel(uint8_t on) __z88dk_fastcall;            /* the picture is at th
 void plat_panel_row(uint8_t row, uint8_t line) __smallc; /* 64 x 8 pixels of the cell of SPARE_ROW, from line `line` of it on, are a row of the panel */
 void plat_panel_view(uint8_t x, uint8_t y) __smallc;     /* the frame on the panel's little map: where the view begins */
 extern uint8_t panel_on, panel_lost;                     /* it is there; and is to be drawn again */
-extern uint8_t mouse_out;                                /* how far the mouse is to the right of the picture: 0, or 1 to 64 pixels */
 void plat_make(void);                                    /* the tiles of what was drawn until now, but it is seen only with what comes next */
 void plat_again(uint8_t x, uint8_t row, uint8_t w) __smallc;     /* w pixels (0: 256) of that row of 8 x 8 squares, from pixel x on, are as those three rows above */
 extern uint8_t plat_mark;                                /* what draws now is: the map (1), or over it (0x81) */

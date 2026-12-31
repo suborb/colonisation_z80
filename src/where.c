@@ -73,9 +73,14 @@ void draw_where(void) __banked
             para_add("Unexplored");
         else if (c != 255) {
             para_town(c);
-            para_add(" (");
-            para_add(nation_name[cnation[c]]);
-            para_add(")");
+#ifndef AQPLUS
+            if (cnation[c] != PLAYER)                   /* (his own: there is no room) */
+#endif
+            {
+                para_add(" (");
+                para_add(nation_name[cnation[c]]);
+                para_add(")");
+            }
             THEN("population ");
             para_num(cpop[c]);
             if (cnation[c] == PLAYER)

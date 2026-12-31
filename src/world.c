@@ -197,7 +197,11 @@ void draw_status(void) __banked
 #endif
     if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
         event_words();
+#ifdef AQPLUS
         if (ev_count > 1) {
+#else
+        if (ev_count > 1 && para_at < UNDER_MAP - 14) {     /* (when there is room) */
+#endif
             para_add("  (and ");
             para_num(ev_count - 1);
             para_add(" more)");

@@ -41,7 +41,7 @@ static void goods(uint8_t good, uint8_t tons)           /* a box, and how much b
     at = (col << 2) + 2;
 }
 
-void strip_off(void) __banked { strip_show(0); }
+void strip_off(void) __banked { strip_show(0); little_map(0); }
 
 void show_panel(void) __banked                          /* the map is drawn */
 {
@@ -96,4 +96,5 @@ void show_panel(void) __banked                          /* the map is drawn */
         strip_send();
     }
     strip_show(1);
+    little_map(1);
 }
