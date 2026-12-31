@@ -988,13 +988,6 @@ void land_sold(uint8_t tribe) __banked
 }
 
 /* ---- not of the natives, but there is room here: what stands on the squares round a town, and what its buildings make (colony.c), as in the PC's version ---- */
-void on_land(uint8_t x, uint8_t y, uint8_t pic) __banked        /* one of the map's pictures with a black edge of two pixels: the land would swallow its own thin one */
-{
-    plat_tile(0, SPARE_ROW, pic);
-    plat_edge(x, y);
-    picture_at(x, y, pic);
-}
-
 #define EMPTY_PIC 159                   /* in the atlas: nothing but what is seen through */
 void totem(uint8_t x, uint8_t y) __banked               /* the square is the natives' */
 {

@@ -249,7 +249,6 @@ enum { SEE_LAND, SEE_SEA, SEE_ALL };
 void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked;
 void draw_view(void) __banked;                                /* the map: view.c, bank C */
 void draw_land(uint8_t k) __banked;
-void on_land(uint8_t x, uint8_t y, uint8_t pic) __banked;       /* natives.c */
 void totem(uint8_t x, uint8_t y) __banked;
 void made_here(uint8_t x, uint8_t y, uint8_t wide, uint8_t n, uint8_t good, uint8_t ink) __banked;
 void show_colony(void);                 /* these five in game.c */

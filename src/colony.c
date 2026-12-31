@@ -425,7 +425,7 @@ void draw_colony(uint8_t k) __banked
         }
         made_here(tx, ty, 23, cs_yield[i], cs_good[i], WHITE);
         p = rec[R_FOLK + 1 + 2 * i];
-        on_land(tx + 8, ty + 8, PIC_TRADE + (p < 28 ? p : 19));
+        picture_at(tx + 8, ty + 8, PIC_TRADE + (p < 28 ? p : 19));
         if (mine && i == csel)
             frame(tx, ty, GOLD);
     }
