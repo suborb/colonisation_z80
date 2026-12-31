@@ -18,7 +18,6 @@
         SECTION BANK_5
         PUBLIC  _terrain_map
         PUBLIC  _resource_map
-        PUBLIC  _scenario
         PUBLIC  _colony_names
         PUBLIC  _ocean_bits
         PUBLIC  _road_bits
@@ -61,7 +60,7 @@ frame_vector:   DEFW    frame_interrupt
 
         INCLUDE "assets/common/portraits.inc"
 
-; what is only read once is in the second code bank
-        SECTION BANK_24
-_scenario:      BINARY "assets/common/scenario.bin"
+; what is only read once, before anything is drawn, is in the page off the screen (95)
+        SECTION BANK_47
 _palette:       BINARY "assets/common/palette.pal"
+                BINARY "assets/common/scenario.bin"             ; (src/world.c)

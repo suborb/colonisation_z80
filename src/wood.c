@@ -224,13 +224,12 @@ void box_face(uint8_t w, uint8_t h) __banked
 }
 
 /* ---- paragraphs ---- */
-#ifdef AQPLUS                           /* there the hint of a box is on wood too */
+#ifdef AQPLUS
 #define ON_PAPER 0
-#define IN_BOX (boxed && !hint_at)
 #else
-#define ON_PAPER hint_at
-#define IN_BOX boxed
+#define ON_PAPER hint_at                /* its letters are the status line's */
 #endif
+#define IN_BOX (boxed && !hint_at)
 static uint8_t on_wood(void) { return wooden && !ON_PAPER && (para_paper == BG_HEAD || para_paper == GOLD); }
 
 static uint8_t para_room(void) { return boxed && !hint_at ? para_width - (PARA_WIDTH + 2 - cols) : para_width; }      /* columns */
@@ -282,14 +281,19 @@ static void show(uint8_t n)
     if (!unseen && (para_in || picking)) {              /* a line to choose, or one that says something else now: as wide as the text may be */
         x = boxed && !hint_at ? left_x + 2 : 0;
         c = (para_room() + (x ? 1 : 2)) << 2;
-        if (wooden && !ON_PAPER && para_paper != GOLD)
+        if ((wooden || hint_at) && para_paper != GOLD)
             board(IN_BOX ? left_x : 0, x, para_row, c);
-        else if (para_paper == GOLD || !wooden || ON_PAPER)
+        else
             plat_fill(x, para_row << 3, c, 8, para_paper);
     }
     if (!on_wood())
         for (c = 0; c < n; c++)
-            plat_small(c + 1 + para_in, para_row, para_line[c], para_ink, para_paper);
+#ifndef AQPLUS
+            if (para_row > 21 && para_paper == PAPER)               /* below the map: on wood */
+                plat_sign(c + 1, para_row, para_line[c], INK);
+            else
+#endif
+                plat_small(c + 1 + para_in, para_row, para_line[c], para_ink, para_paper);
     else {
         left = x = (IN_BOX ? left_x + 4 : 4) + (para_in << 2);
         for (c = 0; c < n; c++)
@@ -369,12 +373,9 @@ void para(uint8_t row) __banked
     para_at = bright = 0;
     if (boxed && row == HINT_ROW) {
         hint_at = 1;
-#ifdef AQPLUS
         if (!unseen && !picking)
             board(0, 0, HINT_ROW, 0);
-#else
-        if (!unseen && !picking)
-            plat_fill(0, HINT_ROW << 3, 0, 8, PAPER);
+#ifndef AQPLUS
         para_ink = INK;
         para_paper = PAPER;
 #endif

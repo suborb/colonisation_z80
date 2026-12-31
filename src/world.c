@@ -6,19 +6,27 @@
 
 /* the starting state (tools/mkdata.py make_scenario): nc, nv, nu, then nc colonies (x, y, nation, population), nv villages (x, y, picture, flag),
    nu units (x, y, type, nation + 8 * what he was trained as) */
+#ifdef __ZXNEXT
+#define scenario ((const uint8_t *)512)                 /* after the palette in the page off the screen (target/zxn/data.asm), which is put where the ROM is */
+extern void rom_page(uint8_t page) __z88dk_fastcall;
+#else
+#define rom_page(page)
 extern const uint8_t scenario[];
+#endif
 
 static void load_scenario(void)
 {
     const uint8_t *p = scenario;
     uint8_t i;
 
+    rom_page(95);                                       /* (nothing has been drawn there yet) */
     nc = p[0]; nv = p[1]; nu = p[2];
     nc0 = nc;
     p += 3;
     for (i = 0; i < nc; i++) { cx[i] = p[0]; cy[i] = p[1]; cnation[i] = p[2]; cpop[i] = p[3]; p += 4; }
     for (i = 0; i < nv; i++) { wx[i] = p[0]; wy[i] = p[1]; wpic[i] = p[2]; wflag[i] = p[3]; p += 4; }
     for (i = 0; i < nu; i++) { ux[i] = p[0]; uy[i] = p[1]; utype[i] = p[2]; unation[i] = p[3] & 7; uspec[i] = p[3] >> 3; p += 4; }
+    rom_page(255);
 }
 
 static void init_game(void)

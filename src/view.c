@@ -777,6 +777,9 @@ void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
     box_up = 0;
     plat_panel(1);
     plat_fill(0, 0, 0, 192, BLACK);
+#ifndef AQPLUS
+    wood_line(0, 2 * VIEW_H, 64, 2, PAPER);
+#endif
     for (sea = 2; sea--; ) {                            /* first what nobody has seen, all the same */
         if (sea)
             plat_tile(0, SPARE_ROW, PIC_UNEXPLORED);

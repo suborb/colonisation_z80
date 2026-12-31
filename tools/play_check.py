@@ -30,10 +30,10 @@ void plat_cursor(uint8_t x, uint8_t y, uint8_t c) { drew(1, x, y, c, 0); } exter
 /* a letter on the wood: small[] has the words as they are read (a gap of 12 pixels or more is as many columns), end[] where each row ends in pixels */
 #include "letters.h"
 extern uint8_t small_letters; extern int end[24]; int cell[24]; void plat_letter(uint8_t x, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; view_on = 0; int w = letter_w[ch - 32 + 96 * (small_letters != 0)]; if (r > 23 || x + w > 256) { off_screen++; return; } if (!end[r]) cell[r] = x / 4; if (x != end[r]) cell[r] = x / 4 > cell[r] || x < end[r] ? x / 4 : cell[r]; if (cell[r] < 64) small[r][cell[r]++] = ch; end[r] = x + w; }
-uint8_t plat_screen(uint8_t n) { return 0; }
+uint8_t plat_screen(uint8_t n) { return 0; } void strip_off(void) {} void show_panel(void) {}
 void plat_small(uint8_t c, uint8_t r, uint8_t ch, uint8_t i, uint8_t p) { if (quiet) return; view_on = 0; if (c > 63 || r > 23) off_screen++; else small[r][c] = ch; }
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, x, y, c, w); if (!quiet) for (int r = (y + 7) / 8; r < (y + h) / 8 && r < 24; r++) if (end[r] = 0, 1) for (int q = (x + 3) / 4; q < (x + (w ? w : 256)) / 4 && q < 64; q++) small[r][q] = 0; }
-uint8_t v_mark[64]; void plat_sign(uint8_t c, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; view_on = 0; if (c > 63 || r > 21) off_screen++; }
+uint8_t v_mark[64]; void plat_sign(uint8_t c, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; view_on = 0; if (c > 63 || r > 23) off_screen++; else if (r > 21) small[r][c] = ch; }          /* (the names on the map are not kept) */
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }

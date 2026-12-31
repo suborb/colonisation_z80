@@ -112,7 +112,10 @@ uint8_t plat_hidden(uint8_t *anew) __z88dk_fastcall;     /* which squares of the
 void plat_unwrite(uint8_t x, uint8_t row, uint8_t w) __smallc;   /* no letters there: w pixels (0: 256) of a row */
 #else
 #define plat_unwrite(x, row, w)
-#define plat_panel(on)
+#define plat_panel(on) PLAT_PANEL_##on                   /* (the Next: the strip below the map is gone; show_panel() shows it) */
+#define PLAT_PANEL_0 strip_off()
+#define PLAT_PANEL_1
+void strip_off(void) __banked;
 #endif
 void plat_bar(const char *text);                         /* a line of up to 64 small letters over the picture */
 void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc; /* the same with the small letters, in the 4x8 cell (col 0-63, row 0-23) */

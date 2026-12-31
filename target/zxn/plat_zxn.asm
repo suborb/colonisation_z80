@@ -20,9 +20,7 @@
         PUBLIC  _plat_init
 _plat_init:
         nextreg $07,3                   ; CPU speed 28 MHz
-        ld      a,CODE_PAGE - 2         ; (the palette is in code bank B)
-        nextreg $56,a
-        nextreg $57,CODE_PAGE - 1
+        nextreg $57,95                  ; (the palette is in the page off the screen, until something is drawn there)
         ld      a,%00100000             ; the first sprite palette, for a unit that slides (its pens 1 and 2 are the pointer's black and white too), ...
         call    pi_palette
         ld      a,%00010000             ; ... and Layer 2's first
@@ -643,7 +641,8 @@ glyph_at:                               ; letter c for row e, column b: hl = its
         ld      a,e
         srl     a
         srl     a
-        add     a,ZXN_SCREEN_PAGE
+        ld      hl,pb_page + 1          ; (plat_aside())
+        add     a,(hl)
         nextreg $57,a
         ld      a,e
         and     3
@@ -1372,6 +1371,75 @@ kg_next:
         jr      z,kg_again
         jr      ks_end
 
+        SECTION BANK_24
+; The strip of target/zxn/strip.c, 256 x 16 pixels in the border below the picture: sprites and patterns 18 to 33.
+; void strip_send(void): their patterns, from the page off the screen (where the ROM is: this is in a code bank)
+        PUBLIC  _strip_send
+_strip_send:
+        nextreg $50,95
+        ld      bc,$303B
+        ld      a,18
+        out     (c),a
+        ld      hl,0
+        ld      c,$5B
+sp_sprite:
+        push    hl
+        ld      d,16
+sp_line:
+        push    hl
+        ld      b,16
+sp_pixel:
+        outi                            ; (it counts b down)
+        jr      nz,sp_pixel
+        pop     hl
+        inc     h
+        dec     d
+        jr      nz,sp_line
+        pop     hl
+        ld      a,l
+        add     a,16
+        ld      l,a
+        jr      nz,sp_sprite
+        nextreg $50,$FF
+        ret
+
+; void rom_page(uint8_t page) __z88dk_fastcall: the page at $0000 (255: the ROM)
+        PUBLIC  _rom_page
+_rom_page:
+        ld      a,l
+        nextreg $50,a
+        ret
+
+; void strip_show(uint8_t on) __z88dk_fastcall
+        PUBLIC  _strip_show
+_strip_show:
+        ld      a,l
+        rrca
+        and     $80
+        or      18
+        ld      e,a                     ; shown, and the pattern
+        ld      bc,$303B
+        ld      a,18
+        out     (c),a
+        ld      c,$57
+        ld      d,224                   ; y: just under the picture
+        ld      hl,32
+st_sprite:
+        out     (c),l                   ; x
+        out     (c),d
+        out     (c),h                   ; x's top bit
+        out     (c),e
+        inc     e
+        ld      a,l
+        add     a,16
+        ld      l,a
+        jr      nc,st_same
+        inc     h
+st_same:
+        cp      32
+        jr      nz,st_sprite
+        ret
+
         SECTION BANK_31
 ; void plat_edge(uint8_t x, uint8_t y) __smallc: that cell's picture in black, one pixel larger on every side, for the picture itself to be drawn over
         PUBLIC  _plat_edge
@@ -1676,11 +1744,11 @@ arrow_rows:                             ; outline, fill: a word each, the leftmo
 
         SECTION BANK_40
 
-; void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc: the arrow's tip (sprite 17, over the bar's) at x, y - 16 of the picture
+; void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc: the arrow's tip (sprite 64, over the bar's and the strip's) at x, y - 16 of the picture
         PUBLIC  _plat_pointer
 _plat_pointer:
         ld      bc,$303B
-        ld      a,17
+        ld      a,64
         out     (c),a
         ld      hl,2
         add     hl,sp

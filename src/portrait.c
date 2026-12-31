@@ -103,7 +103,7 @@ void para_town(uint8_t k) __banked
 #ifndef AQPLUS
 void status(uint8_t row) __banked
 {
-    plat_fill(0, row * 8, 0, 8, PAPER);
+    wood_line(0, row, 64, 1, PAPER);
     para_ink = INK;
     para_paper = PAPER;
     para_width = 62;

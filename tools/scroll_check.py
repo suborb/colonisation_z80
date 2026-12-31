@@ -13,6 +13,7 @@ C = '''
 #include "plat.h"
 #include "game.h"
 const int8_t DX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, DY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+void wood_line(uint8_t c, uint8_t r, uint8_t w, uint8_t h, uint8_t p) {}
 uint8_t nu, nc, nv, nc0, hidden = 255, arriving, sel = 255, curx, cury, vx, vy, box_up, box_bare, quiet, view_on;
 uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uspec[MAXU], uboard[MAXU], uflag[MAXU];
 uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], wx[MAXV], wy[MAXV], wpic[MAXV], wflag[MAXV];

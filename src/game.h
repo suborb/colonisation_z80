@@ -36,7 +36,7 @@ extern const char new_colony_name[], nothing_name[];
 
 /* palette entries */
 #define FLAG_COLOUR_0 32                 /* the first power's flag colour (tools/mknext.py: England, France, Spain, Netherlands in four entries) */
-#define INK 8                            /* the status line: white on black */
+#define INK 8                            /* the status line: white (PAPER: on the wood below the map) */
 #define PAPER 1
 #define BG_HEAD 30                       /* the Amiga colony screen's light blue and field green */
 #define BG_FIELD 7
@@ -127,7 +127,7 @@ char expert_letter(uint8_t job, uint8_t n) __banked;     /* pedia.c: of what suc
 void wood_line(uint8_t col, uint8_t row, uint8_t wide, uint8_t high, uint8_t paper) __banked;
 void mark_gold(uint8_t row, uint8_t paper);
 void para_town(uint8_t k) __banked;      /* a colony's name (portrait.c) */
-void status(uint8_t row) __banked;       /* begins a line of the status line, white on black; status_end() ends it */
+void status(uint8_t row) __banked;       /* begins a line of the status line, white on wood; status_end() ends it */
 void status_end(void) __banked;
 void para_text(uint8_t row, const char *text);        /* a paragraph of one piece: headings, hints */
 extern uint8_t para_width;              /* how many small letters go on a line: 62, or less beside a portrait, until the screen is drawn again */
@@ -147,6 +147,9 @@ const char *item_name(uint8_t item);
 /* ---- world.c (code bank B) ---- */
 void start_game(void) __banked;
 void ai_turn(void) __banked;
+#ifndef AQPLUS
+void show_panel(void) __banked;         /* target/zxn/strip.c: the chosen unit and its holds, below the map */
+#endif
 #ifdef AQPLUS                           /* panel.c: */
 #define IN_PANEL 63                     /* para_in, when a paragraph is there */
 void show_panel(void);
