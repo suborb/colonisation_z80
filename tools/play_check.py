@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', liberty='M', notice='M', tales='P', stand='B', tutor='P', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', liberty='M', notice='M', tales='P', stand='B', tutor='P', treasure='E', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -223,6 +223,8 @@ class Both:
             turn, load = self.val('turn').value, self.val('disk').value          # (a game that is loaded has its own view)
             nation = (ctypes.c_uint8 * 64).in_dll(self.c, 'cnation'); before = nation[:self.val('nc').value]
             self.c.game_key(ctypes.c_uint16(KEYS[k]))
+            due = self.val('cuts_due', ctypes.c_uint16)
+            if was := due.value: due.value = 0; self.c.redraw(); due.value = was          # (as src/ui.c does when the woodcuts have been seen)
             self.reports([n for n in range(len(before)) if not before[n] and nation[n] in (1, 2, 3, KING)] if not load else [], self.val('turn').value != turn)
             if self.val('turn').value != turn: self.ended = not load
             if self.ended and self.val('at_order').value == 255 and not self.busy():       # whoever is to move next is in the view, though others have moved since

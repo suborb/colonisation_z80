@@ -817,7 +817,11 @@ static void ui_key(uint8_t key)
         key += 32;
     switch (context) {
     case ON_MAP: map_key(key); return;
-    case ON_TOWN: town_key_of(key); return;
+    case ON_TOWN:
+        town_kept = 1;
+        town_key_of(key);
+        town_kept = 0;
+        return;
     case ON_EUROPE: europe_key_of(key); return;
     case ON_FOREIGN:
         if (key == K_ESC || key == K_ENTER)
@@ -1431,10 +1435,14 @@ void ui_frame(void) __banked
     case ON_TOWN:
         if (right)
             press(KEY_OPEN);
-        else if (down)
-            town_down();
-        else if (up)
-            town_up();
+        else {
+            town_kept = 1;
+            if (down)
+                town_down();
+            else if (up)
+                town_up();
+            town_kept = 0;
+        }
         return;
     case ON_EUROPE:
         if (right)

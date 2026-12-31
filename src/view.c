@@ -781,18 +781,21 @@ void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
 }
 
 /* the land round colony k, on the colony screen: its square is view cell (1, 2) */
-void draw_land(uint8_t k) __banked      /* the town's screen: the squares round it, half as large again, as on the Amiga */
+void draw_land(uint8_t k, uint8_t d) __banked           /* the town's screen: a square round it, or (8) its own, half as large again, as on the Amiga */
 {
-    uint8_t d, x, y;
+    uint8_t x = cx[k], y = cy[k], to_x = 24, to_y = 40;
 
-    for (d = 0; d < 8; d++) {
-        x = cx[k] + DX[d];
-        y = cy[k] + DY[d];
-        draw_square(0, SPARE_ROW, x, y, (uint16_t)y * MAP_W + x, 0, 0);
-        plat_grow(24 + 24 * DX[d], 40 + 24 * DY[d]);
+    if (d < 8) {
+        x += DX[d];
+        y += DY[d];
+        to_x += 24 * DX[d];
+        to_y += 24 * DY[d];
     }
-    draw_square(0, SPARE_ROW, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, 0);
-    plat_grow(24, 40);
+    draw_square(0, SPARE_ROW, x, y, (uint16_t)y * MAP_W + x, d < 8 ? 0 : PIC_COLONY, 0);
+#ifdef AQPLUS
+    plat_fill(to_x, to_y, 24, 24, BLACK);               /* (the letters that were there) */
+#endif
+    plat_grow(to_x, to_y);
 }
 
 void blink(uint8_t on) __banked         /* only his square is drawn, and the map stays as it is */

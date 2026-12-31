@@ -536,6 +536,8 @@ static uint8_t question_up;
 
 void draw_map(void)                       /* the map, and the question over it: once unseen, for the size of its box (wood.c) */
 {
+    if (cuts_due)                         /* (a woodcut comes first; then all is drawn: ui.c) */
+        return;
     box_begin();
     do
         if (!draw_question()) {
@@ -659,7 +661,7 @@ const char choose_hint[] = "Use the arrows, then press Enter", go_hint[] = "Pres
 uint8_t told_id = 255, music_on = BACKGROUND_MUSIC | EVENT_MUSIC | SOUND_EFFECTS, noise = 255;
 uint8_t options = SHOW_INDIANS | SHOW_FOREIGN | SHOW_OWN, hidden = 255, arriving, town_off, cut_short;
 uint16_t tutored;
-uint8_t quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot;
+uint8_t town_kept, quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot;
 uint16_t buy_cost;                                      /* what buy_item() asks */
 
 void press(uint16_t keys)

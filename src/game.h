@@ -248,7 +248,7 @@ void look(void) __banked;                                     /* the player's un
 enum { SEE_LAND, SEE_SEA, SEE_ALL };
 void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked;
 void draw_view(void) __banked;                                /* the map: view.c, bank C */
-void draw_land(uint8_t k) __banked;
+void draw_land(uint8_t k, uint8_t d) __banked;
 void totem(uint8_t x, uint8_t y) __banked;
 void made_here(uint8_t x, uint8_t y, uint8_t wide, uint8_t n, uint8_t good, uint8_t ink) __banked;
 void show_colony(void);                 /* these five in game.c */
@@ -812,6 +812,7 @@ uint8_t name_key(uint8_t key) __banked; /* 0: shows it; the key: 1 when that is 
 void forget_names(void) __banked;
 enum { HALL_OPEN, HALL_CREATE, HALL_READ, HALL_WRITE, HALL_CLOSE, HALL_KEEP };
 #define HALL_ENTRY 32
+extern uint8_t town_kept;               /* the screen shows the town and nothing over it: draw_colony() draws only what has changed */
 extern uint8_t picking;                 /* wood.c: the question on the screen is drawn again only because the choice has moved */
 uint8_t hall_file(uint8_t what) __banked;   /* disk.c: the file of the hall of fame, a line at a time, in rec */
 #define LEADER_AT NAMES_AT              /* in REGION_PAGE; no name (a 0): the one of names.c or of the table */

@@ -159,6 +159,8 @@ void signs(uint8_t tx, uint8_t ty, uint8_t over, uint8_t who) __banked
         y--;
         for (i = 0; (i = plat_find(cy, y, i, nc)) != 255; i++) {
             over = x - cx[i];
+            if (naming & N_TOWN && i == name_col)               /* (he has not said yet what it is called) */
+                continue;
             if (over < NAME_SQUARES && bit(seen_bits, (uint16_t)y * MAP_W + cx[i])) {
                 name[put_colony_name(name, 0, i)] = 0;
                 x = tx << 2;

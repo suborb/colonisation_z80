@@ -145,6 +145,8 @@ void draw_europe(void) __banked
     static uint16_t cost;
     static const char *p;
 
+    if (cuts_due)                                       /* (a woodcut comes first: ui.c) */
+        return;
     if (outsider < A_GOODS_LINE && !on_quay(outsider))
         outsider = 255;
     wooden = box_up = 0;

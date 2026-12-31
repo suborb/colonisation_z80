@@ -50,8 +50,9 @@ void draw_disk(void) __banked
     para_text(23, choose_hint);
 }
 
-void says_refused(void) __banked                        /* in the town's header: why the chosen colonist cannot leave */
+void says_refused(void) __banked                        /* in the town's header: why the chosen colonist cannot leave, or what the order would do */
 {
-    para_add(refused == 1 ? "The last colonist cannot leave while a ship is in port" : "With a stockade three colonists must stay in the town");
+    para_add(sure == 2 ? "Abandon this colony and all of our hard work?  Once more: yes" : sure ? "This colonist forgets the trade?  Once more: yes" :
+        refused == 1 ? "The last colonist cannot leave while a ship is in port" : "With a stockade three colonists must stay in the town");
     refused = 0;
 }

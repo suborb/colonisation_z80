@@ -271,6 +271,27 @@ def town():
     has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492 ')
 
 
+def clicks():
+    """in a full town only what has changed is drawn again: the screen is the same as when all of it is (after a menu)"""
+    import economy as ec
+    s = Session(); settled(s); s.click(118, 82, 90)
+    jobs = [0, 8, 17, 16, 13, 9, 9, 10, 14, 15, 12]
+    s.poke('_rec', len(jobs), at=ec.R_POP); s.poke('_rec', *(v for j in jobs for v in (j, 19)), at=ec.R_FOLK); s.poke('_rec', 0, 255, 1, 255, 255, 255, 255, 255, at=ec.R_FIELD)
+    s.poke('_rec', *[255] * 6)                                                  # (every building)
+    def both(): s.picture(); s.look(); s.key('c', 80); s.key('esc', 120); s.picture(); s.look()
+    steps = [('g',), ('right',), ('right', 'right'), ('right', 'g'), ('left',) * 6, ('up',) + ('right',) * 4]
+    for keys in steps:
+        for k in keys: s.key(k, 60)
+        both()
+    r = s.run()
+    for i, keys in enumerate(steps):
+        a, b = r[14 * i:14 * i + 7], r[14 * i + 7:14 * i + 14]
+        n = sum(x != y for p, q in zip(a[:3], b[:3]) for x, y in zip(p, q))
+        assert not n, f'after {keys} {n} pixels are not as they ought to be'
+        assert a[6] == b[6], f'after {keys}: ' + '; '.join(f'{x.strip()} -> {y.strip()}' for x, y in zip(a[6], b[6]) if x != y)
+    assert len({bytes(r[14 * i + 1]) + bytes(r[14 * i + 2]) for i in range(len(steps))}) == len(steps), 'the clicks change nothing'
+
+
 def hints():
     """the first town and Europe are explained, once"""
     s = Session(); settled(s, hints=True)
@@ -429,7 +450,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, hints=hints, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):
