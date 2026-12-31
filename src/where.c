@@ -33,7 +33,7 @@ void draw_where(void) __banked
     uint16_t at;
 
 #ifdef AQPLUS
-    panel_text(HINT_IN_PANEL, 24);
+    panel_text(19, 24);
 #else
     status(23);
 #endif

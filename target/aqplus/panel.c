@@ -24,6 +24,7 @@ extern uint8_t panel_kind[8 * WORLD_ROWS];
 extern void world_start(uint16_t at) __z88dk_fastcall;                  /* target/aqplus/panel.asm */
 extern void world_line(uint8_t *to) __z88dk_fastcall;
 
+extern uint8_t square_new[768];          /* tiles.asm */
 extern uint8_t panel_coarse;             /* some of the world has only those */
 uint8_t anew[(VIEW_W + 4) * (VIEW_H + 4)];                             /* view.c's */
 static uint8_t line[64], unit_shown, turning;
@@ -100,7 +101,6 @@ void all_wood(void)                                     /* the whole picture */
         x += 32;
     } while (x);
     wood_again(0, 3, 24, 0);
-    plat_show();
 }
 
 static uint8_t box_at, box_top;
@@ -168,12 +168,26 @@ static void unit_and_holds(void)                        /* and what is in each: 
         plat_panel_row(UNIT_ROW + i, i << 3);
 }
 
+static void strip_below(void)                           /* the wood below the map, where the hints of the boxes are */
+{
+    static uint8_t i;
+
+    for (i = 0; !panel_lost && i < 64 && !(square_new[704 + i] & 0x80); i++)     /* (is nothing over it?) */
+        ;
+    if (i == 64)
+        return;
+    plat_mark = 1;
+    wood_line(0, 2 * VIEW_H, 64, 2, BG_HEAD);
+    plat_mark = 0x81;
+}
+
 void show_panel(void)                                   /* the map is drawn */
 {
     static uint8_t i, y;
 
     if (quiet || !panel_on)
         return;
+    strip_below();
     y = sel == 255 ? cury : uy[sel];
     if (panel_lost) {
         for (i = 0; i < WORLD_ROWS; i++)

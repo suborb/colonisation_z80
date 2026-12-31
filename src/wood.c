@@ -163,7 +163,6 @@ void box(void) __banked
     plat_fill(left_x, y, 1, row, FRAME);
     plat_fill(left_x, y + row - 1, cols << 2, 1, FRAME_DARK);
     plat_fill(left_x + (cols << 2) - 1, y, 1, row, FRAME_DARK);
-    plat_show();
 }
 
 uint8_t box_again(void) __banked
@@ -225,7 +224,14 @@ void box_face(uint8_t w, uint8_t h) __banked
 }
 
 /* ---- paragraphs ---- */
-static uint8_t on_wood(void) { return wooden && !hint_at && (para_paper == BG_HEAD || para_paper == GOLD); }
+#ifdef AQPLUS                           /* there the hint of a box is on wood too */
+#define ON_PAPER 0
+#define IN_BOX (boxed && !hint_at)
+#else
+#define ON_PAPER hint_at
+#define IN_BOX boxed
+#endif
+static uint8_t on_wood(void) { return wooden && !ON_PAPER && (para_paper == BG_HEAD || para_paper == GOLD); }
 
 static uint8_t para_room(void) { return boxed && !hint_at ? para_width - (PARA_WIDTH + 2 - cols) : para_width; }      /* columns */
 
@@ -276,16 +282,16 @@ static void show(uint8_t n)
     if (!unseen && (para_in || picking)) {              /* a line to choose, or one that says something else now: as wide as the text may be */
         x = boxed && !hint_at ? left_x + 2 : 0;
         c = (para_room() + (x ? 1 : 2)) << 2;
-        if (wooden && !hint_at && para_paper != GOLD)
-            board(boxed ? left_x : 0, x, para_row, c);
-        else if (para_paper == GOLD || !wooden || hint_at)
+        if (wooden && !ON_PAPER && para_paper != GOLD)
+            board(IN_BOX ? left_x : 0, x, para_row, c);
+        else if (para_paper == GOLD || !wooden || ON_PAPER)
             plat_fill(x, para_row << 3, c, 8, para_paper);
     }
     if (!on_wood())
         for (c = 0; c < n; c++)
             plat_small(c + 1 + para_in, para_row, para_line[c], para_ink, para_paper);
     else {
-        left = x = (boxed ? left_x + 4 : 4) + (para_in << 2);
+        left = x = (IN_BOX ? left_x + 4 : 4) + (para_in << 2);
         for (c = 0; c < n; c++)
             if (para_line[c] == TAB)
                 x = left + ((para_line[++c] & 127) << 2);
@@ -364,17 +370,14 @@ void para(uint8_t row) __banked
     if (boxed && row == HINT_ROW) {
         hint_at = 1;
 #ifdef AQPLUS
-        if (panel_on) {                                             /* (instead of what is said of the unit) */
-            boxed = 0;
-            panel_text(HINT_IN_PANEL, 24);
-            boxed = 1;
-            return;
-        }
-#endif
+        if (!unseen && !picking)
+            board(0, 0, HINT_ROW, 0);
+#else
         if (!unseen && !picking)
             plat_fill(0, HINT_ROW << 3, 0, 8, PAPER);
         para_ink = INK;
         para_paper = PAPER;
+#endif
         para_width = PARA_WIDTH;
     } else if (boxed) {                                             /* one after the other, with a row between them where there was any */
         if (begun && row != told && (little < TIGHT || flow > 3))
@@ -390,14 +393,6 @@ void para(uint8_t row) __banked
 
 uint8_t para_end(void) __banked
 {
-#ifdef AQPLUS
-    if (hint_at && para_in == IN_PANEL) {
-        hint_at = boxed = 0;                                        /* (it is no part of the box) */
-        panel_text_end();
-        boxed = 1;
-        return para_row;
-    }
-#endif
     show(para_at);
     if (hint_at) {
         hint_at = 0;

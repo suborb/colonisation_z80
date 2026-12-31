@@ -148,7 +148,6 @@ const char *item_name(uint8_t item);
 void start_game(void) __banked;
 void ai_turn(void) __banked;
 #ifdef AQPLUS                           /* panel.c: */
-#define HINT_IN_PANEL 19                /* the rows from here on are what is said of the unit, or the hint of a box */
 #define IN_PANEL 63                     /* para_in, when a paragraph is there */
 void show_panel(void);
 void all_wood(void);

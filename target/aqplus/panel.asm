@@ -9,7 +9,14 @@
         EXTERN  any_new
         EXTERN  map_at
         EXTERN  at_left
-        EXTERN  text_none
+        EXTERN  text_lo                 ; and the last, after it
+        INCLUDE "build/aqplus/gen/pages.inc"
+        defc    LETTERS = $F800         ; (plat_aqplus.asm)
+        defc    TEXT = $F000
+        defc    SHOW = $7B
+        defc    MAIN2 = 58
+        defc    P_VCTRL = $E0
+        defc    P_BANK3 = $F3
         defc    P_SPRITE = $E4
 
 ; void plat_panel(uint8_t on)
@@ -37,11 +44,31 @@ pa_left:
         ld      (panel_new),a
         ld      (_panel_lost),a
         ld      (any_new),a
-        call    text_none
-        ld      b,0                     ; the little map's frame is not to be seen
+; no letters at all
+        in      a,(P_BANK3)
+        push    af
+        ld      a,TUNE_PAGE
+        out     (P_BANK3),a
+        ld      hl,LETTERS
+        ld      de,LETTERS + 1
+        ld      (hl),' '
+        ld      bc,1999
+        ldir
+        pop     af
+        out     (P_BANK3),a
+        ld      hl,24 * 256
+        ld      (text_lo),hl
+        ret
 
-; the frame of the view on the little map, sprites 6 to 9: one corner, turned.  b: the attributes, d, e: where
+; the frame of the view on the little map, sprites 6 to 9: one corner, turned.  b: the attributes, 0 when there is no panel
 view_frame:
+        ld      a,(_panel_on)
+        or      a
+        jr      z,vf_none
+        ld      a,$FF
+vf_none:
+        ld      b,a
+        ld      de,(view_at)
         ld      c,6
         ld      hl,vf_corners
 vf_one: ld      a,c
@@ -68,7 +95,7 @@ vf_one: ld      a,c
         jr      nz,vf_one
         ret
         defc    CORNER = 510
-vf_corners:     defb    0, 0, $81, 8, 0, $83, 0, 4, $85, 8, 4, $87
+vf_corners:     defb    0, 0, $81, 8, 0, $83, 0, 3, $85, 8, 3, $87
 
 ; void plat_panel_view(uint8_t x, uint8_t y) __smallc: the view begins at that square
         PUBLIC  _plat_panel_view
@@ -83,8 +110,11 @@ _plat_panel_view:
         ld      a,(hl)
         add     a,3
         ld      e,a
-        ld      b,$FF
-        jr      view_frame
+        ld      (view_at),de
+        xor     a                       ; (it is seen with the map)
+        ld      (text_lo),a
+        ret
+view_at:        defw    0
 
 ; void world_line(uint8_t *to, uint16_t at): the 58 squares of the map from `at` on (which is a multiple of 8, or follows the last call), a pixel each
         PUBLIC  _world_start
@@ -167,7 +197,7 @@ wl_seen:        defw    0
 wl_left:        defb    0
 wl_bits:        defb    0
 
-; uint8_t plat_hidden(uint8_t *anew): sets the bytes of the squares of the map that something else was drawn over: 12 rows of 16, 20 bytes apart.  1 if there are any
+; uint8_t plat_hidden(uint8_t *anew): sets the bytes of the squares of the map that something else was drawn over: 11 rows of 16, 20 bytes apart.  1 if there are any
         PUBLIC  _plat_hidden
         EXTERN  square_new
 _plat_hidden:
@@ -175,7 +205,7 @@ _plat_hidden:
         ex      de,hl                   ; de = to
         xor     a
         ld      (hi_any),a
-        ld      c,12
+        ld      c,11
 hi_row: ld      b,16
 hi_square:
         push    bc
@@ -245,3 +275,372 @@ _plat_unwrite:
         ld      a,8
         ld      (r_h),a
         jp      text_blank
+
+; ---- the text (plat_aqplus.asm)
+; letter b in colour c (in the high four bits) at hl.  Keeps all but a
+        PUBLIC  text_put
+text_put:
+        ld      (hl),b
+        push    hl
+        push    bc
+        call    ink_of
+        pop     bc
+        ld      a,(hl)
+        jr      c,tp_right
+        and     $0F
+        or      c
+        jr      tp_ink
+tp_right:
+        rrca                            ; (with c at the bottom, and back)
+        rrca
+        rrca
+        rrca
+        and     $0F
+        or      c
+        rrca
+        rrca
+        rrca
+        rrca
+tp_ink: ld      (hl),a
+        pop     hl
+        ret
+ink_of:                                 ; hl = where the colour of the letter at hl is, two to a byte; carry: the low half.  Uses bc
+        ld      a,h
+        and     7
+        ld      h,a
+        ld      bc,text_colours
+        srl     h
+        rr      l
+        jr      c,io_right
+        add     hl,bc
+        ret
+io_right:
+        add     hl,bc
+        scf
+        ret
+
+; bc letters from hl go to de (an even column, both)
+        PUBLIC  text_moves
+text_moves:
+        in      a,(P_BANK3)
+        push    af
+        ld      a,TUNE_PAGE
+        out     (P_BANK3),a
+        push    bc
+        push    de
+        push    hl
+        call    pl_move
+        pop     hl
+        call    ink_of
+        ex      de,hl
+        pop     hl
+        call    ink_of
+        ex      de,hl
+        pop     bc
+        srl     c                       ; (64 at most)
+        call    pl_move
+        pop     af
+        out     (P_BANK3),a
+        ret
+pl_move:                                ; to the right (de after hl): the last first
+        push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        jr      c,pl_down
+        ldir
+        ret
+pl_down:
+        dec     bc
+        add     hl,bc
+        ex      de,hl
+        add     hl,bc
+        ex      de,hl
+        inc     bc
+        lddr
+        ret
+
+; what has changed is seen from now on.  Changes neither slot
+        PUBLIC  text_show
+text_show:
+        ld      hl,(text_lo)
+        ld      a,l
+        inc     a
+        ret     z
+        ld      a,h
+        sub     l
+        inc     a
+        ld      b,a                     ; rows
+        ld      a,l
+        ld      hl,255
+        ld      (text_lo),hl
+        ld      l,a
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,hl
+        add     hl,de                   ; 80 * the first
+        in      a,(P_BANK3)
+        push    af
+tx_row: push    bc
+        push    hl
+        ld      a,TUNE_PAGE
+        out     (P_BANK3),a
+        ld      de,LETTERS
+        add     hl,de
+        ld      de,text_row
+        ld      bc,80
+        ldir
+        ld      a,$40 | MAIN2 + 1
+        out     (P_BANK3),a
+        pop     de
+        push    de
+        ld      a,d
+        or      TEXT / 256
+        ld      d,a
+        ld      hl,text_row
+        ld      c,80
+        ldir
+        pop     hl
+        push    hl
+        ld      a,h
+        or      TEXT / 256
+        ld      d,a
+        ld      e,l
+        call    ink_of
+        ld      a,SHOW | $80
+        out     (P_VCTRL),a
+        ld      b,40
+tx_ink: ld      a,(hl)
+        and     $F0
+        ld      (de),a
+        inc     de
+        ld      a,(hl)
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      (de),a
+        inc     de
+        inc     hl
+        djnz    tx_ink
+        ld      a,SHOW
+        out     (P_VCTRL),a
+        pop     hl
+        ld      de,80
+        add     hl,de
+        pop     bc
+        djnz    tx_row
+        pop     af
+        out     (P_BANK3),a
+        call    view_frame
+        jp      cut
+text_row:       defs    80
+text_colours:   defs    1000
+
+; ---- the text is always over the sprites, and so over the pointer.  So the letters under it are shown without what the arrow covers: they are characters of their own, from 128 on, made as the pointer moves
+        EXTERN  chars
+        defc    CHARS_PAGE = 21
+; the arrow is at hl, d of the screen now; or (e = 0) it is not to be seen
+        PUBLIC  cut_move
+cut_move:
+        ld      bc,(cut_x)
+        ld      a,(cut_on)
+        cp      e
+        jr      nz,cu_moved
+        ld      a,(cut_y)
+        cp      d
+        jr      nz,cu_moved
+        ld      a,l
+        cp      c
+        jr      nz,cu_moved
+        ld      a,h
+        cp      b
+        ret     z
+cu_moved:
+        push    hl
+        push    de
+        xor     a                       ; the letters that were under it
+        call    cut_cells
+        pop     de
+        pop     hl
+        ld      (cut_x),hl
+        ld      a,d
+        ld      (cut_y),a
+        ld      a,e
+        ld      (cut_on),a
+cut:    ld      a,(cut_on)
+        or      a
+        ret     z
+        ld      a,(cut_set)             ; (not those that are on the screen)
+        xor     16
+        ld      (cut_set),a
+; the letters where it is: cut, as the characters from a on; or (0) as they are.  Changes neither slot
+cut_cells:
+        ld      (cut_next),a
+        in      a,(P_BANK3)
+        push    af
+        ld      hl,(cut_x)
+        ld      a,l
+        and     3
+        neg
+        add     a,4
+        ld      (cut_shift),a
+        srl     h
+        rr      l
+        srl     l
+        ld      a,80                    ; (not past the right edge)
+        sub     l
+        cp      4
+        jr      c,cu_edge
+        ld      a,4
+cu_edge:
+        ld      (cut_wide),a
+        ld      a,(cut_y)
+        ld      c,a
+        and     7
+        neg
+        ld      (cut_line),a
+        ld      a,c
+        and     $F8                     ; 80 * the row
+        ld      e,a
+        ld      d,h
+        ex      de,hl
+        add     hl,hl
+        ld      b,h
+        ld      c,l
+        add     hl,hl
+        add     hl,hl
+        add     hl,bc
+        add     hl,de
+cu_row: push    hl
+        ld      a,(cut_wide)
+        ld      b,a
+        ld      a,(cut_shift)
+        push    af
+cu_cell:
+        push    bc
+        push    hl
+        ld      de,LETTERS
+        add     hl,de
+        jr      c,cu_off                ; (below the screen)
+        ld      a,TUNE_PAGE
+        out     (P_BANK3),a
+        ld      c,(hl)
+        ld      a,(cut_next)
+        or      a
+        jr      z,cu_put
+        ld      a,c
+        cp      ' ' + 1
+        jr      c,cu_put
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      de,chars
+        add     hl,de
+        ex      de,hl                   ; its eight lines
+        ld      a,CHARS_PAGE
+        out     (P_BANK3),a
+        ld      hl,cut_next
+        ld      a,(hl)
+        inc     (hl)
+        push    af
+        ld      l,a
+        ld      h,$18
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl                   ; $C000 + 8 * the character
+        ld      a,(cut_line)
+        ld      c,a
+        ld      b,8
+cu_line:
+        push    bc
+        push    hl
+        ld      a,c
+        ld      c,0
+        cp      16
+        jr      nc,cu_none
+        add     a,a
+        ld      hl,arrow_bits
+        add     a,l
+        ld      l,a
+        jr      nc,cu_same
+        inc     h
+cu_same:
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a
+        ld      a,(cut_shift)
+        ld      b,a
+cu_shift:
+        add     hl,hl
+        djnz    cu_shift
+        ld      b,4
+cu_pixel:                               ; (a pixel of the arrow is two of a letter)
+        add     hl,hl
+        sbc     a,a
+        add     a,a
+        rl      c
+        add     a,a
+        rl      c
+        djnz    cu_pixel
+cu_none:
+        ld      a,(de)
+        inc     de
+        or      c
+        xor     c
+        pop     hl
+        ld      (hl),a
+        inc     hl
+        pop     bc
+        inc     c
+        djnz    cu_line
+        pop     bc
+        ld      c,b
+cu_put: ld      a,$40 | MAIN2 + 1
+        out     (P_BANK3),a
+        pop     hl
+        push    hl
+        ld      a,h
+        or      TEXT / 256
+        ld      h,a
+        ld      (hl),c
+cu_off: ld      hl,cut_shift
+        ld      a,(hl)
+        add     a,4
+        ld      (hl),a
+        pop     hl
+        inc     hl
+        pop     bc
+        dec     b
+        jp      nz,cu_cell
+        pop     af
+        ld      (cut_shift),a
+        pop     hl
+        ld      de,80
+        add     hl,de
+        ld      a,(cut_line)
+        add     a,8
+        ld      (cut_line),a
+        dec     a                       ; (-7 to 0 at first; until 16 or more)
+        cp      15
+        jp      c,cu_row
+        pop     af
+        out     (P_BANK3),a
+        ret
+arrow_bits:     defw    $800, $C00, $E00, $F00, $F80, $FC0, $FE0, $FF0, $FF0, $F80, $DC0, $9C0, $0E0, $0E0, $040, $000           ; (12 pixels; shifted by 4 and more)
+cut_x:          defw    0
+cut_y:          defb    0
+cut_on:         defb    0
+cut_set:        defb    128
+cut_next:       defb    0
+cut_shift:      defb    0
+cut_line:       defb    0
+cut_wide:       defb    0

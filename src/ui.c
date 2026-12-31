@@ -1069,7 +1069,7 @@ static void map_click(void)
             }
             center_on(x, y);
             redraw();
-        } else if (mouse_out && py >= BAR && sel == 255)            /* below it: on with the turn */
+        } else if ((mouse_out || line_y >= 2 * VIEW_H) && py >= BAR && sel == 255)      /* below it, or below the map: on with the turn */
             go_on();
 #else
         if (line_y >= 2 * VIEW_H && sel == 255)                     /* the lines below the map: on with the turn */

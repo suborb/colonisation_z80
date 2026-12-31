@@ -33,7 +33,7 @@ class Session:
     def click(self, x, y, wait=40, button=1):           # in the pixels of the 320 x 200 screen
         for b, n in ((0, 4), (button, 4), (0, wait)): self.lines.append(f'{self.t} mouse {x} {y} {b}'); self.t += n
 
-    def look(self): self.lines += [f'{self.t} peek 22 0 2000']; self.looks.append('text')
+    def look(self): self.lines += [f'{self.t} peek 22 0 2000', f'{self.t} peek {aqplus.PAGE[1]} {0x3800} 2000']; self.looks += ['text', 'letters']        # (what is on the screen; the letters from 128 on are cut by the pointer: which ones they are is in the memory)
     def shot(self, name): self.lines.append(f'{self.t} shot {name}')
     def var(self, name, n=1):
         a = symbol(name); assert a < 0xC000, f'{name} is in a code bank'
@@ -63,7 +63,9 @@ class Session:
             self.files = {f.name: f.read_bytes() for f in sd.iterdir() if f.name.endswith(('.sav', '.new'))}
         seen = [bytes.fromhex(m) for m in re.findall(r'^\d+ \d+:\w+ ([0-9A-F ]+)$', r.stdout, re.M)]
         assert r.returncode == 0 and len(seen) == len(self.looks), r.stderr or 'the emulator stopped'
-        return [[''.join(chr(c) if 32 <= c < 127 else ' ' for c in v[80 * i:80 * i + 80]) for i in range(25)] if k == 'text' else v for k, v in zip(self.looks, seen)]
+        whole = lambda n: bytes(b if a > 127 else a for a, b in zip(seen[n], seen[n + 1]))
+        lines = lambda v: [''.join(chr(c) if 32 <= c < 127 else ' ' for c in v[80 * i:80 * i + 80]) for i in range(25)]
+        return [lines(whole(n)) if k == 'text' else v for n, (k, v) in enumerate(zip(self.looks, seen)) if k != 'letters']
 
 
 def settled(s, hints=False):
@@ -258,6 +260,27 @@ def under():
         for b in bad: assert not any(b in l for l in seen), f'{b} shows through a menu'
 
 
+ARROW = '#... ## ### #### ##### ###### ####### ######## ######## ##### ##.### #..### ....### ....### .....#'.split()        # (the solid pixels, by line)
+
+
+def pointer():
+    """the letters are over the pointer, a sprite: under it they are without what the arrow covers, and nowhere else; and whole again when it has gone"""
+    at = [(60, 2), (271, 93), (277, 171), (3, 3), (318, 90), (262, 190), (269, 101), (100, 100)]
+    s = Session(); settled(s); s.key('c', 60)
+    for x, y in at: s.lines.append(f'{s.t} mouse {x} {y} 0'); s.t += 12; s.lines += [f'{s.t} peek 22 0 2000', f'{s.t} peek 21 0 2048', f'{s.t} peek {aqplus.PAGE[1]} {0x3800} 2000']; s.looks += ['bytes'] * 3
+    r = s.run(); cut = 0
+    for n, (x, y) in enumerate(at):
+        seen, shapes, said = r[3 * n:3 * n + 3]
+        solid = {(x + i, y + j) for j, l in enumerate(ARROW) for i, c in enumerate(l) if c == '#'}
+        for c in range(2000):
+            for j in range(8):
+                over = sum(3 << 6 - 2 * i for i in range(4) if (c % 80 * 4 + i, c // 80 * 8 + j) in solid)
+                want = shapes[said[c] * 8 + j] & ~over; assert shapes[seen[c] * 8 + j] == want, f'pointer at {x}, {y}: the letter in row {c // 80}, column {c % 80}'
+                cut += want != shapes[said[c] * 8 + j]
+    assert cut > 30, cut
+    return f'{cut} lines of letters cut'
+
+
 def moves():
     """the others' moves are shown at the end of a turn, unless the Options menu says not; the units go where they would have gone"""
     def turn(shown):
@@ -282,7 +305,7 @@ def moves():
 
 
 def town():
-    s = Session(); settled(s); s.click(86, 98, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
+    s = Session(); settled(s); s.click(86, 82, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
     a, b, c = s.run()
     has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492')
 
@@ -290,7 +313,7 @@ def town():
 def clicks():
     """in a full town only what has changed is drawn again: the screen is the same as when all of it is (after a menu)"""
     import economy as ec
-    s = Session(); settled(s); s.click(86, 98, 90)
+    s = Session(); settled(s); s.click(86, 82, 90)
     jobs = [0, 8, 17, 16, 13, 9, 9, 10, 14, 15, 12]
     s.poke('_rec', len(jobs), at=ec.R_POP); s.poke('_rec', *(v for j in jobs for v in (j, 19)), at=ec.R_FOLK); s.poke('_rec', 0, 255, 1, 255, 255, 255, 255, 255, at=ec.R_FIELD)
     s.poke('_rec', *[255] * 6)                                                  # (every building)
@@ -320,7 +343,7 @@ def busy(s, people, outside, ships):
         for n, (i, good, tons) in enumerate(((0, 5, 100), (0, 9, 40), (0, 15, 100), (1, 0, 100))):
             for a, v in zip(('_hold_ship', '_hold_good', '_hold_tons'), (UNITS + outside + i, good, tons)): s.poke(a, v, at=n)
         s.poke('_nhold', 4)
-    s.click(86, 98, 90)
+    s.click(86, 82, 90)
     jobs = [0, 0, 8, 17, 17, 16, 13, 13, 9, 9, 10, 14, 15, 5, 12][:people]
     s.poke('_rec', len(jobs), at=ec.R_POP); s.poke('_rec', *(v for i, j in enumerate(jobs) for v in (j, j if i % 2 else 19)), at=ec.R_FOLK)
     s.poke('_rec', 0, 1, 2, 13, 255, 255, 255, 255, at=ec.R_FIELD); s.poke('_rec', *[255] * 6)
@@ -352,10 +375,10 @@ def panel():
     seen = lambda: (s.picture(), s.lines.append(f'{s.t} peek {aqplus.PAGE[32]} 8192 8192'), s.looks.append('bytes'))
     seen(); s.click(256 + 3 + 12, 8 + 20, 200); seen(); s.var('_vx'); s.var('_vy')
     for go in ('e', 'ctrl g', 'ctrl 6', 'z'): s.key(go, 120); s.key('esc', 150)
-    s.click(86, 98, 120); s.key('esc', 150); s.key('c', 150); seen(); s.look()
+    s.click(86, 82, 120); s.key('esc', 150); s.key('c', 150); seen(); s.look()
     r = s.run(); first = [l[64:] for l in r[0]]; r, x, y = r[1:15] + r[17:], r[15][0], r[16][0]
     has(first, 'Spring 1492', 'Gold 0', 'Tax 0%', 'Population 11', 'Caravel', 'Moves 4')
-    assert (x, y) == (12 - 8, 20 - 6), f'the click on the little map went to {x}, {y}'
+    assert (x, y) == (12 - 8, 20 - 5), f'the click on the little map went to {x}, {y}'
     for i in range(0, 21, 7):
         assert not left_of(r[i + 3]); _, wrong, short = right(r[i:i + 6]); assert short or not wrong, f'{wrong} squares are wrong'
         tables(r[i + 6], r[i + 3])
@@ -378,7 +401,7 @@ def hints():
     """the first town and Europe are explained, once"""
     s = Session(); settled(s, hints=True)
     def there(go): go(); s.look(); s.key('esc', 80); s.look(); s.key('esc', 80); go(); s.look(); s.key('esc', 80); s.look()       # (Esc answers the hint, then leaves)
-    there(lambda: s.click(86, 98, 90)); there(lambda: s.key('e', 90))
+    there(lambda: s.click(86, 82, 90)); there(lambda: s.key('e', 90))
     r = s.run()
     town, port = 'On the Colony Screen', 'The European Status Screen'
     shown = [(any(town in l for l in x), any(port in l for l in x)) for x in r]
@@ -395,7 +418,7 @@ def letters():
             assert up != first, f'{m} opens nothing'
             assert after == first, f'after {m}: ' + '; '.join(f'{a.strip()} -> {b.strip()}' for a, b in zip(first, after) if a != b)
         return len(menus)
-    n = tried(lambda s: s.click(86, 98, 90), ['j', 'c', 'b', 'j'])
+    n = tried(lambda s: s.click(86, 82, 90), ['j', 'c', 'b', 'j'])
     n += tried(lambda s: s.key('v', 60), ['ctrl g', 'ctrl v', 'ctrl o', 'ctrl r', 'ctrl t', 'ctrl p'])
     return f'{n} menus'
 
@@ -437,7 +460,7 @@ def amounts():
 def news():
     """thirty turns: what they bring is told on the planks, and the town it is about is one key away"""
     s = Session(); settled(s)
-    for _ in range(30): s.key('n', 240); s.look(); s.key('down', 30); s.key('enter', 80); s.look(); s.key('esc', 60); s.key('esc', 60); s.key('enter', 30)
+    for _ in range(30): s.key('n', 240); s.look(); s.key('down', 30); s.key('enter', 80); s.look(); s.key('esc', 60); s.key('c', 60)
     seen = s.run(); told = [i for i in range(0, len(seen), 2) if any('News of the colonies' in l for l in seen[i])]
     assert told, 'no news in thirty turns'
     there = [i for i in told if any('Exit|Build' in l or 'Exit|Sail' in l for l in seen[i + 1])]
@@ -532,7 +555,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

@@ -5,7 +5,7 @@
 ; What the routines here read from slot 3 has gone while another page is there; slot 2 is also taken by plat_unpack.
 ;
 ; The text: 80 x 25 characters of 8 x 8 (half as wide as high).  The game's 256 x 192 pixels are columns 8 to 71 and rows 1 to 24; the bar is row 0.
-; It is over the picture, and its paper is always colour 0, which lets the picture through: a letter's paper is drawn there (so the pointer, a sprite, is under the letters only).
+; It is over the picture, and its paper is always colour 0, which lets the picture through: a letter's paper is drawn there (so the pointer, a sprite, is under the letters; panel.asm cuts its shape out of them).
 
         SECTION code_user
         INCLUDE "target/aquarius/def/aqplus.def"
@@ -22,6 +22,7 @@
         defc    CHARS_PAGE = 21
         defc    MAIN2 = 58              ; what is in slot 2 but for plat_unpack: bank 5
         defc    TEXT = $F000            ; in slot 3, when bit 6 of its register is set
+        defc    LETTERS = $F800         ; in slot 3, in the page of the tune, which does not fill it
         defc    SHOW = $7B              ; text, 80 columns, over the tiles, sprites, the border the last character's; bit 7: the colours are at TEXT and not the letters
         defc    CMD_GETMOUSE = $0C
         defc    CMD_OPEN = $10
@@ -147,13 +148,6 @@ text_all:
         ld      bc,2047
         ldir
         ret
-
-        PUBLIC  text_none
-text_none:                              ; no letters at all
-        call    text_on
-        ld      c,' '
-        call    text_all
-        jp      page_back
 
         PUBLIC  file_open
         PUBLIC  file_seek
@@ -529,27 +523,35 @@ pf_wait:
         jr      nz,pf_wait
         ret
 
-; ---- the text.  Between text_on and text_off the letters are in slot 3 at TEXT, and nothing may be read from a code bank above $F000
+; ---- the text.  It is written in the memory, and shown together with the tiles (text_show, panel.asm): the letters at LETTERS in the page of the tune, their colours in bank 5.
+; Between text_on and page_back the letters are in slot 3
+        EXTERN  text_put
+        EXTERN  cut_move
+        PUBLIC  chars
+        EXTERN  text_moves
+        PUBLIC  text_lo
+text_lo:        defb    255             ; the rows of the screen that have changed: the first (255: none) and the last
+text_hi:        defb    0
 text_on:
         in      a,(P_BANK3)
         ld      (page_was),a
-        or      $40
+        ld      a,TUNE_PAGE
         out     (P_BANK3),a
-        ret
-
-; letter b in colour c (in the high four bits) at hl.  Keeps all but a
-text_put:
-        ld      (hl),b
-        ld      a,SHOW | $80
-        out     (P_VCTRL),a
-        ld      (hl),c
-        ld      a,SHOW
-        out     (P_VCTRL),a
         ret
 
 ; hl = the address of the game's row a (0 to 23), column e (0 to 63).  Uses d
 cell_at:
         inc     a
+        ld      hl,text_lo
+        cp      (hl)
+        jr      nc,ca_first
+        ld      (hl),a
+ca_first:
+        inc     hl
+        cp      (hl)
+        jr      c,ca_last
+        ld      (hl),a
+ca_last:
         ld      l,a
         add     a,a
         add     a,a
@@ -565,7 +567,7 @@ cell_at:
         rrca
         add     a,e
         ld      e,a
-        ld      d,TEXT / 256
+        ld      d,LETTERS / 256
         add     hl,de
         ret
 
@@ -737,13 +739,21 @@ tb_wide:
         ret     z
         ret     c
         ld      d,a                     ; columns
+        ld      a,(text_hi)
+        ld      h,a
+        ld      a,l
+        add     a,b
+        cp      h
+        jr      c,tb_noted
+        ld      (text_hi),a
+tb_noted:
         ld      a,l
         push    de
         call    cell_at
         pop     de
         in      a,(P_BANK3)             ; (page_was may be somebody's: this is called while things are drawn)
         push    af
-        ld      a,$40 | MAIN2 + 1
+        ld      a,TUNE_PAGE
         out     (P_BANK3),a
         ld      c,b                     ; rows
 tb_row: push    hl
@@ -774,7 +784,9 @@ _plat_bar:
         rrca
         rrca
         ld      l,a
-        ld      h,TEXT / 256
+        ld      h,LETTERS / 256
+        xor     a
+        ld      (text_lo),a
         ld      c,64
 pb_next:
         ld      a,(de)                  ; (the text may be in a code bank, but not as high as TEXT: tools/aqplus.py looks)
@@ -821,24 +833,13 @@ text_move:
         ld      c,a
         ld      b,0                     ; how many
         ld      de,(tm_to)
-        in      a,(P_BANK3)
+        in      a,(P_BANK2)
         push    af
-        ld      a,$40 | MAIN2 + 1
-        out     (P_BANK3),a
-        push    bc
-        push    de
-        push    hl
-        call    pl_move
-        ld      a,SHOW | $80
-        out     (P_VCTRL),a
-        pop     hl
-        pop     de
-        pop     bc
-        call    pl_move
-        ld      a,SHOW
-        out     (P_VCTRL),a
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        call    text_moves
         pop     af
-        out     (P_BANK3),a
+        out     (P_BANK2),a
         ret
 tm_to:  defw    0
 line_cell:                              ; of line a, pixel e
@@ -849,24 +850,6 @@ line_cell:                              ; of line a, pixel e
         rrca
         and     31
         jp      cell_at
-pl_move:                                ; to the right (de after hl): the last first
-        push    hl
-        or      a
-        sbc     hl,de
-        pop     hl
-        jr      c,pl_down
-        ldir
-        ret
-pl_down:
-        dec     bc
-        add     hl,bc
-        ex      de,hl
-        add     hl,bc
-        ex      de,hl
-        inc     bc
-        lddr
-        ret
-
 ; ---- saved games.  A new one is written to colony.new, which takes the old one's place when all of it is there
 save_name:      defm    "colony1.sav"
                 defb    0
@@ -1180,25 +1163,7 @@ _mouse_b:       defb    0
         PUBLIC  _mouse_out
 _mouse_out:     defb    0               ; right of the picture: how many pixels, from 1 on
 
-; void plat_pointer_start(void) __banked: the arrow, sprites 0 and 1: patterns 504 and 505, in the text's colours
-        PUBLIC  _plat_pointer_start
         defc    ARROW = $81             ; shown, palette 0, the pattern's top bit
-_plat_pointer_start:
-        in      a,(P_BANK3)
-        ld      (page_was),a
-        ld      a,VIDEO_PAGE
-        out     (P_BANK3),a
-        ld      hl,arrow
-        ld      de,$C000 + 504 * 32
-        ld      bc,64
-        ldir
-        ld      hl,corner               ; (tiles.asm: view_frame)
-        ld      de,$C000 + 510 * 32
-        ld      bc,32
-        ldir
-        jp      page_back
-corner:         defb    $22,$22,$22,$22, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00
-
 ; void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc: y counts from the top of a bar of 16 lines
         PUBLIC  _plat_pointer
 _plat_pointer:
@@ -1222,17 +1187,7 @@ pp_y:   ld      d,a
         dec     c
         jr      z,pp_set
         ld      c,ARROW
-pp_set: xor     a
-        ld      b,$F8
-        call    pp_half
-        ld      a,d
-        add     a,8
-        ld      d,a
-        ld      a,1
-        inc     b
-pp_half:
-        out     (P_SPRITE),a
-        ld      a,(at_left)
+pp_set: ld      a,(at_left)
         add     a,e
         ld      l,a
         ld      a,0
@@ -1246,7 +1201,25 @@ pp_half:
         ld      l,a
         jr      nc,pp_in
         inc     h
-pp_in:  ld      a,l
+pp_in:  push    bc
+        push    de
+        push    hl
+        ld      e,c
+        call    cut_move
+        pop     hl
+        pop     de
+        pop     bc
+        xor     a
+        ld      b,$F8
+        call    pp_half
+        ld      a,d
+        add     a,8
+        ld      d,a
+        ld      a,1
+        inc     b
+pp_half:
+        out     (P_SPRITE),a
+        ld      a,l
         out     (P_SPRITE + 1),a
         ld      a,h
         out     (P_SPRITE + 2),a
@@ -1257,6 +1230,24 @@ pp_in:  ld      a,l
         ld      a,c
         out     (P_SPRITE + 5),a
         ret
+        SECTION BANK_43
+; void plat_pointer_start(void) __banked: the arrow, sprites 0 and 1: patterns 504 and 505, in the text's colours
+        PUBLIC  _plat_pointer_start
+_plat_pointer_start:
+        ld      a,VIDEO_PAGE            ; (in slot 2: this is in slot 3)
+        out     (P_BANK2),a
+        ld      hl,arrow
+        ld      de,$8000 + 504 * 32
+        ld      bc,64
+        ldir
+        ld      hl,corner               ; (tiles.asm: view_frame)
+        ld      de,$8000 + 510 * 32
+        ld      bc,32
+        ldir
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        ret
+corner:         defb    $22,$22,$22,$22, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00
 arrow:                                  ; a pixel a digit: 1 black, 2 white
         defb    $10,$00,$00,$00, $11,$00,$00,$00, $12,$10,$00,$00, $12,$21,$00,$00
         defb    $12,$22,$10,$00, $12,$22,$21,$00, $12,$22,$22,$10, $12,$22,$22,$21

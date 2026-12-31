@@ -221,12 +221,9 @@ pt_found:
         push    af
         ld      a,TUNE_PAGE
         out     (P_BANK3),a
-        xor     a                       ; to the end of the page, so that it can be unpacked from there to the front
-        sub     c
-        ld      l,a
-        ld      a,0
-        sbc     a,b
-        ld      h,a
+        ld      hl,$F800                ; to the end of what is free in the page (the letters are after it: plat_aqplus.asm), so that it can be unpacked from there to the front
+        or      a
+        sbc     hl,bc
         push    hl
         ld      a,(file)
         call    read_file

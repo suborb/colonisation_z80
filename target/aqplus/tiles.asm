@@ -21,6 +21,7 @@
         EXTERN  find_page
         EXTERN  text_blank
         EXTERN  text_move
+        EXTERN  text_show
         EXTERN  page_was
         EXTERN  read_whole
         PUBLIC  _view_on
@@ -1575,13 +1576,12 @@ tile_more:                              ; one use more of the tile of entry de. 
 
 ; void tiles_show: makes tiles of all that has changed
         PUBLIC  tiles_show
-        PUBLIC  _plat_show
         PUBLIC  _plat_make
         PUBLIC  square_new
+        PUBLIC  _square_new
 _plat_make:                             ; the tiles, but they are not seen before the next tiles_show
         xor     a
         ld      (only_made),a
-_plat_show:
 tiles_show:
         ld      a,(any_short)
         or      a
@@ -1589,7 +1589,7 @@ tiles_show:
         ld      a,(unseen)
         ld      hl,any_new
         or      (hl)
-        ret     z
+        jp      z,text_show
         call    which_palettes
         xor     a
         ld      (any_new),a
@@ -1714,6 +1714,11 @@ cm_next:
         ld      a,h
         cp      3
         jr      nz,cm_square
+        ld      a,MAIN2                 ; and the letters
+        out     (P_BANK2),a
+        call    text_show
+        ld      a,TILES
+        out     (P_BANK2),a
         ret
 all_black:                              ; the picture and the panel go from the screen
         xor     a
@@ -2786,6 +2791,7 @@ moving:         defb    0               ; commit is to clear the screen first: t
 unseen:         defb    0               ; what is made is not on the screen yet
 _panel_kind:    defs    WORLD_SQUARES
 row_new:        defs    24
+_square_new:
 square_new:     defs    768
 free:           defs    2 * 432
 sky_at:         defb    0

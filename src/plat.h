@@ -8,7 +8,7 @@
 /* the map view, in 16x16 tiles: the screen's top 11 rows; the bottom two rows of 8x8 characters are the status line */
 #define VIEW_W 16
 #ifdef AQPLUS
-#define VIEW_H 12                       /* all of the picture: what the lines say is in a panel beside it (target/aqplus/panel.c) */
+#define VIEW_H 11                       /* what the lines say is in a panel beside it (target/aqplus/panel.c); below it is wood.  (12 would fit, but not have tiles enough) */
 #else
 #define VIEW_H 11
 #endif
@@ -99,16 +99,14 @@ void plat_panel_row(uint8_t row, uint8_t line) __smallc; /* 64 x 8 pixels of the
 void plat_panel_view(uint8_t x, uint8_t y) __smallc;     /* the frame on the panel's little map: where the view begins */
 extern uint8_t panel_on, panel_lost;                     /* it is there; and is to be drawn again */
 extern uint8_t mouse_out;                                /* how far the mouse is to the right of the picture: 0, or 1 to 64 pixels */
-void plat_make(void);                                    /* the same, but it is seen only with what comes next */
+void plat_make(void);                                    /* the tiles of what was drawn until now, but it is seen only with what comes next */
 void plat_again(uint8_t x, uint8_t row, uint8_t w) __smallc;     /* w pixels (0: 256) of that row of 8 x 8 squares, from pixel x on, are as those three rows above */
-void plat_show(void);                                    /* what was drawn until now is seen now, not only at the next plat_frame() */
 extern uint8_t plat_mark;                                /* what draws now is: the map (1), or over it (0x81) */
 uint8_t plat_hidden(uint8_t *anew) __z88dk_fastcall;     /* which squares of the view something was drawn over since: 1 in each one's byte, 20 bytes a row; are there any? */
 void plat_unwrite(uint8_t x, uint8_t row, uint8_t w) __smallc;   /* no letters there: w pixels (0: 256) of a row */
 #else
 #define plat_unwrite(x, row, w)
 #define plat_panel(on)
-#define plat_show()
 #endif
 void plat_bar(const char *text);                         /* a line of up to 64 small letters over the picture */
 void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc; /* the same with the small letters, in the 4x8 cell (col 0-63, row 0-23) */
