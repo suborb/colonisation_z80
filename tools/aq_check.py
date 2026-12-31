@@ -78,8 +78,8 @@ def has(screen, *words):
     for w in words: assert w in text, f'"{w}" is not on the screen:\n' + '\n'.join(l.rstrip() for l in screen if l.strip())
 
 
-def right(seen):
-    """does every square of the screen show what is in the picture, in the palette that does it best?  (`seen`: the six things of picture()).  How many do not do it exactly, and how many had to share"""
+def right(seen, where=None):
+    """does every square of the screen show what is in the picture, in the palette that does it best?  (`seen`: the six things of picture()).  How many do not do it exactly, and how many had to share.  `where`: gets the squares that are wrong"""
     a, b, c, v, short, which = seen
     px, near = a + b + c, aqplus.nearest(aqplus.palettes(which[0]))
     inexact = wrong = 0
@@ -91,7 +91,9 @@ def right(seen):
         has = [n for q in v[t * 32:t * 32 + 32] for n in (q >> 4, q & 15)]
         cost = [sum(aqplus.cost(w, near[k][w][0]) for w in want) for k in range(4)]
         inexact += min(cost) > 0
-        wrong += cost[p] != min(cost) or any(has[i] != near[p][want[i]][1] for i in range(64))
+        bad = cost[p] != min(cost) or any(has[i] != near[p][want[i]][1] for i in range(64))
+        wrong += bad
+        if bad and where is not None: where.append((sq % 32, sq // 32))
     return inexact, wrong, int.from_bytes(short, 'little')
 
 
@@ -292,6 +294,39 @@ def clicks():
     assert len({bytes(r[14 * i + 1]) + bytes(r[14 * i + 2]) for i in range(len(steps))}) == len(steps), 'the clicks change nothing'
 
 
+GEORGETOWN, UNITS = (47, 41), 101                       # in America: where it is, and how many units there are at the start
+def busy(s, people, outside, ships):
+    """Georgetown with every building, so many people in it and outside, and so many ships and wagons in port, the first two laden"""
+    import economy as ec
+    units = [(0, 19), (1, 24), (2, 20), (5, 19), (4, 19), (11, 19)][:outside] + [(14, 0), (12, 0), (15, 0)][:ships]
+    for n, (kind, spec) in enumerate(units):
+        for a, v in zip(('_ux', '_uy', '_utype', '_uspec', '_unation', '_uboard', '_uflag', '_umoves', '_uwork'), (*GEORGETOWN, kind, spec, 0, 0, 0, 3, 32 if kind == 2 else 0)): s.poke(a, v, at=UNITS + n)
+    s.poke('_nu', UNITS + len(units))
+    if ships > 1:
+        for n, (i, good, tons) in enumerate(((0, 5, 100), (0, 9, 40), (0, 15, 100), (1, 0, 100))):
+            for a, v in zip(('_hold_ship', '_hold_good', '_hold_tons'), (UNITS + outside + i, good, tons)): s.poke(a, v, at=n)
+        s.poke('_nhold', 4)
+    s.click(118, 82, 90)
+    jobs = [0, 0, 8, 17, 17, 16, 13, 13, 9, 9, 10, 14, 15, 5, 12][:people]
+    s.poke('_rec', len(jobs), at=ec.R_POP); s.poke('_rec', *(v for i, j in enumerate(jobs) for v in (j, j if i % 2 else 19)), at=ec.R_FOLK)
+    s.poke('_rec', 0, 1, 2, 13, 255, 255, 255, 255, at=ec.R_FIELD); s.poke('_rec', *[255] * 6)
+    s.poke('_rec', *(v for n in (120, 60, 2, 0, 40, 30, 55, 100, 80, 10, 30, 0, 20, 100, 110, 250) for v in (n, 0)), at=ec.R_GOODS)
+    s.key('right', 90); s.key('left', 150)
+
+
+def harbour():
+    """towns with ships in port and people outside: where there are not enough tiles it is the sky and the roofs before it that are simpler, and nothing else; and the way back to the map is open"""
+    said = []
+    for people, outside, ships in ((7, 1, 1), (12, 2, 2), (15, 6, 3)):
+        s = Session(); settled(s); busy(s, people, outside, ships); s.look(); s.picture(); s.key('esc', 120); s.look(); s.picture()
+        r = s.run(); where = []
+        has(r[0], 'Georgetown', f'Population {people}'); has(r[7], '1492 '); right(r[1:7], where)
+        assert all(x >= 8 and 2 <= y < 8 for x, y in where), f'{people} people, {ships} ships: wrong at {[p for p in where if p[0] < 8 or not 2 <= p[1] < 8]}'
+        assert not right(r[8:14])[1], 'the map is wrong after the town'
+        said.append(len(where))
+    return f'squares of the sky that are not exact: {said}'
+
+
 def hints():
     """the first town and Europe are explained, once"""
     s = Session(); settled(s, hints=True)
@@ -450,7 +485,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

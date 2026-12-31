@@ -48,6 +48,24 @@ LINES = 15734.26                                # a second; a sample goes out at
 def table(name, file): return [int(x) for x in re.search(rf'{name}\[\] = \{{(.*?)\}}', (ASSETS / file).read_text(), re.S)[1].split(',')]
 
 
+def few_squares(px, w, near, most=40):
+    """The sky and the hills over a town, with only `most` different squares of 8 x 8 (they had 62): those that are most alike become the same.  A full town needs more tiles than there are."""
+    cut = [bytes(px[(y * 8 + j) * w + x * 8 + i] for j in range(8) for i in range(8)) for y in range(4) for x in range(w // 8)]
+    far = {}
+    for i, a in enumerate(kinds := sorted(set(cut))):
+        for b in kinds[:i]: far[a, b] = far[b, a] = sum(error(near[p], near[q]) for p, q in zip(a, b) if p != q)
+    n, sets = Counter(cut), [[k] for k in kinds]
+    cost = lambda a, b: max(far[p, q] for p in a for q in b) * min(sum(n[p] for p in a), sum(n[q] for q in b)) ** .5
+    while len(sets) > most:
+        i, j = min(((i, j) for i in range(len(sets)) for j in range(i)), key=lambda t: cost(sets[t[0]], sets[t[1]]))
+        sets[j] += sets.pop(i)
+    now = {k: min(s, key=lambda a: sum(n[b] * far.get((a, b), 0) for b in s)) for s in sets for k in s}
+    out = bytearray(px)
+    for i, k in enumerate(cut):
+        for j in range(8): at = (i // (w // 8) * 8 + j) * w + i % (w // 8) * 8; out[at:at + 8] = now[k][8 * j:8 * j + 8]
+    return bytes(out)
+
+
 def pack_art(g):
     """The town's art, 80 KB at a byte a pixel, in two banks: half a byte a pixel, one after another without regard to lines, the high half first; 0 is transparent, 1 to 15 a colour of the picture's palette.
     Each bank ends with 16 palettes of 16 of the Next's colours; before that, in the first, art_at: for each of the eight pages where its pictures' list is, and those: where a picture begins in the page, the
@@ -57,7 +75,7 @@ def pack_art(g):
     for i in range(0, len(tab), 5):
         page, lo, hi, w, h = tab[i:i + 5]
         at = (page - 52 << 13) + lo + 256 * hi
-        items[page - 52, lo + 256 * hi] = art[at:at + w * h]
+        items[page - 52, lo + 256 * hi] = few_squares(art[at:at + w * h], w, near) if (w, h) == (192, 34) else art[at:at + w * h]
     colours = {}
     for k, px in items.items():
         n = Counter(px); n.pop(0xE3, None)
@@ -115,7 +133,7 @@ def cost(i, least): return min(255, least * (5 if i in FLAGS else 1))           
 def palettes(n=0): return [[palette()[i] for i in PENS]] + [[tuple(map(int, c)) for c in p.split()] for p in SETS[n]]
 def nearest(pals): return [[min((error(c, q), n) for n, q in enumerate(p)) for c in palette()] for p in pals]
 def shown(p): return b''.join(bytes([gr << 4 | b, r]) for c in p for r, gr, b in [[x * 15 // 7 for x in c]])
-def two(c): return sum((v >> 1) << 2 * k for k, v in enumerate(c))
+def steps(c): return sum((v >= t) << k for k, (v, t) in enumerate(zip([c[1]] * 4 + [c[0]] * 2 + [c[2]] * 2, (1, 3, 4, 6, 2, 5, 2, 5))))           # a colour in 8 bits: how many differ is how far two are apart
 
 
 def tables(pals):
@@ -143,11 +161,11 @@ def gen():
     t += 'pen_of:                                 ; the text\'s colour for each of the Next\'s\n' + row(pens)
     art_at = pack_art(g)
     (g / 'pages.inc').write_text(f'        defc    ART_AT = {art_at}\n        defc    ART_PAGE = {PAGE[26]}\n        defc    TUNE_PAGE = {PAGE[1]}\n        defc    SOUND_PAGE = {PAGE[0]}\n        defc    PICTURE = {PICTURE}\n        defc    CACHE = {PAGE[CACHE >> 1]}\n        defc    TILES = {PAGE[32]}\n        defc    ATLAS = {PAGE[20]}\n        defc    SETS = {PAGE[30]}\n        defc    FATHERS = {FATHERS}\n        defc    CUTS = {CUTS}\n        defc    WHITE_PEN = {PENS.index(2)}\n        defc    BAR_PEN = {PENS.index(23)}\n')
-    (g / 'colours.inc').write_text('colour6:\n' + ''.join(row(two(c) for c in p) for p in pals) + 'bits6:\n' + row(sum((0, 1, 4, 9)[abs(n >> 2 * k & 3)] for k in range(3)) for n in range(64)))
+    (g / 'colours.inc').write_text('colour8:\n' + ''.join(row(steps(c) for c in p) for p in pals) + 'bits8:\n' + row(bin(n).count('1') for n in range(256)))
     other = [min((min(255, error(p[0], q)), n) for n, q in enumerate(p) if n) for p in pals]      # a sprite's colour 0 is not to be seen: which one there is for it, and how far off that is
     with open(g / 'colours.inc', 'a') as f: f.write('slide_ink:\n' + row(n for _, n in other) + 'slide_cost:\n' + row(e for e, _ in other))
     first, left = tables(pals)
-    sets = b''.join(a + b + b''.join(shown(p) for p in q) + bytes(two(c) for p in q for c in p) for q in map(palettes, range(len(SETS))) for a, b in [tables(q)])
+    sets = b''.join(a + b + b''.join(shown(p) for p in q) + bytes(steps(c) for p in q for c in p) for q in map(palettes, range(len(SETS))) for a, b in [tables(q)])
     (g / 'records.bin').write_bytes((ASSETS / 'art_4.bin').read_bytes()[:8192] + sets.ljust(8192, b'\0')); assert len(sets) == 3 * 2496
     (g / 'tiles.bin').write_bytes((first + bytes(3 * 256) + left + bytes(v >> 4 for v in left)).ljust(8192, b'\0'))           # (target/aqplus/tiles.asm says what is where)
     (g / 'tables.inc').write_text(t)

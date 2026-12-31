@@ -158,6 +158,9 @@ ch_in:  dec     a
         ld      a,(r_w)
         dec     a
         add     a,d
+        jr      nc,ch_wide
+        ld      a,255                   ; (no further than the right edge: what is after the squares is not ours)
+ch_wide:
         rrca
         rrca
         rrca
@@ -1287,8 +1290,10 @@ tiles_show:
         ld      (show_was),a
         ld      a,TILES
         out     (P_BANK2),a
-        ld      hl,row_new
-        ld      bc,24 * 256
+        ld      a,2 * 32
+        ld      (sky_at),a
+        ld      hl,row_new + 23         ; from the bottom up: when there are not enough tiles, it is the top that goes short: a town's sky, not its people and goods
+        ld      bc,24 * 256 + 23
 sh_row: ld      a,(hl)
         or      a
         jr      z,sh_no_row
@@ -1326,8 +1331,8 @@ sh_same:
         pop     bc
         pop     hl
 sh_no_row:
-        inc     hl
-        inc     c
+        dec     hl
+        dec     c
         djnz    sh_row
         ld      a,(show_was)
         out     (P_BANK3),a
@@ -1410,7 +1415,7 @@ wp_colour:
         inc     hl
         inc     c
         djnz    wp_colour
-        ld      de,colour6
+        ld      de,colour8
         ld      bc,64
         ldir
         ld      hl,square_new           ; all of the squares
@@ -1660,11 +1665,11 @@ ms_new: ld      hl,(sh_square)          ; the tile it had may be free now
         ld      d,(hl)
         ld      (hl),0
         call    tile_less
-        ld      hl,(free_top)
+ms_pop: ld      hl,(free_top)
         ld      de,free
         or      a
         sbc     hl,de
-        jr      z,ms_full
+        jp      z,ms_full
         add     hl,de
         dec     hl
         ld      d,(hl)
@@ -1710,16 +1715,14 @@ ms_new: ld      hl,(sh_square)          ; the tile it had may be free now
         inc     h
         inc     h
         ld      (hl),0
-        ld      hl,tile_palette         ; (for alike)
-        add     hl,de
-        ld      a,(ms_colours)
-        ld      (hl),a
 ms_set: ld      a,(ms_colours)
         or      d
         ld      d,a
         ld      hl,(sh_square)
         jp      square_set
-ms_full:                                ; no tile left: one that is most like it, in that one's colours
+ms_full:                                ; no tile left: one from the sky, or one that is most like it, in that one's colours
+        call    from_sky
+        jr      c,ms_pop
         ld      hl,(short_of)
         inc     hl
         ld      (short_of),hl
@@ -1731,11 +1734,99 @@ ms_full:                                ; no tile left: one that is most like it
         ld      (any_short),a
         call    alike
         call    tile_more
-        ld      hl,tile_palette
-        add     hl,de
-        ld      a,(hl)
+        ld      a,d
+        and     $30
         ld      (ms_colours),a
         jr      ms_set
+
+; a square below the rows 2 to 5 may have the tile of one there (right of a town's land: the sky and the hills), if nothing else shows it.  That one is made anew when its row comes, after this: it goes short, not the
+; people and the houses.  Until then it is as the one to the left of it.  Carry: there is a free tile now
+from_sky:
+        ld      hl,(sh_square)          ; b: not from its own row, nor one below it
+        ld      b,6 * 32
+        ld      a,h
+        or      a
+        jr      nz,fs_from
+        ld      a,l
+        and     $E0
+        cp      b
+        jr      nc,fs_from
+        ld      b,a
+fs_from:
+        ld      a,(sky_at)
+fs_look:
+        cp      b
+        ret     nc                      ; none
+        ld      l,a
+        inc     a
+        ld      (sky_at),a
+        ld      c,a
+        ld      a,l
+        and     31
+        cp      9
+        jr      c,fs_next
+        call    entry_of
+        ld      a,d
+        and     1
+        or      e
+        jr      z,fs_next
+        ld      a,d
+        and     1
+        or      T_USED
+        ld      h,a
+        push    hl
+        ld      l,e
+        ld      a,(hl)
+        inc     h
+        inc     h
+        dec     a
+        or      (hl)
+        pop     hl
+        jr      nz,fs_next
+        dec     l
+        call    entry_of
+        inc     l
+        ld      a,d
+        and     1
+        or      e
+        jr      z,fs_next
+        push    hl
+        call    tile_more
+        pop     hl
+        push    hl
+        push    de
+        ld      h,0
+        push    hl
+        ld      de,square_new
+        add     hl,de
+        ld      (hl),1
+        pop     hl
+        ld      a,l
+        rlca
+        rlca
+        rlca
+        and     7
+        ld      e,a
+        ld      d,0
+        ld      hl,row_new
+        add     hl,de
+        ld      (hl),1
+        pop     de
+        pop     hl
+        ld      h,0
+        call    square_set
+        scf
+        ret
+fs_next:
+        ld      a,c
+        jr      fs_look
+
+entry_of:                               ; de = the entry of square l of the first 256.  Keeps l and bc
+        ld      h,T_SQUARE
+        ld      e,(hl)
+        ld      h,T_SQUARE + 3
+        ld      d,(hl)
+        ret
 
 pattern_of:                             ; hl = the address of tile hl's 32 bytes
         add     hl,hl
@@ -1747,11 +1838,11 @@ pattern_of:                             ; hl = the address of tile hl's 32 bytes
         set     6,h
         ret
 
-; de = the tile in use that is most like the one in `pattern`, by eight of its pixels: how many bits of their colours (two each for red, green and blue: colour6) are not the same
+; de = the entry of the square in its row or the two below that is most like the one in `pattern`, by 16 of its pixels: how many bits of their colours (colour8: tools/aqplus.py, steps()) are not the same
 alike:
-        ld      hl,pattern + 1
+        ld      hl,pattern
         ld      de,wanted
-        ld      b,8
+        ld      b,16
         ld      a,(ms_colours)
         ld      c,a
 al_want:
@@ -1759,7 +1850,7 @@ al_want:
         and     15
         or      c
         push    hl
-        ld      hl,colour6
+        ld      hl,colour8
         add     a,l
         ld      l,a
         jr      nc,al_page
@@ -1771,36 +1862,74 @@ al_page:
         pop     hl
         inc     hl
         inc     hl
-        inc     hl
-        ld      a,b                     ; (3 bytes on, 5 at the middle: not all in the same columns)
-        cp      5
+        ld      a,b                     ; (other columns in the lower half)
+        cp      9
         jr      nz,al_on
-        inc     hl
         inc     hl
 al_on:  djnz    al_want
         ld      a,255
         ld      (al_best),a
-        ld      de,3
-al_tile:
-        ld      a,d
-        or      T_USED
+        ld      hl,(sh_square)          ; from the first square of its row (of row 21 at most) on
+        ld      a,l
+        and     $E0
+        ld      l,a
+        ld      de,21 * 32
+        or      a
+        sbc     hl,de
+        add     hl,de
+        jr      c,al_from
+        ex      de,hl
+al_from:
+        ld      b,96
+al_square:
+        push    bc
+        push    hl
+        ld      a,h
+        add     a,T_SQUARE
         ld      h,a
-        ld      l,e
-        ld      a,(hl)
+        ld      e,(hl)
         inc     h
         inc     h
-        or      (hl)
+        inc     h
+        ld      d,(hl)
+        ld      a,d
+        and     1
+        or      e
         jr      z,al_not
         push    de
-        ld      hl,tile_palette
-        add     hl,de
-        ld      a,(hl)
+        ld      a,d
+        and     $30
         ld      (al_colours),a
-        ex      de,hl
+        ld      a,d
+        and     1
+        ld      h,a
+        ld      l,e
         call    pattern_of
+        ld      a,(sh_square + 1)       ; below the sky not one of a single colour: it is a hole in a roof
+        or      a
+        jr      nz,al_flat
+        ld      a,(sh_square)
+        cp      5 * 32
+        jr      c,al_any
+al_flat:
+        push    hl
+        ld      a,(hl)
+        ld      b,31
+al_flat1:
         inc     hl
-        ld      de,wanted
-        ld      bc,8 * 256
+        cp      (hl)
+        jr      nz,al_flat2
+        djnz    al_flat1
+al_flat2:
+        pop     hl
+        jr      nz,al_any
+        ld      a,(al_best)             ; (unless there is no other)
+        inc     a
+        jr      nz,al_worse
+        ld      a,254
+        jr      al_better
+al_any: ld      de,wanted
+        ld      bc,16 * 256
 al_pixel:
         push    bc
         ld      a,(al_colours)
@@ -1810,9 +1939,8 @@ al_pixel:
         or      c
         inc     hl
         inc     hl
-        inc     hl
         push    hl
-        ld      hl,colour6
+        ld      hl,colour8
         add     a,l
         ld      l,a
         jr      nc,al_page2
@@ -1821,7 +1949,7 @@ al_page2:
         ld      a,(de)
         inc     de
         xor     (hl)
-        ld      hl,bits6
+        ld      hl,bits8
         add     a,l
         ld      l,a
         jr      nc,al_page3
@@ -1832,27 +1960,27 @@ al_page3:
         pop     bc
         add     a,c
         ld      c,a
-        ld      a,b
-        cp      5
-        jr      nz,al_on2
-        inc     hl
-        inc     hl
-al_on2: djnz    al_pixel
-        pop     de
         ld      a,(al_best)
         cp      c
-        jr      c,al_not
-        jr      z,al_not
+        jr      c,al_worse              ; (already)
+        ld      a,b
+        cp      9
+        jr      nz,al_on2
+        inc     hl
+al_on2: djnz    al_pixel
         ld      a,c
+al_better:
         ld      (al_best),a
+        pop     de
         ld      (al_which),de
-al_not: inc     de
-        ld      a,d
-        dec     a
-        jr      nz,al_tile
-        ld      a,e
-        cp      504 - 256
-        jr      nz,al_tile
+        jr      al_not
+al_worse:
+        pop     de
+al_not: pop     hl
+        inc     hl
+        pop     bc
+        dec     b
+        jp      nz,al_square
         ld      de,(al_which)
         ret
 
@@ -2125,7 +2253,7 @@ sc_number:      defm    "0.dat"
 sc_name_end:
 
         SECTION data_user
-        INCLUDE "build/aqplus/gen/colours.inc"      ; (colour6 changes with the palettes)
+        INCLUDE "build/aqplus/gen/colours.inc"      ; (colour8 changes with the palettes)
 
         SECTION data_user
 free_top:       defw    0
@@ -2150,9 +2278,9 @@ any_short:      defb    0
 row_new:        defs    24
 square_new:     defs    768
 free:           defs    2 * 434
-tile_palette:   defs    512
+sky_at:         defb    0
 pattern:        defs    34
-wanted:         defs    8
+wanted:         defs    16
 show_was:       defb    0
 sh_square:      defw    0
 ms_pixels:      defw    0

@@ -109,6 +109,13 @@ int main(int argc, char **argv) {
                 a >> page >> offset;
                 while (a >> v)
                     if (auto p = at(state.get(), page, offset++)) *p = v;
+            } else if (e.what == "regs") {              // where the program is: PC, SP, the four pages, and what is on the stack
+                auto &z = state->z80Core.z80ctx;
+                auto *b = state->bankRegs;
+                fprintf(stderr, "%ld PC %04X SP %04X pages %d %d %d %d BC %04X DE %04X HL %04X stack", frame, z.PC, z.R1.wr.SP, b[0] & 63, b[1] & 63, b[2] & 63, b[3] & 63, z.R1.wr.BC, z.R1.wr.DE, z.R1.wr.HL);
+                for (int i = 0; i < 24; i += 2)
+                    if (auto p = at(state.get(), b[(z.R1.wr.SP + i & 0xFFFF) >> 14] & 63, z.R1.wr.SP + i & 0x3FFF)) fprintf(stderr, " %04X", p[0] | p[1] << 8);
+                fprintf(stderr, "\n");
             } else if (e.what == "trace") {
                 FILE *f   = fopen(e.rest.c_str(), "w");
                 auto  s   = state.get();

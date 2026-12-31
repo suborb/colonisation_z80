@@ -286,7 +286,7 @@ static void draw_port(void)
         skip += hold_ship[i] == cur_ship;
     if (skip) {                                                     /* the holds are dark places in the wood, as in Europe */
         wood_line(PORT_HOLDS / 4, PORT_TOP / 8, skip * (HOLD_WIDTH / 4), 2, BG_HEAD);
-        plat_fill(PORT_HOLDS, PORT_TOP, 0, 1, BLACK);
+        plat_fill(PORT_HOLDS, PORT_TOP, 256 - PORT_HOLDS, 1, BLACK);
         plat_fill(PORT_HOLDS, PORT_TOP + 16, skip * HOLD_WIDTH, 1, WOOD_LIGHT);
     }
     x = PORT_HOLDS;
