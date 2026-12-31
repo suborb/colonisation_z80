@@ -13,7 +13,7 @@ On the ZX Next:
 ![Continental Congress](docs/screenshots/congress.png)
 ![Meeting the Spanish](docs/screenshots/envoy.png)
 
-(The map has been revealed and the colony stuffed with people for the screenshots.)
+(The map has been revealed, the ship loaded and the colony stuffed with people for the screenshots.)
 
 On the Aquarius+:
 
