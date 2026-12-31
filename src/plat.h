@@ -7,7 +7,11 @@
 
 /* the map view, in 16x16 tiles: the screen's top 11 rows; the bottom two rows of 8x8 characters are the status line */
 #define VIEW_W 16
+#ifdef AQPLUS
+#define VIEW_H 12                       /* all of the picture: what the lines say is in a panel beside it (target/aqplus/panel.c) */
+#else
 #define VIEW_H 11
+#endif
 
 /* what game_key() is given, one of these at a time: the low byte the eight directions (a unit moves, or the view pans) ... */
 #define DIR_N  0x0001
@@ -89,6 +93,23 @@ void plat_aside(uint8_t on);                             /* from now on plat_bli
 #endif
 void plat_slide_start(void);                             /* what is in the cell of SPARE_ROW becomes the sliding picture, which is over the map */
 void plat_slide(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* ... at pixel (x, y) of the picture, or not to be seen */
+#ifdef AQPLUS
+void plat_panel(uint8_t on) __z88dk_fastcall;            /* the picture is at the screen's left edge, with a panel of 8 x 24 squares on its right; or (0) in the middle */
+void plat_panel_row(uint8_t row, uint8_t line) __smallc; /* 64 x 8 pixels of the cell of SPARE_ROW, from line `line` of it on, are a row of the panel */
+void plat_panel_view(uint8_t x, uint8_t y) __smallc;     /* the frame on the panel's little map: where the view begins */
+extern uint8_t panel_on, panel_lost;                     /* it is there; and is to be drawn again */
+extern uint8_t mouse_out;                                /* how far the mouse is to the right of the picture: 0, or 1 to 64 pixels */
+void plat_make(void);                                    /* the same, but it is seen only with what comes next */
+void plat_again(uint8_t x, uint8_t row, uint8_t w) __smallc;     /* w pixels (0: 256) of that row of 8 x 8 squares, from pixel x on, are as those three rows above */
+void plat_show(void);                                    /* what was drawn until now is seen now, not only at the next plat_frame() */
+extern uint8_t plat_mark;                                /* what draws now is: the map (1), or over it (0x81) */
+uint8_t plat_hidden(uint8_t *anew) __z88dk_fastcall;     /* which squares of the view something was drawn over since: 1 in each one's byte, 20 bytes a row; are there any? */
+void plat_unwrite(uint8_t x, uint8_t row, uint8_t w) __smallc;   /* no letters there: w pixels (0: 256) of a row */
+#else
+#define plat_unwrite(x, row, w)
+#define plat_panel(on)
+#define plat_show()
+#endif
 void plat_bar(const char *text);                         /* a line of up to 64 small letters over the picture */
 void plat_small(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink, uint8_t paper) __smallc; /* the same with the small letters, in the 4x8 cell (col 0-63, row 0-23) */
 void plat_sign(uint8_t col, uint8_t row, uint8_t ch, uint8_t ink) __smallc;       /* the same over what is there, with a black edge (where the machine can) */

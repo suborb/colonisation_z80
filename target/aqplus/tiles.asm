@@ -36,7 +36,12 @@
         defc    SHORT = 2               ; in square_new: it shows a tile that is only like its own
         defc    BLACK_TILE = 128        ; round the picture
         defc    BAR_TILE = 129          ; behind the bar
-        defc    MAP_AT = $C000 + 128 + 8        ; the picture's first square in the map: row 1, column 4
+        defc    SEA_TILE = 130          ; for the little map when tiles are short (target/aqplus/panel.c)
+        defc    LAND_TILE = 131
+        defc    FIRST_FREE = 132
+        defc    PANEL_AT = $C000 + 128 + 64     ; the panel's first square in the map: row 1, column 32.  Its squares are 768 to 959, 8 to a row; they are in no table, only in the map
+        defc    WORLD_SQUARES = 72              ; the first of them are the little map
+        defc    KEPT = 33                       ; tiles that the panel leaves for the picture
         INCLUDE "build/aqplus/gen/pages.inc"
 
 ; ---- the start: every square of the map black, the bar's row, the free tiles
@@ -56,6 +61,15 @@ ts_black:
 ts_bar: ld      (hl),BAR_PEN * 17
         inc     hl
         djnz    ts_bar
+        ld      b,32
+ts_sea: ld      (hl),SEA_PEN * 17
+        inc     hl
+        djnz    ts_sea
+        ld      b,32
+ts_land:
+        ld      (hl),LAND_PEN * 17
+        inc     hl
+        djnz    ts_land
         ld      hl,$C000
         ld      bc,40 * 256 + 25        ; (the rest of each row has tiles in it)
 ts_row: push    bc
@@ -72,17 +86,12 @@ ts_cell:
         pop     bc
         dec     c
         jr      nz,ts_row
-        ld      hl,$C000 + 8
-        ld      b,32
-ts_top: ld      (hl),BAR_TILE
-        inc     hl
-        inc     hl
-        djnz    ts_top
+        call    bar_row
         pop     af
         out     (P_BANK3),a
-        ld      hl,free                 ; which tiles are free: 130 to 503, the last of four in the map's first 25 rows, all of the rows after those
-        ld      de,130
-        ld      bc,504 - 130
+        ld      hl,free                 ; which tiles are free: FIRST_FREE to 503, the last of four in the map's first 25 rows, all of the rows after those
+        ld      de,FIRST_FREE
+        ld      bc,504 - FIRST_FREE
         call    ts_free
         ld      de,100
         ld      bc,28
@@ -97,6 +106,26 @@ ts_gap: ld      bc,1
         cp      100
         jr      c,ts_gap
         ld      (free_top),hl
+        ret
+bar_row:                                ; the bar's row of the map: as wide as the screen over the map and its panel, else as the picture
+        ld      hl,$C000
+        ld      b,40
+br_none:
+        ld      (hl),BLACK_TILE
+        inc     hl
+        inc     hl
+        djnz    br_none
+        ld      l,b
+        ld      b,40
+        ld      a,(_panel_on)
+        or      a
+        jr      nz,br_bar
+        ld      l,8
+        ld      b,32
+br_bar: ld      (hl),BAR_TILE
+        inc     hl
+        inc     hl
+        djnz    br_bar
         ret
 ts_free:                                ; bc tiles from de on
         ld      (hl),e
@@ -168,7 +197,7 @@ ch_wide:
         sub     e
         inc     a
         ld      d,a                     ; columns
-        ld      a,1
+        ld      a,(_plat_mark)
         ld      (any_new),a
         ld      l,c                     ; its row's note
         ld      h,0
@@ -196,11 +225,13 @@ ch_note:
         ld      de,square_new
         add     hl,de                   ; the first square
         ld      d,a
+        ld      a,(_plat_mark)
+        ld      e,a
 ch_row: push    bc
         push    hl
         ld      b,d
 ch_square:
-        ld      (hl),1
+        ld      (hl),e
         inc     hl
         djnz    ch_square
         pop     hl
@@ -1062,6 +1093,7 @@ rm_some:
         ld      b,a                     ; how many
         ld      a,e
         or      a
+rm_right:
         ld      a,1
         jr      z,rm_way
         ld      a,b                     ; to the right: the last first
@@ -1123,6 +1155,89 @@ rm_square:
         out     (P_BANK3),a
         ret
 
+; void plat_again(uint8_t x, uint8_t row, uint8_t w) __smallc: w pixels (0: 256) of that row of squares are the same as three rows above
+        PUBLIC  _plat_again
+_plat_again:
+        ld      a,(_quiet)
+        or      a
+        ret     nz
+        call    draw_start
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)
+        ld      (r_w),a
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      (r_y),a
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        ld      (r_x),a
+        ld      a,8
+        ld      (r_h),a
+        call    cover
+        ld      a,(r_y)
+        ld      d,a
+        sub     24
+        ld      h,a
+        ld      a,(r_x)
+        ld      l,a
+        ld      e,a
+        push    hl
+        push    de
+        ld      a,TILES
+        out     (P_BANK2),a
+        ld      a,VIDEO_PAGE
+        out     (P_BANK3),a
+        ld      a,(r_w)
+        dec     a
+        rrca
+        rrca
+        rrca
+        and     31
+        inc     a
+        ld      b,a
+        xor     a
+        call    rm_right                ; the tiles
+        pop     de
+        pop     hl
+        ld      a,h                     ; and the pixels
+        rlca
+        rlca
+        and     3
+        add     a,PICTURE
+        out     (P_BANK3),a
+        ld      a,h
+        or      $C0
+        ld      h,a
+        ld      a,d
+        call    line_at
+        ld      a,8
+pn_line:
+        push    af
+        push    hl
+        push    de
+        ld      a,(r_w)
+        ld      c,a
+        ld      b,0
+        or      a
+        jr      nz,pn_some
+        inc     b
+pn_some:
+        ldir
+        pop     de
+        pop     hl
+        inc     h
+        inc     d
+        pop     af
+        dec     a
+        jr      nz,pn_line
+        jp      draw_end
+
 square_of:                              ; de = the number of the square with pixel l of line h.  Keeps bc
         ld      a,h
         and     $F8
@@ -1141,11 +1256,162 @@ square_of:                              ; de = the number of the square with pix
         ex      de,hl
         ret
 
+; ---- the panel right of the map (target/aqplus/panel.c): the picture is then at the screen's left edge, else in the middle and nothing beside it
+        PUBLIC  _panel_on
+        PUBLIC  _panel_lost
+        PUBLIC  _panel_kind
+        PUBLIC  _panel_coarse
+        PUBLIC  panel_new
+        PUBLIC  _panel_new
+        PUBLIC  any_new
+        PUBLIC  map_at
+        PUBLIC  at_left
+; the picture is at another place of the map: all of it is made anew, while what was there stays to be seen (commit).  With TILES in slot 2
+panel_change:
+        xor     a
+        ld      (panel_new),a
+        inc     a
+        ld      (moving),a
+        ld      hl,T_SQUARE * 256
+        ld      bc,6 * 256 - 1
+        xor     a
+        call    pc_all
+all_new:
+        ld      hl,square_new           ; all of the squares
+        ld      bc,767
+        ld      a,1
+        call    pc_all
+        ld      hl,row_new
+        ld      bc,23
+        jr      pc_all
+pc_all: ld      (hl),a
+        ld      d,h
+        ld      e,l
+        inc     de
+        ldir
+        ret
+
+; void plat_panel_row(uint8_t row, uint8_t line) __smallc: 64 x 8 pixels of the cell off the screen, from that line of it on, are a row of the panel.  The map's own squares come first
+        PUBLIC  _plat_panel_row
+_plat_panel_row:
+        ld      a,(_quiet)
+        or      a
+        ret     nz
+        ld      a,(any_new)
+        or      a
+        call    nz,tiles_show
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)
+        or      $E0
+        ld      d,a
+        ld      e,0
+        inc     hl
+        inc     hl
+        ld      l,(hl)
+        ld      a,l
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,3
+        ld      (sh_square),hl
+        push    ix
+        in      a,(P_BANK3)
+        ld      (show_was),a
+        ld      a,TILES
+        out     (P_BANK2),a
+        ld      b,8
+pr_one: push    bc
+        push    de
+        ld      a,CACHE
+        out     (P_BANK3),a
+        call    ms_from
+        ld      hl,(sh_square)
+        inc     hl
+        ld      (sh_square),hl
+        pop     de
+        ld      a,e
+        add     a,8
+        ld      e,a
+        pop     bc
+        djnz    pr_one
+        pop     ix
+sh_back:
+        ld      a,(show_was)
+        out     (P_BANK3),a
+        ld      a,MAIN2
+        out     (P_BANK2),a
+        ret
+
+; the panel's square hl shows entry de from now on
+panel_set:
+        ld      a,l
+        and     7
+        add     a,a
+        add     a,PANEL_AT & $FF
+        ld      c,a
+        ld      b,PANEL_AT / 256
+        ld      a,l
+        and     $F8
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,bc
+        ld      c,(hl)
+        ld      (hl),e
+        inc     hl
+        ld      b,(hl)
+        ld      (hl),d
+        ld      d,b
+        ld      e,c
+        jp      tile_less
+panel_none:                             ; no tile of its own: the little map's have the sea's, the land's or black, as panel.c says; what is below it is black
+        ld      de,$1000 | BLACK_TILE
+        ld      a,l
+        cp      WORLD_SQUARES
+        jr      nc,panel_set
+        ld      (_panel_coarse),a       ; (not 0; and if it is, the others will do)
+        push    hl
+        ld      c,l
+        ld      b,0
+        ld      hl,_panel_kind
+        add     hl,bc
+        ld      e,(hl)
+        pop     hl
+        jr      panel_set
+
+; the picture lacks a tile: one from the little map, some of which goes black.  Carry: there is one now
+from_panel:
+        ld      a,(_panel_on)
+        or      a
+        ret     z
+fp_next:
+        ld      a,(panel_at)
+        cp      WORLD_SQUARES
+        ret     nc
+        ld      l,a
+        inc     a
+        ld      (panel_at),a
+        call    panel_none
+        ld      hl,(free_top)
+        ld      de,free
+        or      a
+        sbc     hl,de
+        jr      z,fp_next
+        scf
+        ret
+
 ; ---- the tiles.  All of this with TILES in slot 2 and the video RAM in slot 3
 ; square hl (0 to 767) has entry de from now on (its use is counted already); the tile it had has one use fewer
 square_set:
-        push    hl
         ld      a,h
+        cp      3
+        jr      z,panel_set
+        push    hl
         add     a,T_SQUARE
         ld      h,a
         ld      c,(hl)
@@ -1168,12 +1434,41 @@ square_set:
         ld      b,0
         add     hl,bc
         add     hl,bc
-        ld      bc,MAP_AT
+        ld      bc,(map_at)
         add     hl,bc
+        ld      a,(unseen)
+        or      a
+        jr      nz,ss_unseen
         ld      (hl),e
         inc     hl
         ld      (hl),d
         pop     de
+        jr      tile_less
+ss_unseen:                              ; (commit shows it, and lets go of what is on the screen)
+        ld      a,(moving)
+        or      a
+        jr      nz,ss_old
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)
+        ld      a,c                     ; as it is on the screen: that is one use, not two
+        cp      e
+        jr      nz,ss_new
+        ld      a,b
+        cp      d
+        jr      nz,ss_new
+        push    bc
+        call    tile_less
+        pop     bc
+ss_new: pop     de
+        ld      a,c
+        cp      e
+        jr      nz,tile_less
+        ld      a,b
+        cp      d
+        ret     z
+        jr      tile_less
+ss_old: pop     de
 ; one use fewer of the tile of entry de.  Keeps nothing
 tile_less:
         ld      a,d
@@ -1181,6 +1476,11 @@ tile_less:
         ld      d,a
         or      e
         ret     z
+        ld      a,e
+        and     $FC
+        xor     BLACK_TILE
+        or      d
+        ret     z                       ; (those four nobody counts)
         ld      h,d
         ld      l,e
         ld      a,h
@@ -1275,12 +1575,20 @@ tile_more:                              ; one use more of the tile of entry de. 
 
 ; void tiles_show: makes tiles of all that has changed
         PUBLIC  tiles_show
+        PUBLIC  _plat_show
+        PUBLIC  _plat_make
+        PUBLIC  square_new
+_plat_make:                             ; the tiles, but they are not seen before the next tiles_show
+        xor     a
+        ld      (only_made),a
+_plat_show:
 tiles_show:
         ld      a,(any_short)
         or      a
         call    nz,short_again
-        ld      a,(any_new)
-        or      a
+        ld      a,(unseen)
+        ld      hl,any_new
+        or      (hl)
         ret     z
         call    which_palettes
         xor     a
@@ -1290,6 +1598,13 @@ tiles_show:
         ld      (show_was),a
         ld      a,TILES
         out     (P_BANK2),a
+        ld      a,(panel_new)
+        or      a
+        call    nz,panel_change
+        xor     a
+        ld      (panel_at),a
+        inc     a
+        ld      (unseen),a
         ld      a,2 * 32
         ld      (sky_at),a
         ld      hl,row_new + 23         ; from the bottom up: when there are not enough tiles, it is the top that goes short: a town's sky, not its people and goods
@@ -1311,10 +1626,9 @@ sh_row: ld      a,(hl)
         ld      de,square_new
         add     hl,de
         ld      b,32
-sh_one: ld      a,(hl)
-        dec     a
-        jr      nz,sh_same              ; (nothing new, or SHORT)
-        ld      (hl),a
+sh_one: bit     0,(hl)
+        jr      z,sh_same               ; (nothing new, or SHORT)
+        dec     (hl)
         push    hl
         push    bc
         call    make_square
@@ -1334,13 +1648,94 @@ sh_no_row:
         dec     hl
         dec     c
         djnz    sh_row
-        ld      a,(show_was)
+        ld      a,VIDEO_PAGE
         out     (P_BANK3),a
-        ld      a,MAIN2
-        out     (P_BANK2),a
+        ld      hl,only_made
+        ld      a,(unseen)
+        and     (hl)
+        call    nz,commit
+        ld      a,1
+        ld      (only_made),a
+        call    sh_back
         ld      a,SHOW                  ; (which_palettes may have hidden the tiles)
         out     (P_VCTRL),a
         pop     ix
+        ret
+
+; What tiles_show makes is not seen until all of it is there, or until there are no more tiles: then the map gets what T_SQUARE says, and the tiles that were on the screen until now are free.
+; With TILES in slot 2 and the video RAM in slot 3
+commit:
+        ld      a,(moving)
+        or      a
+        call    nz,all_black
+        xor     a
+        ld      (unseen),a
+        ld      ix,(map_at)
+        ld      hl,0
+cm_square:
+        push    hl
+        ld      a,h
+        add     a,T_SQUARE
+        ld      h,a
+        ld      e,(hl)
+        inc     h
+        inc     h
+        inc     h
+        ld      d,(hl)
+        pop     hl
+        ld      a,d
+        or      e
+        jr      z,cm_next
+        ld      c,(ix+0)
+        ld      b,(ix+1)
+        ld      a,c
+        cp      e
+        jr      nz,cm_other
+        ld      a,b
+        cp      d
+        jr      z,cm_next
+cm_other:
+        ld      (ix+0),e
+        ld      (ix+1),d
+        ld      d,b
+        ld      e,c
+        push    hl
+        call    tile_less
+        pop     hl
+cm_next:
+        inc     ix
+        inc     ix
+        inc     hl
+        ld      a,l
+        and     31
+        jr      nz,cm_square
+        ld      de,128 - 64
+        add     ix,de
+        ld      a,h
+        cp      3
+        jr      nz,cm_square
+        ret
+all_black:                              ; the picture and the panel go from the screen
+        xor     a
+        ld      (moving),a
+        call    bar_row
+        ld      ix,$C000 + 128
+        ld      c,24
+bl_row: ld      b,40
+bl_one: ld      e,(ix+0)
+        ld      d,(ix+1)
+        ld      (ix+0),BLACK_TILE
+        ld      (ix+1),0
+        push    bc
+        call    tile_less
+        pop     bc
+        inc     ix
+        inc     ix
+        djnz    bl_one
+        ld      de,128 - 80
+        add     ix,de
+        dec     c
+        jr      nz,bl_row
         ret
 
 ; a woodcut and a founding father have palettes of their own, for as long as they are on the screen: plat_blit notes where one of their pixels is
@@ -1418,16 +1813,9 @@ wp_colour:
         ld      de,colour8
         ld      bc,64
         ldir
-        ld      hl,square_new           ; all of the squares
-        ld      de,square_new + 1
-        ld      bc,767
-        ld      (hl),1
-        ldir
-        ld      hl,row_new
-        ld      de,row_new + 1
-        ld      bc,23
-        ld      (hl),1
-        ldir
+        call    all_new
+        ld      a,1
+        ld      (_panel_lost),a         ; (target/aqplus/panel.c makes it again)
         pop     af
         out     (P_BANK3),a
         ld      a,MAIN2
@@ -1463,10 +1851,11 @@ short_again:
 sa_row: ld      b,32
 sa_square:
         ld      a,(hl)
+        and     $7F
         cp      SHORT
         jr      nz,sa_not
+        dec     (hl)
         ld      a,1
-        ld      (hl),a
         ld      (de),a
 sa_not: inc     hl
         djnz    sa_square
@@ -1494,34 +1883,104 @@ make_square:                            ; the square (sh_square)
         add     a,a
         add     a,a
         ld      e,a                     ; de = its first pixel
+        ld      a,l                     ; the map is of squares of 16 x 16, many the same: as the one two to the left, or two below, which have theirs already?
+        and     30
+        ld      bc,-2
+        ld      hl,-16
+        call    nz,as_other
+        ld      a,d
+        cp      $F0
+        ld      bc,64
+        ld      hl,16 * 256
+        call    c,as_other
+ms_from:                                ; (in slot 3)
         ld      (ms_pixels),de
-        ld      h,T_EXACT               ; which palettes have all its colours?
-        ld      c,15
-        ld      b,8
+        ex      de,hl
+        ld      b,T_EXACT               ; which palettes have all its colours?
+        ld      de,15 * 256 + 8
 ms_look:
         REPT    8
-        ld      a,(de)
-        ld      l,a
-        ld      a,c
-        and     (hl)
-        ld      c,a
-        inc     e
+        ld      c,(hl)
+        ld      a,(bc)
+        and     d
+        ld      d,a
+        inc     l
         ENDR
-        ld      a,c
+        ld      a,d
         or      a
         jr      z,ms_none
-        ld      a,e
+        ld      a,l
         sub     8
-        ld      e,a
-        inc     d
-        djnz    ms_look
+        ld      l,a
+        inc     h
+        dec     e
+        jr      nz,ms_look
+        ld      c,d
         ld      a,c
         ld      c,-1
 ms_first:
         inc     c
         rrca
         jr      nc,ms_first
-        jr      ms_palette
+        jp      ms_palette
+as_other:                               ; de = the pixels; is the square bc further, whose are hl further, the same?  Then it has its tile, and this goes back to who called make_square.  Keeps de
+        push    bc
+        push    de
+        add     hl,de
+        ld      c,8
+ao_line:
+        ld      b,8
+ao_pixel:
+        ld      a,(de)
+        cp      (hl)
+        jr      nz,ao_not
+        inc     e
+        inc     l
+        djnz    ao_pixel
+        ld      a,e
+        sub     8
+        ld      e,a
+        ld      a,l
+        sub     8
+        ld      l,a
+        inc     d
+        inc     h
+        dec     c
+        jr      nz,ao_line
+        pop     de
+        pop     bc
+        ld      hl,(sh_square)
+        add     hl,bc
+        ld      bc,square_new
+        push    hl
+        add     hl,bc
+        ld      a,(hl)
+        pop     hl
+        and     3
+        ret     nz                      ; (that one is only like its own, or is not made yet)
+        ld      a,h
+        add     a,T_SQUARE
+        ld      h,a
+        ld      c,(hl)
+        inc     h
+        inc     h
+        inc     h
+        ld      b,(hl)
+        ld      a,b
+        or      c
+        ret     z
+        pop     hl                      ; (who called this)
+        ld      d,b
+        ld      e,c
+        ld      a,VIDEO_PAGE
+        out     (P_BANK3),a
+        call    tile_more
+        ld      hl,(sh_square)
+        jp      square_set
+ao_not: pop     de
+        pop     bc
+        ret
+
 ms_none:                                ; none: the one that is least wrong
         ld      hl,$FFFF
         ld      (ms_best),hl
@@ -1580,29 +2039,28 @@ ms_palette:                             ; c = the palette
         ld      a,c
         or      T_LEFT
         ld      h,a
+        or      T_RIGHT
+        ld      b,a
         ld      de,(ms_pixels)
-        ld      ix,pattern
-        ld      b,8
         exx
-        ld      c,0                     ; the sum
+        ld      hl,pattern
+        ld      bc,8 * 256              ; c: the sum
         exx
 ms_line:
-        REPTI   at, 0, 1, 2, 3
+        REPT    4
         ld      a,(de)
         ld      l,a
-        ld      c,(hl)
         inc     e
-        set     2,h
         ld      a,(de)
-        ld      l,a
-        ld      a,(hl)
-        res     2,h
+        ld      c,a
         inc     e
-        or      c
-        ld      (ix+at),a
+        ld      a,(bc)
+        or      (hl)
         exx
-        rrc     c
+        ld      (hl),a
+        inc     hl
         add     a,c
+        rlca
         ld      c,a
         exx
         ENDR
@@ -1610,11 +2068,9 @@ ms_line:
         sub     8
         ld      e,a
         inc     d
-        inc     ix
-        inc     ix
-        inc     ix
-        inc     ix
+        exx
         dec     b
+        exx
         jp      nz,ms_line
         ld      a,VIDEO_PAGE
         out     (P_BANK3),a
@@ -1646,7 +2102,7 @@ ms_same:
         pop     de
 ms_have:                                ; de = the tile
         call    tile_more
-        jr      ms_set
+        jp      ms_set
 ms_other:
         pop     de
         call    next_of
@@ -1654,6 +2110,22 @@ ms_other:
         ld      e,c
         jr      ms_find
 ms_new: ld      hl,(sh_square)          ; the tile it had may be free now
+        ld      a,h
+        cp      3
+        jr      nz,mn_picture
+        call    panel_none
+        ld      hl,(free_top)
+        ld      de,free + 2 * KEPT
+        or      a
+        sbc     hl,de
+        jr      nc,ms_pop
+        ret                             ; (it stays black)
+mn_picture:
+        ld      a,(unseen)              ; (it is still on the screen)
+        or      a
+        jr      nz,ms_pop
+mn_free:
+        ld      hl,(sh_square)
         ld      a,h
         add     a,T_SQUARE
         ld      h,a
@@ -1720,7 +2192,15 @@ ms_set: ld      a,(ms_colours)
         ld      d,a
         ld      hl,(sh_square)
         jp      square_set
-ms_full:                                ; no tile left: one from the sky, or one that is most like it, in that one's colours
+ms_full:
+        ld      a,(unseen)
+        or      a
+        jr      z,mf_full
+        call    commit                  ; those of what was there until now
+        jr      mn_free
+mf_full:                                ; no tile left: one from the sky, or one that is most like it, in that one's colours
+        call    from_panel
+        jr      c,ms_pop
         call    from_sky
         jr      c,ms_pop
         ld      hl,(short_of)
@@ -1729,7 +2209,9 @@ ms_full:                                ; no tile left: one from the sky, or one
         ld      hl,(sh_square)
         ld      de,square_new
         add     hl,de
-        ld      a,SHORT
+        ld      a,(hl)
+        and     $80
+        or      SHORT
         ld      (hl),a
         ld      (any_short),a
         call    alike
@@ -1742,6 +2224,9 @@ ms_full:                                ; no tile left: one from the sky, or one
 ; a square below the rows 2 to 5 may have the tile of one there (right of a town's land: the sky and the hills), if nothing else shows it.  That one is made anew when its row comes, after this: it goes short, not the
 ; people and the houses.  Until then it is as the one to the left of it.  Carry: there is a free tile now
 from_sky:
+        ld      a,(_panel_on)           ; (that is the map, which has no sky)
+        or      a
+        ret     nz
         ld      hl,(sh_square)          ; b: not from its own row, nor one below it
         ld      b,6 * 32
         ld      a,h
@@ -1873,14 +2358,20 @@ al_on:  djnz    al_want
         ld      a,l
         and     $E0
         ld      l,a
+        ld      a,(_panel_on)           ; (on the map in the seven below: more is alike there)
+        or      a
         ld      de,21 * 32
+        ld      b,96
+        jr      z,al_rows
+        ld      de,16 * 32
+        ld      b,0
+al_rows:
         or      a
         sbc     hl,de
         add     hl,de
         jr      c,al_from
         ex      de,hl
 al_from:
-        ld      b,96
 al_square:
         push    bc
         push    hl
@@ -1905,8 +2396,10 @@ al_square:
         ld      h,a
         ld      l,e
         call    pattern_of
-        ld      a,(sh_square + 1)       ; below the sky not one of a single colour: it is a hole in a roof
-        or      a
+        ld      a,(_panel_on)           ; on the map, and below a town's sky, not one of a single colour: it is a hole in a roof
+        ld      b,a
+        ld      a,(sh_square + 1)
+        or      b
         jr      nz,al_flat
         ld      a,(sh_square)
         cp      5 * 32
@@ -2181,7 +2674,10 @@ sp_one: ld      a,b
         rlca
         rlca
         rlca
-        add     a,32
+        push    hl
+        ld      hl,at_left
+        add     a,(hl)
+        pop     hl
         add     a,e
         out     (P_SPRITE + 1),a
         ld      a,0
@@ -2257,6 +2753,11 @@ sc_name_end:
 
         SECTION data_user
 free_top:       defw    0
+only_made:      defb    1               ; 0: do not show it yet (plat_make)
+        PUBLIC  _plat_mark
+_plat_mark:     defb    $81             ; what `changed` notes in square_new: bit 0 it is to be made, bit 7 the map is hidden there (view.c, plat_hidden())
+at_left:        defb    32              ; where the picture is: pixels from the screen's left edge
+map_at:         defw    $C000 + 128 + 8 ; its first square in the map: row 1, column 4, or 0 beside the panel
 
         SECTION bss_user
 sl_which:       defs    1               ; the quarter
@@ -2275,9 +2776,18 @@ r_w:            defb    0
 r_h:            defb    0
 any_new:        defb    0
 any_short:      defb    0
+_panel_on:      defb    0
+_panel_lost:    defb    0               ; it is to be drawn again, all of it
+_panel_new:
+panel_new:      defb    0
+_panel_coarse:  defb    0
+panel_at:       defb    0
+moving:         defb    0               ; commit is to clear the screen first: the picture is at another place
+unseen:         defb    0               ; what is made is not on the screen yet
+_panel_kind:    defs    WORLD_SQUARES
 row_new:        defs    24
 square_new:     defs    768
-free:           defs    2 * 434
+free:           defs    2 * 432
 sky_at:         defb    0
 pattern:        defs    34
 wanted:         defs    16

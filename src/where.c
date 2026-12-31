@@ -32,34 +32,38 @@ void draw_where(void) __banked
     uint8_t c, i;
     uint16_t at;
 
+#ifdef AQPLUS
+    panel_text(HINT_IN_PANEL, 24);
+#else
     status(23);
+#endif
     if (sel != 255) {
         para_add(unit_name[utype[sel]]);
-        para_add("  moves ");
+        THEN("moves ");
         para_num((umoves[sel] + 2) / 3);
         if (uboard[sel])
-            para_add("  aboard");
+            THEN("aboard");
         if (utype[sel] != PIONEER && can_found(sel))
-            para_add("  B: colony");
+            THEN("B: colony");
         else if (can_join(sel))
-            para_add("  B: join");
+            THEN("B: join");
         else if (utype[sel] == PIONEER && !uboard[sel]) {
-            para_add("  tools ");
+            THEN("tools ");
             para_num(100 - 20 * (uwork[sel] >> 4));
             i = terrain_map[at = (uint16_t)uy[sel] * MAP_W + ux[sel]];
             if ((i & 31) >= 8 && (i & 31) < 16 && terr_open(i))
-                para_add("  P: clear");
+                THEN("P: clear");
             else if (!bit(plow_bits, at))
-                para_add("  P: plow");
+                THEN("P: plow");
             if (!bit(road_bits, at))
-                para_add("  R: road");
+                THEN("R: road");
         }
         else if (is_ship(utype[sel])) {
-            para_add("  ");
+            THEN("");
             para_num(free_holds(sel));
             para_add(" holds free");
             if (can_sail(sel))
-                para_add("  R: Europe");
+                THEN("R: Europe");
         }
     } else if (!viewing)
         para_add("End of Turn. Press Space for the next turn.");
@@ -71,10 +75,11 @@ void draw_where(void) __banked
             para_town(c);
             para_add(" (");
             para_add(nation_name[cnation[c]]);
-            para_add(")  population ");
+            para_add(")");
+            THEN("population ");
             para_num(cpop[c]);
             if (cnation[c] == PLAYER)
-                para_add("  Enter: go in");
+                THEN("Enter: go in");
         } else {
             for (i = 0; i < nv && !(wx[i] == curx && wy[i] == cury); i++)
                 ;
@@ -89,7 +94,7 @@ void draw_where(void) __banked
                     para_add(nation_name[unation[i]]);
                     para_add(")");
                     if (uflag[i] & (PLOWING | ROADWORK | SENTRY | ROUTED))
-                        para_add("  A: wake");
+                        THEN("A: wake");
                 } else {
                     at = (uint16_t)cury * MAP_W + curx;
                     para_add(terrain_name(terrain_map[at]));
@@ -101,5 +106,9 @@ void draw_where(void) __banked
             }
         }
     }
+#ifdef AQPLUS
+    panel_text_end();
+#else
     status_end();
+#endif
 }

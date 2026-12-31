@@ -43,6 +43,7 @@ void next_cut(void) __banked                            /* the first that is due
     if (n == CUT_LAND)
         naming |= N_LAND;
     box_up = 0;
+    plat_panel(0);
     plat_fill(0, 0, 0, 192, BLACK);
     draw_face(WOODCUTS + n, 32, 24);
     para_ink = GOLD;

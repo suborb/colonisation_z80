@@ -417,6 +417,7 @@ void draw_colony(uint8_t k) __banked
     anew = !town_kept || shown_col != k;
     shown_col = k;
     if (anew) {
+        plat_panel(0);
         plat_fill(0, 0, 0, 16, BG_HEAD);
         plat_fill(0, PANEL_FROM, 72, PEOPLE_TOP - PANEL_FROM, BG_HEAD);
         plat_fill(0, STORE_TOP, 0, 192 - STORE_TOP, BG_HEAD);

@@ -46,6 +46,8 @@
         EXTERN  sound_start
         EXTERN  sound_stop
         EXTERN  tiles_show
+        EXTERN  at_left
+        EXTERN  _panel_on
         EXTERN  r_x
         EXTERN  r_y
         EXTERN  r_w
@@ -145,6 +147,13 @@ text_all:
         ld      bc,2047
         ldir
         ret
+
+        PUBLIC  text_none
+text_none:                              ; no letters at all
+        call    text_on
+        ld      c,' '
+        call    text_all
+        jp      page_back
 
         PUBLIC  file_open
         PUBLIC  file_seek
@@ -551,8 +560,10 @@ cell_at:
         add     hl,hl
         add     hl,hl
         add     hl,hl
-        ld      a,e
-        add     a,8
+        ld      a,(at_left)
+        rrca
+        rrca
+        add     a,e
         ld      e,a
         ld      d,TEXT / 256
         add     hl,de
@@ -759,7 +770,11 @@ _plat_bar:
         pop     de
         push    de
         push    bc
-        ld      hl,TEXT + 8
+        ld      a,(at_left)
+        rrca
+        rrca
+        ld      l,a
+        ld      h,TEXT / 256
         ld      c,64
 pb_next:
         ld      a,(de)                  ; (the text may be in a code bank, but not as high as TEXT: tools/aqplus.py looks)
@@ -1085,6 +1100,7 @@ key_table:                              ; K_LEFT 1, K_RIGHT 2, K_UP 3, K_DOWN 4,
         defb    '3', 'e', 's', 'z', ' ', 'a', 5, 0
         defb    '2', 'w', '1', 'q', 0, 0, 0, 0
 
+        SECTION BANK_5                  ; (what does not touch slot 2 may be there)
 ; ---- the mouse: the ESP32 says where it is on the 320 x 200 screen; the game wants counters.  They begin where its pointer does (px and py of game.c), and go at most 127 a frame
 ; void plat_mouse(void)
         PUBLIC  _plat_mouse
@@ -1101,16 +1117,22 @@ _plat_mouse:
         ld      l,a
         call    __esp_read_byte
         ld      h,a
-        ld      de,-32
-        add     hl,de
-        jr      c,pm_right              ; (carry: 32 or more)
+        ld      a,(at_left)
+        ld      e,a
+        ld      d,0
+        or      a
+        sbc     hl,de
+        jr      nc,pm_right
         ld      hl,0
 pm_right:
-        inc     h
-        dec     h
-        jr      z,pm_x
+        ld      a,h                     ; right of the picture?
+        or      a
+        jr      z,pm_out
+        ld      a,l
+        inc     a
         ld      l,255
-pm_x:   call    __esp_read_byte
+pm_out: ld      (_mouse_out),a
+        call    __esp_read_byte
         cp      8                       ; the bar is 8 lines here, 16 for the game
         jr      nc,pm_below
         add     a,a
@@ -1155,6 +1177,8 @@ to_there:
 _mouse_x:       defb    128
 _mouse_y:       defb    -112
 _mouse_b:       defb    0
+        PUBLIC  _mouse_out
+_mouse_out:     defb    0               ; right of the picture: how many pixels, from 1 on
 
 ; void plat_pointer_start(void) __banked: the arrow, sprites 0 and 1: patterns 504 and 505, in the text's colours
         PUBLIC  _plat_pointer_start
@@ -1168,7 +1192,12 @@ _plat_pointer_start:
         ld      de,$C000 + 504 * 32
         ld      bc,64
         ldir
+        ld      hl,corner               ; (tiles.asm: view_frame)
+        ld      de,$C000 + 510 * 32
+        ld      bc,32
+        ldir
         jp      page_back
+corner:         defb    $22,$22,$22,$22, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00, $20,$00,$00,$00
 
 ; void plat_pointer(uint8_t x, uint8_t y, uint8_t show) __smallc: y counts from the top of a bar of 16 lines
         PUBLIC  _plat_pointer
@@ -1203,11 +1232,23 @@ pp_set: xor     a
         inc     b
 pp_half:
         out     (P_SPRITE),a
-        ld      a,e
-        add     a,32
-        out     (P_SPRITE + 1),a
+        ld      a,(at_left)
+        add     a,e
+        ld      l,a
         ld      a,0
         rla
+        ld      h,a
+        ld      a,(_panel_on)           ; on the panel?
+        or      a
+        jr      z,pp_in
+        ld      a,(_mouse_out)
+        add     a,l
+        ld      l,a
+        jr      nc,pp_in
+        inc     h
+pp_in:  ld      a,l
+        out     (P_SPRITE + 1),a
+        ld      a,h
         out     (P_SPRITE + 2),a
         ld      a,d
         out     (P_SPRITE + 3),a
@@ -1222,6 +1263,7 @@ arrow:                                  ; a pixel a digit: 1 black, 2 white
         defb    $12,$22,$11,$11, $12,$12,$10,$00, $11,$01,$21,$00, $10,$01,$21,$00
         defb    $00,$00,$12,$10, $00,$00,$12,$10, $00,$00,$01,$00, $00,$00,$00,$00
 
+        SECTION code_user
         PUBLIC  page_was
 page_was:       defb    0
 

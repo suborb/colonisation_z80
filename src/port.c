@@ -150,6 +150,7 @@ void draw_europe(void) __banked
     if (outsider < A_GOODS_LINE && !on_quay(outsider))
         outsider = 255;
     wooden = box_up = 0;
+    plat_panel(0);
     plat_fill(0, 0, 0, SEA_TOP, BG_HEAD);
     plat_fill(0, 160, 0, 32, BG_HEAD);                              /* (from the row of letters on where the goods begin: a box may have written there) */
     harbour();

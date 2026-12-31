@@ -24,6 +24,7 @@ uint8_t wooden, picking, small_letters, boxed, box_bare, box_up, box_x, box_y, b
 static uint8_t bright;
 static uint16_t line_w;                 /* on the wood: how wide the line is until now */
 
+#ifndef AQPLUS
 static void boards(uint8_t y, const uint8_t *tile)       /* a row of tiles */
 {
     static uint8_t x;
@@ -34,6 +35,7 @@ static void boards(uint8_t y, const uint8_t *tile)       /* a row of tiles */
         x += TILE_W;
     } while (x);
 }
+#endif
 
 void planks(void) __banked                              /* a new screen, all wood */
 {
@@ -43,14 +45,20 @@ void planks(void) __banked                              /* a new screen, all woo
     small_letters = box_up = 0;
     if (picking)
         return;
+    plat_panel(0);
+#ifdef AQPLUS
+    all_wood();
+#else
     for (y = 0; y < 192; y += 24)
         boards(y, art_size(ART_WOOD) - 3);
+#endif
 }
 
 void full_picture(uint8_t n) __banked
 {
     wooden = 1;
     small_letters = 0;
+    plat_panel(0);
     if (!plat_screen(n))
         planks();
 }
@@ -83,6 +91,7 @@ static void board(uint8_t left, uint8_t x, uint8_t row, uint8_t wide)         /*
     tile[0] = p[0];
     tile_at = (p[1] | (uint16_t)p[2] << 8) + ((uint16_t)(row % 3) << 8);        /* (8 lines of 32) */
     i = 0;
+    plat_unwrite(x, row, wide);                                                 /* (a narrow piece is a line at a time, which leaves the letters) */
     do {
         from = (uint8_t)(x + i - left) & (TILE_W - 1);
         w = TILE_W - from;
@@ -139,14 +148,22 @@ void box(void) __banked
     told = begun = face_end = 0;
     if (unseen || picking)
         return;
-    for (row = 0; row < high; row++)
+    for (row = 0; row < high; row++) {
+#ifdef AQPLUS
+        if (row == 3 && left_x) {                                   /* (whole squares: they are like those above) */
+            wood_again(BOX_LEFT, top + 3, top + high, BOX_COLS << 2);
+            break;
+        }
+#endif
         board(left_x, left_x, top + row, cols << 2);
+    }
     y = top << 3;
     row = high << 3;
     plat_fill(left_x, y, cols << 2, 1, FRAME);
     plat_fill(left_x, y, 1, row, FRAME);
     plat_fill(left_x, y + row - 1, cols << 2, 1, FRAME_DARK);
     plat_fill(left_x + (cols << 2) - 1, y, 1, row, FRAME_DARK);
+    plat_show();
 }
 
 uint8_t box_again(void) __banked
@@ -235,6 +252,12 @@ static void show(uint8_t n)
     static uint8_t c, x, left, ink;
     static uint16_t sum;
 
+#ifdef AQPLUS
+    if (para_in == IN_PANEL) {
+        panel_line(n);
+        return;
+    }
+#endif
     if (para_in && !unseen)
         mark_gold(para_row, para_paper);
     if (!quiet) {
@@ -340,6 +363,14 @@ void para(uint8_t row) __banked
     para_at = bright = 0;
     if (boxed && row == HINT_ROW) {
         hint_at = 1;
+#ifdef AQPLUS
+        if (panel_on) {                                             /* (instead of what is said of the unit) */
+            boxed = 0;
+            panel_text(HINT_IN_PANEL, 24);
+            boxed = 1;
+            return;
+        }
+#endif
         if (!unseen && !picking)
             plat_fill(0, HINT_ROW << 3, 0, 8, PAPER);
         para_ink = INK;
@@ -359,6 +390,14 @@ void para(uint8_t row) __banked
 
 uint8_t para_end(void) __banked
 {
+#ifdef AQPLUS
+    if (hint_at && para_in == IN_PANEL) {
+        hint_at = boxed = 0;                                        /* (it is no part of the box) */
+        panel_text_end();
+        boxed = 1;
+        return para_row;
+    }
+#endif
     show(para_at);
     if (hint_at) {
         hint_at = 0;

@@ -147,6 +147,21 @@ const char *item_name(uint8_t item);
 /* ---- world.c (code bank B) ---- */
 void start_game(void) __banked;
 void ai_turn(void) __banked;
+#ifdef AQPLUS                           /* panel.c: */
+#define HINT_IN_PANEL 19                /* the rows from here on are what is said of the unit, or the hint of a box */
+#define IN_PANEL 63                     /* para_in, when a paragraph is there */
+void show_panel(void);
+void all_wood(void);
+void wood_again(uint8_t x, uint8_t row, uint8_t end, uint8_t w);        /* these rows are like the three above them */
+void panel_text(uint8_t row, uint8_t end);
+void panel_line(uint8_t n);
+void panel_next(const char *words);
+void panel_text_end(void);
+uint8_t panel_square(uint8_t *x, uint8_t *y);
+#define THEN(words) panel_next(words)
+#else
+#define THEN(words) para_add("  " words)
+#endif
 void draw_status(void) __banked;
 
 /* ---- europe.c.  The rules, with their sources, are in tools/europe.py: the C is tested against it. ---- */

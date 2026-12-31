@@ -1037,6 +1037,10 @@ static uint8_t map_square(uint8_t *x, uint8_t *y)
 {
     if (py < BAR || line_y >= 2 * VIEW_H)
         return 0;
+#ifdef AQPLUS
+    if (mouse_out)
+        return 0;
+#endif
     *x = vx + (px >> 4);
     *y = vy + ((py - BAR) >> 4);
     return 1;
@@ -1057,8 +1061,20 @@ static void map_click(void)
     static uint8_t x, y, d, e;
 
     if (!map_square(&x, &y)) {
+#ifdef AQPLUS
+        if (panel_square(&x, &y)) {                                 /* the little map: that is what is looked at */
+            if (sel == 255) {
+                viewing = 1;
+                cursor_to(x, y);
+            }
+            center_on(x, y);
+            redraw();
+        } else if (mouse_out && py >= BAR && sel == 255)            /* below it: on with the turn */
+            go_on();
+#else
         if (line_y >= 2 * VIEW_H && sel == 255)                     /* the lines below the map: on with the turn */
             go_on();
+#endif
         return;
     }
     if (sel != 255 && umoves[sel])
@@ -1291,9 +1307,18 @@ static void read_mouse(void)
         held++;
 }
 
+#ifdef AQPLUS
+static uint8_t bar_left;
+#endif
+
 static void set_bar(void)
 {
     context = where();
+#ifdef AQPLUS
+    if (panel_on != bar_left)                                       /* (it has moved, and is empty) */
+        shown_bar = 255;
+    bar_left = panel_on;
+#endif
     if (context == shown_bar)
         return;
     shown_bar = context;

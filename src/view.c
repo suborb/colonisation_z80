@@ -429,7 +429,11 @@ static void draw_square(uint8_t tx, uint8_t ty, uint8_t x, uint8_t y, uint16_t a
 #define ROW_WAS (EDGE_W + EDGE_W / 2 + 1)               /* a row of the terrain, and of the resources, two to a byte */
 #define BITS_WAS (EDGE_H * MAP_W / 8 + 2)               /* a map of bits, from the first of those squares to the last */
 static uint8_t rows_was[EDGE_H * ROW_WAS], bits_was[3 * BITS_WAS], over_was[VIEW_W * VIEW_H], flag_was[VIEW_W * VIEW_H];
+#ifdef AQPLUS
+extern uint8_t anew[SPOT_W * (VIEW_H + 4)];     /* (panel.c, where there is room) */
+#else
 uint8_t anew[SPOT_W * (VIEW_H + 4)];
+#endif
 static uint8_t was_vx, was_vy, was_nc, was_nv, frame_x, frame_y;        /* (the frame: its square in the view) */
 
 static void changed(uint8_t *p)         /* the square and the eight round it; p: the first of them in anew[] */
@@ -647,6 +651,16 @@ static void selected(uint8_t on)        /* his square: with him, or without: the
     plat_cursor(frame_x, frame_y, 4);
 }
 
+#ifdef AQPLUS
+extern uint8_t panel_new;
+static uint8_t view_kept, some_hidden;  /* the last thing drawn here was this view */
+#define MAP_BEGUN plat_mark = 1
+#define MAP_DONE plat_mark = 0x81
+#else
+#define MAP_BEGUN
+#define MAP_DONE
+#endif
+
 void draw_view(void) __banked
 {
     static uint8_t tx, ty, k;
@@ -659,8 +673,19 @@ void draw_view(void) __banked
         return;
     }
     k = !view_on || nc != was_nc || nv != was_nv;
+#ifdef AQPLUS
+    if (k && view_kept && panel_on && !panel_new && !bare && nc == was_nc && nv == was_nv && vx == was_vx && vy == was_vy)
+        k = 0;                                          /* (it is there still, but for the squares that a box was over) */
+    view_kept = panel_on && !bare;
+    plat_mark = 1;
+#endif
     memset(anew, k, sizeof anew);
     any_differs = k;
+#ifdef AQPLUS
+    some_hidden = 0;
+    if (!k && !view_on)
+        some_hidden = plat_hidden(anew + 2 * SPOT_W + 2);
+#endif
     if (!k && (vx != was_vx || vy != was_vy)) {
         any_differs = 1;
         scroll();                                       /* (first: where the video chip does it, the rest goes on meanwhile) */
@@ -676,7 +701,11 @@ void draw_view(void) __banked
         maps(KEEP);
     compare();
     at = signs_sum();
+#ifdef AQPLUS
+    if (some_hidden || at != signs_were)                 /* (a name may have been under the box in part) */
+#else
     if (at != signs_were)
+#endif
         signs_anew();
     signs_were = at;
     if (frame_x != 255)
@@ -695,8 +724,10 @@ void draw_view(void) __banked
         p += SPOT_W - VIEW_W;
         at += MAP_W;
     }
-    if (hidden != 255)
+    if (hidden != 255) {
+        MAP_DONE;
         return;
+    }
     if (sel != 255) {
         frame(ux[sel], uy[sel], 4);                                 /* the selected unit: a gold frame, */
         if (frame_x != 255 && colony_at(ux[sel], uy[sel]) != 255)
@@ -705,6 +736,7 @@ void draw_view(void) __banked
             selected(1);                                            /* (aboard: he is seen, not the ship) */
     } else
         frame(curx, cury, INK);                                     /* the map cursor: a white frame */
+    MAP_DONE;
 }
 
 void draw_bare(void) __banked
@@ -743,6 +775,7 @@ void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
     coarse = z_size < 8;
     last = 0;
     box_up = 0;
+    plat_panel(1);
     plat_fill(0, 0, 0, 192, BLACK);
     for (sea = 2; sea--; ) {                            /* first what nobody has seen, all the same */
         if (sea)
@@ -802,7 +835,9 @@ void blink(uint8_t on) __banked         /* only his square is drawn, and the map
 {
     if (!view_on || frame_x == 255 || sel == 255)
         return;
+    MAP_BEGUN;
     selected(on);
+    MAP_DONE;
     view_on = 1;
 }
 

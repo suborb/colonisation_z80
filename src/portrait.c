@@ -100,6 +100,7 @@ void para_town(uint8_t k) __banked
     para_add(name);
 }
 
+#ifndef AQPLUS
 void status(uint8_t row) __banked
 {
     plat_fill(0, row * 8, 0, 8, PAPER);
@@ -115,3 +116,4 @@ void status_end(void) __banked
     para_ink = BLACK;
     para_paper = BG_HEAD;
 }
+#endif

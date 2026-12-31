@@ -51,7 +51,7 @@ $(ZXN): assets/common/atlas_0.bin $(ZXN_SRC) $(ZXN_HEADERS) target/zxn/font_4x8.
 	@python3 tools/mem_check.py && python3 tools/sounds.py attach || (rm -f $@; false)
 
 # the Aquarius+: build/aqplus/sd has what goes on its card
-AQ_SRC = target/aqplus/data.asm $(filter src/%.c,$(ZXN_SRC)) target/aqplus/plat_aqplus.asm target/aqplus/tiles.asm target/aqplus/sound.asm target/zxn/player.asm
+AQ_SRC = target/aqplus/data.asm $(filter src/%.c,$(ZXN_SRC)) target/aqplus/plat_aqplus.asm target/aqplus/tiles.asm target/aqplus/sound.asm target/aqplus/panel.c target/aqplus/panel.asm target/zxn/player.asm
 AQ_OBJ = $(addprefix build/aqplus/obj/,$(addsuffix .o,$(notdir $(AQ_SRC))))
 AQ_FLAGS = +aquarius -clib=aqplus -subtype=allram -compiler=$(COMPILER) -Ibuild/aqplus/gen -Isrc -Iassets/common -pragma-include:target/aqplus/zpragma.inc -DAQPLUS -Ca-DAQPLUS
 AQ_GEN = build/aqplus/gen/banks.inc
@@ -59,6 +59,9 @@ AQ_HEADERS = $(AQ_GEN) $(wildcard src/*.h) $(wildcard assets/common/*.h) target/
 $(AQ_GEN): tools/aqplus.py assets/common/palette.pal assets/common/art.h target/zxn/font_4x8.bin
 	python3 tools/aqplus.py gen
 build/aqplus/obj/%.c.o: src/%.c $(AQ_HEADERS)
+	@mkdir -p $(@D)
+	$(ZCC) $(AQ_FLAGS) -c $< -o $@
+build/aqplus/obj/%.c.o: target/aqplus/%.c $(AQ_HEADERS)
 	@mkdir -p $(@D)
 	$(ZCC) $(AQ_FLAGS) -c $< -o $@
 build/aqplus/obj/%.asm.o: target/aqplus/%.asm $(AQ_HEADERS)

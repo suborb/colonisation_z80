@@ -109,6 +109,16 @@ int main(int argc, char **argv) {
                 a >> page >> offset;
                 while (a >> v)
                     if (auto p = at(state.get(), page, offset++)) *p = v;
+            } else if (e.what == "profile") {           // where the program spends its time from now on; or, the second time, until now: each 16 bytes, with the page, by memory reads
+                static std::map<int, long> spent;
+                static bool on;
+                auto *st = state.get();
+                if (!on) {
+                    auto was = st->z80Core.memRead;
+                    st->z80Core.memRead = [st, was](uint16_t a) { int pc = st->z80Core.z80ctx.PC; if (on) spent[(st->bankRegs[pc >> 14] & 63) << 16 | (pc & 0xFFF0)]++; return was(a); };
+                } else
+                    for (auto &[at, n] : spent) fprintf(stderr, "spent %02X %04X %ld\n", at >> 16, at & 0xFFFF, n);
+                on = !on;
             } else if (e.what == "regs") {              // where the program is: PC, SP, the four pages, and what is on the stack
                 auto &z = state->z80Core.z80ctx;
                 auto *b = state->bankRegs;

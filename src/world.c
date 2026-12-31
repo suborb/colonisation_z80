@@ -182,7 +182,11 @@ void draw_status(void) __banked
     for (c = 0; c < nc; c++)
         if (cnation[c] == PLAYER)
             pop += cpop[c];
+#ifdef AQPLUS
+    panel_text(10, 15);
+#else
     status(22);
+#endif
     if (news) {                                  /* what happened in the colonies: the most important thing, and how many more */
         event_words();
         if (ev_count > 1) {
@@ -192,14 +196,22 @@ void draw_status(void) __banked
         }
     } else {
         para_date(turn);
-        para_add("  Gold ");
+        THEN("Gold ");
         para_gold();
-        para_add("  Tax ");
+        THEN("Tax ");
         para_num(tax);
+#ifdef AQPLUS
+        para_add("%");
+        THEN("Population ");
+        para_num(pop);
+    }
+    panel_text_end();
+#else
         para_add("%  Population ");
         para_num(pop);
     }
     status_end();
+#endif
 }
 
 void purse_note(uint8_t row) __banked

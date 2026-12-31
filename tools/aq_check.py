@@ -78,15 +78,19 @@ def has(screen, *words):
     for w in words: assert w in text, f'"{w}" is not on the screen:\n' + '\n'.join(l.rstrip() for l in screen if l.strip())
 
 
+def left_of(video): return 4 if all(video[y * 128:y * 128 + 2] == bytes((128, 0)) for y in range(1, 25)) else 0          # the picture's first column: in the middle, or beside the panel
+
+
 def right(seen, where=None):
     """does every square of the screen show what is in the picture, in the palette that does it best?  (`seen`: the six things of picture()).  How many do not do it exactly, and how many had to share.  `where`: gets the squares that are wrong"""
     a, b, c, v, short, which = seen
     px, near = a + b + c, aqplus.nearest(aqplus.palettes(which[0]))
     inexact = wrong = 0
+    left = left_of(v)
     for sq in range(768):
         x, y = sq % 32 * 8, sq // 32 * 8
         want = [px[(y + j) * 256 + x + i] for j in range(8) for i in range(8)]
-        lo, hi = v[(y // 8 + 1) * 128 + (x // 8 + 4) * 2:][:2]
+        lo, hi = v[(y // 8 + 1) * 128 + (x // 8 + left) * 2:][:2]
         t, p = lo | (hi & 1) << 8, hi >> 4 & 3
         has = [n for q in v[t * 32:t * 32 + 32] for n in (q >> 4, q & 15)]
         cost = [sum(aqplus.cost(w, near[k][w][0]) for w in want) for k in range(4)]
@@ -107,7 +111,7 @@ def pictures():
             if i % 4 == 3: s.picture()
     s.key('ctrl g'); s.picture(); s.key('esc', 60)
     for _ in range(6): s.key('n', 60); s.key('enter', 60)
-    s.picture(); s.click(180, 100, 60); s.picture(); s.key('esc', 60); s.key('e', 80); s.picture(); s.key('esc', 60); s.key('ctrl 6', 60); s.picture()
+    s.picture(); s.click(148, 100, 60); s.picture(); s.key('esc', 60); s.key('e', 80); s.picture(); s.key('esc', 60); s.key('ctrl 6', 60); s.picture()
     seen = s.run(); said = []
     for i in range(0, len(seen), 6):
         inexact, wrong, short = right(seen[i:i + 6]); said.append(inexact)
@@ -128,7 +132,7 @@ def america():
     seen = s.run(); last = 0; used = []; bad = []; least = 999
     for i in range(0, len(seen), 6):
         inexact, wrong, short = right(seen[i:i + 6])
-        v = seen[i + 3]; used.append(len({(v[p], v[p + 1] & 1) for y in range(1, 25) for p in range(y * 128 + 8, y * 128 + 72, 2)}))
+        v = seen[i + 3]; used.append(len({(v[p], v[p + 1] & 1) for y in range(1, 25) for p in range(y * 128, y * 128 + 80, 2)}))
         bad.append(wrong)
         assert short or not wrong, f'{wrong} squares are wrong'
         last = short
@@ -236,12 +240,22 @@ def saving():
 def menus():
     s = Session(); s.look(); settled(s); s.look()
     s.key('ctrl g'); s.look(); s.key('esc')
-    s.click(86, 4); s.look(); s.key('esc'); s.look()
+    s.click(54, 4); s.look(); s.key('esc'); s.look()
     a, b, c, d, e = s.run()
     has(a, 'Start a Game in', 'America already', 'Use the arrows, then press Enter')
-    has(b, 'Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn', '1492 ', 'Caravel  moves 4')
+    has(b, 'Game|View|Orders|Reports|Trade|Pedia|Europe|Wait|Next turn', '1492', 'Caravel', 'Moves 4')
     has(c, 'Retire', 'Declare independence'); has(d, 'Sail to Europe', 'shift G')
     assert b == e, 'the map is not as it was after two menus'
+
+
+def under():
+    """a menu leaves none of the letters that were under it: Recruit, Purchase and Train in Europe"""
+    s = Session(); settled(s); s.key('e', 120)
+    for k in 'rpt': s.key(k, 90); s.look(); s.key('esc', 90)
+    recruit, purchase, train = s.run()
+    has(recruit, 'Whom shall we recruit?'); has(purchase, 'What shall we purchase?'); has(train, 'Which skill, of the University?')
+    for seen, bad in ((recruit, ('grant', 'ondon', 'RScout')), (purchase, ('PMerchantman',)), (train, ('PurchOre',))):
+        for b in bad: assert not any(b in l for l in seen), f'{b} shows through a menu'
 
 
 def moves():
@@ -257,7 +271,7 @@ def moves():
         for _ in range(40): s.t += 15; s.var('_turn')
         s.var('_ux', 160); s.var('_uy', 160); s.var('_options')
         menu, off, *turns, x, y, options = s.run()
-        rows = lambda t: [l.split()[-1] for l in t if 'Moves ' in l or 'Slide ' in l]
+        rows = lambda t: [l.split()[-1] for l in (l[:64] for l in t) if 'Moves ' in l or 'Slide ' in l]
         assert (rows(menu), rows(off)) == (['on'] * 3 + ['off'], ['off'] * 4), (rows(menu), rows(off))
         assert options[0] & 7 == (7 if shown else 0), options
         return turns.index(next(t for t in turns if t[0] == 2)) * 15, x, y
@@ -268,15 +282,15 @@ def moves():
 
 
 def town():
-    s = Session(); settled(s); s.click(118, 82, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
+    s = Session(); settled(s); s.click(86, 98, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
     a, b, c = s.run()
-    has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492 ')
+    has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492')
 
 
 def clicks():
     """in a full town only what has changed is drawn again: the screen is the same as when all of it is (after a menu)"""
     import economy as ec
-    s = Session(); settled(s); s.click(118, 82, 90)
+    s = Session(); settled(s); s.click(86, 98, 90)
     jobs = [0, 8, 17, 16, 13, 9, 9, 10, 14, 15, 12]
     s.poke('_rec', len(jobs), at=ec.R_POP); s.poke('_rec', *(v for j in jobs for v in (j, 19)), at=ec.R_FOLK); s.poke('_rec', 0, 255, 1, 255, 255, 255, 255, 255, at=ec.R_FIELD)
     s.poke('_rec', *[255] * 6)                                                  # (every building)
@@ -306,12 +320,45 @@ def busy(s, people, outside, ships):
         for n, (i, good, tons) in enumerate(((0, 5, 100), (0, 9, 40), (0, 15, 100), (1, 0, 100))):
             for a, v in zip(('_hold_ship', '_hold_good', '_hold_tons'), (UNITS + outside + i, good, tons)): s.poke(a, v, at=n)
         s.poke('_nhold', 4)
-    s.click(118, 82, 90)
+    s.click(86, 98, 90)
     jobs = [0, 0, 8, 17, 17, 16, 13, 13, 9, 9, 10, 14, 15, 5, 12][:people]
     s.poke('_rec', len(jobs), at=ec.R_POP); s.poke('_rec', *(v for i, j in enumerate(jobs) for v in (j, j if i % 2 else 19)), at=ec.R_FOLK)
     s.poke('_rec', 0, 1, 2, 13, 255, 255, 255, 255, at=ec.R_FIELD); s.poke('_rec', *[255] * 6)
     s.poke('_rec', *(v for n in (120, 60, 2, 0, 40, 30, 55, 100, 80, 10, 30, 0, 20, 100, 110, 250) for v in (n, 0)), at=ec.R_GOODS)
     s.key('right', 90); s.key('left', 150)
+
+
+def tables(tiles, video):
+    """what tiles.asm knows of the tiles is so: each is counted as often as it is on the screen, and is in the list of its sum, once"""
+    word = lambda low, high, i: tiles[low + i] | tiles[high + i] << 8
+    on = Counter(video[y * 128 + 2 * x] | (video[y * 128 + 2 * x + 1] & 1) << 8 for y in range(1, 25) for x in range(40))
+    listed = {}
+    for s in range(256):
+        t, n = word(0x600, 0x700, s), 0
+        while t:
+            assert t not in listed, f'tile {t} is in two lists, or a list has no end'
+            listed[t] = s; t = word(0x1000, 0x1200, t)
+    for t in range(512):
+        if 128 <= t < 132: continue                     # black, the bar, the little map's sea and land
+        used = word(0x1400, 0x1600, t)
+        assert used == on[t], f'tile {t} is counted {used} times and there {on[t]} times'
+        assert (listed.get(t) == tiles[0x1800 + t]) if used else t not in listed, f'tile {t} is not in the list of its sum'
+
+
+def panel():
+    """the panel beside the map: what it says, a click on its little map, the tiles' tables after all sorts of screens"""
+    s = Session(); settled(s); s.look(); a = symbol('_seen_bits')
+    s.lines.append(f'{s.t} poke {aqplus.MAIN5} {a & 0x3FFF} ' + ' '.join(['255'] * 522)); s.key('c', 90)
+    seen = lambda: (s.picture(), s.lines.append(f'{s.t} peek {aqplus.PAGE[32]} 8192 8192'), s.looks.append('bytes'))
+    seen(); s.click(256 + 3 + 12, 8 + 20, 200); seen(); s.var('_vx'); s.var('_vy')
+    for go in ('e', 'ctrl g', 'ctrl 6', 'z'): s.key(go, 120); s.key('esc', 150)
+    s.click(86, 98, 120); s.key('esc', 150); s.key('c', 150); seen(); s.look()
+    r = s.run(); first = [l[64:] for l in r[0]]; r, x, y = r[1:15] + r[17:], r[15][0], r[16][0]
+    has(first, 'Spring 1492', 'Gold 0', 'Tax 0%', 'Population 11', 'Caravel', 'Moves 4')
+    assert (x, y) == (12 - 8, 20 - 6), f'the click on the little map went to {x}, {y}'
+    for i in range(0, 21, 7):
+        assert not left_of(r[i + 3]); _, wrong, short = right(r[i:i + 6]); assert short or not wrong, f'{wrong} squares are wrong'
+        tables(r[i + 6], r[i + 3])
 
 
 def harbour():
@@ -320,7 +367,7 @@ def harbour():
     for people, outside, ships in ((7, 1, 1), (12, 2, 2), (15, 6, 3)):
         s = Session(); settled(s); busy(s, people, outside, ships); s.look(); s.picture(); s.key('esc', 120); s.look(); s.picture()
         r = s.run(); where = []
-        has(r[0], 'Georgetown', f'Population {people}'); has(r[7], '1492 '); right(r[1:7], where)
+        has(r[0], 'Georgetown', f'Population {people}'); has(r[7], '1492'); right(r[1:7], where)
         assert all(x >= 8 and 2 <= y < 8 for x, y in where), f'{people} people, {ships} ships: wrong at {[p for p in where if p[0] < 8 or not 2 <= p[1] < 8]}'
         assert not right(r[8:14])[1], 'the map is wrong after the town'
         said.append(len(where))
@@ -331,7 +378,7 @@ def hints():
     """the first town and Europe are explained, once"""
     s = Session(); settled(s, hints=True)
     def there(go): go(); s.look(); s.key('esc', 80); s.look(); s.key('esc', 80); go(); s.look(); s.key('esc', 80); s.look()       # (Esc answers the hint, then leaves)
-    there(lambda: s.click(118, 82, 90)); there(lambda: s.key('e', 90))
+    there(lambda: s.click(86, 98, 90)); there(lambda: s.key('e', 90))
     r = s.run()
     town, port = 'On the Colony Screen', 'The European Status Screen'
     shown = [(any(town in l for l in x), any(port in l for l in x)) for x in r]
@@ -348,7 +395,7 @@ def letters():
             assert up != first, f'{m} opens nothing'
             assert after == first, f'after {m}: ' + '; '.join(f'{a.strip()} -> {b.strip()}' for a, b in zip(first, after) if a != b)
         return len(menus)
-    n = tried(lambda s: s.click(118, 82, 90), ['j', 'c', 'b', 'j'])
+    n = tried(lambda s: s.click(86, 98, 90), ['j', 'c', 'b', 'j'])
     n += tried(lambda s: s.key('v', 60), ['ctrl g', 'ctrl v', 'ctrl o', 'ctrl r', 'ctrl t', 'ctrl p'])
     return f'{n} menus'
 
@@ -485,7 +532,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

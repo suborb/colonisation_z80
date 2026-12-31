@@ -525,7 +525,11 @@ void show_colony(void)                    /* the open colony, whose record is lo
 
 void draw_all(void)                       /* the map and the status line */
 {
+    plat_panel(1);
     draw_view();
+#ifdef AQPLUS
+    show_panel();
+#endif
     draw_where();
     draw_status();
     if (!quiet)
