@@ -101,14 +101,15 @@ IN_PORT = AMERICA + [('poke', [(n, N, v) for n, v in (('ux', 47), ('uy', 41), ('
 ABOARD = drag((166, 136), (10, 152))
 # the cursor alone, in the middle of the view
 LOOK = 30, 40
+HINTS = [('poke', [('options', 0, 16)])]                # (the hints are on)
 LOOKING = AMERICA + [('poke', [('sel', 0, 255), ('viewing', 0, 1), ('curx', 0, LOOK[0]), ('cury', 0, LOOK[1])])]
 CASES = {
     'title': (AMERICA, dict(title=0, turn=1, px=40, py=117)),
     'wait': (AMERICA + SHIP, dict(sel=0)),
     'town': (AMERICA + SHIP + TOWN, dict(sel=255, in_europe=0), lambda m: m('open_col') != 255),
     'leave a town': (AMERICA + SHIP + TOWN + bar('Exit'), dict(open_col=255)),
-    'field': (AMERICA + SHIP + TOWN + drag((8, 56), (40, 40)), {}, lambda m: field(m) == 2),        # (he worked in the south west)
-    'to a building': (AMERICA + SHIP + TOWN + drag((8, 56), (100, 56)), {}, lambda m: m('open_col') != 255 and field(m) is None),
+    'field': (AMERICA + SHIP + TOWN + drag((12, 76), (60, 52)), {}, lambda m: field(m) == 2),        # (he worked in the south west)
+    'to a building': (AMERICA + SHIP + TOWN + drag((12, 76), (100, 56)), {}, lambda m: m('open_col') != 255 and field(m) is None),
     'gear back': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)), {}, lambda m: muskets(m) == 50),           # (the soldier outside the town: to the warehouse)
     'a new America': (click(40, 34) + click(40, 92) + click(40, 60) + click(100, 100) * 2, dict(title=0, nc=0, turn=1), lambda m: [m('unation', i) for i in range(m('nu'))].count(0) == 3),       # (nobody but the natives and his own three)
     'gear again': (AMERICA + SHIP + TOWN + drag((166, 136), (100, 175)) + drag((245, 175), (166, 136)), {}, lambda m: m('open_col') != 255 and muskets(m) == 0 and m('outsider') < 254),
@@ -119,10 +120,12 @@ CASES = {
        for name, line, to in (('fortify', 3, 1), ('sentry', 2, 16))},
     'fortified, and awake again': (IN_PORT + click(166, 136) + click(166, 136) + click(60, 36) + click(166, 136) + click(60, 20), dict(menu=0), lambda m: m('open_col') != 255 and m('uflag', SOLDIER) == 0),
     'another profession': (IN_PORT + click(166, 136) + click(166, 136) + click(60, 44), {}, lambda m: m('menu') != 0 and m('menu_n') > 6),
+    'a hint in a town': (HINTS + IN_PORT + [('move', 250, 150)] * 3 + click(250, 150), dict(hint=0, tutored=1), lambda m: m('open_col') != 255),
+    'a hint in Europe': (HINTS + DOCKS + [('move', 250, 150)] * 3 + click(250, 150), dict(hint=0, in_europe=1), lambda m: m('tutored', 1) == 32),
     'the ship is chosen': (IN_PORT + ABOARD + bar('Exit'), dict(open_col=255, sel=N)),
     'they sail': (IN_PORT + ABOARD + bar('Exit') + click(152, 72), {}, lambda m: [m('ux', N), m('uy', N), m('ux', SOLDIER), m('uy', SOLDIER), m('uboard', SOLDIER)] == [48, 40, 48, 40, N + 1]),
-    'the last one stays': (IN_PORT + drag((8, 56), (10, 152)), {}, lambda m: m('open_col') != 255 and field(m) is not None),
-    'from his work to the ship': (IN_PORT + drag((166, 136), (40, 40)) + drag((8, 56), (10, 152)), {}, lambda m: m('open_col') != 255 and m('uflag', m('outsider')) == 16 and m('utype', m('outsider')) == 0),       # (the soldier goes in first, for two to be there)
+    'the last one stays': (IN_PORT + drag((12, 76), (10, 152)), {}, lambda m: m('open_col') != 255 and field(m) is not None),
+    'from his work to the ship': (IN_PORT + drag((166, 136), (60, 52)) + drag((12, 76), (10, 152)), {}, lambda m: m('open_col') != 255 and m('uflag', m('outsider')) == 16 and m('utype', m('outsider')) == 0),       # (the soldier goes in first, for two to be there)
     'a report': (AMERICA + bar('Reports') + click(100, 20), dict(leaf=2, menu=0)),
     'out of a report': (AMERICA + bar('Reports') + click(100, 20) + bar('Back', 'Previous'), dict(leaf=0, menu=0, turn=1)),
     'the pedia': (AMERICA + bar('Pedia') + click(150, 12) + click(20, 20), dict(leaf=8, menu=0, opened=1)),

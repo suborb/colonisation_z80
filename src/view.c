@@ -781,16 +781,18 @@ void draw_zoom(uint8_t level, uint8_t x0, uint8_t y0) __banked
 }
 
 /* the land round colony k, on the colony screen: its square is view cell (1, 2) */
-void draw_land(uint8_t k) __banked
+void draw_land(uint8_t k) __banked      /* the town's screen: the squares round it, half as large again, as on the Amiga */
 {
     uint8_t d, x, y;
 
     for (d = 0; d < 8; d++) {
         x = cx[k] + DX[d];
         y = cy[k] + DY[d];
-        draw_square(1 + DX[d], 2 + DY[d], x, y, (uint16_t)y * MAP_W + x, 0, 0);
+        draw_square(0, SPARE_ROW, x, y, (uint16_t)y * MAP_W + x, 0, 0);
+        plat_grow(24 + 24 * DX[d], 40 + 24 * DY[d]);
     }
-    draw_square(1, 2, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, (cnation[k] + 1) << 4 | A_COLONY);
+    draw_square(0, SPARE_ROW, cx[k], cy[k], (uint16_t)cy[k] * MAP_W + cx[k], PIC_COLONY, 0);
+    plat_grow(24, 40);
 }
 
 void blink(uint8_t on) __banked         /* only his square is drawn, and the map stays as it is */

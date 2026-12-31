@@ -6,6 +6,8 @@
 #pragma constseg BANK_31
 #pragma bssseg BANK_31
 #include "game.h"
+#include "atlas.h"
+#include "art_ids.h"
 #include "visit.h"
 #include "tribes.h"
 #include "natives.h"
@@ -983,4 +985,53 @@ void land_sold(uint8_t tribe) __banked
 {
     if (t_met[tribe] < 254)
         t_met[tribe] += 2;
+}
+
+/* ---- not of the natives, but there is room here: what stands on the squares round a town, and what its buildings make (colony.c), as in the PC's version ---- */
+void on_land(uint8_t x, uint8_t y, uint8_t pic) __banked        /* one of the map's pictures with a black edge of two pixels: the land would swallow its own thin one */
+{
+    plat_tile(0, SPARE_ROW, pic);
+    plat_edge(x, y);
+    picture_at(x, y, pic);
+}
+
+#define EMPTY_PIC 159                   /* in the atlas: nothing but what is seen through */
+void totem(uint8_t x, uint8_t y) __banked               /* the square is the natives' */
+{
+    plat_tile(0, SPARE_ROW, EMPTY_PIC);
+    plat_aside(1);
+    art(1, ASIDE_Y, ART_TOTEM);
+    plat_aside(0);
+    plat_edge(x - 1, y);
+    art(x, y, ART_TOTEM);
+}
+
+#define PACKED 4                        /* pixels: no nearer to each other */
+void made_here(uint8_t x, uint8_t y, uint8_t wide, uint8_t n, uint8_t good, uint8_t ink) __banked       /* how much is made, in a row `wide` pixels long, and as many of the good as there is room for */
+{
+    static char line[4];
+    static uint8_t p, w, k, left, span, step;
+    static const uint8_t *size;
+
+    if (!n && ink != RED)
+        return;
+    p = put_num(line, 0, n);
+    show_on(x >> 2, (uint8_t)(y + 6) >> 3, line, p, ink, BLACK);
+    size = art_size(ART_GOODS + good);
+    w = size[0];
+    y += 1 + ((uint8_t)(13 - size[1]) >> 1);
+    left = x + (p << 2) + 1;
+    span = wide - 1 - (p << 2) - w;
+    k = span / PACKED + 1;
+    if (n < k)
+        k = n;
+    step = w + 1;
+    if (k > 1 && span / (uint8_t)(k - 1) < step)
+        step = span / (uint8_t)(k - 1);
+    if (k > 4 && step > 6)                              /* (a long row hides less of the building) */
+        step = 6;
+    for (; k; k--) {
+        art_good(left, y, good);
+        left += step;
+    }
 }

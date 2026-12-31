@@ -372,7 +372,7 @@ def pik_backdrop():
 
 def make_art(out, d, info):
     """The colony screen's sprites and the colonies' detail records, in 8 KB pages (a sprite never crosses a page: it is mapped into slot 6 to be drawn)."""
-    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', n) for n in (54, 56, 62)] + [pik_backdrop(), idx_sprite('WoodTile', 0)]
+    sprites = [idx_sprite('Building', n) for n in range(48)] + [idx_sprite('Icons', 22 + g) for g in range(16)] + [idx_sprite('Icons', n) for n in (54, 56, 62)] + [pik_backdrop(), idx_sprite('WoodTile', 0), idx_sprite('Icons', 108)]             # (the last: a totem pole, on the natives' land)
     pages = [bytearray()]
     table = bytearray()
     for w, h, px in sprites:
@@ -401,7 +401,7 @@ def make_art(out, d, info):
         '/* made by tools/mkdata.py: the colony screen\'s sprites (id: 0-47 Building.ss, ART_GOODS + n) as page, offset low, offset high, w, h */\n'
         '#include "art_ids.h"\n'
         'static const uint8_t art_tab[] = {' + ', '.join(str(v) for v in tab) + '};\n')
-    (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_SKY {ART_SKY}\n#define ART_WOOD {ART_SKY + 1}\n')
+    (out / 'art_ids.h').write_text(f'#define ART_GOODS {ART_GOODS}\n#define ART_SKY {ART_SKY}\n#define ART_WOOD {ART_SKY + 1}\n#define ART_TOTEM {ART_SKY + 2}\n')
     (out / 'art.inc').write_text('; made by tools/mkdata.py: the art banks\n' + ''.join(f'        SECTION BANK_{ART_BANK0 + b}\n        BINARY "assets/common/art_{b}.bin"\n\n' for b in range(nbanks)))
     return len(sprites), len(pages), nbanks
 

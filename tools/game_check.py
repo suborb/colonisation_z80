@@ -40,13 +40,12 @@ one_at_a_time = threading.Lock()
 
 @functools.cache
 def made():
-    """the program with the moves not shown, no prices and no hints (src/game.h: options 48), as a key pressed while a unit slides is lost, and one that is pressed while something is told only answers that: what the sessions play, but for `moves`"""
-    if sys.argv[1:] == ['moves']: return PROGRAM
+    """the program with the moves not shown, no prices and no hints (src/game.h: options 48), as a key pressed while a unit slides is lost, and one that is pressed while something is told only answers that: what the sessions play; `moves` has the moves shown"""
     b, at = bytearray(PROGRAM.read_bytes()), symbols()['_options']
     assert b[:4] == b'Next' and 0x8000 <= at < 0xC000
     at += 512 + 16384 - 0x8000                          # (bank 5 is first, then bank 2)
     assert b[at] == 7, 'options are not where they were thought to be'
-    b[at] = 48
+    b[at] = 48 | (7 if sys.argv[1:] == ['moves'] else 0)
     f = Path(tempfile.gettempdir()) / f'colonisation_still_{os.getpid()}.nex'
     f.write_bytes(b)
     atexit.register(f.unlink)

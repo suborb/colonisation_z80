@@ -404,6 +404,10 @@ never mentions it, so it was probably dropped from the original, and the saves c
 
 ## Implemented: src/hints.c, src/news.c (nothing here changes the game)
 - TABLE (the program's hunk 96, @PRICEUP, @PRICEDOWN): prices that have changed in Europe are told, but not in the War of Independence. PORT: all in one box, when the map is next there.
+- TABLE (@TUTORIAL4 to 19; src/tutor.c, where the places in the program are): the other hints, each once in a game, for the unit that is chosen: a ship with nothing aboard, a pioneer, a soldier (turns 1 to 20), a colonist in a
+  town (to turn 40), one without a trade when a tribe has been met and is not at war, a pioneer beside a town where a road, a field or a clearing would do (a clearing from turn 17 on, if the town has no open fields and two forests),
+  a convert; after a turn: the first emigrant, another 100 tons of a cargo in a port; in a town: when it is first opened, food is short, 3 people and no stockade, a ship in port; in Europe: the first time, and when there is not gold
+  for 100 tons. PORT: one at a time in a town, as it is opened or something changes; none in the War of Independence; the words are changed where our screens differ.
 - TABLE (hunk 15, @TUTORIAL1 to @TUTORIAL3): three hints, once in a game and only before the first town: the ship is at sea on the first turn; land has been found; a pioneer stands where a town would do well (a prime resource, enough food, the coast).
 - TABLE (LabelsENG: "Continue turn.", "Zoom to colony.", "Zoom to Europe."): what happens in a town is told with a way to go there. PORT: the Amiga has a box for each; here they are one list. The Amiga tells of
   every good but food each time it reaches another 100 tons or fills the warehouse (hunk 93). PORT: only of goods made to be shipped, once, when the warehouse becomes full of one; tools or lumber went up and down

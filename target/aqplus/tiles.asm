@@ -554,6 +554,124 @@ ks_row: add     a,0
         jr      c,ks_line
         jp      draw_end
 
+; void plat_grow(uint8_t x, uint8_t y) __smallc: the square off the screen, 24x24: every second pixel and every second line twice
+        PUBLIC  _plat_grow
+_plat_grow:
+        xor     a
+        ld      (_view_on),a
+        call    draw_start
+        ld      hl,2
+        add     hl,sp
+        ld      b,(hl)                  ; y
+        inc     hl
+        inc     hl
+        ld      c,(hl)                  ; x
+        ld      a,b
+        ld      (r_y),a
+        ld      a,c
+        ld      (r_x),a
+        ld      a,24
+        ld      (r_w),a
+        ld      (r_h),a
+        push    bc
+        call    cover
+        pop     bc
+        ld      a,CACHE
+        out     (P_BANK3),a
+        ld      hl,$E000
+kg_again:
+        ld      a,1                     ; (an odd line is still to come once more)
+        ld      (kg_more + 1),a
+kg_line:
+        ld      e,c
+        ld      a,b
+        call    line_at
+        ld      l,0
+kg_pair:
+        ld      a,(hl)
+        ld      (de),a
+        inc     l
+        inc     e
+        ld      a,(hl)
+        ld      (de),a
+        inc     e
+        ld      (de),a
+        inc     l
+        inc     e
+        bit     4,l
+        jr      z,kg_pair
+        inc     b
+        bit     0,h
+        jr      z,kg_next
+kg_more:
+        ld      a,0
+        dec     a
+        ld      (kg_more + 1),a
+        jr      z,kg_line
+kg_next:
+        inc     h
+        bit     4,h
+        jr      z,kg_again
+        jp      draw_end
+
+; void plat_edge(uint8_t x, uint8_t y) __smallc: that square's picture in black, one pixel larger on every side, for the picture itself to be drawn over
+        PUBLIC  _plat_edge
+_plat_edge:
+        call    draw_start
+        ld      hl,2
+        add     hl,sp
+        ld      b,(hl)                  ; y
+        inc     hl
+        inc     hl
+        ld      a,(hl)                  ; x
+        ld      (ke_x + 1),a
+        ld      (r_x),a
+        dec     b
+        ld      a,b
+        ld      (r_y),a
+        ld      a,18
+        ld      (r_w),a
+        ld      (r_h),a
+        push    bc
+        call    cover
+        pop     bc
+        ld      a,CACHE
+        out     (P_BANK3),a
+        ld      c,3                     ; three times: a line higher, there, a line lower
+ke_pass:
+        push    bc
+        ld      h,$E0
+ke_line:
+        ld      a,b
+ke_x:   ld      e,0
+        call    line_at
+        ld      l,0
+ke_pixel:
+        ld      a,(hl)
+        cp      TRANSPARENT
+        jr      z,ke_not
+        ld      a,1                     ; (black)
+        dec     e
+        ld      (de),a
+        inc     e
+        ld      (de),a
+        inc     e
+        ld      (de),a
+        dec     e
+ke_not: inc     e
+        inc     l
+        bit     4,l
+        jr      z,ke_pixel
+        inc     b
+        inc     h
+        bit     4,h
+        jr      z,ke_line
+        pop     bc
+        inc     b
+        dec     c
+        jr      nz,ke_pass
+        jp      draw_end
+
 ; void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t colour) __smallc: w = 0 is 256
         PUBLIC  _plat_fill
 _plat_fill:

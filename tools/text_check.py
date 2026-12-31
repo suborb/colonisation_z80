@@ -135,6 +135,7 @@ def check_hints(c, draw, cu, val, put):
         if told[-1]: put(hint=8); c.hint_does(13, 255); put(hint=0)
     assert told == [0, 1, 0, 1, 0, 0, 0, 1, 0, 1], told
     c.hint_forget()
+    ctypes.c_uint16.in_dll(c, 'tutored').value = 65535
     # a pioneer before the first town, wherever he may stand: told at once where it is good, and only once in a game
     towns, was, units = cu('cnation')[:], val('sel').value, [cu(a)[:] for a in ('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves')]
     for k in ours: cu('cnation')[k] = 1
@@ -154,6 +155,99 @@ def check_hints(c, draw, cu, val, put):
     cu('cnation')[:] = towns; put(sel=was)
     for a, v in zip(('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves'), units): cu(a)[:] = v
     put(hint=0); val('options').value = old
+
+
+ALL = texts.read()
+
+
+def check_tutor(c, draw, cu, val, put):
+    """the Amiga's hints 4 to 19: each is told, once, when it ought to be, and all of it is seen"""
+    u16of = lambda n: ctypes.c_uint16.in_dll(c, n)
+    turn, tutored = u16of('turn'), u16of('tutored')
+    keep = {a: cu(a)[:] for a in ('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves', 'uspec', 'cnation')}
+    was, old, met = (val('sel').value, turn.value, val('nu').value, val('nhold').value), val('options').value, cu('t_met')[:8]
+    words = {4: 'Jobs Menu', 5: 'on the docks', 6: 'pick up this cargo', 7: 'Stockade', 8: 'no specialty', 9: 'good place for a road', 10: 'good place to plow', 11: 'valuable units', 12: 'waiting for cargo', 13: 'Our pioneers have arrived',
+             14: 'two uses', 15: 'make them citizens', 16: 'eats two units', 17: 'European Status Screen', 18: 'units of 100', 19: 'natives who'}
+    def told(what):
+        """it is on the screen, and is not told again"""
+        n = val('tutor_says').value; put(hint=9); draw(f'hint {n} {what}', c.draw_hint, 24); put(hint=0)
+        shown = ' '.join(bytes(small_now(c)).decode('latin1').replace('\0', ' ').split()); assert words[n] in shown, (n, shown)
+        whole = texts.encode(ALL.get(f'TUTORIAL{n}', ''), texts.TEXTS[f'TUTORIAL{n}'])[:-1].decode().replace('{', '')
+        whole = r'\s*'.join('.{0,30}?' if ord(x) < 9 else re.escape(x) for x in whole if x != ' ')
+        assert re.search(whole, shown), (n, shown)                              # every word of it
+        assert tutored.value >> (n - 4) & 1
+        return n
+    seen = {}
+    val('options').value = 0; put(nhold=0)
+    anger = (ctypes.c_int16 * 8).in_dll(c, 't_anger'); angry = anger[:]; anger[:] = [0] * 8
+    land = [(v & 31, v >> 5 & 1, v >> 5 == 5, bool(c.is_water_sq(v))) for v in (ctypes.c_uint8 * 4176).in_dll(c, 'terrain_map')]
+    bit = lambda n, x, y: (ctypes.c_uint8 * 522).in_dll(c, n)[(y * 58 + x) >> 3] >> ((y * 58 + x) & 7) & 1
+    towns = {(cu('cx')[k], cu('cy')[k]): cu('cnation')[k] == 0 for k in range(val('nc').value)}
+    def kind(x, y):
+        v, hill, _, water = land[y * 58 + x]
+        return 'water' if water else 'hills' if hill else 'forest' if 8 <= v < 24 else 'open' if 2 <= v <= 5 else 'other'
+    around = lambda x, y: [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+    def pioneer(x, y, t, bits):
+        near = [p for p in around(x, y) if p in towns]
+        if (x, y) in towns or len(near) != 1 or not towns[near[0]]: return None if (x, y) in towns or len(near) != 1 or not towns[near[0]] else 0
+        k = kind(x, y)
+        if k in ('forest', 'hills') and not bit('road_bits', x, y) and not bits >> 5 & 1: return 9
+        if bits >> 6 & 1 or bit('plow_bits', x, y): return None
+        if k == 'open': return 10
+        ring = [kind(*p) for p in around(*near[0])]
+        return 10 if k == 'forest' and t > 16 and 2 <= land[y * 58 + x][0] & 7 <= 5 and 'open' not in ring and ring.count('forest') > 1 else None
+    put(sel=0, nu=1)
+    for i, v in (('uboard', 0), ('unation', 0), ('umoves', 3)): cu(i)[0] = v
+    for y in range(2, 68):
+        for x in range(2, 56):
+            cu('ux')[0], cu('uy')[0] = x, y
+            if sum(p in towns for p in around(x, y)) > 1: continue
+            for t, u, who, bits in ((30, 2, 19, 0), (10, 2, 19, 0), (30, 2, 19, 1 << 5), (10, 1, 19, 0), (30, 1, 19, 0), (30, 0, 28, 1 << 4), (50, 0, 28, 0), (50, 0, 3, 0), (40, 0, 3, 0), (50, 0, 27, 0), (10, 14, 28, 0), (30, 14, 28, 0)):
+                if u < 12 and kind(x, y) == 'water': continue
+                turn.value, tutored.value, cu('utype')[0], cu('uspec')[0], cu('t_met')[3] = t, bits, u, who, 1
+                mine = towns.get((x, y))
+                want = (11 if t <= 20 else None) if u == 14 else (14 if t <= 20 else None) if u == 1 else pioneer(x, y, t, bits) if u == 2 else 15 if mine and t <= 40 and not bits >> 11 & 1 else 8 if who == 28 and not bits >> 4 & 1 else 19 if who == 27 else None
+                if (x, y) in towns and not mine: continue
+                got = val('tutor_says').value if c.tutor_map() else None
+                assert got == want, (x, y, t, u, who, bits, got, want)
+                if got:
+                    seen[got] = seen.get(got, 0) + 1
+                    if seen[got] < 4: told(f'{x} {y}')
+                    assert not c.tutor_map() or val('tutor_says').value != got
+    anger[3], tutored.value = 50, 0; cu('uspec')[0], cu('utype')[0], turn.value = 28, 0, 50; assert not c.tutor_map()       # (at war)
+    anger[3] = 0
+    # nobody has met the natives; somebody is aboard; before the first town
+    tutored.value = 0; turn.value = 50; cu('t_met')[:8] = [0] * 8; cu('utype')[0], cu('uspec')[0] = 0, 28
+    x, y = next((x, y) for y in range(30, 60) for x in range(20, 50) if kind(x, y) == 'open' and (x, y) not in towns); cu('ux')[0], cu('uy')[0] = x, y
+    assert not c.tutor_map()
+    turn.value = 5; cu('utype')[0] = 2; cu('cnation')[:] = [1] * len(cu('cnation')); assert c.tutor_map() and told('first') == 13; cu('cnation')[:] = keep['cnation']; seen[13] = 1
+    cu('utype')[0], cu('utype')[1], cu('uboard')[1], cu('unation')[1] = 14, 0, 1, 0; put(nu=2); assert not c.tutor_map(); put(nu=1); assert c.tutor_map()
+    # what the turn brought: an emigrant, a cargo in a port
+    ports = [k for k in range(val('nc').value) if cu('cnation')[k] == 0 and c.coastal(cu('cx')[k], cu('cy')[k])]
+    for kind_, k, arg in ((8, 255, 7), (8, 255, 28), (212, ports[0], 9)):
+        tutored.value = 0; c.hint_forget(); assert not c.tutor_news(); c.tutor_note(kind_, k, arg); assert c.tutor_news(); n = told(arg); seen[n] = seen.get(n, 0) + 1
+        c.tutor_note(kind_, k, arg); assert not c.tutor_news()
+    val('options').value = 32; tutored.value = 0; c.tutor_note(8, 255, 7); assert not c.tutor_news() and not c.tutor_here(1) and not c.tutor_here(0); val('options').value = 0
+    # in Europe, and in the towns: one at a time
+    put(cut_short=0); assert c.tutor_here(1) == 9 and told('Europe') == 17 and not c.tutor_here(1); put(cut_short=14); assert c.tutor_here(1) == 9 and told('Europe') == 18 and not c.tutor_here(1); seen[17] = seen[18] = 1
+    for k in ports:
+        for ship in (0, 1):
+            put(open_col=k); c.load_colony(k); c.colony_facts(0); tutored.value = 0; got = []
+            cu('ux')[0], cu('uy')[0], cu('utype')[0] = cu('cx')[k], cu('cy')[k], 14 if ship else 12
+            for _ in range(9):
+                val('tutor_town').value = 255                                     # (as if it were opened again)
+                if (h := c.tutor_here(0)): assert h == 9; got.append(told(k)); seen[got[-1]] = 1; assert not c.tutor_here(0)
+            rec = (ctypes.c_uint8 * 200).in_dll(c, 'rec')
+            assert (12 in got) == bool(ship) and (7 in got) == (cu('cpop')[k] >= 3 and not c.has_building(0)) and (16 in got) == ((ctypes.c_int16 * 19).in_dll(c, 'cs_net')[0] < 0) and len(got) == len(set(got)), (k, ship, got)
+    # hungry, and big
+    net = (ctypes.c_int16 * 19).in_dll(c, 'cs_net'); net[0] = -2; tutored.value = 1; val('tutor_town').value = 255; assert c.tutor_here(0) == 9 and told('hungry') == 16; seen[16] = 1
+    print(f'hints: {dict(sorted(seen.items()))}'); assert set(seen) | {7} == set(range(4, 20)), sorted(seen)
+    val('tutor_says').value = 7; tutored.value = 65535; told('drawn')
+    for a, v in keep.items(): cu(a)[:] = v
+    anger[:] = angry
+    cu('t_met')[:8] = met
+    put(open_col=255, hint=0, cut_short=0); val('sel').value, turn.value, val('nu').value, val('nhold').value = was
+    val('options').value = old; tutored.value = 65535; c.hint_forget()
 
 
 def small_now(c): return (ctypes.c_char * (24 * 65)).in_dll(c, 'small')
@@ -351,6 +445,7 @@ def main(show):
             for w in (0, 1): put(sailing=s, l_pick=w); draw(f'landfall {s} {w}', c.draw_sail, 13)
         put(sailing=0)
         check_hints(c, draw, cu, val, put)
+        check_tutor(c, draw, cu, val, put)
         check_battles(c, draw, cu, val, put)
         for n in range(13): val('cuts_due', u16).value = 1 << n; draw(f'woodcut {n}', c.next_cut, 24)
         for bit in (1, 2, 4): put(naming=bit, name_col=0); draw(f'name {bit}', lambda: c.name_key(0), 24)

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The Amiga game's own texts for the Next's screens: which of GameENG.txt's we show, and where ours have to differ.  make(out) writes texts.bin (a bank of data: a table of
-offsets, 128 pairs of letters, then the texts) and texts.h (their names), for tell() and tell_line() in src/game.c.
-In a text a byte below 9 stands for something the screen fills in: 1 to 4 told_s[0] to [3] (%STRING0 ...), 5 to 8 told_n[0] to [3] (%NUMBER0 ...); a tab begins each answer.  A byte from 128 on is
-two letters (the pairs that save most: the texts are a quarter shorter)."""
+offsets, 149 pairs of letters, then the texts) and texts.h (their names), for tell() and tell_line() in src/game.c.
+In a text a byte below 9 stands for something the screen fills in: 1 to 4 told_s[0] to [3] (%STRING0 ...), 5 to 8 told_n[0] to [3] (%NUMBER0 ...); a tab begins each answer.  A byte from 128 on, or
+from 10 to 31, is a pair of others, which may be pairs again (those that save most); 31 and two more bytes are a
+few that are elsewhere in the bank.  So the texts take half the room."""
 import collections, re, sys
 from pathlib import Path
 
@@ -44,6 +45,31 @@ TEXTS = {                                                       # name: what is 
     'LOSENOCOLONIES': [('%STRING0 %STRING1.  Our efforts', 'Viceroy, our efforts')], 'DEADCONVERTS': [],
     'LANDHO': [], 'COLONY': [], 'RENAMECOLONY': [], 'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
     'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to {exile{ in %STRING2', 'You are stripped of titles, and escape to {exile{')],
+    # what src/tales.c tells, in the order of its kinds; then the rest
+    'WELLSEASONED': [], 'USEDUPTOOLS': [], 'REFIT': [], 'EXTINCT': [], 'KINGVICTORY': [('%STRING0 %STRING1.  To', 'To')], 'REBELUP': [], 'REBELDOWN': [], 'SEACOLONY': [], 'TOONEAR': [], 'TOOMOUNTAIN': [],
+    'TOOARCTIC': 'Colonies cannot be built in the {arctic}, Your Excellency.', 'NOPORT': [], 'TUTNOSPACES': [], 'TUTNOLUMBER': [],
+    'REBELUP50': [], 'GRUDGEWAGONS': [], 'KILLWAGONS': [('Excellency! Our', 'Excellency!  Our')],
+    # the hints for beginners, 4 to 19 in this order (src/tutor.c).  A text of our own where our screens are not the Amiga's: its words as far as they are true here
+    'TUTORIAL4': 'On the {Colony Screen}, you can decide what the colonists in this colony should be doing.  Our colonist is currently producing {%STRING0}.  He could, for instance, produce {%STRING1} instead.  '
+        'To change his job, click on him twice to bring up the {Jobs Menu}, then choose what you want him to do.  You can also drag him to a different square, or into one of the buildings in the colony.  '
+        'To take a colonist out of a colony, drag him to the right of the line below the buildings.',
+    'TUTORIAL5': [('are {%STRING1{ ready', 'is a new {%STRING1{ ready'), ('they will gladly set sail with us and become useful members', 'he will gladly set sail with us and become a useful member')],
+    'TUTORIAL6': [('If we move a ship into %STRING1, we', 'If we move a ship there, we')],
+    'TUTORIAL7': [('We do this by clicking on the blue \'Hammer\' button at the lower right of the screen.  This shows us what we are currently building, and allows us to change it if we want.',
+        'We do this by clicking on {Build{ at the top of the screen.  What we are currently building is shown at the left.')],
+    'TUTORIAL8': [], 'TUTORIAL9': [], 'TUTORIAL10': [], 'TUTORIAL11': [],
+    'TUTORIAL12': [('The blue boxes across the bottom of the screen list', 'The row across the bottom of the screen lists'), (' (the small boxes underneath the ship\'s picture)', ' (the boxes beside the ships)'),
+        ('you can send it to Europe by pressing \'{G{\'', 'you can send it to Europe with \'{R{\'')],
+    'TUTORIAL13': [], 'TUTORIAL14': [], 'TUTORIAL15': [('from the "fence" to', 'from the right of the line below the buildings to')],
+    'TUTORIAL16': [('Food is represented by the "corn" icon; if you are not growing enough food each turn to feed all of your colonists, some of the corn in the colonist window will be covered with red "X"\'es.',
+        'At the left of the screen you see how much is grown and how much is eaten; if you are not growing enough to feed all of your colonists, the town is \'Hungry\'.')],
+    'TUTORIAL17': 'The European Status Screen shows your home port in %STRING0, %STRING1.  As new immigrants arrive, they will line up on the docks to await transport to the New World.  '
+        'You can recruit new immigrants by pressing the {Recruit} or {Train} buttons.  When ships arrive in the harbor, their cargo can be sold by dragging it from the cargo holds to the warehouse at the bottom of the screen.  '
+        'Cargo can also be purchased by dragging it from the warehouse to a ship\'s holds.  There, the first number is the {bidding} price which the port will pay.  The second, in red, is the {asking} price should you wish to buy.  '
+        'To send a ship back to the New World, press \'{S}\'.',
+    'TUTORIAL18': 'Cargo is normally purchased in units of 100.  Since {%STRING0} costs {%NUMBER0$} per unit, we could not afford 100 units.  If you want to load or unload less than 100 units of cargo onto a ship, '
+        'simply hold down the {SHIFT} key while you drag the cargo with the mouse.  You will then be prompted to enter the number of units you wish to buy.',
+    'TUTORIAL19': [],
     **{f'NATION{n}{p}': [] for n in range(4) for p in 'AB'},
 }
 
@@ -54,25 +80,44 @@ def read():
     return parts(SRC) | {k: re.sub(r'^\^\^.*\n', '', t, flags=re.M).replace('\n__', '\n') for k, t in parts(PAGES).items() if k.startswith('NATION')}         # (without the heading)
 
 
+CODES = [*range(128, 256), *range(10, 31)]
+AGAIN = 31                                                      # and two bytes, the low one first: 4 to 7 bytes that are elsewhere in the bank: how many less 4 in the high two bits, where in the others
+
+
 def pack(texts):
-    """the 128 pairs, and the texts with them"""
-    pairs = []
-    while len(pairs) < 128:
+    """the pairs, in the order of CODES, and the texts with them; a pair may be of pairs.  And how many bytes wait at most while one is taken apart"""
+    pairs, need = [], {}
+    for code in CODES:
         n = collections.Counter()
-        for t in texts:
-            i = 0
-            while i < len(t) - 1:                                                       # (three of a kind are one pair)
-                if 32 <= t[i] < 128 and (0 < t[i + 1] < 9 or 32 <= t[i + 1] < 128):       # (the second may be one that the screen fills in)
-                    n[t[i:i + 2]] += 1
-                    i += t[i] == t[i + 1]
-                i += 1
-        best = min(n, key=lambda p: (-n[p], p))
-        texts = [t.replace(best, bytes([128 + len(pairs)])) for t in texts]
+        for t in texts: n.update(p for p in zip(t, t[1:]) if p[0] and p[1] and 9 not in p)
+        likely = [bytes(p) for p, _ in n.most_common(8)]                    # (counted again without those that overlap: three of a kind are one pair)
+        best = max(likely, key=lambda p: (sum(t.count(p) for t in texts), p))
+        texts = [t.replace(best, bytes([code])) for t in texts]
         pairs.append(best)
-    return b''.join(pairs), texts
+        need[code] = max(need.get(best[0], 1) + 1, need.get(best[1], 1))
+    return b''.join(pairs), texts, max(need.values())
+
+
+def share(texts, at):
+    """the texts, from `at` in the bank on, with what an earlier one has already told by where that is"""
+    out, own, ends = bytearray(at), bytearray(at), []                       # own: a byte that says itself what it is
+    for t in texts:
+        i = 0
+        while i < len(t):
+            n, where = 3, 0
+            while n < 7 and i + n < len(t) and not {0, 9} & set(t[i:i + n + 1]):
+                p = out.find(t[i:i + n + 1], at)
+                while p >= 0 and not all(own[p:p + n + 1]): p = out.find(t[i:i + n + 1], p + 1)
+                if p < 0: break
+                n, where = n + 1, p
+            if n > 3: out += bytes([AGAIN, where & 255, where >> 8 | n - 4 << 6]); own += bytes(3); i += n
+            else: out.append(t[i]); own.append(1); i += 1
+        ends.append(len(out))
+    return bytes(out[at:]), [at] + ends[:-1], ends[-1]
 
 
 def encode(text, differ):
+    if isinstance(differ, str): text, differ = differ, []
     text = re.sub(r'^@.*\n', '', text, flags=re.M).strip('\n').replace('}', '{')              # (a { before and after what stands out)
     body, _, answers = text.partition('\n\n')
     body = re.sub(r'\s*\n\s*', lambda m: '  ' if body[m.start() - 1] in '.!?' else ' ', body)
@@ -87,18 +132,15 @@ def encode(text, differ):
 
 def make(out):
     all_texts = read()
-    texts = [encode(all_texts[k], d) for k, d in TEXTS.items()]
-    pairs, texts = pack(texts)
-    data, at = pairs + b''.join(texts), 2 * len(texts) + 256
-    table = b''
-    for t in texts:
-        table += at.to_bytes(2, 'little')
-        at += len(t)
+    texts = [encode(all_texts.get(k, ''), d) for k, d in TEXTS.items()]
+    pairs, texts, deep = pack(texts)
+    data, starts, at = share(texts, 2 * len(texts) + len(pairs))
+    table, data = b''.join(a.to_bytes(2, 'little') for a in starts), pairs + data
     assert at <= 16384 and len(texts) < 256, at
     (Path(out) / 'texts_0.bin').write_bytes((table + data).ljust(16384, b'\0'))
     (Path(out) / 'texts.bin').write_bytes((table + data).ljust(24576, b'\0'))          # (for the checkers)
     (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, in bank {BANK} */\n#define TEXT_PAGE {2 * BANK}\nenum {{ '
-                                       + ', '.join(f'T_{k}' for k in TEXTS) + ', TEXTS_END };\n#define PAIRS_AT (2 * TEXTS_END)\n')
+                                       + ', '.join(f'T_{k}' for k in TEXTS) + ', TEXTS_END };\n#define PAIRS_AT (2 * TEXTS_END)\n#define PAIRS_DEEP ' + str(deep) + '\n')
     return at
 
 

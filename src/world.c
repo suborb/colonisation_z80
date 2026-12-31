@@ -194,7 +194,9 @@ void draw_status(void) __banked
         para_date(turn);
         para_add("  Gold ");
         para_gold();
-        para_add("  Population ");
+        para_add("  Tax ");
+        para_num(tax);
+        para_add("%  Population ");
         para_num(pop);
     }
     status_end();

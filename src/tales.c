@@ -1,6 +1,6 @@
 /* What is told in a box of its own on the map, in the Amiga's words, one box after another; and what is said about a place for a town.  hints.c asks for them (hint TALE_BOX).
    When, in the Amiga's program: @WELLSEASONED hunk 89 +$414E, @REFIT hunk 79 +$2DA, @KINGVICTORY hunk 96 +$6422, @EXTINCT hunk 89 +$27E, @USEDUPTOOLS hunk 62 +$1E0, @REBELUP, @REBELUP50 and @REBELDOWN hunk 70
-   +$2328, the places for towns hunk 15 +$17F4.  PORT: here and not in tools/texts.py, whose bank is full.
+   +$2328, the places for towns hunk 15 +$17F4.
    On the Next in bank 30, after the towns' records; on the Aquarius+ in bank 43. */
 #ifdef AQPLUS
 #pragma codeseg BANK_43
@@ -87,22 +87,9 @@ uint8_t tale_does(uint8_t key, uint8_t row) __banked
 }
 
 /* ---- the words ---- */
-static void share(const char *a, uint8_t n, const char *b)
-{
-    para_add(a);
-    para_num(n);
-    para_add(b);
-}
-
-static void town_of(uint8_t k)
-{
-    para_add("{");
-    para_town(k);
-    para_add("{");
-}
-
 static const char *const tribe_word[8] = { TRIBE_WORDS };
 static const char *const beaten[8] = { "the Holy Roman Empire", "the Portuguese", "the Ottoman Turks", "the Barbary Pirates", "Russia", "Prussia", "Sweden", "Denmark" };
+static char town[33];
 
 void draw_tale(void) __banked
 {
@@ -113,73 +100,73 @@ void draw_tale(void) __banked
     k = t_town[0];
     if (kind != TALE_KING)
         speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT ? GENTLEMAN : SCOUT_MAN);
-    para(3);
-    if (kind == TALE_SEASONED)
-        para_add("Our {Scouts{ have improved to {Seasoned{ status, Your Excellency.");
-    else if (kind == TALE_NO_TOOLS)
-        para_add("Our {pioneer{ has reverted to {colonist{ status after using all its {tools{.");
-    else if (kind == TALE_REFIT) {
-        para_add("{");
-        para_add(unit_name[arg]);
-        para_add("{ has completed its repairs in ");
-        if (k == NONE) {
-            para_add("{");
-            para_add(home_port);
-            para_add("{");
-        } else
-            town_of(k);
-        para_add(".");
-    } else if (kind == TALE_EXTINCT) {
-        para_add("The ");
-        para_add(tribe_word[arg]);
-        para_add(" tribe has been wiped out.");
-    } else if (kind == TALE_KING) {
-        para_add("\"To celebrate our recent victory over ");
-        para_add(beaten[turn / 15 & 7]);
-        share(", we have magnanimously decided to LOWER your tax rate by {", arg, "%{.  The tax rate is now {");
-        share("", tax, "%{.  You may, as always, kiss our royal pinky ring.\"");
-    } else if (kind == TALE_REBELS) {
-        share("{Rebel{ sentiment is rising in the colonies, Your Excellency!  {", arg, "%{ of the population supports the idea of independence from ");
-        para_add(country_of(PLAYER));
-        para_add(arg >= 50 ? ".  Some of the Founding Fathers think we should request an audience with the King and declare our independence!"
-            : ".  As our colonists begin to feel more self-sufficient, they also become more productive.  Any colony with at least {50%{ Sons of Liberty membership receives a {+1{ production bonus.");
-    } else if (kind == TALE_TORIES) {
-        share("{Tory{ sentiment is once again on the rise in the colonies, Your Excellency.  Only {", arg, "%{ of the population now supports the notion of independence from ");
-        para_add(country_of(PLAYER));
-        para_add(".");
-    } else if (kind == TALE_SEA)
-        para_add("It may surprise you to learn that colonies cannot be built at sea.");
-    else if (kind == TALE_NEAR) {
-        para_add("This land is too near to ");
-        town_of(k);
-        para_add(" for a new colony, Your Excellency.");
-    } else if (kind == TALE_MOUNTAIN)
-        para_add("Colonies cannot be built in the {mountains{, Your Excellency.");
-    else if (kind == TALE_ARCTIC)
-        para_add("Colonies cannot be built in the {arctic{, Your Excellency.");
-    else if (kind == TALE_NO_PORT)
-        para_add("This square does not have access to the {ocean{, Your Excellency.  If we build a {colony{ here we must transport its produce to {port{ using {wagon trains{, which we can build in any colony.");
-    else if (kind == TALE_NO_SPACES)
-        para_add("There are only a few productive squares adjacent to this square, Your Excellency.  A colony built here may have a lower potential for growth than we hope.  Perhaps we should move on to a larger area?");
-    else
-        para_add("None of the spaces surrounding this square are forested, Your Excellency.  A colony built here will have a hard time getting enough lumber to supply its carpenters.");
-    row = para_end();
+    told_s[0] = country_of(PLAYER);
+    told_s[1] = home_port;
+    told_s[2] = beaten[turn / 15 & 7];
+    told_n[0] = arg;
+    told_n[1] = tax;
+    if (k != NONE) {
+        town[put_colony_name(town, 0, k)] = 0;
+        told_s[1] = town;
+    }
+    if (kind == TALE_REFIT)
+        told_s[0] = unit_name[arg];
+    else if (kind == TALE_EXTINCT)
+        told_s[0] = tribe_word[arg];
+    else if (kind == TALE_NEAR)
+        told_s[0] = town;
+    k = T_WELLSEASONED + kind;
+    if (kind == TALE_REBELS && arg >= 50)
+        k = T_REBELUP50;
+    row = tell(3, k);
     if (kind >= TALE_NO_PORT) {
-        small_line(row + 1, kind == TALE_NO_PORT ? "\"Oh, I forgot about that.\"" : "Cancel action.", t_pick ? BG_HEAD : GOLD);
-        small_end();
-        small_line(row + 3, kind == TALE_NO_PORT ? "\"And that is exactly what I had in mind.\"" : "Build colony anyway.", t_pick ? GOLD : BG_HEAD);
-        small_end();
+        tell_line(row + 1, k, 1, t_pick ? BG_HEAD : GOLD);
+        tell_line(row + 3, k, 2, t_pick ? GOLD : BG_HEAD);
     }
     para_text(23, kind >= TALE_NO_PORT ? choose_hint : go_hint);
 }
 
 void wagon_words(uint8_t lost, uint8_t tribe) __banked  /* a visit to an angry tribe (visit.c) */
 {
-    para(3);
-    para_add(lost ? "Your Excellency!  Our {wagon train{ has disappeared without a trace in {" : "\"We grudgingly receive your wagons in spite of the atrocities you have committed against the {");
-    para_add(tribe_word[tribe]);
-    para_add(lost ? "{ country." : "{ people.\"");
-    para_end();
+    told_s[0] = tribe_word[tribe];
+    tell(3, lost ? T_KILLWAGONS : T_GRUDGEWAGONS);
+}
+
+/* ---- the prices in Europe that have changed (hints.c) ---- */
+static uint8_t was[16];
+static uint16_t rose, fell;
+
+uint8_t prices_due(uint8_t fresh) __banked              /* fresh: another game, whose prices are not news */
+{
+    static uint8_t g;
+
+    rose = fell = 0;
+    for (g = 0; g < 16; g++) {
+        if (price[g] > was[g])
+            rose |= (uint16_t)1 << g;
+        else if (price[g] < was[g])
+            fell |= (uint16_t)1 << g;
+        was[g] = price[g];
+    }
+    return !fresh && !rebellion && !(options & NO_REPORTS) && (rose | fell) != 0;
+}
+
+void draw_prices(void) __banked
+{
+    static uint8_t g, row;
+    static uint16_t bit_of;
+
+    row = 3;
+    bit_of = 1;
+    for (g = 0; g < 16; g++) {
+        if ((rose | fell) & bit_of) {
+            told_s[0] = good_name[g];
+            told_s[1] = home_port;
+            told_n[0] = price[g] ? price[g] - 1 : 0;
+            row = tell(row, rose & bit_of ? T_PRICEUP : T_PRICEDOWN);
+        }
+        bit_of <<= 1;
+    }
 }
 
 /* ---- a place for a town ---- */

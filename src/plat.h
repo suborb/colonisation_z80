@@ -48,6 +48,8 @@ uint8_t plat_screen(uint8_t n);                          /* one of the pictures 
 void plat_blit(uint8_t x, uint8_t y, const uint8_t *desc);  /* a sprite at pixel (x, y): desc = page, offset (u16), w, h; pixels of the transparent colour are not drawn; y + h < 256, x + w <= 256 */
 #define SPARE_ROW 154                                    /* ty of a cell that is not on the screen (with tx 0): its page is the scratch page of tools/portraits.py */
 void plat_shrink(uint8_t x, uint8_t y, uint8_t step) __smallc;     /* copies that cell to pixel (x, y), one pixel of every `step` (1, 2, 4 or 8) each way; in view.c's code bank */
+void plat_grow(uint8_t x, uint8_t y) __smallc;           /* copies that cell to pixel (x, y) half as large again, 24x24; there too */
+void plat_edge(uint8_t x, uint8_t y) __smallc;           /* what is not see-through in that cell, in black at pixel (x, y) and one pixel further on every side; in natives.c's code bank */
 void plat_unpack(uint8_t page, uint16_t off, uint8_t to);  /* unpacks (zx0) what is at offset off of 8 KB page `page` into the page `to` */
 void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len);  /* copy len bytes from 8 KB page `page`, offset off, to dest (which must be below $C000) */
 void plat_poke(uint8_t page, uint16_t off, const uint8_t *src, uint16_t len);   /* and back: len bytes from src (below $C000) to the page */

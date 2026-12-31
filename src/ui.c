@@ -879,7 +879,7 @@ static void close_menu(void)
 
 static void take_line(void)
 {
-    static uint8_t key, tons;
+    static uint8_t key;
 
     if (menu == MUSIC_MENU) {
         music_pick(menu_pick);
@@ -964,16 +964,8 @@ static void take_line(void)
     if (menu == LOAD_MENU || menu == UNLOAD_MENU) {                 /* one good after another, up to 100 tons each time */
         if (menu == UNLOAD_MENU)
             empty_hold(key);
-        else {
-            tons = hold_room(sel, key);
-            if (tons > 100)
-                tons = 100;
-            if (stock(key) < tons)
-                tons = stock(key);
-            stow(sel, key, tons);
-            add_stock(key, -(int16_t)tons);
-            save_colony();
-        }
+        else
+            load_some(key);
         key = menu;
         close_menu();
         open_menu(key);
@@ -1324,7 +1316,7 @@ static void answer_hint(uint8_t key)
     if (does == HINT_TOWN)
         show_town(spot);
     else {
-        redraw();
+        show_again();
         if (does == HINT_EUROPE)
             press(KEY_SHIPS);
         else if (does == HINT_FOUND)
@@ -1341,12 +1333,14 @@ static void show_unit(void)
 
 static void wait_for_player(void)                                   /* the selected unit blinks, unless there is something to tell */
 {
-    hint = hint_due();
+    hint = context == ON_MAP ? hint_due() : tutor_here(context == ON_EUROPE);
     if (hint) {
         blinks = 0;
         redraw();
         return;
     }
+    if (context != ON_MAP)
+        return;
     if (++blinks == SEEN_FOR + 1)
         blink(0);
     else if (blinks > SEEN_FOR + GONE_FOR)
@@ -1405,7 +1399,7 @@ void ui_frame(void) __banked
             answer_hint(right ? K_ESC : key);
         return;
     }
-    if (context == ON_MAP) {
+    if (context == ON_MAP || context == ON_TOWN || context == ON_EUROPE) {
         if (key | down | right)
             show_unit();
         else if (!(up | (buttons & LEFT_BUTTON)))

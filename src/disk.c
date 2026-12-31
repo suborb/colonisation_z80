@@ -41,7 +41,7 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN }, { &tutored, 2, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define VERSION (head[4] & 31)          /* (above it the turn's high byte) */
@@ -168,7 +168,8 @@ static uint8_t load_game(uint8_t slot)
     forget_names();                                     /* (nor of 11) */
     sailing = 0;
     turn = 0;                                           /* (nor of 13) */
-    town_off = 0;                                       /* (nor of 15) */
+    town_off = 0;                                       /* (nor of 14) */
+    tutored = 0xFFFF;                                   /* (nor of 15: who has played so far is no beginner) */
     ok = pass(TAKE);
     plat_file_close(0);
     if (VERSION < 14) {

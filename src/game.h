@@ -249,6 +249,9 @@ enum { SEE_LAND, SEE_SEA, SEE_ALL };
 void see(uint8_t x, uint8_t y, uint8_t r, uint8_t what) __banked;
 void draw_view(void) __banked;                                /* the map: view.c, bank C */
 void draw_land(uint8_t k) __banked;
+void on_land(uint8_t x, uint8_t y, uint8_t pic) __banked;       /* natives.c */
+void totem(uint8_t x, uint8_t y) __banked;
+void made_here(uint8_t x, uint8_t y, uint8_t wide, uint8_t n, uint8_t good, uint8_t ink) __banked;
 void show_colony(void);                 /* these five in game.c */
 void draw_all(void);
 void draw_map(void);
@@ -542,6 +545,15 @@ uint8_t still(uint8_t kind, uint8_t k, uint8_t arg) __banked;        /* economy.
 uint8_t no_town(void) __banked;
 /* battle.c: attacks on the player, each told in a box when the map waits for him again */
 #define BATTLE 7                        /* hint */
+/* tutor.c (code bank P): the Amiga's other hints for beginners */
+#define TUTOR 9                         /* hint */
+extern uint16_t tutored;                /* which have been given; saved */
+extern uint8_t cut_short;               /* the good + 1 of which there was not gold for 100 tons (europe.c) */
+void tutor_note(uint8_t kind, uint8_t k, uint8_t arg) __banked;
+uint8_t tutor_news(void) __banked;      /* 1: there is one to tell, after what the turn brought; */
+uint8_t tutor_map(void) __banked;       /* for the chosen unit; */
+uint8_t tutor_here(uint8_t europe) __banked;    /* in the open town, or in Europe: TUTOR or 0 */
+void draw_tutor(void) __banked;
 /* tales.c: what is told in a box of its own, in the Amiga's words */
 #define TALE_BOX 8                      /* hint */
 enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES,      /* reports; */
@@ -549,6 +561,8 @@ enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_R
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;
 void tales_forget(void) __banked;
+uint8_t prices_due(uint8_t fresh) __banked;
+void draw_prices(void) __banked;
 uint8_t tale_due(void) __banked;        /* is there one? */
 void draw_tale(void) __banked;
 uint8_t tale_does(uint8_t key, uint8_t row) __banked;           /* HINT_* */
@@ -593,7 +607,7 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 15                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 16                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
@@ -875,6 +889,10 @@ void sell_one(uint8_t n) __banked;
 void sell_all(void) __banked;
 uint16_t shop_price(uint8_t n) __banked;
 uint8_t asking_price(uint8_t g) __banked;
+void good_box(uint8_t i, uint8_t gold) __banked;         /* stand.c: good i in the row along the bottom */
+void box_number(uint8_t i, uint8_t row, uint16_t n, uint8_t sign, uint8_t ink, uint8_t paper) __banked;       /* in the middle of its box; sign: '+', '-' or 0 */
+#define STORE_TOP 161                    /* that row's first line */
+#define PLUS 95                          /* dark green: what it grows by */
 void draw_europe(void) __banked;         /* port.c: the screen, */
 uint8_t port_spot(void) __banked;        /* what is under the pointer there, */
 uint8_t dock_lines(void) __banked;       /* and what can be done with `outsider`: how many lines, rec[] has them */

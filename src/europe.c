@@ -267,8 +267,10 @@ static void buy_goods(uint8_t ship, uint8_t g)          /* as many tons as there
 
     if (n > 100)
         n = 100;
-    if (gold < (uint16_t)a * n)
+    if (gold < (uint16_t)a * n) {
         n = (uint16_t)gold / a;
+        cut_short = g + 1;                              /* (tutor.c) */
+    }
     if (!n)
         return;
     gold -= (uint16_t)a * n;

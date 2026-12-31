@@ -21,6 +21,8 @@ void news_forget(void) __banked
 
 void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) __banked
 {
+    if (kind == EV_CARGO || kind == EV_EMIGRANT)
+        tutor_note(kind, k, arg);
     if (options & NO_REPORTS && (kind != EV_FAITH || !arg))         /* (that the end is near is always told) */
         return;
     if (unwanted(kind, k, arg))

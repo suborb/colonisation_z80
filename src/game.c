@@ -384,19 +384,37 @@ static uint8_t text_byte(uint16_t at)
     return b;
 }
 
+static uint8_t later[PAIRS_DEEP + 1];
+
 void tell_part(uint8_t id, uint8_t n)
 {
-    uint16_t at = text_byte(2 * id) | (uint16_t)text_byte(2 * id + 1) << 8;
-    uint8_t c;
+    uint16_t at = text_byte(2 * id) | (uint16_t)text_byte(2 * id + 1) << 8, pair, back;
+    uint8_t c, deep = 0, run = 0;
 
     for (;;) {
-        c = text_byte(at++);
-        if (c > 127) {                                  /* two letters */
-            uint16_t pair = PAIRS_AT + 2 * (c - 128);
-
-            if (!n)
-                para_char(text_byte(pair));
-            c = text_byte(pair + 1);
+        if (deep)
+            c = later[--deep];
+        else {
+            c = text_byte(at++);
+            if (c == 31) {                              /* some that are elsewhere */
+                back = at + 2;
+                pair = text_byte(at) | (uint16_t)text_byte(at + 1) << 8;
+                at = pair & 0x3FFF;
+                run = (uint8_t)(pair >> 14) + 4;
+                continue;
+            }
+            if (run && !--run)
+                at = back;
+        }
+        if (c > 127 || (c > 9 && c < 32)) {             /* two others, which may be such pairs again */
+            if (!n) {                                   /* (no pair has a tab in it) */
+                pair = PAIRS_AT + 2 * (uint8_t)(c + 128);
+                if (c < 32)
+                    pair -= 2 * 10;
+                later[deep++] = text_byte(pair + 1);
+                later[deep++] = text_byte(pair);
+            }
+            continue;
         }
         if (!c)
             return;
@@ -500,7 +518,8 @@ uint8_t put_colony_name(char *line, uint8_t pos, uint8_t k)
 void show_colony(void)                    /* the open colony, whose record is loaded */
 {
     colony_facts(csel);
-    draw_colony(open_col);
+    if (!quiet)                          /* (or the land would be seen each time: only some of what draws asks for it) */
+        draw_colony(open_col);
     box_up = TOWN_UP;
 }
 
@@ -549,6 +568,8 @@ uint16_t waited;                         /* frames at the title: no two games ar
 
 void new_game(void)
 {
+    tutored = 0;
+    options &= LAND_TOLD - 1;
     rng ^= waited;
     if (!rng)
         rng = 1;
@@ -636,7 +657,8 @@ void more_key(uint8_t keys)                             /* on the colony screen:
 #pragma constseg BANK_5
 const char choose_hint[] = "Use the arrows, then press Enter", go_hint[] = "Press Enter to continue";
 uint8_t told_id = 255, music_on = BACKGROUND_MUSIC | EVENT_MUSIC | SOUND_EFFECTS, noise = 255;
-uint8_t options = SHOW_INDIANS | SHOW_FOREIGN | SHOW_OWN, hidden = 255, arriving, town_off;
+uint8_t options = SHOW_INDIANS | SHOW_FOREIGN | SHOW_OWN, hidden = 255, arriving, town_off, cut_short;
+uint16_t tutored;
 uint8_t quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot;
 uint16_t buy_cost;                                      /* what buy_item() asks */
 

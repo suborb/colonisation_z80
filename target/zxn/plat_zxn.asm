@@ -1314,6 +1314,119 @@ ks_row: add     a,0
         ld      h,a
         cp      16
         jr      c,ks_line
+ks_end: nextreg $50,$FF
+        nextreg $51,$FF
+        ret
+
+; void plat_grow(uint8_t x, uint8_t y) __smallc: that cell to pixel (x, y), 24x24: every second pixel and every second line twice
+        PUBLIC  _plat_grow
+_plat_grow:
+        xor     a
+        ld      (_view_on),a
+        ld      hl,2
+        add     hl,sp
+        ld      b,(hl)                  ; y
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; x
+        ld      hl,0
+        nextreg $50,95
+kg_again:
+        ld      c,1                     ; (an odd line is still to come once more)
+kg_line:
+        ld      a,b
+        rlca
+        rlca
+        rlca
+        and     7
+        add     a,ZXN_SCREEN_PAGE
+        nextreg $51,a
+        ld      a,b
+        and     31
+        or      $20
+        ld      d,a
+        push    de
+        ld      l,0
+kg_pair:
+        ld      a,(hl)
+        ld      (de),a
+        inc     l
+        inc     e
+        ld      a,(hl)
+        ld      (de),a
+        inc     e
+        ld      (de),a
+        inc     l
+        inc     e
+        bit     4,l
+        jr      z,kg_pair
+        pop     de
+        inc     b
+        bit     0,h
+        jr      z,kg_next
+        dec     c
+        jr      z,kg_line
+kg_next:
+        inc     h
+        bit     4,h
+        jr      z,kg_again
+        jr      ks_end
+
+        SECTION BANK_31
+; void plat_edge(uint8_t x, uint8_t y) __smallc: that cell's picture in black, one pixel larger on every side, for the picture itself to be drawn over
+        PUBLIC  _plat_edge
+_plat_edge:
+        ld      hl,2
+        add     hl,sp
+        ld      b,(hl)                  ; y
+        inc     hl
+        inc     hl
+        ld      a,(hl)                  ; x
+        ld      (ke_x + 1),a
+        nextreg $50,95
+        dec     b
+        ld      c,3                     ; three times: a line higher, there, a line lower
+ke_pass:
+        push    bc
+        ld      h,0
+ke_line:
+        ld      a,b
+        rlca
+        rlca
+        rlca
+        and     7
+        add     a,ZXN_SCREEN_PAGE
+        nextreg $51,a
+        ld      a,b
+        and     31
+        or      $20
+        ld      d,a
+ke_x:   ld      e,0
+        ld      l,0
+ke_pixel:
+        ld      a,(hl)
+        cp      TRANSPARENT
+        jr      z,ke_not
+        ld      a,1                     ; (black)
+        dec     e
+        ld      (de),a
+        inc     e
+        ld      (de),a
+        inc     e
+        ld      (de),a
+        dec     e
+ke_not: inc     e
+        inc     l
+        bit     4,l
+        jr      z,ke_pixel
+        inc     b
+        inc     h
+        bit     4,h
+        jr      z,ke_line
+        pop     bc
+        inc     b
+        dec     c
+        jr      nz,ke_pass
         nextreg $50,$FF
         nextreg $51,$FF
         ret

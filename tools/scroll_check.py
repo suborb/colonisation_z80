@@ -47,7 +47,7 @@ void plat_peek(uint8_t page, uint16_t at, uint8_t *to, uint16_t n) { *to = rebel
 void colony_worths(void) { }
 uint8_t anger_by(uint8_t v) { return 255; }
 uint8_t put_colony_name(char *s, uint8_t at, uint8_t k) { return sprintf(s, "Town %d%.*s", k, k % 12, "and more of it"); }
-void plat_shrink(uint8_t x, uint8_t y, uint8_t s) { }
+void plat_grow(uint8_t x, uint8_t y) {} void plat_edge(uint8_t x, uint8_t y) {} void plat_shrink(uint8_t x, uint8_t y, uint8_t s) { }
 void plat_blit(uint8_t x, uint8_t y, const uint8_t *d) { }
 static void load(void)
 {

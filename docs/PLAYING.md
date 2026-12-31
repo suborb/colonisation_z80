@@ -53,7 +53,7 @@ In the Labor report a click on a trade shows where those people are. The Coloniz
 When you leave a town the ship in its port is selected, if it can still move; otherwise the next unit that waits for orders. The unit whose turn it is blinks. Nobody is asked for orders while aboard a ship at sea. A ship with people aboard that is moved against the land asks whether they shall make landfall. A ship that goes on east along the sea lane, or off the map, is asked whether it sails for Europe.
 **Find a town** in the View menu lists your towns and shows the one you take. The first time something important happens there is a picture; any key or click goes on.
 
-The colony screen (your own colonies; others can only be looked at). At the left the land and the food (made - eaten, and what is left over), hammers, bells and what is being built; beside it the buildings, each with what it makes in
+The colony screen (your own colonies; others can only be looked at). At the left the land, with who works on each square and what they make there, the food (made - eaten, and what is left over) and what is being built; beside it the buildings, each with what it makes in
 a turn (red: too little to work on). Below them, from the top: **the people**, those of the town at the left and those outside it at the right; **the port**, ships and wagon trains and the holds of the chosen one;
 **the warehouse**, for each good what it grows or shrinks by in a turn, and how much there is.
 
@@ -102,12 +102,12 @@ soldier, scout, dragoon, missionary (with a church). (CLEAR SPECIALTY) makes him
 After a turn a list tells what happened in your towns and in Europe: something is built, a new colonist, no tools, a famine, a warehouse that has become full of something made to be shipped (sugar, tobacco, cotton, furs, silver, rum, cigars, cloth or coats) and what was lost, an emigrant, a ship in port. What goes on for many turns, such as waiting for tools, is told once.
 It also tells when a town's Sons of Liberty go up or down by ten per cent, when a town gets or loses a majority of rebels (they make more), when its government becomes inefficient (too many Tories: everybody makes less) or efficient again, when food or a raw material runs out, and when another 100 tons of a good for sale are ready. **Colony reports** in the Game menu switches each kind on or off. Take a line (arrows and
 Enter, or a click) to go there; what the list has of other places is there again afterwards. "Continue turn." or Esc closes it. Prices in Europe that have changed are told too. **Options** in the Game menu switches both off (Turn Reports), and the
-three hints for beginners (Tutorial Hints: your ship is at sea, land is found, and a good place for the first town). The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
+the hints for beginners (Tutorial Hints): the Amiga's nineteen, each told once in a game when it is first of use - the ship at sea, a place for the first town, pioneers, soldiers, roads and fields, the screens of a town and of Europe, food, cargoes, converts. They are kept with a saved game; games saved by earlier versions do not get the newer ones. The status line gives the most important news (+n: that many more things happened). Converts who join a town, or who lose their faith and go home, are told in a box of their own.
 
 When somebody attacks you, a box tells it after the turn, one for each attack (8 at most): who attacked whom, what each side's strength was made of, and what was lost. Turn Reports switches these off too.
 
 The Europe screen: at the top three buttons, Recruit, Purchase and Train, each with a menu of who or what can be had and the price (dim: too dear); below them the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
-the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). An S beside somebody on the quay: boards the next ship that sails. With the mouse:
+the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). A hold that is full has no number over it. An S beside somebody on the quay: boards the next ship that sails. With the mouse:
 
 - a click on a button opens its menu, a click on a line there pays for it;
 - goods onto the ship or its holds: buys up to 100 tons; a hold onto the goods: sells it (with Shift held, either asks how much); the ship onto the goods: sells all she has;
@@ -210,7 +210,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Pioneers: each job takes 3 to 9 turns (half for a trained pioneer) and 20 of his 100 tools; out of tools he is a colonist again (Q in a town with 100 tools makes him a pioneer). Forest must be cleared
   before it can be plowed; clearing brings lumber to your nearest town within 3 squares, most with a lumber mill. Plowed land grows more food, sugar, tobacco and cotton; a road helps furs, lumber,
   ore and silver, and is quick to walk along. Plow the square of a new town before founding it. Clearing and roads close to a village anger its tribe.
-- Land near a village is its tribe's (red corners on a town's squares; 1 square round a village, 2 or 3 for the Aztec and Inca). Once a tribe has met you it objects when you farm it, clear forest or build a
+- Land near a village is its tribe's (a totem pole on a town's squares; 1 square round a village, 2 or 3 for the Aztec and Inca). Once a tribe has met you it objects when you farm it, clear forest or build a
   road there. You can leave it (a pioneer loses his turn), pay, or take it, which makes them angry. A square paid for is yours for good; so is a field you took. The price goes up with
   their anger, with each square they have sold, near their capital, and doubles for a prime resource. New colonists do not go to such land by themselves. With Peter Minuit in the Congress it is all free.
 - A lone farmer takes about 50 to 70 turns to raise a colonist: emigrants come much sooner. Settle your soldiers and pioneers first.

@@ -14,7 +14,6 @@
 #define BUTTON_STEP 84                                              /* pixels */
 #define BUTTON_WIDE 80
 #define SEA_TOP 104                                                 /* pixel lines: the harbour */
-#define STORE_TOP 163
 #define BOX 40                                                      /* the two boxes of ships at sea are as wide */
 #define PORT_LEFT 80
 #define HOLDS 84
@@ -150,7 +149,7 @@ void draw_europe(void) __banked
         outsider = 255;
     wooden = box_up = 0;
     plat_fill(0, 0, 0, SEA_TOP, BG_HEAD);
-    plat_fill(0, STORE_TOP, 0, 192 - STORE_TOP, BG_HEAD);
+    plat_fill(0, 160, 0, 32, BG_HEAD);                              /* (from the row of letters on where the goods begin: a box may have written there) */
     harbour();
 
     para(0);
@@ -243,10 +242,12 @@ void draw_europe(void) __banked
         for (i = 0; i < nhold; i++)
             if (hold_ship[i] == cur_ship) {
                 n = hold_tons[i];
-                art_good(x, HOLDS_TOP + 5, hold_good[i]);
-                blank(line, 3);
-                put_num(line, n > 99 ? 0 : 1, n);
-                show_on(x >> 2, 17, line, 3, BLACK, BG_HEAD);
+                plat_fill(x + 1, HOLDS_TOP + 6, HOLD_STEP - 2, 11, BG_HEAD);        /* (light behind a good: most are dark) */
+                art_good(x + 1, HOLDS_TOP + 5, hold_good[i]);
+                if (n < 100) {                                      /* (a full one needs no number) */
+                    n = put_num(line, 0, n);
+                    show_on((x >> 2) + 1, 17, line, n, BLACK, BG_HEAD);
+                }
                 x += HOLD_STEP;
             }
         for (i = 0; i < nu; i++)
@@ -267,20 +268,15 @@ void draw_europe(void) __banked
             who_is(i, x, FEET - 16);
             show_letter(x, FEET / 8 - 2, uflag[i] & FORT ? 0 : 2);  /* (S: boards the next ship) */
             if (i == outsider)
-                plat_fill(x, FEET, 11, 2, GOLD);
+                plat_fill(x, FEET - 1, 11, 2, GOLD);
             x += step;
         }
 
-    plat_fill(0, STORE_TOP, 0, 1, BLACK);                           /* the warehouse: what Europe pays, and asks */
-    for (i = 0; i < 16; i++) {
-        art_good(i * 16 + 2, STORE_TOP + 1, i);
+    for (i = 0; i < 16; i++) {                                      /* the warehouse: what Europe pays, and asks */
+        good_box(i, i == cur_good ? 16 : 0);
         paper = i == cur_good ? GOLD : BG_HEAD;
-        blank(line, 4);
-        put_num(line, 1, bid(i));
-        show_on(i * 4, 22, line, 4, boycott >> i & 1 ? RED : BLACK, paper);
-        blank(line, 4);
-        put_num(line, 1, asking_price(i));
-        show_on(i * 4, 23, line, 4, boycott >> i & 1 ? RED : HOT, paper);
+        box_number(i, 22, bid(i), 0, boycott >> i & 1 ? RED : BLACK, paper);
+        box_number(i, 23, asking_price(i), 0, boycott >> i & 1 ? RED : HOT, paper);
     }
 }
 

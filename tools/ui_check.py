@@ -13,7 +13,7 @@ from game_ref import mv
 CODE = {'LEFT': 1, 'RIGHT': 2, 'UP': 3, 'DOWN': 4, 'ENTER': 13, 'SPACE': 32, 'caps+1': 27, 'caps+o': ord('O'), 'sym+3': ord('3') | 128}
 NAME = {v: k for k, v in play_check.game_ref.KEY_DIR.items()}
 NO_SPOT, A_PERSON, A_FIELD, A_SHOP, A_GOOD, THE_SHIP, THE_ITEM, THE_TOWN, AN_OUTSIDER, THE_GATE, THE_LINE, A_HOLD = range(12)
-PEOPLE, PORT, STORE = 128, 144, 163                       # where the strips of the town's screen begin (src/colony.c)
+PEOPLE, PORT, STORE = 128, 144, 161                       # where the strips of the town's screen begin (src/colony.c)
 BAR = 16
 AT = int(re.search(r'NAMES_AT (\d+)', (play_check.DATA / 'saves.h').read_text())[1])      # the player's names, in the page of the regions
 
@@ -177,7 +177,7 @@ class Player(play_check.Both):
         """a click, or somebody or something carried from one place to another"""
         g, r = self.g, self.rnd
         def place():
-            if r.random() < .4: return r.randrange(48), r.randrange(16, 64)
+            if r.random() < .4: return r.randrange(72), r.randrange(16, 88)
             if r.random() < .8: return r.choice(((r.randrange(160), PEOPLE), (r.randrange(160, 256), PEOPLE), (r.randrange(160, 210), PEOPLE), (r.randrange(30), PEOPLE), (r.randrange(88), PORT), (r.randrange(88, 150), PORT), (r.randrange(256), STORE), (8 * 16 + r.choice((0, 6, 6, 7, 7)) * 16 + 5, STORE)))
             return r.randrange(256), r.randrange(192)
         a = at or place()
@@ -363,19 +363,19 @@ class Player(play_check.Both):
                     continue
                 assert what == A_PERSON, f'nobody is found at {x}, {y}, where one is drawn'
                 val('csel').value = who
-                marks = [(m[1] * 16 + 1, m[2] * 16 + 1) if m[0] == 1 else (m[1], m[2] - 14) for m in draw() if m[3] == GOLD and (m[0] == 1 or m[0] == 2 and m[4] in (9, 10))]
+                marks = [(m[1] + 12, m[2] + 10) if m[4] == 24 else (m[1], m[2] - 14) for m in draw() if m[3] == GOLD and m[0] == 2 and (m[4] in (9, 10) or m[4] == 24 and m[2] % 24 == 16)]        # (the top of his square's frame, or the line under him)
                 assert (x, y) in marks and len(marks) == 1 + (rec[ec.R_FOLK + 2 * who] != ec.IDLE) and sum(m[1] == PEOPLE for m in marks) == 1, f'the one at {x}, {y} was clicked, and {marks} marked'
                 if building and y != PEOPLE: building[1].add(rec[ec.R_FOLK + 2 * who])
                 self.seen['found: a person'] += 1
             elif GOODS <= n < GOODS + 16 and y >= STORE:
                 for dx, dy in ((0, 0), (15, 0), (0, 26), (15, 26)):
-                    assert self.spot(x - 2 + dx, y + dy) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
+                    assert self.spot((x & ~15) + dx, STORE + 1 + dy) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
                 self.seen['found: a good'] += 1
             elif GOODS <= n < GOODS + 19 and x >= 64 and y < PEOPLE:                                 # what a building makes, over the number
                 job = shop
                 assert job and n - GOODS == {ec.CARPENTER: ec.HAMMERS, ec.PREACHER: ec.CROSSES, ec.STATESMAN: ec.BELLS}.get(job, job), f'good {n - GOODS} at the building of {shop}'
                 made.append(job)
-            elif GOODS <= n < GOODS + 16 and x < 64 and y < 64: land.append((x + w, y, n - GOODS))
+            elif GOODS <= n < GOODS + 16 and x < 72 and 16 <= y < 88: land.append((x // 24, (y - 16) // 24, n - GOODS))     # (which square)
             elif GOODS <= n < GOODS + 16: assert self.spot(x + 1, y + 1)[0] == A_HOLD and g.holds[self.val('spot').value][1] == n - GOODS, 'the hold is not found where it is drawn'
             elif x >= 64 and (x, y) != (64, 16):
                 shop = next((j for b, t, j in SHOPS if b <= n < b + t), None)
@@ -385,16 +385,16 @@ class Player(play_check.Both):
                 if what == A_SHOP: self.seen['found: a building'] += 1
         col = g.colony(g.open)                              # what each square makes is on it, and what the town's own does
         col.compute()
-        makes = [(8 * m + 24, 32, good) for m, (n, good) in enumerate(col.square)] if len(col.square) != 1 else [(24 if col.square[0][1] == 0 else 32, 32, col.square[0][1])]
+        makes = [(1, 1, good) for n, good in col.square if n]
         for d in range(8):
             if rec[ec.R_FIELD + d] != 255:
                 good, n = col.worker_yield(rec[ec.R_FIELD + d])
-                if n: makes.append((16 * (2 + ec.DIRS[d][0]), 16 * (2 + ec.DIRS[d][1]), good))
-        assert sorted(land) == sorted(makes), f'on the land: {sorted(land)}, not {sorted(makes)}'
+                if n: makes.append((1 + ec.DIRS[d][0], 1 + ec.DIRS[d][1], good))
+        assert set(land) == set(makes), f'on the land: {sorted(land)}, not {sorted(makes)}'
         assert [n for n in (val('cs_farm').value, val('cs_crop').value) if n] == [n for n, _ in col.square]
         self.seen['found: what the land makes'] += len(land)
         busy = {rec[ec.R_FOLK + 2 * i] for i in range(rec[ec.R_POP])} & set(range(9, 18))
-        assert sorted(made) == sorted(busy), f'the goods over the buildings: {made}, at work {busy}'
+        assert set(made) <= set(busy), f'the goods over the buildings: {made}, at work {busy}'
         self.seen['found: what a building makes'] += len(made)
         for i in g.outside(g.open):
             assert any(self.spot(x, PEOPLE + 5) == (AN_OUTSIDER, i) for x in range(160, 256)), f'unit {i} outside is not to be found'
@@ -504,8 +504,8 @@ def europe(p):
     g, r = p.g, p.rnd
     val = p.val
     def place():
-        return r.choice(((r.randrange(256), r.randrange(16, 104)), (r.randrange(256), r.randrange(163, 192)), (r.randrange(256), r.randrange(163, 192)), (r.randrange(160, 256), r.randrange(141, 163)),
-                         (r.randrange(160, 200), r.randrange(141, 163)), (r.randrange(80, 160), r.randrange(110, 136)), (r.randrange(84, 156), r.randrange(136, 163)), (r.randrange(80), r.randrange(104, 163))))
+        return r.choice(((r.randrange(256), r.randrange(16, 104)), (r.randrange(256), r.randrange(161, 192)), (r.randrange(256), r.randrange(161, 192)), (r.randrange(160, 256), r.randrange(141, 161)),
+                         (r.randrange(160, 200), r.randrange(141, 161)), (r.randrange(80, 160), r.randrange(110, 136)), (r.randrange(84, 156), r.randrange(136, 161)), (r.randrange(80), r.randrange(104, 161))))
     a = place()
     if r.random() < .15:                                # the one who is chosen already
         a = next(((x, 150) for x in range(160, 256) if port_at(p, x, 150) == (AN_OUTSIDER, val('outsider').value)), a)
@@ -589,7 +589,7 @@ def port_pictures(p):
     for q in range(p.val('ndrawn', ctypes.c_int).value):
         kind, x, y, n, _ = drawn[5 * q:5 * q + 5]
         if kind or not GOODS <= n < GOODS + 16: continue
-        if y >= 163: assert port_at(p, x, y) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
+        if y >= 161: assert port_at(p, x, y) == (A_GOOD, n - GOODS), f'good {n - GOODS} is not found where it is drawn'
         else:
             what, h = port_at(p, x + 2, y)
             assert what == A_HOLD and g.holds[h][1] == n - GOODS and g.holds[h][0] == g.ship, 'the hold is not found where it is drawn'

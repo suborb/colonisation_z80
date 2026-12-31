@@ -15,6 +15,7 @@ extern uint8_t menu, menu_pick, menu_key;                           /* which is 
 void open_menu(uint8_t which) __banked;
 uint8_t stand_menu(uint8_t i) __banked;                             /* stand.c: STAND_MENU, for unit i of those in the town or its port */
 void stand_row(uint8_t i, uint8_t x, uint8_t ink) __banked;
+void load_some(uint8_t g) __banked;                                 /* up to 100 tons of the town's into the chosen ship */
 uint8_t stand_does(uint8_t i) __banked;
 void menu_again(void) __banked;                                     /* the chosen line has changed */
 uint8_t menu_does(uint8_t key, uint8_t row, uint8_t what) __banked; /* what: 1 the pointer has moved, 2 the right button, 4 the left one */

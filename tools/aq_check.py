@@ -66,10 +66,11 @@ class Session:
         return [[''.join(chr(c) if 32 <= c < 127 else ' ' for c in v[80 * i:80 * i + 80]) for i in range(25)] if k == 'text' else v for k, v in zip(self.looks, seen)]
 
 
-def settled(s):
-    """America with its towns, from the title"""
+def settled(s, hints=False):
+    """America with its towns, from the title; without the beginners' hints, unless they are asked for"""
     s.click(100, 96, 150)
     for _ in range(3): s.key('enter', 80)
+    if not hints: s.poke('_options', 39)                    # (src/game.h: 7, and NO_HINTS)
 
 
 def has(screen, *words):
@@ -256,7 +257,7 @@ def moves():
         menu, off, *turns, x, y, options = s.run()
         rows = lambda t: [l.split()[-1] for l in t if 'Moves ' in l or 'Slide ' in l]
         assert (rows(menu), rows(off)) == (['on'] * 3 + ['off'], ['off'] * 4), (rows(menu), rows(off))
-        assert options[0] == (7 if shown else 0), options
+        assert options[0] & 7 == (7 if shown else 0), options
         return turns.index(next(t for t in turns if t[0] == 2)) * 15, x, y
     (long, *there), (short, *same) = turn(True), turn(False)
     assert there == same, 'the moves differ'
@@ -268,6 +269,17 @@ def town():
     s = Session(); settled(s); s.click(118, 82, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
     a, b, c = s.run()
     has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492 ')
+
+
+def hints():
+    """the first town and Europe are explained, once"""
+    s = Session(); settled(s, hints=True)
+    def there(go): go(); s.look(); s.key('esc', 80); s.look(); s.key('esc', 80); go(); s.look(); s.key('esc', 80); s.look()       # (Esc answers the hint, then leaves)
+    there(lambda: s.click(118, 82, 90)); there(lambda: s.key('e', 90))
+    r = s.run()
+    town, port = 'On the Colony Screen', 'The European Status Screen'
+    shown = [(any(town in l for l in x), any(port in l for l in x)) for x in r]
+    assert shown == [(True, False)] + [(False, False)] * 3 + [(False, True)] + [(False, False)] * 3, shown
 
 
 def letters():
@@ -417,7 +429,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, moves=moves, town=town, reports=reports, europe=europe, hints=hints, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

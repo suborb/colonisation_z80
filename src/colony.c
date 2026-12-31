@@ -5,27 +5,28 @@
 #pragma bssseg BANK_34
 #include "game.h"
 #include "art_ids.h"
+#include "atlas.h"
 
 /* The buildings come in chains, each upgrade replacing the one before: first building, tiers, x, the row's baseline (both in the building area, which starts at pixel 64, 16;
    a building stands on its baseline) and the job whose workers stand in front of it (255 none).  Four rows: the big buildings, the forts, the shops, the houses.  The places
    are this port's own: the Amiga's are in its program. */
 static const uint8_t chain[] = {
-     9, 1,   0,  48,  17,       /* Town Hall (Statesman) */
-    37, 2,  56,  48,  16,       /* Church, Cathedral (Preacher) */
+     9, 1,   8,  48,  17,       /* Town Hall (Statesman) */
+    37, 2,  61,  48,  16,       /* Church, Cathedral (Preacher) */
      6, 3, 117,  48, 255,       /* Docks, Drydock, Shipyard */
-     0, 3,   0,  64, 255,       /* Stockade, Fort, Fortress */
-     3, 3,  78,  64,  15,       /* Armory, Magazine, Arsenal (Gunsmith) */
-    15, 2, 128,  64, 255,       /* Warehouse, Expansion */
-    12, 3,   0,  88,  18,       /* Schoolhouse, College, University (Teacher) */
-    35, 2,  48,  88,  13,       /* Carpenter's Shop, Lumber Mill (Carpenter) */
-    17, 1,  96,  88, 255,       /* Stable */
-    19, 2, 144,  88, 255,       /* Printing Press, Newspaper */
-    18, 1, 168,  88, 255,       /* Custom House */
-    21, 3,   0, 111,  11,       /* Weaver's House, Shop, Textile Mill (Weaver) */
-    24, 3,  24, 111,  10,       /* Tobacconist's House, Shop, Cigar Factory (Tobacconist) */
-    27, 3,  48, 111,   9,       /* Rum Distiller's House, Distillery, Rum Factory (Distiller) */
-    32, 3,  72, 111,  12,       /* Fur Trader's House, Trading Post, Fur Factory (Fur Trader) */
-    39, 3,  96, 111,  14        /* Blacksmith's House, Shop, Iron Works (Blacksmith) */
+     0, 3,   9,  64, 255,       /* Stockade, Fort, Fortress */
+     3, 3,  82,  64,  15,       /* Armory, Magazine, Arsenal (Gunsmith) */
+    15, 2, 136,  64, 255,       /* Warehouse, Expansion */
+    12, 3,   9,  88,  18,       /* Schoolhouse, College, University (Teacher) */
+    35, 2,  56,  88,  13,       /* Carpenter's Shop, Lumber Mill (Carpenter) */
+    17, 1, 104,  88, 255,       /* Stable */
+    19, 2, 152,  88, 255,       /* Printing Press, Newspaper */
+    18, 1, 169,  88, 255,       /* Custom House */
+    21, 3,   9, 111,  11,       /* Weaver's House, Shop, Textile Mill (Weaver) */
+    24, 3,  33, 111,  10,       /* Tobacconist's House, Shop, Cigar Factory (Tobacconist) */
+    27, 3,  57, 111,   9,       /* Rum Distiller's House, Distillery, Rum Factory (Distiller) */
+    32, 3,  81, 111,  12,       /* Fur Trader's House, Trading Post, Fur Factory (Fur Trader) */
+    39, 3, 105, 111,  14        /* Blacksmith's House, Shop, Iron Works (Blacksmith) */
 };
 #define NCHAIN 16
 /* the building of chain i that stands: its picture, or 255 */
@@ -45,9 +46,9 @@ static uint8_t standing(uint8_t i)
 }
 
 /* ---- the three strips below the field: who is in the town and who stands outside it, what is in port and its holds, the warehouse ---- */
+#define LAND_END 88                                                 /* the squares of the land are 24 x 24, from line 16 on; the panel's words are under them */
 #define PEOPLE_TOP 128
 #define PORT_TOP 144
-#define STORE_TOP 163
 #define GATE 160                                                    /* pixels: from here on stands who is outside, */
 #define PORT_HOLDS 88                                               /* and from here on are the holds of the chosen ship or wagon train, */
 #define HOLD_WIDTH 28
@@ -199,7 +200,7 @@ static void draw_port(void)
             unit_at(x, PORT_TOP + 1, i);
             town_letter(x, PORT_TOP / 8, i);
             if (i == cur_ship)
-                plat_fill(x, PORT_TOP + 17, 16, 2, GOLD);
+                plat_fill(x, PORT_TOP + 15, 16, 2, GOLD);
             x += 17;
         }
     n = free_holds(cur_ship);
@@ -210,16 +211,15 @@ static void draw_port(void)
         wood_line(PORT_HOLDS / 4, PORT_TOP / 8, skip * (HOLD_WIDTH / 4), 2, BG_HEAD);
         plat_fill(PORT_HOLDS, PORT_TOP, 0, 1, BLACK);
         plat_fill(PORT_HOLDS, PORT_TOP + 16, skip * HOLD_WIDTH, 1, WOOD_LIGHT);
-        plat_fill(PORT_HOLDS, PORT_TOP + 17, skip * HOLD_WIDTH, 1, WOOD_DARK);
     }
     x = PORT_HOLDS;
     for (i = 0; i < nhold; i++)
         if (hold_ship[i] == cur_ship) {
-            plat_fill(x + 2, PORT_TOP + 3, HOLD_WIDTH - 4, 13, BLACK);
+            plat_fill(x + 2, PORT_TOP + 3, HOLD_WIDTH - 4, 13, BG_HEAD);          /* (light behind a good: most are dark) */
             art_good(x + 2, PORT_TOP + 3, hold_good[i]);
             blank(line, 3);
             put_num(line, hold_tons[i] > 99 ? 0 : hold_tons[i] > 9 ? 1 : 2, hold_tons[i]);
-            show_on((x + 12) / 4, PORT_TOP / 8 + 1, line, 3, WHITE, BLACK);
+            show_on((x + 12) / 4, PORT_TOP / 8 + 1, line, 3, BLACK, BG_HEAD);
             x += HOLD_WIDTH;
         }
     while (n--) {
@@ -238,9 +238,9 @@ uint8_t town_spot(uint8_t i) __banked
     y = py - BAR;
     if (y >= PEOPLE_TOP)
         return strip_spot(x, y);
-    if (x < 48 && y >= 16 && y < 64) {
+    if (x < 72 && y >= 16 && y < LAND_END) {
         for (d = 0; d < 8; d++)
-            if ((uint8_t)(1 + DX[d]) == x >> 4 && (uint8_t)(2 + DY[d]) == y >> 4) {
+            if ((uint8_t)(1 + DX[d]) == x / 24 && (uint8_t)(1 + DY[d]) == (uint8_t)(y - 16) / 24) {
                 spot = rec[R_FIELD + d];
                 if (spot != 255)
                     return A_PERSON;
@@ -249,7 +249,7 @@ uint8_t town_spot(uint8_t i) __banked
             }
         return THE_TOWN;
     }
-    if (x < 64)
+    if (x <= 72)
         return y >= 96 ? THE_ITEM : NO_SPOT;
     shop = 255;
     for (i = 0; i < NCHAIN; i++) {
@@ -280,8 +280,8 @@ uint8_t town_spot(uint8_t i) __banked
     return shop == 255 ? NO_SPOT : A_SHOP;
 }
 
-/* a line of the left panel: a label at the left and a number (signed if `sign`) ending at the right edge of its fifteen columns */
-#define PANEL 15
+/* a line of the left panel: a label at the left and a number (signed if `sign`) ending at the right edge of its columns */
+#define PANEL 17
 static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
 {
     char line[PANEL], digits[8];
@@ -297,21 +297,17 @@ static void stat(uint8_t row, const char *label, int16_t n, uint8_t sign)
     show_on(0, row, line, PANEL, BLACK, BG_HEAD);
 }
 
-static void made(uint8_t col, uint8_t row, uint8_t n, uint8_t good)   /* on the land: a good and how much of it, up to small column col */
+static void frame(uint8_t x, uint8_t y, uint8_t colour)                /* round a square of the land */
 {
-    char line[4];
-    uint8_t p;
-
-    if (!n)
-        return;
-    art_good((col << 2) - art_size(ART_GOODS + good)[0], row << 3, good);
-    p = put_num(line, 0, n);
-    show_on(col - p, row + 1, line, p, WHITE, BLACK);
+    plat_fill(x, y, 24, 1, colour);
+    plat_fill(x, y + 23, 24, 1, colour);
+    plat_fill(x, y, 1, 24, colour);
+    plat_fill(x + 23, y, 1, 24, colour);
 }
 
 /* The screen is the Amiga's: a light blue frame (the header, the left panel, the warehouse along the bottom) round a green field with the buildings on it, thin black rules
-   between them.  Header 0-15, left panel x 0-63, field x 64-255 y 16-126, the people y 127-143,
-   the port y 144-162, the warehouse y 163-191. */
+   between them.  Header 0-15, the land x 0-71 y 16-87, the panel under it, field x 73-255 y 16-126, the people y 127-143,
+   the port y 144-160, the warehouse y 161-191. */
 void draw_colony(uint8_t k) __banked
 {
     char line[32];
@@ -325,21 +321,24 @@ void draw_colony(uint8_t k) __banked
         outsider = 255;
     wooden = 0;
     plat_fill(0, 0, 0, 16, BG_HEAD);
-    plat_fill(0, 16, 63, PEOPLE_TOP - 16, BG_HEAD);
+    plat_fill(0, LAND_END, 72, PEOPLE_TOP - LAND_END, BG_HEAD);
     plat_fill(0, PEOPLE_TOP, 0, 192 - PEOPLE_TOP, BG_HEAD);
-    plat_fill(64, 16, 192, PEOPLE_TOP - 16, BG_FIELD);
+    plat_fill(72, 16, 184, PEOPLE_TOP - 16, BG_FIELD);
     art(64, 16, ART_SKY);                                           /* the sky, hills and grass of the Amiga screen's land panels, ending in the field's green */
-    plat_fill(63, 16, 1, PEOPLE_TOP - 16, BLACK);                               /* the rules: round the field here, under the header and over the warehouse after the words that touch them */
+    plat_fill(72, 16, 1, PEOPLE_TOP - 16, BLACK);                               /* the rules: round the field here, under the header and over the warehouse after the words that touch them */
 
     /* the header: the colony, and the selected colonist, his job and what he makes */
     para_width = 62;
     para(0);
     para_town(k);
     if (mine) {
-        para_to(28);
+        para_to(22);
         para_add("Rebels ");
         para_num(cs_sons);
         para_add("%");
+        para_to(35);
+        para_add("Bells +");
+        para_num(cs_net[G_BELLS]);
     }
     para_to(48);
     para_add("Population ");
@@ -413,20 +412,22 @@ void draw_colony(uint8_t k) __banked
 
     /* the land: what the town's own square makes, and on each of the eight round it that is worked the colonist, and what he makes there */
     draw_land(k);
-    made(6, 4, cs_farm, G_FOOD);
-    made(8, 4, cs_crop, cs_kind);
+    made_here(24, 40, 23, cs_farm, G_FOOD, WHITE);
+    made_here(24, 50, 23, cs_crop, cs_kind, WHITE);
     for (d = 0; d < 8; d++) {
-        tx = 1 + DX[d];
-        ty = 2 + DY[d];
+        tx = 24 + 24 * DX[d];
+        ty = 40 + 24 * DY[d];
         i = rec[R_FIELD + d];
         if (i == 255) {
             if (mine && claimed(cx[k] + DX[d], cy[k] + DY[d]))
-                plat_fill(tx * 16 + 1, ty * 16 + 1, 4, 4, RED);         /* the natives' land */
+                totem(tx + 8, ty + 4);                              /* the natives' land */
             continue;
         }
-        plat_cursor(tx, ty, mine && i == csel ? GOLD : WHITE);
-        made(tx * 4 + 4, ty * 2, cs_yield[i], cs_good[i]);
-        art_person(tx * 16 + 1, ty * 16 + 1, rec[R_FOLK + 1 + 2 * i]);
+        made_here(tx, ty, 23, cs_yield[i], cs_good[i], WHITE);
+        p = rec[R_FOLK + 1 + 2 * i];
+        on_land(tx + 8, ty + 8, PIC_TRADE + (p < 28 ? p : 19));
+        if (mine && i == csel)
+            frame(tx, ty, GOLD);
     }
 
     /* the buildings, the highest of each chain standing on its row's baseline, with the colonists who work in them in front */
@@ -460,24 +461,18 @@ void draw_colony(uint8_t k) __banked
             net = cs_net[p];
             if (p < 16)
                 net += cs_used[p];
-            blank(line, 3);
-            put_num(line, net > 99 ? 0 : net > 9 ? 1 : 2, net);
-            tx = (64 + c[2] + w) / 4;
-            ty = (9 + c[3]) >> 3;
-            show_on(tx - 3, ty, line, 3, net < (int16_t)n ? RED : WHITE, BG_FIELD);
-            c = art_size(ART_GOODS + p);                            /* over it, what it is */
-            art_good((tx << 2) - c[0], (ty << 3) - c[1], p);
+            made_here((64 + c[2] + 3) & 0xFC, c[3] - 13, w, net, p, !net || net < (int16_t)n ? RED : WHITE);        /* over the heads of those who work there */
         }
     }
 
     /* what the colony makes and what it is building */
     net = cs_net[G_FOOD];
-    stat(8, "Food", net, 1);
+    stat(11, "Food", net, 1);
     blank(line, 7);                                                 /* (made - eaten) */
     p = put_num(line, 0, net + cs_used[G_FOOD]);
     line[p++] = '-';
     p = put_num(line, p, cs_used[G_FOOD]);
-    show_on(5, 8, line, p, BLACK, BG_HEAD);
+    show_on(5, 11, line, p, BLACK, BG_HEAD);
     blank(line, PANEL);
     if (net > 0) {
         n = stock(G_FOOD);
@@ -487,25 +482,13 @@ void draw_colony(uint8_t k) __banked
         put_str(line, p, n == 1 ? " turn" : " turns");
     } else
         put_str(line, 0, net < 0 ? "Hungry" : "No growth");
-    show_on(0, 9, line, PANEL, BLACK, BG_HEAD);
-    stat(10, "Hammers", cs_net[G_HAMMERS], 1);
-    stat(11, "Bells", cs_net[G_BELLS], 1);
+    show_on(0, 12, line, PANEL, BLACK, BG_HEAD);
 
     st = rec[R_ITEM];
     nm = item_name(st);
-    for (p = 0; nm[p]; p++)
+    for (p = 0; nm[p] && p <= PANEL; p++)
         ;
-    if (p > PANEL)                                                  /* split a long name at the last space that will do */
-        for (p = PANEL; nm[p] != ' '; p--)
-            ;
-    show_on(0, 12, nm, p, BLACK, BG_HEAD);
-    if (nm[p]) {
-        nm += p + 1;
-        for (p = 0; nm[p]; p++)
-            ;
-        show_on(0, 13, nm, p, BLACK, BG_HEAD);
-    }
-    plat_fill(0, 96, 63, 1, BLACK);                                /* below this: what it is building */
+    show_on(0, 13, nm, p, BLACK, BG_HEAD);
     if (st < NITEMS) {
         tools = cs_tools;
         blank(line, PANEL);
@@ -528,24 +511,20 @@ void draw_colony(uint8_t k) __banked
     draw_people(mine);
     if (mine)
         draw_port();
-    plat_fill(0, STORE_TOP, 0, 1, BLACK);
 
     /* the warehouse: the 16 goods in a row, an icon, how much it grows or shrinks by, and how much there is */
     for (i = 0; i < 16; i++) {
         tx = i * 16;
-        art(tx + 2, STORE_TOP + 1, ART_GOODS + i);
+        p = mine && i == cur_good && (cur_ship != 255 || has_building(B_CUSTOM_HOUSE));
+        good_box(i, p ? 8 : 0);
         n = stock(i);
         net = cs_net[i];
-        blank(line, 4);
-        if (net) {                                                  /* what it grows by in a turn */
-            line[0] = net < 0 ? '-' : '+';
-            put_num(line, 1, net < 0 ? -net : net);
-        }
-        show_on(i * 4, 22, line, 4, net < 0 ? RED : WHITE, BG_HEAD);
-        blank(line, 4);
-        put_num(line, n > 99 ? 0 : 1, n);
-        show_on(i * 4, 23, line, 4, BLACK, mine && i == cur_good && (cur_ship != 255 || has_building(B_CUSTOM_HOUSE)) ? GOLD : BG_HEAD);
+        if (net < 0)                                                /* what it grows by in a turn */
+            box_number(i, 22, -net, '-', RED, BG_HEAD);
+        else if (net)
+            box_number(i, 22, net, '+', PLUS, BG_HEAD);
+        box_number(i, 23, n, 0, BLACK, p ? GOLD : BG_HEAD);
         if (mine && has_building(B_CUSTOM_HOUSE) && (get16(R_CUSTOM) >> i & 1))
-            plat_fill(tx, STORE_TOP + 2, 3, 3, GOLD);               /* the custom house sells it */
+            plat_fill(tx + 2, STORE_TOP + 2, 3, 3, GOLD);               /* the custom house sells it */
     }
 }

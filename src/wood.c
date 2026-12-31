@@ -101,6 +101,7 @@ static uint16_t row_sum[24];            /* what each row says */
 #define BOX_COLS 56
 #define WIDE_COLS 63                    /* from the screen's left edge */
 #define WIDER 2                         /* little: 1 is only small letters */
+#define TIGHT 3                         /* and no row between the heading and the words */
 #define BOX_MOST 22                     /* rows: the map's */
 #define HINT_ROW 23                     /* the row of the hint, whatever the row it is written on: the map's status line */
 #define FRAME 24                        /* a light brown and a dark one of the wood's own colours */
@@ -114,7 +115,7 @@ static uint8_t box_height(void)
 {
     if (face_end > flow)
         flow = face_end;
-    return flow == BOX_MOST ? flow : flow + 1;                      /* (and a row below, if there is any left) */
+    return flow + 1;                                                /* (and the row below, with the frame) */
 }
 
 void box_begin(void) __banked
@@ -131,8 +132,8 @@ void box(void) __banked
 
     wooden = boxed = 1;
     small_letters = little != 0;
-    left_x = little == WIDER ? 0 : BOX_LEFT;
-    cols = little == WIDER ? WIDE_COLS : BOX_COLS;
+    left_x = little >= WIDER ? 0 : BOX_LEFT;
+    cols = little >= WIDER ? WIDE_COLS : BOX_COLS;
     para_width = PARA_WIDTH;
     flow = 1;
     told = begun = face_end = 0;
@@ -156,7 +157,7 @@ uint8_t box_again(void) __banked
     if (boxed) {
         boxed = 0;                                                  /* (until box() is called again) */
         n = box_rows = box_height();
-        if (n > BOX_MOST && little < WIDER) {
+        if (n > BOX_MOST && little < TIGHT) {
             little++;
             return 1;
         }
@@ -345,10 +346,10 @@ void para(uint8_t row) __banked
         para_paper = PAPER;
         para_width = PARA_WIDTH;
     } else if (boxed) {                                             /* one after the other, with a row between them where there was any */
-        if (begun && row != told)
+        if (begun && row != told && (little < TIGHT || flow > 3))
             flow++;
         if (para_width == PARA_WIDTH && flow < face_end)            /* (what is as wide as the box goes below the portrait) */
-            flow = face_end + 1;
+            flow = face_end + (face_end < BOX_MOST - 2);            /* (a row between, if there is one left) */
         begun = 1;
         told = row;
         row = top + flow;
