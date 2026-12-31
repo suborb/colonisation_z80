@@ -93,7 +93,7 @@ static uint8_t offered(uint8_t key)
 
     if (menu == GAME_MENU)
         return key != LIBERTY || !rebellion;
-    if (menu != ORDERS_MENU)
+    if (menu != ORDERS_MENU && !(menu == TRADE_MENU && key == 't'))
         return key != POWERS_KEY || !rebellion;
     if (sel == 255)
         return key == 'a' || key == 'w';

@@ -37,7 +37,7 @@ TEXTS = {                                                       # name: what is 
     'ARTILLERY': [], 'ARTILLERY2': [], 'COLONISTCAPTURE': [], 'WAGONCAPTURE': [], 'LOOTCAPTURE': [], 'LOOT': [], 'LOOT2': [], 'CAPTURED3': [], 'VETERAN': [], 'CONTINENTAL': [], 'VALOR': [],
     'INDIANSLAVES': [], 'LOOTCASH': [],
     'TRADEWITH': [], 'TRADEMERCANTILISM': [], 'TRADENOCARGO': [], 'TRADENOWANT': [], 'TRADEATWAR': [],
-    'CARGOLOAD': [], 'CARGOUNLOAD': [], 'OVERBOARD': [], 'SUREDISBAND': [], 'DISBANDSHIP': [],
+    'CARGOLOAD': [], 'CARGOUNLOAD': [], 'OVERBOARD': [], 'TRADENONE2': [], 'SUREDISBAND': [], 'DISBANDSHIP': [],
     'LOSTCITY0': [], 'RECRUITCHOOSE': [('%COUNTRY', '%STRING1')],
     'SAILHOME': [], 'EUROPENOTLEAVE': [], 'HOWMUCH1': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH2': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH4': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH5': [('Amount:', ''), ('How much', 'How %STRING3')], 'LANDFALL': [], 'LANDFALL2': [], 'PRICEUP': [], 'PRICEDOWN': [], 'TUTORIAL1': [], 'TUTORIAL2': [], 'TUTORIAL3': [], 'INDIANSCONVERT': [], 'TIMECHANGE': [('^^Colonization Help: Time Scale ^ ', '')],
     'SOONRETIRING0': [('%STRING0 %STRING1 plans', 'You plan'), ('that he would postpone his', 'that you would postpone your')], 'SOONRETIRING1': [('General %STRING1', 'General')],

@@ -517,6 +517,7 @@ def main(show):
             for pick in (0, len(lists) - 1):
                 for what in (0, 1): put(o_pick=pick, o_what=what); draw(f'orders {screen} {pick} {what}', c.draw_orders, 24)
         put(o_n=1); cu('o_list')[0] = 255; draw('orders SURE at sea', c.draw_orders, 24)
+        put(orders=3, o_n=2, o_pick=0, o_edit=0); cu('o_list')[0], cu('o_list')[1] = 100, 255; draw('orders ROUTES none yet', c.draw_orders, 24)
         put(orders=0)
         leaves = enum('src/game.h', 'LEAF_TERRAIN')
         text = lambda: bytes(small).replace(b'\0', b' ').decode('latin1')

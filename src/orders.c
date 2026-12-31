@@ -393,6 +393,8 @@ uint8_t o_pick, o_edit, o_route, o_stop, o_what, o_n, o_list[MAXC + 2];
 
 static void add(uint8_t what) { o_list[o_n++] = what; }
 
+static uint8_t route_kind(void) { return !o_edit && utype[sel] == WAGON ? LAND : SEA; }      /* of a new one, and of those the chosen unit can follow */
+
 static void list_of(uint8_t screen)
 {
     static uint8_t i, n, k, kind;
@@ -443,22 +445,14 @@ static void list_of(uint8_t screen)
         if (is_ship(utype[i]) && !rebellion)
             add(EUROPE);
     } else if (screen == ROUTES_S) {
-        kind = i != NONE && is_ship(utype[i]) ? SEA : LAND;
-        for (n = 0; n < NROUTES; n++) {
-            if (o_edit) {
-                if (r_kind[n])
+        k = 0;
+        for (n = 0; n < NROUTES; n++)
+            if (r_kind[n]) {
+                k++;
+                if (o_edit || r_kind[n] == route_kind())
                     add(n);
-                continue;
             }
-            if (r_kind[n] != kind)
-                continue;
-            k = 0;
-            for (i = 0; i < STOPS; i++)
-                k += is_stop(n * STOPS + i);
-            if (k > 1)
-                add(n);
-        }
-        if (o_edit && o_n < NROUTES)
+        if (k < NROUTES)
             add(NEW);
     } else if (screen == FIRST_S) {
         for (n = 0; n < STOPS; n++)
@@ -628,15 +622,15 @@ static void choose(void)
         if (what == NEW) {
             for (what = 0; r_kind[what]; what++)
                 ;
-            r_kind[what] = SEA;
+            r_kind[what] = route_kind();
             clear_route(what);
         }
         o_route = what;
-        if (o_edit) {
+        list_of(FIRST_S);
+        if (o_edit || o_n < 3) {                        /* (with fewer than two stops it is not finished) */
             orders = EDIT_S;
             o_pick = 0;
-        } else
-            list_of(FIRST_S);
+        }
     } else if (what == DO_TOWN)
         list_of(TOWNS_S);
     else if (what == DO_PLACE) {
@@ -800,6 +794,10 @@ static void draw_list(void)
         tell(0, o_n == 1 ? T_DISBANDSHIP : T_SUREDISBAND);
     } else if (orders == DUMP_S)
         tell(0, T_OVERBOARD);
+    else if (orders == ROUTES_S && !o_edit && o_list[0] >= NROUTES) {
+        told_s[0] = route_kind() == SEA ? "sea" : "land";
+        tell(0, T_TRADENONE2);
+    }
     else {
         para(0);
         para_add(heading[orders]);

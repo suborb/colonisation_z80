@@ -154,6 +154,7 @@ CASES = {
     'the little map, a unit chosen': (AMERICA + SHIP + click(241, 199), dict(sel=0, vx=22, vy=45)),           # (below the picture)
     'beside the little map': (AMERICA + SHIP + click(100, 199), dict(sel=0, menu=0, turn=1, mouse_out=8)),
     'back from the strip': (LOOKING + [('move', 100, 205), ('move', 100, 60)], dict(px=100, py=76, mouse_out=0)),
+    'a new trade route': (AMERICA + SHIP + [('key', 't')] + click(60, 92), dict(orders=5, o_route=0, o_edit=0)),
     'no strip in a town': (AMERICA + SHIP + TOWN + [('move', 100, 205)], dict(py=207, mouse_out=0)),
 }
 

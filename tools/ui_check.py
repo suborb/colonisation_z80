@@ -685,6 +685,7 @@ def menus(p):
     """an order from the pulled down menus: the same as its key"""
     g, r = p.g, p.rnd
     word, first = r.choice((('Game', 'Save or load'), ('View', 'Move pieces'), ('Reports', 'Terrain information'), ('Pedia', 'Cargo Types'), ('Trade', 'Begin a route')))      # each menu has its own lines, below its word
+    if word == 'Trade' and not (g.sel != 255 and 12 <= g.units[g.sel][2] <= 18): first = 'The trade routes'            # (only ships and wagon trains can begin one)
     p.bar(word)
     text = bytes(p.arr('bar', 64, ctypes.c_char)).split(b'\0')[0].decode()
     at = f'|{text}|'.index(f'|{word}|')

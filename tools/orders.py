@@ -255,12 +255,14 @@ class Orders:
             self.flood(u[0], u[1], self.is_ship(i), None)
             m['list'] = [k for k, c in enumerate(self.cols) if c[2] == 0 and 0 < self.dist[c[1] * mv.W + c[0]] < HARBOUR] + [EUROPE] * (self.is_ship(i) and not self.rebellion) + [NONE]
         elif screen == ROUTES:
-            if m['edit']: m['list'] = [r for r in range(NROUTES) if self.routes[r]['kind']] + [NEW] * any(not r['kind'] for r in self.routes) + [NONE]
-            else: m['list'] = [r for r in range(NROUTES) if self.routes[r]['kind'] == (SEA if self.is_ship(i) else LAND) and sum(self.is_stop(r, s) for s in range(STOPS)) > 1] + [NONE]
+            kinds = (SEA, LAND) if m['edit'] else (self.route_kind(),)
+            m['list'] = [r for r in range(NROUTES) if self.routes[r]['kind'] in kinds] + [NEW] * any(not r['kind'] for r in self.routes) + [NONE]
         elif screen == FIRST: m['list'] = [s for s in range(STOPS) if self.is_stop(m['route'], s)] + [NONE]
         elif screen == DEST:
             sea = self.routes[m['route']]['kind'] == SEA
             m['list'] = [k for k, c in enumerate(self.cols) if c[2] == 0 and (not sea or self.land.coastal(*c[:2]))] + [EUROPE] * (sea and not self.rebellion) + [NONE]
+
+    def route_kind(self): return LAND if not self.menu['edit'] and not self.is_ship(self.sel) else SEA
 
     def lines(self): return {EDIT: 3 + 3 * STOPS, CARGO: 17}.get(self.orders, len(self.menu['list']))
 
@@ -322,10 +324,10 @@ class Orders:
         elif self.orders == ROUTES:
             if what == NEW:
                 what = next(n for n, r in enumerate(self.routes) if not r['kind'])
-                self.routes[what] = dict(kind=SEA, town=[0] * STOPS, out=[0] * STOPS, load=[0] * STOPS)
+                self.routes[what] = dict(kind=self.route_kind(), town=[0] * STOPS, out=[0] * STOPS, load=[0] * STOPS)
             m['route'] = what
-            if m['edit']: self.orders, m['pick'] = EDIT, 0
-            else: self.list_of(FIRST)
+            self.list_of(FIRST)
+            if m['edit'] or len(m['list']) < 3: self.orders, m['pick'] = EDIT, 0            # (with fewer than two stops it is not finished)
         elif self.orders == FIRST: self.give(i, ON_ROUTE + m['route'] * STOPS + what)
         elif self.orders == EDIT:
             m['stop'], part = divmod(max(0, pick - 1), 3)
