@@ -355,6 +355,28 @@ def clicks():
     assert len({bytes(r[14 * i + 1]) + bytes(r[14 * i + 2]) for i in range(len(steps))}) == len(steps), 'the clicks change nothing'
 
 
+def port():
+    """the same in Europe: ships, people and goods chosen, bought, sold, armed, put aboard, by mouse and by key"""
+    s = Session(); settled(s); s.var('_nu'); n = s.run()[0][0]
+    s = Session(); settled(s)
+    for i, (kind, spec) in enumerate(((14, 19), (13, 19), (0, 19), (0, 2), (0, 24))):
+        for name, v in dict(ux=241, uy=0, utype=kind, uspec=spec, unation=0, uboard=0, uflag=0).items(): s.poke(f'_{name}', v, at=n + i)
+    s.poke('_nu', n + 5); s.poke('_gold', 136, 19, 0, 0); s.key('e', 120)
+    def drag(a, b):
+        for (x, y), held, n in ((a, 0, 4), (a, 1, 50), (b, 1, 20), (b, 0, 90)): s.lines.append(f'{s.t} mouse {x} {y} {held}'); s.t += n
+    good = lambda i: (32 + 16 * i + 8, 184); ship = lambda i: (32 + 84 + 18 * i + 8, 128); hold = lambda i: (32 + 84 + 12 * i + 5, 158); man = lambda i: (32 + 160 + 2 + 13 * i + 6, 158)
+    steps = dict(rum=lambda: s.click(*good(9), 60), muskets=lambda: s.click(*good(15), 60), ship=lambda: s.click(*ship(1), 60), first=lambda: s.click(*ship(0), 60), buy=lambda: drag(good(13), ship(0)), key=lambda: s.key('l', 90), next=lambda: s.key('right', 60),
+                 sell=lambda: drag(hold(0), good(13)), arm=lambda: drag(good(15), man(0)), aboard=lambda: drag(man(1), ship(0)), who=lambda: s.key('c', 60), all=lambda: s.key('a', 90))
+    for go in steps.values(): go(); s.picture(); s.look(); s.key('r', 60); s.key('esc', 150); s.picture(); s.look()           # (after a menu all of it is drawn)
+    r = s.run(); seen = []
+    for i, name in enumerate(steps):
+        a, b = r[14 * i:14 * i + 7], r[14 * i + 7:14 * i + 14]; has(a[6], 'London'); seen.append((a[0], a[1], a[2], tuple(a[6])))
+        d = [(p % 256, p // 256 + 64 * k) for k in range(3) for p, (x, y) in enumerate(zip(a[k], b[k])) if x != y]
+        assert not d, f'after {name} {len(d)} pixels are not as they ought to be, from {min(d)} to {max(d)}'
+        assert a[6] == b[6], f'after {name}: ' + '; '.join(f'{x.strip()} -> {y.strip()}' for x, y in zip(a[6], b[6]) if x != y)
+    still = [n for n, a, b in zip(list(steps)[1:], seen, seen[1:]) if a == b]; assert not still, f'{still} change nothing'
+
+
 GEORGETOWN, UNITS = (47, 41), 101                       # in America: where it is, and how many units there are at the start
 def busy(s, people, outside, ships):
     """Georgetown with every building, so many people in it and outside, and so many ships and wagons in port, the first two laden"""
@@ -579,7 +601,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, dragged=dragged, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, dragged=dragged, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, port=port, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

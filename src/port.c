@@ -138,90 +138,14 @@ static void at_sea(uint8_t where, uint8_t x)                        /* the ships
 static const char *const button_text[] = { "Recruit", "Purchase", "Train" };
 static const uint8_t shown_from[] = { 0, 4, 3 + BUY_LINES };
 
-void draw_europe(void) __banked
+static void draw_harbour(void)                                      /* and who and what is there */
 {
     char line[24];
-    static uint8_t i, n, x, step, paper;
-    static uint16_t cost;
-    static const char *p;
+    static uint8_t i, n, x, step;
 
-    if (cuts_due)                                       /* (a woodcut comes first: ui.c) */
-        return;
-    if (outsider < A_GOODS_LINE && !on_quay(outsider))
-        outsider = 255;
-    wooden = box_up = 0;
-    plat_panel(0);
-    plat_fill(0, 0, 0, SEA_TOP, BG_HEAD);
-    plat_fill(0, 160, 0, 32, BG_HEAD);                              /* (from the row of letters on where the goods begin: a box may have written there) */
     harbour();
-
-    para(0);
-    para_add(home_port);
-    para_to(24);
-    para_add("Gold ");
-    para_gold();
-    para_to(48);
-    para_add("Tax ");
-    para_num(tax);
-    para_add("%");
-    para_end();
-    para(1);
-    if (outsider == A_GOODS_LINE) {
-        para_add(good_name[cur_good]);
-        if (boycott >> cur_good & 1) {
-            para_add(": boycott. L pays the back taxes, ");
-            para_num((uint16_t)asking_price(cur_good) * 500);
-        } else {
-            para_add(": Europe pays ");
-            para_num(bid(cur_good));
-            para_add(" and asks ");
-            para_num(asking_price(cur_good));
-        }
-    } else if (outsider != 255) {
-        para_add(unit_name[utype[outsider]]);
-        if (uspec[outsider] < 18) {
-            para_add(", ");
-            para_add(job_name[uspec[outsider]]);
-        }
-        para_add(uflag[outsider] & FORT ? ": stays" : ": boards the next ship");
-        para_add(".  Click: more");
-    } else {
-        para_add("Crosses ");
-        para_num(crosses);
-        para_add(" of ");
-        para_num(need);
-        para_add(" for the next emigrant");
-    }
-    para_end();
-
-    for (i = 0; i < 3; i++) {                                       /* the buttons, with some of those behind each */
-        x = 4 + i * BUTTON_STEP;
-        wood_line(x >> 2, BUTTONS_TOP, BUTTON_WIDE / 4, BUTTONS_END - BUTTONS_TOP, BG_HEAD);
-        plat_fill(x, BUTTONS_TOP * 8, BUTTON_WIDE, 1, FRAME);
-        plat_fill(x, BUTTONS_TOP * 8, 1, (BUTTONS_END - BUTTONS_TOP) * 8, FRAME);
-        plat_fill(x, BUTTONS_END * 8 - 1, BUTTON_WIDE, 1, FRAME_DARK);
-        plat_fill(x + BUTTON_WIDE - 1, BUTTONS_TOP * 8, 1, (BUTTONS_END - BUTTONS_TOP) * 8, FRAME_DARK);
-        paper = x + 6;
-        for (p = button_text[i]; *p; p++)
-            paper = wood_put(paper, BUTTONS_TOP + 1, *p, WHITE);
-        for (n = 0; n < 3; n++) {
-            cost = shop_price(shown_from[i] + n);
-            paper = x + 10 + n * 22;
-            if (i == 1)
-                picture_at(paper, BUTTONS_TOP * 8 + 24, PIC_UNIT(spot));
-            else
-                art_person(paper + 2, BUTTONS_TOP * 8 + 24, spot);
-        }
-    }
-    cost = shop_price(entry);                                       /* the one who came last: Enter, for another */
-    para(10);
-    para_add("Press Enter for: ");
-    para_add(entry >= 3 && entry < 3 + BUY_LINES ? unit_name[spot] : spot == 28 ? "Colonist" : job_name[spot]);
-    para_add(", ");
-    para_num(cost);
-    para_add(" gold");
-    para_end();
-
+    plat_fill(0, STORE_TOP, 0, 1, BLACK);                           /* (the edge of the goods' boxes, which it covers) */
+    plat_fill(0, STORE_TOP + 1, 0, 1, WHITE);
     show_on(1, 13, "Inbound", 7, BLACK, BG_HEAD);                   /* the ships at sea */
     show_on(11, 13, "Outbound", 8, BLACK, BG_HEAD);
     at_sea(TO_EUROPE, 0);
@@ -274,24 +198,113 @@ void draw_europe(void) __banked
                 plat_fill(x, FEET - 1, 11, 2, GOLD);
             x += step;
         }
-
-    for (i = 0; i < 16; i++) {                                      /* the warehouse: what Europe pays, and asks */
-        good_box(i, i == cur_good ? 16 : 0);
-        paper = i == cur_good ? GOLD : BG_HEAD;
-        box_number(i, 22, bid(i), 0, boycott >> i & 1 ? RED : BLACK, paper);
-        box_number(i, 23, asking_price(i), 0, boycott >> i & 1 ? RED : HOT, paper);
-    }
 }
 
-/* ---- what can be done with the one who was chosen: a menu, as the Amiga's ---- */
-uint8_t dock_lines(void) __banked
-{
-    static uint8_t i, n;
+#define P_RECRUITS 0                                                /* the screen's parts */
+#define P_HARBOUR 1
+#define P_WARES 2                                                   /* one for each good */
+static uint16_t shown[P_WARES + 16], sum;                           /* what is seen of each, as a number */
+static uint8_t anew;
 
-    n = 0;
-    for (i = 0; i < DOCK_NOTHING; i++)
-        if (dock_can(outsider, i))
-            rec[n++] = i;
-    rec[n++] = DOCK_NOTHING;
-    return n;
+static uint8_t same(uint8_t part)
+{
+    if (!anew && shown[part] == sum)
+        return 1;
+    shown[part] = sum;
+    return 0;
+}
+
+void draw_europe(void) __banked                         /* all of it, or (town_kept) what has changed */
+{
+    static uint8_t i, n, x, paper;
+    static uint16_t cost;
+    static const char *p;
+
+    if (cuts_due)                                       /* (a woodcut comes first: ui.c) */
+        return;
+    if (outsider < A_GOODS_LINE && !on_quay(outsider))
+        outsider = 255;
+    wooden = box_up = 0;
+    anew = !town_kept;
+    if (anew) {
+        plat_panel(0);
+        plat_fill(0, 0, 0, SEA_TOP, BG_HEAD);
+        plat_fill(0, 160, 0, 32, BG_HEAD);                          /* (from the row of letters on where the goods begin: a box may have written there) */
+    }
+    picking = !anew;                                                /* (only a line that says something else) */
+
+    para(0);
+    para_add(home_port);
+    para_to(24);
+    para_add("Gold ");
+    para_gold();
+    para_to(48);
+    para_add("Tax ");
+    para_num(tax);
+    para_add("%");
+    para_end();
+    para(1);
+    if (outsider >= A_GOODS_LINE)
+        para_good();
+    else {
+        para_add(unit_name[utype[outsider]]);
+        if (uspec[outsider] < 18) {
+            para_add(", ");
+            para_add(job_name[uspec[outsider]]);
+        }
+        para_add(uflag[outsider] & FORT ? ": stays" : ": boards the next ship");
+        para_add(".  Click: more");
+    }
+    para_end();
+
+    sum = 0;                                                        /* the buttons, with some of those behind each: only who can be recruited changes */
+    for (n = 0; n < 3; n++) {
+        shop_price(n);
+        sum = (sum << 5) + spot;
+    }
+    i = same(P_RECRUITS) ? 3 : anew ? 2 : 0;
+    for (; i < 3; i--) {
+        x = 4 + i * BUTTON_STEP;
+        wood_line(x >> 2, BUTTONS_TOP, BUTTON_WIDE / 4, BUTTONS_END - BUTTONS_TOP, BG_HEAD);
+        plat_fill(x, BUTTONS_TOP * 8, BUTTON_WIDE, 1, FRAME);
+        plat_fill(x, BUTTONS_TOP * 8, 1, (BUTTONS_END - BUTTONS_TOP) * 8, FRAME);
+        plat_fill(x, BUTTONS_END * 8 - 1, BUTTON_WIDE, 1, FRAME_DARK);
+        plat_fill(x + BUTTON_WIDE - 1, BUTTONS_TOP * 8, 1, (BUTTONS_END - BUTTONS_TOP) * 8, FRAME_DARK);
+        paper = x + 6;
+        for (p = button_text[i]; *p; p++)
+            paper = wood_put(paper, BUTTONS_TOP + 1, *p, WHITE);
+        for (n = 0; n < 3; n++) {
+            cost = shop_price(shown_from[i] + n);
+            paper = x + 10 + n * 22;
+            if (i == 1)
+                picture_at(paper, BUTTONS_TOP * 8 + 24, PIC_UNIT(spot));
+            else
+                art_person(paper + 2, BUTTONS_TOP * 8 + 24, spot);
+        }
+    }
+    cost = shop_price(entry);                                       /* the one who came last: Enter, for another */
+    para(10);
+    para_add("Press Enter for: ");
+    para_add(entry >= 3 && entry < 3 + BUY_LINES ? unit_name[spot] : spot == 28 ? "Colonist" : job_name[spot]);
+    para_add(", ");
+    para_num(cost);
+    para_add(" gold");
+    para_end();
+    picking = 0;
+
+    sum = port_sum();
+    if (!same(P_HARBOUR))
+        draw_harbour();
+    for (i = 0; i < 16; i++) {                                      /* the warehouse: what Europe pays, and asks */
+        x = boycott >> i & 1;
+        paper = i == cur_good ? GOLD : BG_HEAD;
+        sum = ((bid(i) << 6) + asking_price(i)) * 2 + x;
+        if (i == cur_good)
+            sum = ~sum;
+        if (same(P_WARES + i))
+            continue;
+        good_box(i, i == cur_good ? 16 : 0);
+        box_number(i, 22, bid(i), 0, x ? RED : BLACK, paper);
+        box_number(i, 23, asking_price(i), 0, x ? RED : HOT, paper);
+    }
 }

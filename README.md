@@ -17,7 +17,9 @@ On the ZX Next:
 
 On the Aquarius+:
 
+![Map, Aquarius+](docs/screenshots/aqplus-map.png)
 ![Colony, Aquarius+](docs/screenshots/aqplus-town.png)
+![Europe, Aquarius+](docs/screenshots/aqplus-europe.png)
 ![Continental Congress, Aquarius+](docs/screenshots/aqplus-congress.png)
 
 ## Playing

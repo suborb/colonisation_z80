@@ -826,7 +826,7 @@ uint8_t name_key(uint8_t key) __banked; /* 0: shows it; the key: 1 when that is 
 void forget_names(void) __banked;
 enum { HALL_OPEN, HALL_CREATE, HALL_READ, HALL_WRITE, HALL_CLOSE, HALL_KEEP };
 #define HALL_ENTRY 32
-extern uint8_t town_kept;               /* the screen shows the town and nothing over it: draw_colony() draws only what has changed */
+extern uint8_t town_kept;               /* the screen shows the town, or Europe, and nothing over it: draw_colony() and draw_europe() draw only what has changed */
 extern uint8_t picking;                 /* wood.c: the question on the screen is drawn again only because the choice has moved */
 uint8_t hall_file(uint8_t what) __banked;   /* disk.c: the file of the hall of fame, a line at a time, in rec */
 #define LEADER_AT NAMES_AT              /* in REGION_PAGE; no name (a 0): the one of names.c or of the table */
@@ -911,6 +911,8 @@ void draw_europe(void) __banked;         /* port.c: the screen, */
 uint8_t port_spot(void) __banked;        /* what is under the pointer there, */
 uint8_t dock_lines(void) __banked;       /* and what can be done with `outsider`: how many lines, rec[] has them */
 #define DOCK_COL 40                      /* (small letters: where it is) */
+uint16_t port_sum(void) __banked;       /* dock.c */
+void para_good(void) __banked;          /* price.c */
 void harbour(void) __banked;             /* portrait.c: its picture */
 uint8_t picture(uint8_t i) __banked;                                /* view.c: which picture of the atlas unit i has, */
 void unit_at(uint8_t x, uint8_t y, uint8_t unit) __banked;          /* and that at pixel (x, y), over what is there */

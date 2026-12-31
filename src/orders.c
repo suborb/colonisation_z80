@@ -874,3 +874,16 @@ void j_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked
     while (n--)
         *to++ = *from++;
 }
+
+/* ---- what can be done with the one who was chosen: a menu, as the Amiga's ---- */
+uint8_t dock_lines(void) __banked
+{
+    static uint8_t i, n;
+
+    n = 0;
+    for (i = 0; i < DOCK_NOTHING; i++)
+        if (dock_can(outsider, i))
+            rec[n++] = i;
+    rec[n++] = DOCK_NOTHING;
+    return n;
+}

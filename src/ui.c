@@ -822,7 +822,11 @@ static void ui_key(uint8_t key)
         town_key_of(key);
         town_kept = 0;
         return;
-    case ON_EUROPE: europe_key_of(key); return;
+    case ON_EUROPE:
+        town_kept = 1;
+        europe_key_of(key);
+        town_kept = !(menu | naming);                               /* (for europe_key(), which does what was pressed) */
+        return;
     case ON_FOREIGN:
         if (key == K_ESC || key == K_ENTER)
             press(KEY_OPEN);
@@ -1380,6 +1384,7 @@ void ui_frame(void) __banked
 {
     static uint8_t key, arrow;
 
+    town_kept = 0;
     music_frame(face_seen, cut_seen);
     face_seen = cut_seen = 255;
     set_bar();
@@ -1472,10 +1477,14 @@ void ui_frame(void) __banked
     case ON_EUROPE:
         if (right)
             press(KEY_OPEN);
-        else if (down)
-            europe_down();
-        else if (up)
-            europe_up();
+        else {
+            town_kept = 1;
+            if (down)
+                europe_down();
+            else if (up)
+                europe_up();
+            town_kept = !(menu | naming);
+        }
         return;
     case ON_TAX:
         if (down && (line_y == TAX_PAY_ROW || line_y == TAX_PARTY_ROW))
