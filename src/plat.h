@@ -94,6 +94,12 @@ void plat_aside(uint8_t on);                             /* from now on plat_bli
 void plat_slide_start(void);                             /* what is in the cell of SPARE_ROW becomes the sliding picture, which is over the map */
 void plat_slide(uint8_t x, uint8_t y, uint8_t show) __smallc;      /* ... at pixel (x, y) of the picture, or not to be seen */
 #ifdef AQPLUS
+#define DRAGGED 2                                        /* plat_slide()'s `show` for what is in the arrow's place: it is over the letters too, */
+extern uint16_t drag_bits[16];                           /* if this says which of its pixels are not transparent, a line each */
+#else
+#define DRAGGED 1
+#endif
+#ifdef AQPLUS
 void plat_panel(uint8_t on) __z88dk_fastcall;            /* the picture is at the screen's left edge, with a panel of 8 x 24 squares on its right; or (0) in the middle */
 void plat_panel_row(uint8_t row, uint8_t line) __smallc; /* 64 x 8 pixels of the cell of SPARE_ROW, from line `line` of it on, are a row of the panel */
 void plat_panel_view(uint8_t x, uint8_t y) __smallc;     /* the frame on the panel's little map: where the view begins */

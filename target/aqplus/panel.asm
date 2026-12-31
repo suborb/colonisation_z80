@@ -442,12 +442,17 @@ tx_ink: ld      a,(hl)
 text_row:       defs    80
 text_colours:   defs    1000
 
-; ---- the text is always over the sprites, and so over the pointer.  So the letters under it are shown without what the arrow covers: they are characters of their own, from 128 on, made as the pointer moves
+; ---- the text is always over the sprites, and so over the pointer, and what is dragged.  So the letters under it are shown without what the arrow or that covers: they are characters of their own, from 128 on, made as the pointer moves
         EXTERN  chars
         defc    CHARS_PAGE = 21
-; the arrow is at hl, d of the screen now; or (e = 0) it is not to be seen
+        defc    DRAGGED = 2             ; (plat.h)
+; the arrow is at hl, d of the screen now; or (e = DRAGGED) what is dragged; or (e = 0) the arrow is not to be seen
         PUBLIC  cut_move
 cut_move:
+        ld      a,(cut_on)
+        sub     DRAGGED
+        or      e
+        ret     z                       ; (the arrow is hidden because something is dragged)
         ld      bc,(cut_x)
         ld      a,(cut_on)
         cp      e
@@ -476,6 +481,12 @@ cu_moved:
 cut:    ld      a,(cut_on)
         or      a
         ret     z
+        ld      hl,arrow_bits
+        cp      DRAGGED
+        jr      nz,cu_arrow
+        ld      hl,_drag_bits
+cu_arrow:
+        ld      (cu_shape + 1),hl
         ld      a,(cut_set)             ; (not those that are on the screen)
         xor     16
         ld      (cut_set),a
@@ -495,9 +506,9 @@ cut_cells:
         srl     l
         ld      a,80                    ; (not past the right edge)
         sub     l
-        cp      4
+        cp      5
         jr      c,cu_edge
-        ld      a,4
+        ld      a,5
 cu_edge:
         ld      (cut_wide),a
         ld      a,(cut_y)
@@ -567,6 +578,7 @@ cu_line:
         cp      16
         jr      nc,cu_none
         add     a,a
+cu_shape:
         ld      hl,arrow_bits
         add     a,l
         ld      l,a
@@ -579,11 +591,18 @@ cu_same:
         ld      l,a
         ld      a,(cut_shift)
         ld      b,a
+        xor     a
 cu_shift:
         add     hl,hl
+        adc     a,a
         djnz    cu_shift
+        rrca                            ; the four pixels over the letter
+        rrca
+        rrca
+        rrca
+        ld      h,a
         ld      b,4
-cu_pixel:                               ; (a pixel of the arrow is two of a letter)
+cu_pixel:                               ; (one of them is two of a letter)
         add     hl,hl
         sbc     a,a
         add     a,a
@@ -635,7 +654,9 @@ cu_off: ld      hl,cut_shift
         pop     af
         out     (P_BANK3),a
         ret
-arrow_bits:     defw    $800, $C00, $E00, $F00, $F80, $FC0, $FE0, $FF0, $FF0, $F80, $DC0, $9C0, $0E0, $0E0, $040, $000           ; (12 pixels; shifted by 4 and more)
+arrow_bits:     defw    $8000, $C000, $E000, $F000, $F800, $FC00, $FE00, $FF00, $FF00, $F800, $DC00, $9C00, $0E00, $0E00, $0400, $0000
+        PUBLIC  _drag_bits
+_drag_bits:     defs    32              ; (drag.c)
 cut_x:          defw    0
 cut_y:          defb    0
 cut_on:         defb    0

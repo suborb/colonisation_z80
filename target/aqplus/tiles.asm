@@ -22,6 +22,7 @@
         EXTERN  text_blank
         EXTERN  text_move
         EXTERN  text_show
+        EXTERN  cut_move
         EXTERN  page_was
         EXTERN  read_whole
         PUBLIC  _view_on
@@ -2669,6 +2670,22 @@ _plat_slide:
         inc     hl
         inc     hl
         ld      e,(hl)
+        ld      a,c
+        cp      2                       ; DRAGGED?  Then it is over the letters
+        jr      nz,sp_under
+        push    bc
+        push    de
+        ld      a,(at_left)
+        add     a,e
+        ld      l,a
+        ld      a,0
+        rla
+        ld      h,a
+        ld      e,c
+        call    cut_move
+        pop     de
+        pop     bc
+sp_under:
         ld      hl,sl_look
         ld      b,0                     ; the quarter
 sp_one: ld      a,b

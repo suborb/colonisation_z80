@@ -59,7 +59,7 @@ class Session:
             if not self.dat: (sd / 'colony.dat').unlink()
             for f, b in self.card.items(): (sd / f).write_bytes(b) if b is not None else (sd / f).unlink()
             script.write_text('\n'.join(self.lines + [f'{self.t} exit']) + '\n')
-            r = subprocess.run([EMU, sd, Path(d) / 'profile', script], capture_output=True, text=True, timeout=100)
+            r = subprocess.run([EMU, sd, Path(d) / 'profile', script], capture_output=True, text=True, timeout=400)
             self.files = {f.name: f.read_bytes() for f in sd.iterdir() if f.name.endswith(('.sav', '.new'))}
         seen = [bytes.fromhex(m) for m in re.findall(r'^\d+ \d+:\w+ ([0-9A-F ]+)$', r.stdout, re.M)]
         assert r.returncode == 0 and len(seen) == len(self.looks), r.stderr or 'the emulator stopped'
@@ -263,21 +263,45 @@ def under():
 ARROW = '#... ## ### #### ##### ###### ####### ######## ######## ##### ##.### #..### ....### ....### .....#'.split()        # (the solid pixels, by line)
 
 
+def cut_out(seen, shapes, said, solid, where):
+    """what is seen of the letters is what they are, without the pixels `solid`; how many of their lines are cut"""
+    cut = 0
+    for c in range(2000):
+        for j in range(8):
+            over = sum(3 << 6 - 2 * i for i in range(4) if (c % 80 * 4 + i, c // 80 * 8 + j) in solid)
+            whole = shapes[said[c] * 8 + j]; assert shapes[seen[c] * 8 + j] == whole & ~over, f'{where}: the letter in row {c // 80}, column {c % 80}'
+            cut += whole & over > 0
+    return cut
+
+
+def letters_seen(s): s.lines += [f'{s.t} peek 22 0 2000', f'{s.t} peek 21 0 2048', f'{s.t} peek {aqplus.PAGE[1]} {0x3800} 2000']; s.looks += ['bytes'] * 3
+
+
 def pointer():
     """the letters are over the pointer, a sprite: under it they are without what the arrow covers, and nowhere else; and whole again when it has gone"""
     at = [(60, 2), (271, 93), (277, 171), (3, 3), (318, 90), (262, 190), (269, 101), (100, 100)]
     s = Session(); settled(s); s.key('c', 60)
-    for x, y in at: s.lines.append(f'{s.t} mouse {x} {y} 0'); s.t += 12; s.lines += [f'{s.t} peek 22 0 2000', f'{s.t} peek 21 0 2048', f'{s.t} peek {aqplus.PAGE[1]} {0x3800} 2000']; s.looks += ['bytes'] * 3
+    for x, y in at: s.lines.append(f'{s.t} mouse {x} {y} 0'); s.t += 12; letters_seen(s)
+    r = s.run()
+    cut = sum(cut_out(*r[3 * n:3 * n + 3], {(x + i, y + j) for j, l in enumerate(ARROW) for i, c in enumerate(l) if c == '#'}, f'pointer at {x}, {y}') for n, (x, y) in enumerate(at))
+    assert cut > 30, cut
+    return f'{cut} lines of letters cut'
+
+
+def dragged():
+    """the same for what is dragged, which is there instead of the arrow: a good in Europe; and the arrow again after it"""
+    at = [(60, 20), (70, 27), (91, 28), (106, 26), (149, 25), (121, 52), (130, 100), (270, 53), (46, 188), (37, 19)]
+    s = Session(); settled(s); s.key('e', 120)
+    s.lines.append(f'{s.t} mouse 200 184 0'); s.t += 8; s.lines.append(f'{s.t} mouse 200 184 1'); s.t += 50               # (all of Europe is drawn again when a good is chosen)
+    for x, y in at: s.lines.append(f'{s.t} mouse {x} {y} 1'); s.t += 12; letters_seen(s); s.lines.append(f'{s.t} peek 20 {506 * 32} 128'); s.looks.append('bytes')
+    s.lines.append(f'{s.t} mouse 60 20 0'); s.t += 30; letters_seen(s)
     r = s.run(); cut = 0
     for n, (x, y) in enumerate(at):
-        seen, shapes, said = r[3 * n:3 * n + 3]
-        solid = {(x + i, y + j) for j, l in enumerate(ARROW) for i, c in enumerate(l) if c == '#'}
-        for c in range(2000):
-            for j in range(8):
-                over = sum(3 << 6 - 2 * i for i in range(4) if (c % 80 * 4 + i, c // 80 * 8 + j) in solid)
-                want = shapes[said[c] * 8 + j] & ~over; assert shapes[seen[c] * 8 + j] == want, f'pointer at {x}, {y}: the letter in row {c // 80}, column {c % 80}'
-                cut += want != shapes[said[c] * 8 + j]
-    assert cut > 30, cut
+        t = r[4 * n + 3]; assert any(t), 'nothing is dragged'
+        solid = {(max(x - 8, 32) + i, y - 8 + j) for j in range(16) for i in range(16) if t[(j // 8 * 2 + i // 8) * 32 + j % 8 * 4 + i % 8 // 2] >> (0 if i & 1 else 4) & 15}
+        cut += cut_out(*r[4 * n:4 * n + 3], solid, f'dragged to {x}, {y}')
+    assert cut > 20, cut            # (or there was nothing to see)
+    assert cut_out(*r[-3:], {(60 + i, 20 + j) for j, l in enumerate(ARROW) for i, c in enumerate(l) if c == '#'}, 'the arrow after it')
     return f'{cut} lines of letters cut'
 
 
@@ -555,12 +579,12 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, dragged=dragged, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):
     try: return name, True, CASES[name]() or ''
-    except AssertionError as e: return name, False, str(e)
+    except (AssertionError, subprocess.TimeoutExpired) as e: return name, False, str(e)
 
 
 if __name__ == '__main__':

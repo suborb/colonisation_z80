@@ -17,9 +17,29 @@
 #endif
 
 #define FAR_ENOUGH 4                                                /* pixels: less is a click */
+#define SEEN_THROUGH 0xE3                                           /* the transparent colour */
 #define EMPTY_PIC 159                                               /* in the atlas: nothing but what is seen through */
 enum { UP, DOWN, SHOWN, NOTHING };
 static uint8_t state, from_x, from_y, pic, good;
+
+#ifdef AQPLUS
+static void shape(void)                                             /* of what is in the cell */
+{
+    uint8_t line[16];                                               /* (below $C000, for plat_peek()) */
+    static uint8_t x, y;
+    static uint16_t bits;
+
+    for (y = 0; y < 16; y++) {
+        plat_peek(SCRATCH_PAGE, (uint16_t)y << 8, line, 16);
+        for (x = 0; x < 16; x++) {
+            bits <<= 1;
+            if (line[x] != SEEN_THROUGH)
+                bits |= 1;
+        }
+        drag_bits[y] = bits;
+    }
+}
+#endif
 
 static void take_up(uint8_t what)                                   /* `good`: which */
 {
@@ -43,6 +63,9 @@ static void take_up(uint8_t what)                                   /* `good`: w
         art_good(3, ASIDE_Y + 2, good);
         plat_aside(0);
     }
+#ifdef AQPLUS
+    shape();
+#endif
     plat_slide_start();
     slide_pic = 255;
     state = SHOWN;
@@ -67,6 +90,6 @@ uint8_t carry(uint8_t what, uint8_t which) __banked
     }
     if (state != SHOWN)
         return 1;
-    plat_slide(px < 8 ? 0 : px - 8, py - BAR - 8, 1);               /* (over the picture's upper edge is as well) */
+    plat_slide(px < 8 ? 0 : px - 8, py - BAR - 8, DRAGGED);               /* (over the picture's upper edge is as well) */
     return 0;
 }
