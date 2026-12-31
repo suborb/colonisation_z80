@@ -391,7 +391,7 @@ def make_art(out, d, info):
     nbanks = (len(pages) + 1) // 2
     for b in range(nbanks):
         blob = bytes(pages[2 * b].ljust(8192, b'\0')) + bytes((pages[2 * b + 1] if 2 * b + 1 < len(pages) else b'').ljust(8192, b'\0'))
-        (out / f'art_{b}.bin').write_bytes(blob)
+        (out / f'art_{b}.bin').write_bytes(blob if b < nbanks - 1 else blob[:8192])         # (the last has only the towns' records, a page: tales.c comes after them)
     first_page = ART_BANK0 * 2
     tab = bytearray()
     for e in range(len(table) // 5):

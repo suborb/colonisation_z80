@@ -148,6 +148,7 @@ static uint8_t toil(uint8_t i)                          /* a turn's work: 255, o
     if (uwork[i] >> 4 == JOBS) {                        /* no tools left */
         utype[i] = uspec[i] == JESUIT ? MISSIONARY : 0;
         uwork[i] = 0;
+        tell_tale(TALE_NO_TOOLS, 0, 0);
     }
     if (done != LAND_PLOWED)
         trespass(done == LAND_CLEARED ? DIFFICULTY + 5 : DIFFICULTY + 3);

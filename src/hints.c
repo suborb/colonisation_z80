@@ -49,6 +49,7 @@ void hint_forget(void) __banked
     known = 0;
     news_forget();
     battles_forget();
+    tales_forget();
 }
 
 uint8_t hint_due(void) __banked
@@ -57,6 +58,8 @@ uint8_t hint_due(void) __banked
 
     if (battle_due())
         return BATTLE;
+    if (tale_due())
+        return TALE_BOX;
     i = news_due();
     if (i)
         return i;
@@ -108,7 +111,10 @@ void draw_hint(void) __banked
         tell(3, T_TUTORIAL1);
     } else if (hint == BATTLE)
         draw_battle();
-    else if (hint >= NEWS) {
+    else if (hint == TALE_BOX) {
+        draw_tale();
+        return;
+    } else if (hint >= NEWS) {
         draw_news();
         return;
     } else if (hint == PRICES) {

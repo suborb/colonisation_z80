@@ -92,15 +92,6 @@ void speaker(uint8_t who) __banked
         up = who;
 }
 
-void purse_note(uint8_t row) __banked
-{
-    para(row);
-    para_add("(You have ");
-    para_gold();
-    para_add(" gold.)");
-    para_end();
-}
-
 void para_town(uint8_t k) __banked
 {
     char name[33];

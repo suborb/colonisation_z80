@@ -219,10 +219,11 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def full_moves(self, i):
         u = self.units[i]
-        return 0 if u[3] == DEAD or u[0] >= 240 else (mv.UNIT_MOVES[u[2]] + (u[3] == PLAYER and u[2] in mv.SHIPS and self.has_father(congress.MAGELLAN))) * mv.THIRD              # (none for a unit in Europe or on the ocean)
+        return 0 if u[3] == DEAD or u[0] >= 240 or self.flag[i] & 2 and u[2] in mv.SHIPS else (mv.UNIT_MOVES[u[2]] + (u[3] == PLAYER and u[2] in mv.SHIPS and self.has_father(congress.MAGELLAN))) * mv.THIRD              # (none for a unit in Europe or on the ocean)
 
     def end_turn(self):
         self.events = []
+        self.mend()
         self.moves = [self.full_moves(i) for i in range(len(self.units))]
         self.europe_turn()
         self.colony_turn()
@@ -262,7 +263,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         v = self.world.terrain(u[0], u[1])
         if mv.is_water(v) or (v >> 5) == 5 or (v & 31) == 24:           # not at sea, on mountains or arctic (KNOWN: Pedia/messages for sea and mountains)
             return False
-        return not any((c[0], c[1]) == (u[0], u[1]) for c in self.cols) and not any((w[0], w[1]) == (u[0], u[1]) for w in self.vils)
+        return not any(max(abs(c[0] - u[0]), abs(c[1] - u[1])) < 2 for c in self.cols) and not any((w[0], w[1]) == (u[0], u[1]) for w in self.vils)
 
     def colony(self, k):
         c = self.cols[k]

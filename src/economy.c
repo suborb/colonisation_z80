@@ -775,7 +775,7 @@ static void shortages(uint8_t had_food)                /* TABLE (hunk 93 +$13BA 
             tell_later(EV_LOW_FOOD, rec_col, 0, stock(G_FOOD));      /* (32 people eat 64, so it is less than 256) */
     }
     for (g = 1; g < 16; g++)
-        if (shrt[g] && shrt[g] >= used[g])              /* none at all */
+        if (g != G_HORSES && shrt[g] && shrt[g] >= used[g])     /* none at all (of horses: foals without food) */
             tell_later(EV_OUT_OF, rec_col, g, 0);
 }
 

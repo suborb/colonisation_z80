@@ -82,7 +82,8 @@ void lose_village(uint8_t n, uint8_t ours) __banked
         left++;
         d_add(t_herds + t, -(d_get16(t_herds + t) / left));
         d_add(t_horses + t, -(d_get16(t_horses + t) / left));
-    }
+    } else
+        tell_tale(TALE_EXTINCT, t, 0);
 }
 
 void plunder(uint8_t k, uint8_t winner) __banked          /* town k is about to change hands */

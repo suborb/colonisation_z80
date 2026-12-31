@@ -115,6 +115,10 @@ CASES = {
     'a job': (AMERICA + SHIP + TOWN + bar('Jobs') + click(100, 60), dict(menu=0), lambda m: m('open_col') != 255 and field(m) is not None and m.ram[RECORDS + m('open_col') * economy.SIZE + economy.R_FOLK] == 5),        # (a lumberjack)
     'waits for the ship': (IN_PORT + ABOARD + ABOARD, {}, lambda m: m('uflag', SOLDIER) == 16),
     'and no longer': (IN_PORT + ABOARD + drag((166, 136), (230, 136)), {}, lambda m: m('uflag', SOLDIER) == 0),
+    **{f'outside: {name}': (IN_PORT + click(166, 136) + click(166, 136) + click(60, 8 * line + 12), dict(menu=0), lambda m, to=to: m('open_col') != 255 and m('uflag', SOLDIER) == to)
+       for name, line, to in (('fortify', 3, 1), ('sentry', 2, 16))},
+    'fortified, and awake again': (IN_PORT + click(166, 136) + click(166, 136) + click(60, 36) + click(166, 136) + click(60, 20), dict(menu=0), lambda m: m('open_col') != 255 and m('uflag', SOLDIER) == 0),
+    'another profession': (IN_PORT + click(166, 136) + click(166, 136) + click(60, 44), {}, lambda m: m('menu') != 0 and m('menu_n') > 6),
     'the ship is chosen': (IN_PORT + ABOARD + bar('Exit'), dict(open_col=255, sel=N)),
     'they sail': (IN_PORT + ABOARD + bar('Exit') + click(152, 72), {}, lambda m: [m('ux', N), m('uy', N), m('ux', SOLDIER), m('uy', SOLDIER), m('uboard', SOLDIER)] == [48, 40, 48, 40, N + 1]),
     'the last one stays': (IN_PORT + drag((8, 56), (10, 152)), {}, lambda m: m('open_col') != 255 and field(m) is not None),

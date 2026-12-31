@@ -77,6 +77,10 @@ static void draw_said(void)
     static uint8_t row, text;
 
     tribe = told_s[0];
+    if (n_said >= WAGON_LOST) {
+        wagon_words(n_said == WAGON_LOST, n_tribe);
+        return;
+    }
     text = said_text[n_said];
     row = 3;
     if (n_said == NO_NEED) {
@@ -194,16 +198,6 @@ void draw_village(void) __banked
 #pragma bssseg BANK_36
 
 static const uint8_t tale_text[4] = { T_DEADCONVERTS, T_TIMECHANGE, T_SOONRETIRING0, T_SOONRETIRING1 };       /* (told by news.c in a box, as EV_FAITH with these) */
-
-void tidings(void) __banked                             /* PORT: he is warned ten years before the end */
-{
-    if (turn == 108 && !(options & NO_HINTS))
-        tell_later(EV_FAITH, 255, 1, 0);
-    else if (turn == PEACE_ENDS - 20 && !rebellion)
-        tell_later(EV_FAITH, 255, 2, 0);
-    else if (turn == WAR_ENDS - 20 && rebellion == AT_WAR)
-        tell_later(EV_FAITH, 255, 3, 0);
-}
 
 void draw_converts(uint8_t k, uint8_t tribe) __banked
 {

@@ -1,9 +1,15 @@
-/* What the status line says of the selected unit, or of the square under the map cursor.  In code bank B (bank 24). */
+/* What the status line says of the selected unit, or of the square under the map cursor.  In code bank P (bank 30; on the Aquarius+ 43). */
 #include "game.h"
 
-#pragma codeseg BANK_24
-#pragma constseg BANK_24
-#pragma bssseg BANK_24
+#ifdef AQPLUS
+#pragma codeseg BANK_43
+#pragma constseg BANK_43
+#pragma bssseg BANK_43
+#else
+#pragma codeseg BANK_30
+#pragma constseg BANK_30
+#pragma bssseg BANK_30
+#endif
 
 /* ---- the status line's second row: the selected unit, or what is under the map cursor (the first row, and the King's question over both, is draw_status) ---- */
 static uint8_t terr_open(uint8_t v) { v >>= 5; return v == 0 || v == 2 || v == 6; }      /* no hills or mountains */

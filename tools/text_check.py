@@ -21,6 +21,47 @@ def enum(f, first):
     return out
 
 
+SITES = {'SEA': 'at sea', 'NEAR': 'too near', 'MOUNTAIN': 'mountains', 'ARCTIC': 'arctic', 'NO_PORT': 'access to the ocean', 'NO_SPACES': 'productive', 'NO_WOOD': 'forested'}
+
+
+def check_sites(c, draw, cu, val, put):
+    """what is said before a town is founded, on every square of the map, with one town in it: the first unit is a pioneer"""
+    seen = {}
+    land, prime = (ctypes.c_uint8 * 4176).in_dll(c, 'terrain_map'), (ctypes.c_uint8 * 2088).in_dll(c, 'resource_map')
+    level, cu('setup')[0] = cu('setup')[0], 0
+    water = lambda v: bool(c.is_water_sq(v))
+    places = {(cu('cx')[k], cu('cy')[k]) for k in range(val('nc').value)}
+    val('options').value = 0
+    for y in range(2, 68):
+        for x in range(2, 56):
+            cu('ux')[0], cu('uy')[0] = x, y
+            c.hint_forget(); ok = c.good_site(0); got = None
+            if not ok:
+                c.tale_due(); put(hint=8); draw(f'site {x} {y}', c.draw_hint, 24); shown = ' '.join(bytes(small_now(c)).decode('latin1').replace('\0', ' ').split())
+                got = next(k for k, w in SITES.items() if w in shown); put(hint=0)
+            around = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+            v = land[y * 58 + x]
+            if (x, y) in places: want = None
+            elif water(v): want = 'SEA'
+            elif places & set(around): want = 'NEAR'
+            elif v >> 5 == 5: want = 'MOUNTAIN'
+            elif v & 31 == 24: want = 'ARCTIC'
+            elif not c.coastal(x, y): want = 'NO_PORT'
+            else:
+                sq = [(land[b * 58 + a], prime[(b * 58 + a) >> 1] >> 4 * (b * 58 + a & 1) & 15) for a, b in around]
+                spaces = sum(not water(t) and (t & 32 or t & 31 not in (1, 24)) and 1 or 0 for t, _ in sq) + sum(p not in (0, 14) for _, p in sq)
+                wood = any(not water(t) and not t & 32 and 8 <= t & 31 < 24 for t, _ in sq)
+                want = 'NO_SPACES' if spaces < 4 else None if wood else 'NO_WOOD'
+            assert got == want, (x, y, got, want)
+            seen[want] = seen.get(want, 0) + 1
+            if want in ('NO_PORT', 'NO_SPACES', 'NO_WOOD') and seen[want] < 4:
+                put(hint=8); assert c.hint_does(4, 255) == 1; draw(f'{want} {x} {y}', c.draw_hint, 24)
+                does = c.hint_does(13, 255); assert does == 5 or c.tale_due(), does
+                c.hint_forget(); assert not c.good_site(0) and c.tale_due(); assert c.hint_does(13, 255) == 2 and not c.tale_due()      # (the first line: no)
+                val('options').value = 32; assert c.good_site(0); val('options').value = 0
+    cu('setup')[0] = level; print(f'places for a town: {seen}'); c.hint_forget(); put(hint=0); assert len(seen) >= 7, seen
+
+
 def check_hints(c, draw, cu, val, put):
     """the news of the turn, with everything that can happen in it, the prices, and the two hints"""
     ours = [k for k in range(val('nc').value) if cu('cnation')[k] == 0]
@@ -73,6 +114,27 @@ def check_hints(c, draw, cu, val, put):
     put(hint=1); draw('prices', c.draw_hint, 24)
     cu('price')[:16] = prices
     put(hint=2); draw('hint land', c.draw_hint, 24)
+    # what has a box of its own: one after another, not when the reports are off
+    tales = re.search(r'enum \{ (TALE_SEASONED.*?)\};', re.sub(r'/\*.*?\*/', '', head, flags=re.S), re.S)[1].replace(',', ' ').split()
+    wanted = {'SEASONED': 'Seasoned', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', **SITES}
+    for kind, name in enumerate(tales):
+        for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((3, ours[0]), (7, ours[0])):
+            if name == 'TALE_REFIT' and arg > 18: continue
+            c.hint_forget(); val('options').value = 16; c.tell_tale(kind, arg, town); assert bool(c.tale_due()) == (kind >= tales.index('TALE_SEA')); c.hint_forget()
+            val('options').value = 0; c.tell_tale(kind, arg, town); assert c.hint_due() == 8
+            put(hint=8); draw(f'{name} {arg}', c.draw_hint, 24)
+            shown = ' '.join(l.decode('latin1').replace('\0', ' ') for l in [bytes(small_now(c))]); assert wanted[name[5:]] in ' '.join(shown.split()), (name, shown)
+            assert c.hint_does(13, 255) == 2 and not c.tale_due()
+            put(hint=0)
+    for lost in (0, 1): draw(f'wagon {lost}', lambda: c.wagon_words(lost, 3), 24)
+    # every ten per cent of rebels
+    c.hint_forget(); put(rebels=8); c.tale_due(); told = []
+    for n in (9, 12, 19, 20, 26, 25, 17, 15, 9, 52):
+        put(rebels=n); c.tidings()
+        told.append(c.tale_due())
+        if told[-1]: put(hint=8); c.hint_does(13, 255); put(hint=0)
+    assert told == [0, 1, 0, 1, 0, 0, 0, 1, 0, 1], told
+    c.hint_forget()
     # a pioneer before the first town, wherever he may stand: told at once where it is good, and only once in a game
     towns, was, units = cu('cnation')[:], val('sel').value, [cu(a)[:] for a in ('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves')]
     for k in ours: cu('cnation')[k] = 1
@@ -88,6 +150,7 @@ def check_hints(c, draw, cu, val, put):
                 if good < 9: put(hint=3); draw(f'hint place {x} {y}', c.draw_hint, 24)
             val('options').value = 16 | 32; c.hint_forget(); assert not c.hint_due()
     assert 8 < good < 400, f'{good} good places'
+    check_sites(c, draw, cu, val, put)
     cu('cnation')[:] = towns; put(sel=was)
     for a, v in zip(('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves'), units): cu(a)[:] = v
     put(hint=0); val('options').value = old
@@ -161,7 +224,7 @@ def main(show):
             if boxed: littles.extend([name] * val('small_letters').value)
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if (not faces) != bool(re.match(r'news|prices|name|page|hall|tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'news|TALE_KING|wagon|prices|name|page|hall|tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             if name.startswith('europe'):               # (the harbour is its picture, and the only one; words over it are meant)
                 if [f[1] for f in faces] != [104, 104] or rows[4].split() != ['Recruit', 'Purchase', 'Train'] or not rows[10].strip().startswith('Press Enter for: '): bad.append(f'{name}: {faces}, {rows[2:11]}')
                 faces = []

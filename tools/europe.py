@@ -314,6 +314,7 @@ class Europe:
             elif u[0] == TO_EUROPE:
                 turns, at = 0, IN_PORT
                 self.events.append((None, 'port', u[2]))
+                self.flag[i] &= ~2                              # (repaired)
                 if any(h[0] == i for h in self.holds): self.cut(woodcuts.CARGO)
             else:
                 at, turns = self.landfall(i) or (TO_AMERICA, 1)

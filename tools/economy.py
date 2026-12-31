@@ -322,7 +322,7 @@ class Colony:
         if self.short[FOOD]:
             if had_food or self.pop() == 1: self.told.append(('NO_FOOD', 0, 0))
         elif loss > 0 and self.stock(FOOD) < 4 * loss: self.told.append(('LOW_FOOD', 0, min(255, self.stock(FOOD))))
-        self.told += [('OUT_OF', g, 0) for g in range(1, 16) if self.short[g] and self.short[g] >= self.used[g]]
+        self.told += [('OUT_OF', g, 0) for g in (SUGAR, TOBACCO, COTTON, FURS, LUMBER, ORE, TOOLS) if self.short[g] and self.short[g] >= self.used[g]]
         self.dig_out(rnd, events)
         # liberty (WINDOWS): both counts fade by a 64th
         bells, cap, sons = u16(r, R_BELLS), u16(r, R_BELLS_CAP), self.sons()

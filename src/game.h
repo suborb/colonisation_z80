@@ -273,7 +273,7 @@ uint8_t free_slot(void);
 #define DRAKE 13
 #define SEPULVEDA 23
 #define FORT 1                           /* uflag: dug in; */
-#define HURT 2                           /* a damaged gun */
+#define HURT 2                           /* a damaged gun, or a ship under repair (uwork: for how long) */
 extern uint8_t uflag[MAXU];
 extern uint8_t fight;                    /* the screen of a fight: 0 none */
 void draw_fight(void) __banked;
@@ -435,7 +435,7 @@ extern uint8_t cause[CAUSE];             /* saved as it is: */
 #define NEVER 65535                      /* pact_until */
 uint8_t ended(void);                     /* is the game over? */
 void para_date(uint16_t t);              /* the year of turn t, with the season from 1600 on */
-void tidings(void) __banked;             /* visit.c: as a turn ends, what the calendar brings */
+void tidings(void) __banked;             /* tales.c: as a turn ends, what the calendar brings */
 #define levy cause[2]                    /* the King's ground forces when the war began */
 #define force (cause + 3)                /* what he can still send: regulars, cavalry, artillery, men-o-war */
 #define FORCE_0 31
@@ -528,7 +528,7 @@ extern uint8_t hint;                    /* a box is up: which */
 uint8_t hint_due(void) __banked;        /* is there something to tell now?  Asked once a frame while the map waits for the player */
 void hint_forget(void) __banked;        /* another game: its prices are not news */
 uint8_t hint_does(uint8_t key, uint8_t row) __banked;     /* the key, or the row that was clicked, or 255: what is to be done */
-enum { HINT_STAYS, HINT_MOVED, HINT_CLOSES, HINT_TOWN, HINT_EUROPE };        /* (HINT_TOWN: `spot`) */
+enum { HINT_STAYS, HINT_MOVED, HINT_CLOSES, HINT_TOWN, HINT_EUROPE, HINT_FOUND };        /* (HINT_TOWN: `spot`) */
 void draw_hint(void) __banked;
 uint8_t good_place(uint8_t x, uint8_t y) __banked;       /* pioneer.c */
 /* news.c (code bank B): the list of what the turn brought */
@@ -542,6 +542,20 @@ uint8_t still(uint8_t kind, uint8_t k, uint8_t arg) __banked;        /* economy.
 uint8_t no_town(void) __banked;
 /* battle.c: attacks on the player, each told in a box when the map waits for him again */
 #define BATTLE 7                        /* hint */
+/* tales.c: what is told in a box of its own, in the Amiga's words */
+#define TALE_BOX 8                      /* hint */
+enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES,      /* reports; */
+       TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
+       TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
+void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;
+void tales_forget(void) __banked;
+uint8_t tale_due(void) __banked;        /* is there one? */
+void draw_tale(void) __banked;
+uint8_t tale_does(uint8_t key, uint8_t row) __banked;           /* HINT_* */
+uint8_t good_site(uint8_t from) __banked;       /* 1: the chosen unit may go on and found a town; 0: something is said first (from: a question that need not be asked again, or 0) */
+uint8_t founds_at_once(void) __banked;
+void wagon_words(uint8_t lost, uint8_t tribe) __banked;
+void mend(void) __banked;               /* a turn for the ships under repair in a town */
 uint8_t battle_due(void) __banked;      /* is there one?  It is taken off the list, for draw_battle() */
 void draw_battle(void) __banked;
 void battle_seen(void) __banked;

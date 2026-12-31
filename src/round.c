@@ -13,6 +13,7 @@ void end_turn(void) __banked
 {
     uint8_t i;
 
+    mend();
     for (i = 0; i < nu; i++)
         umoves[i] = full_moves(i);
     ev_kind = EV_NONE;

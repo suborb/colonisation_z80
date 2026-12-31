@@ -30,7 +30,8 @@ GREET, HOLD, SELL, BUY_WHICH, BUY, SAID = range(1, 7)
 # what they say at the end (`said`)
 (NOT_MET, MAD_AT_SHIPS, NO_TRADE, NO_NEED, NO_MORE, HAGGLED, EMPTY, POOR, DONE, LEARN_MAD, LEARN_CRIMINAL, LEARN_CONVERT, LEARN_MASTER, LEARN_ALREADY, LEARN_SLOW, LEARNED,
  CHIEF_BORED, CHIEF_KILL, CHIEF_GUIDES, CHIEF_TALES, CHIEF_GIFT, MISSION_SAID) = range(22)       # (MISSION_SAID + 0-3: curious, cautious, offended, hostile)
-TRIBUTE_PAID, TRIBUTE_POOR, TRIBUTE_LAUGH, TRIBUTE_NO = range(MISSION_SAID + 4, MISSION_SAID + 8)      # TABLE: @EXTORTSTUFF, POOR, LAUGH and NO
+TRIBUTE_PAID, TRIBUTE_POOR, TRIBUTE_LAUGH, TRIBUTE_NO = range(MISSION_SAID + 4, MISSION_SAID + 8)
+WAGON_LOST, GRUDGED = MISSION_SAID + 8, MISSION_SAID + 9         # TABLE: @KILLWAGONS, @GRUDGEWAGONS      # TABLE: @EXTORTSTUFF, POOR, LAUGH and NO
 SKILL_SCOUT, FISHERMAN = 22, 8
 ATTACK = {1: 2, 4: 3, 6: 5, 7: 5, 8: 6, 9: 4, 11: 7}             # TABLE: the land units that frighten a village (more than 1)
 
@@ -418,12 +419,13 @@ class Natives:
             return
         pick, last = a['pick'], a['pick'] == a['n'] - 1
         v = self.village[a['v']]
-        if self.visit == SAID or last and self.visit != SELL:
+        if self.visit == SAID and a['said'] == GRUDGED: self.trade(v)
+        elif self.visit == SAID or last and self.visit != SELL:
             self.visit = 0
         elif self.visit == GREET:
             what = WHAT[self.units[a['unit']][2]]
             if pick == 1: self.extort(v)
-            elif what == TRADE: self.trade(v)
+            elif what == TRADE: self.drive_in(v)
             elif what == LIVE: self.live(v)
             else: self.chief(v)
         elif self.visit == HOLD:
@@ -440,9 +442,17 @@ class Natives:
 
     def ships_holds(self): return self.ships_holds_of(self.nat['unit'])
 
+    def drive_in(self, v):
+        """TABLE (hunk 89 +$39FA): a wagon train comes to a tribe that is very angry"""
+        anger = self.tribe[v['tribe']]['anger']
+        if anger < 75: return self.trade(v)
+        roll = self.range(0, 500)
+        if roll <= anger:
+            self.lose_unit(self.nat['unit'])
+            return self.say(WAGON_LOST)
+        self.say(NO_TRADE if roll <= 2 * anger else GRUDGED)
+
     def trade(self, v):
-        if self.tribe[v['tribe']]['anger'] >= 75:
-            return self.say(NO_TRADE)
         holds = self.ships_holds()
         if not holds:
             self.wanted(v, self.trade_lists(v)[1])

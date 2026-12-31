@@ -173,20 +173,20 @@ class Player(play_check.Both):
         self.ref('s'); g.sure = 0
         self.tap(ord('s'))
 
-    def town(self):
+    def town(self, at=None):
         """a click, or somebody or something carried from one place to another"""
         g, r = self.g, self.rnd
         def place():
             if r.random() < .4: return r.randrange(48), r.randrange(16, 64)
             if r.random() < .8: return r.choice(((r.randrange(160), PEOPLE), (r.randrange(160, 256), PEOPLE), (r.randrange(160, 210), PEOPLE), (r.randrange(30), PEOPLE), (r.randrange(88), PORT), (r.randrange(88, 150), PORT), (r.randrange(256), STORE), (8 * 16 + r.choice((0, 6, 6, 7, 7)) * 16 + 5, STORE)))
             return r.randrange(256), r.randrange(192)
-        a = place()
-        b = place() if r.random() < .6 else a
+        a = at or place()
+        b = place() if not at and r.random() < .6 else a
         (what, who), (to, there) = self.spot(*a), self.spot(*b)
         if THE_ITEM in (what, to): return               # (item())
         rec, pop, chosen = g.recs[g.open], g.cols[g.open][3], what == A_PERSON and who != g.csel
         where = lambda i: next((NAME[d] for d in range(8) if rec[ec.R_FIELD + d] == i), None)
-        had = self.val('outsider').value
+        had, ship = self.val('outsider').value, g.ship
         if what == A_PERSON and (chosen or had != 255) or what == AN_OUTSIDER and who != had or what == THE_SHIP and who != g.ship or what == A_GOOD and (who != g.good or had != 254): g.sure = 0
         self.drag(a, b)
         if what == A_PERSON: self.ref(*['space'] * ((who - g.csel) % pop))
@@ -197,8 +197,9 @@ class Player(play_check.Both):
         if (what, who) == (to, there):
             if what == A_FIELD: did = 'field', self.ref(NAME[who])
             elif what == A_SHOP: did = 'shop', self.send(who)
-            elif what == THE_SHIP: did = 'a ship', None
-            elif what == A_PERSON and not chosen and had == 255 or what == AN_OUTSIDER and who == had: did = 'jobs', self.jobs(True)
+            elif what == THE_SHIP and who != ship: did = 'a ship', None
+            elif what == A_PERSON and not chosen and had == 255: did = 'jobs', self.jobs(True)
+            elif what == THE_SHIP or what == AN_OUTSIDER and who == had: did = self.stand(who), None
         elif what == A_PERSON:
             if to == A_FIELD: did = 'carried to a field', self.ref(NAME[there])
             elif to == A_SHOP: did = 'carried to a shop', self.send(there)
@@ -234,11 +235,33 @@ class Player(play_check.Both):
             assert g.colony(g.open).has(ec.CUSTOM_HOUSE) and self.menu_text()[0] == 'Which cargos shall we export?'
             did = 'the custom house', self.tap(27)
         self.seen['in a town: ' + (did[0] if did else 'nothing')] += 1
+        if not at and what == to and who == there and what in (AN_OUTSIDER, THE_SHIP) and g.open is not None and not self.val('menu').value: self.town(a)      # (once more: the menu)
 
     def menu_text(self):
         """the lines of the open menu, and nothing beside them"""
         x = self.val('menu_left').value // 4
         return [re.sub(r'\0+', ' ', bytes(self.arr('small', 24 * 65, ctypes.c_char)).decode('latin1')[65 * n + x:65 * n + x + self.val('menu_wide').value // 4]).strip() for n in range(1, 1 + self.val('menu_n').value)]
+
+    def stand(self, i):
+        """the menu of somebody outside the gate, or of a ship in port: his orders, and the list of professions or the holds"""
+        g, r, ship = self.g, self.rnd, self.g.units[i][2] > 11
+        text, pick = self.menu_text(), self.val('menu_pick').value
+        assert text[1:] == ['Clear orders (activate)', *(('Sentry', 'Anchor in harbor (fortify)', 'Unload all cargo') if ship else ('Sentry / Board ship', 'Fortify', 'Change profession')), 'No changes'], text
+        assert text[0].startswith('Options for ') and pick == (1 if g.flag[i] & 49 else 3), (text, pick, g.flag[i])
+        n = r.choice((0, 1, 1, 2, 3, 3, 4, 5))
+        if not n: self.tap(27)
+        elif r.random() < .5: self.click(self.val('menu_left').value + 40, 8 * n + 12)
+        else:
+            for _ in range((n - pick) % 5): self.tap(CODE['DOWN'])
+            self.tap(13)
+        if n == 4 and not ship:
+            self.jobs(True)
+            return 'jobs, from the menu'
+        assert not self.val('menu').value
+        if n == 4:
+            for k in reversed([k for k, h in enumerate(g.holds) if h[0] == i]): g.by_hand('empty', k)
+        elif 0 < n < 4: g.flag[i] = g.flag[i] & ~49 | (0, 16, 1)[n - 1]
+        return f'orders {n}'
 
     def jobs(self, opened=False):
         """the menu of jobs, for the chosen colonist or the one outside: every line of it is what the rules say, and one is taken"""

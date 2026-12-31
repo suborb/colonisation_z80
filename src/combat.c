@@ -376,16 +376,20 @@ void send_home(uint8_t i, uint8_t by) __banked            /* a damaged ship: to 
             }
         }
     umoves[i] = 0;
+    k = defence_of[utype[i]];                       /* TABLE (hunk 86 +$D02, hunk 79 +$1C6): a turn for each point of the winner's defence, at most for each of its own */
+    n = by < k ? by : k;
+    if (utype[i] == FRIGATE && n < 12)
+        n = 12;
+    if (!n)
+        n = 1;
+    uflag[i] = HURT;
     if (where != NONE) {
         ux[i] = cx[where];
         uy[i] = cy[where];
+        uwork[i] = n;                               /* (mend(): half as long as in Europe) */
     } else if (rebellion)
         gone(i);                                   /* (Europe is closed) */
     else {
-        n = utype[i] == FRIGATE ? 4 : 1;
-        k = defence_of[utype[i]];
-        if (k > by && k - by > n)
-            n = k - by;
         ux[i] = TO_EUROPE;
         uy[i] = n;
     }

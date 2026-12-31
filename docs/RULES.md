@@ -144,8 +144,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - A village loses a size each time it is beaten, and burns at size 1: treasure by the tribe's level (most in a capital, whose fall makes the whole tribe submit), perhaps a convert when it had your mission.
 - Attacking makes a tribe angrier: 7, twice that for a village, 42 for a capital. At 75 (or 128 for one village) its braves attack. A raid that is beaten off may still steal goods or gold, burn a
   building or damage a ship; walls help. One that wins kills a colonist, or destroys a town of one; your last town cannot fall. Each raid calms the tribe. A village raises a new brave for each it lost.
-- Differences on purpose (PORT): the question before every attack; attacks on the player are told together after the turn, with the table of the fight; braves walk straight to the nearest town within 5 squares of home; a damaged ship is in Europe for the repairs, or at once in a town with a
-  drydock, and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
+- Differences on purpose (PORT): the question before every attack; attacks on the player are told together after the turn, with the table of the fight; braves walk straight to the nearest town within 5 squares of home; a damaged ship goes to the nearest town with a
+  drydock or to Europe (TABLE, hunks 86 +$D02 and 79 +$122: in Europe a turn for each point of the winner's defence, twice that of a winner on land, at most its own defence, a frigate at least 12; half as long in a town), and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
 - MANUAL: a warship slows enemy ships that pass beside her, unless they slip past, and attacks those that come and go; the computer's warships chase and attack, and lie off an enemy's port. PORT: she slows ships
   with fewer guns than she has, by a square's movement, by chance from the two speeds; the computer sees ships within 6 squares and fights at 1 to 2 or better. A rival with 700 gold and no warship at sea sometimes
   sends one from turn 60 on: a frigate in a war with the player, else a privateer, which attacks in peace too and can be attacked without breaking the peace.
@@ -371,7 +371,11 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - WINDOWS (@RETIRE, LabelsENG): retiring; the hall of fame has five entries, by rating: the name, President (the war is won), General (it was declared) or Leader, nation, year, score, rating. After a won war there is a picture (Win.pik).
 - WINDOWS (@CARGOLOAD, @CARGOUNLOAD): L and U on the map.
 - PORT: names have at most 23 letters, a town's 15. They are saved since version 12 of the saved games. The game begins again by reading its own file once more, which is still open.
-- Not in: @REFIT, a ship that has completed its repairs: here she is repaired at once in a town with a drydock, or on her arrival in Europe.
+- TABLE (the Amiga's program): a box of its own (src/tales.c) for a scout who is seasoned now (hunk 89 +$414E), a pioneer without tools (hunk 62 +$1E0), a repaired ship (hunk 79 +$2DA), a lower tax (hunk 96 +$6422), a tribe that is
+  gone (hunk 89 +$27E), and rebels in all the colonies at every ten per cent, up or down (hunk 70 +$2328). PORT: whom the King has beaten comes from the turn.
+- TABLE (hunk 15 +$17F4): no town on mountains, at sea, or next to another town, anybody's; he is asked first where there is no ocean, and at the two lowest levels where fewer than 4 squares are of use (a prime resource counts as one more)
+  or none is forest. PORT: no town in the arctic either; the questions stay away with the hints off, and are not asked from the O menu.
+- TABLE (hunk 89 +$39FA): a wagon train that comes to trade with a tribe of anger 75 or more: a number from 0 to 500; up to the anger she is lost, up to twice the anger sent away, else let in with a grudge.
 - assets/common is what tools/mkdata.py makes of the Amiga game. It is in git, so that `make zxn` needs nothing of the Amiga game; most of the checkers do (the save Colony04.sav, and the texts).
 
 ## Implemented: src/slide.c (units slide from square to square; checked by `tools/aq_check.py moves` and `tools/game_check.py moves`)

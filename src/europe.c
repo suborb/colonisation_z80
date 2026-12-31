@@ -631,6 +631,10 @@ static void ships_turn(void)
             at = IN_PORT;
             y = 0;
             note(EV_PORT, utype[i]);
+            if (uflag[i] & HURT) {
+                uflag[i] &= ~HURT;
+                tell_tale(TALE_REFIT, utype[i], 255);
+            }
             for (j = 0; j < nhold; j++)
                 if (hold_ship[j] == i)
                     cut(CUT_CARGO);
@@ -754,6 +758,8 @@ void taxes(void) __banked                                        /* every 18 tur
     }
     if (tax != was)
         note(EV_TAX, tax);
+    if (tax < was)
+        tell_tale(TALE_KING, was - tax, 0);
     if (tax > was && find_party())
         tax_rise = tax - was;
 }

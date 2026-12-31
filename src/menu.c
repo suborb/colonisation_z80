@@ -28,9 +28,18 @@ static uint8_t has_kit(uint8_t t)                                   /* is there 
     return (t != SCOUT && t != DRAGOON) || was == SCOUT || was == DRAGOON || stock(G_HORSES) >= 50;
 }
 
+static const char *const kit_text[] = { "", "100 Tools", "50 Muskets", "50 Horses", "Muskets, Horses", "" };       /* what each trade outside takes with it; in the main code, as the bank is full */
+
+#ifdef AQPLUS                           /* (in the main code there) */
+static const char *const shop_text[] = { "Whom shall we recruit?", "What shall we purchase?", "Which skill, of the University?" };
+#endif
+
 #pragma codeseg BANK_37
 #pragma constseg BANK_37
 #pragma bssseg BANK_37
+#ifndef AQPLUS
+static const char *const shop_text[] = { "Whom shall we recruit?", "What shall we purchase?", "Which skill, of the University?" };
+#endif
 #include "tune_names.h"
 
 #define KEY_SYM(c) ((c) | SYM)
@@ -59,12 +68,10 @@ static const char *const menu_line[] = {
 
 static const char *const dock_text[] = { "Board the next ship", "Stay on the docks", "Go to the front", "Arm: 50 muskets", "Sell the muskets", "Equip: 100 tools", "Sell the tools", "Equip: 50 horses", "Sell the horses",
     "Bless as missionary", "No longer missionary", "No changes" };
-static const char *const shop_text[] = { "Whom shall we recruit?", "What shall we purchase?", "Which skill, of the University?" };
 static const uint8_t shop_from[] = { 0, 3, 3 + BUY_LINES, SHOP_LINES };        /* entries of Europe's list */
-static const char *const kit_text[] = { "", "100 Tools", "50 Muskets", "50 Horses", "Muskets, Horses", "" };       /* what each trade outside takes with it */
 static const char *const option_text[] = { "Show Indian Moves", "Show Foreign Moves", "Show My Moves", "Fast Piece Slide", "Turn Reports", "Tutorial Hints" };        /* (the bits of options) */
 static const uint8_t type_of[] = { COLONIST, DIGGER, SOLDIER, SCOUT, DRAGOON, PRIEST_TYPE };                   /* the trades outside, as the Amiga lists them */
-static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, 0, DOCK_COL, 5, 5, 0, 5, 10, 10, 2, 23, 44 };     /* below its word in the bar */
+static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, 0, DOCK_COL, 5, 5, 5, 0, 5, 10, 10, 2, 23, 44 };     /* below its word in the bar */
 
 static uint8_t menu_n, menu_from, find_from, menu_page, menu_keys[MOST_LINES], menu_left, menu_wide, menu_tab;  /* (menu_from: where it begins in menu_line; left, wide and tab, where the second column is: pixels) */
 
@@ -94,7 +101,7 @@ static uint8_t offered(uint8_t key)
     switch (key) {
     case 'a': return 0;
     case 'f': return !is_ship(t) && !uboard[sel];
-    case 'b': return can_found(sel);
+    case 'b': return t <= 5 && !in_town();       /* (good_site() says why he cannot) */
     case 'j': return can_join(sel);
     case 'p': case 'r': return t == PIONEER && !uboard[sel] && !in_town();
     case 'R': return is_ship(t) && !rebellion;
@@ -238,6 +245,10 @@ static void menu_row(uint8_t i)
         if (key < DOCK_NOTHING && dock_can(outsider, key) == 2)
             ink = RED;
         break;
+    case STAND_MENU:
+        plank(i + 1, gold_one ? GOLD : BG_HEAD);
+        stand_row(i, menu_left + 5, ink);
+        return;
     case JOB_MENU:
         if (!i) {
             plank(1, BG_HEAD);
@@ -342,6 +353,9 @@ void open_menu(uint8_t which) __banked
         menu_n = 6;
     } else if (which == TOWNS_MENU) {
         menu_n = 8;
+    } else if (which == STAND_MENU) {
+        menu_n = 6;
+        menu_pick = stand_menu(spot);
     } else if (which == CUSTOM_MENU) {
         menu_n = 17;
     } else if (which == LOAD_MENU || which == UNLOAD_MENU) {

@@ -29,7 +29,7 @@ On the map (Esc on a Next is BREAK, or Caps Shift and Space; Edit does the same)
 | W | wait: the next of your units that has movement left |
 | Space | no orders for this unit this turn; with nobody selected: the next unit, or the end of the turn when all have moved |
 | N | end the turn |
-| B, J | found a colony here, or join the one here (muskets, tools and horses are handed in) |
+| B, J | found a colony here (not next to another town; you are warned about a poor place), or join the one here (muskets, tools and horses are handed in) |
 | F / S | fortify: harder to beat, and passed over / sentry: passed over, and boards a ship that leaves the town |
 | A | activate the unit under the cursor (this also stops a pioneer's work) |
 | P / R | a pioneer clears the forest, or plows open land / builds a road |
@@ -93,7 +93,9 @@ A click on a good tells how much of it is made and used, a click on a ship choos
 | U with nothing to unload | the same for the chosen good |
 | Enter or Esc | close |
 
-The list of professions (a second click on somebody, J, or Jobs in the bar), for the people of the town and for those outside: at the top who he is (Master Distiller), then every job there is work for, with what he would make; the one he is an expert in is in yellow. For the fields there are two figures, 3/4 Food: on the square where he is, and on the best
+A click on somebody outside who is chosen already, or on the chosen ship or wagon train in port, opens the menu of orders: "Clear orders (activate)" wakes one who is fortified (F) or on sentry (S), so that he can be moved again; "Sentry / Board ship"; "Fortify"; "Change profession", the list below; for ships and wagons "Unload all cargo".
+
+The list of professions (a second click on somebody of the town, "Change profession" for somebody outside, J, or Jobs in the bar), for the people of the town and for those outside: at the top who he is (Master Distiller), then every job there is work for, with what he would make; the one he is an expert in is in yellow. For the fields there are two figures, 3/4 Food: on the square where he is, and on the best
 one that is free. Whoever has a square stays on it and changes what he grows there; if nothing of that kind grows on it, or he comes from a building or from outside, he goes to the best square. Then what he can be outside the town, if the gear is in the warehouse: colonist, pioneer,
 soldier, scout, dragoon, missionary (with a church). (CLEAR SPECIALTY) makes him an ordinary free colonist, after a question. (More) turns the page when the list is long.
 
@@ -144,7 +146,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   beside your towns, threaten him, or pay him to go to war with somebody else, or with a native tribe near his towns. What he says depends on whose army is the stronger. Scouts may be caught in a town, seasoned ones less often. Foreign towns do not open with Enter or a click.
 - Standing orders: the Orders menu. A unit can go to one of your towns, or to a place you choose with the cursor (Enter or a click sets it, Esc gives up); a ship can sail to Europe by itself. It goes on every turn until it is there, waits when somebody
   is in the way, and asks for orders when there is no way. A unit on sentry is passed over; it boards any ship of yours that leaves its town while there is room, sleeps aboard until the next port or until you steer the ship
-  against the shore, and wakes when somebody else's unit comes next to it. A with the cursor on a unit takes back its orders, and so does a click on it.
+  against the shore, and wakes when somebody else's unit comes next to it. A with the cursor on a unit takes back its orders, and so does a click on it. For one in a town, see "Clear orders" at the town's screen.
   Every unit has a flag in its nation's or tribe's colour. A letter on yours tells its orders: - none, F fortified, S sentry, G on its way (or on a trade route), P plowing, R building a road.
 - On the map each town has its name under it, and a number: how many live there. The number is white, green when most of them want independence, and light blue when all do.
 - A native village has marks ("!") when towns or soldiers near it trouble it: the more marks, the greater the trouble. When it is you who trouble it the marks are on black, and their colour is its temper: green (calm), light blue, yellow, red (angry).
@@ -179,7 +181,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and what they are made of (veterans, the land, walls, fatigue and so on), and are asked first; the same table is shown with the result.
   An attack ends the unit's turn. Units must be ashore to attack. Beaten dragoons lose their horses, soldiers their muskets (Q gives them new ones). A burnt village may leave treasure: walk it to one
   of your ports, where the King takes his share (60% or more). A foreign town falls when nobody is left to defend it.
-- Forts and fortresses in ports fire on enemy ships that sail beside the town, theirs on yours and yours on theirs, and slow them. Guns stationed in the town make them much more dangerous. A ship that is hit is damaged or sunk.
+- Forts and fortresses in ports fire on enemy ships that sail beside the town, theirs on yours and yours on theirs, and slow them. Guns stationed in the town make them much more dangerous. A ship that is hit is damaged or sunk. A damaged ship is taken to your nearest town with a drydock, or else to Europe, and cannot sail until she is repaired: longer after a strong enemy, and twice as fast in the town as in Europe. You are told when she is ready.
 - Attacks on natives, big towns and soldiers near them make a tribe angry. At war its braves walk to your nearest town and attack: keep a soldier dug in there, and build a stockade. A town of
   one colonist that loses is destroyed; your last town cannot be.
 - The other powers' towns grow too: they farm, build stockades and docks, take in people from Europe, and from 3 people on keep soldiers dug in. Take the ones you want early. Enter with the cursor on

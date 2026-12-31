@@ -84,6 +84,8 @@ uint8_t hint_does(uint8_t key, uint8_t row) __banked
 {
     static uint8_t i;
 
+    if (hint == TALE_BOX)
+        return tale_does(key, row);
     if (hint != NEWS)
         return HINT_CLOSES;
     if (row != 255) {                                   /* (a line is a row) */

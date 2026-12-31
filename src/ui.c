@@ -178,6 +178,12 @@ static void order(uint8_t what)
         press(KEY_BUILD);
 }
 
+static void found_here(void)
+{
+    if (founds_at_once())
+        press(KEY_BUILD);
+}
+
 static void wake_here(void)                                         /* the next of our units under the cursor, awake */
 {
     static uint8_t i, n;
@@ -360,10 +366,8 @@ static void map_key(uint8_t key)
     switch (key) {
     case 'j':
     case 'b':
-        if (can_join(sel) || (utype[sel] != PIONEER && can_found(sel)))
-            press(KEY_BUILD);
-        else
-            order(DO_FOUND);
+        if (can_join(sel) || good_site(0))
+            found_here();
         return;
     case 'r':
         if (utype[sel] == PIONEER ? !is_town(ux[sel], uy[sel]) : can_sail(sel))
@@ -531,6 +535,7 @@ static void town_down(void)
     case THE_SHIP:
         if (spot == cur_ship)
             return;
+        fresh = 1;
         cur_ship = spot;
         break;
     default:
@@ -592,8 +597,12 @@ static void town_up(void)
             open_menu(ITEM_MENU);
         else if (what == NO_SPOT)
             customs(1);
-        else if ((what == A_PERSON || what == AN_OUTSIDER) && !fresh)       /* he is chosen already: what else can he do? */
-            open_menu(JOB_MENU);
+        else if (!fresh) {                                          /* he is chosen already: what else can he do? */
+            if (what == A_PERSON)
+                open_menu(JOB_MENU);
+            else if (what == AN_OUTSIDER || what == THE_SHIP)
+                open_menu(STAND_MENU);
+        }
         return;
     }
     switch (from_what) {
@@ -926,6 +935,13 @@ static void take_line(void)
             center_on(cx[key], cy[key]);
             redraw();
         }
+        return;
+    }
+    if (menu == STAND_MENU) {
+        key = stand_does(menu_pick);
+        close_menu();
+        if (key)
+            open_menu(JOB_MENU);
         return;
     }
     if (menu == JOB_MENU) {
@@ -1311,6 +1327,8 @@ static void answer_hint(uint8_t key)
         redraw();
         if (does == HINT_EUROPE)
             press(KEY_SHIPS);
+        else if (does == HINT_FOUND)
+            found_here();
     }
 }
 

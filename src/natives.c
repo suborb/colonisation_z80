@@ -557,10 +557,6 @@ static void offer_hold(void)                            /* what they pay for a h
 
 static void trade(void)
 {
-    if (t_anger[wtribe[n_vil]] >= 75) {
-        say(NO_TRADE, 0);
-        return;
-    }
     n_hold = 0;
     if (hold_at(0) == 255) {
         trade_lists(n_vil);
@@ -572,6 +568,22 @@ static void trade(void)
         screen(HOLD, n_lines + 1);
     } else
         offer_hold();
+}
+
+static void drive_in(void)                              /* a wagon train comes to a tribe that is very angry: TABLE (hunk 89 +$39FA) */
+{
+    int16_t anger = t_anger[wtribe[n_vil]], roll;
+
+    if (anger < 75) {
+        trade();
+        return;
+    }
+    roll = range(0, 500);
+    if (roll <= anger) {
+        lose_unit(n_unit);
+        say(WAGON_LOST, 0);
+    } else
+        say(roll <= 2 * anger ? NO_TRADE : GRUDGED, 0);
 }
 
 static void soothe(uint16_t much)
@@ -750,6 +762,7 @@ static void see_chief(void)
     k = range(1, 3);
     if (k == 1 && !scout) {
         uspec[n_unit] = 22;
+        tell_tale(TALE_SEASONED, 0, 0);
         say(CHIEF_GUIDES, n);
     } else if (k < 3) {
         say(CHIEF_TALES, n);
@@ -881,14 +894,16 @@ void native_key(uint16_t keys) __banked                          /* the last lin
     else if (keys & DIR_S)
         n_pick = last ? 0 : n_pick + 1;
     else if (keys & (KEY_BUILD | KEY_OPEN)) {
-        if (visit == SAID || (last && visit != SELL))
+        if (visit == SAID && n_said == GRUDGED)
+            trade();
+        else if (visit == SAID || (last && visit != SELL))
             visit = 0;
         else if (visit == GREET) {
             what = n_can;
             if (n_pick)
                 extort();
             else if (what == TRADE)
-                trade();
+                drive_in();
             else if (what == LIVE)
                 live();
             else

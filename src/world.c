@@ -199,3 +199,12 @@ void draw_status(void) __banked
     }
     status_end();
 }
+
+void purse_note(uint8_t row) __banked
+{
+    para(row);
+    para_add("(You have ");
+    para_gold();
+    para_add(" gold.)");
+    para_end();
+}

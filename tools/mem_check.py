@@ -28,6 +28,7 @@ rows = [('code bank A (bank 25, $C000-$FFFF)', 16384 - s['__BANK_25_size']),
         ('code bank M (bank 41, the same addresses)', 16384 - s['__BANK_41_size']),
         ('code bank N (bank 6, the same addresses)', 16384 - s['__BANK_6_size']),
         ('bank 32: the regions, the small letters, amount.c, drag.c and battle.c', 16384 - s['__BANK_32_size']),
+        ('code bank P (bank 30), after the towns\' records', 16384 - s['__BANK_30_size']),
         ('the music player (bank 1), with a tune', 16384 - s['__BANK_1_size']),
         ('the player of the sounds (bank 0), with a sound', 16384 - SND_ROOM - s['__BANK_0_size']),
         ('bank 5 data, below the sounds\' ring', 0x3000 - s['__BANK_5_size']),                    # (sounds.asm; the variables are after it)

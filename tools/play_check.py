@@ -46,8 +46,8 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', liberty='M', notice='M', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='B', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='D', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30)
+BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', raid='M', liberty='M', notice='M', tales='P', stand='B', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'port', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -1386,6 +1386,46 @@ def check_tribute(lib, seed, count=1500):
     return len(seen) == 4
 
 
+def check_angry(lib, seed, count=1200):
+    """a wagon train at the villages of angry tribes: is it lost, turned away or taken in with a grudge, and then the trade; and ships under repair in a town"""
+    b = Both(lib, seed)
+    g, r, seen, i16 = b.g, b.rnd, Counter(), ctypes.c_int16
+    for n in range(count):
+        q = r.randrange(len(g.village)); v, t = g.village[q], g.village[q]['tribe']
+        g.tribe[t]['met'] = b.arr('t_met', 8)[t] = 1
+        g.tribe[t]['anger'] = b.arr('t_anger', 8, i16)[t] = r.choice((0, 40, 74, 75, 90, 200, 260))
+        b.put_unit(0, max(0, v['x'] - 1), v['y'], 12, 28, 0, 6)
+        g.enter_village(0, q); b.c.enter_village(0, q)
+        for step in range(3):
+            if not g.visit: break
+            g.native_key('b'); b.c.native_key(0x400)
+            mine = [b.val('visit').value, b.val('n_said').value, b.val('n_lines').value, b.arr('unation', 160)[0], b.val('rng', ctypes.c_uint16).value]
+            ref = [g.visit, g.nat.get('said', mine[1]) if g.visit == na.SAID else mine[1], g.nat['n'], g.units[0][3], g.rng]
+            if mine != ref:
+                print(f'game {seed}, wagon {n}, step {step}: C {mine}, reference {ref}')
+                return False
+            if g.visit == na.SAID: seen[{na.WAGON_LOST: 'lost', na.NO_TRADE: 'turned away', na.GRUDGED: 'grudged', na.EMPTY: 'nothing to sell'}.get(g.nat['said'], 'other')] += 1
+        g.visit = b.val('visit').value = 0
+    c = next(c for c in g.cols if c[2] == 0)
+    for kind in range(13, 19):
+        for by in (0, 1, 2, 5, 8, 16, 24, 48):
+            b.put_unit(0, c[0] - 1, c[1], kind, 28, 0, 6)
+            k = g.cols.index(c)
+            g.recs[k][0] = b.arr('page', 8192)[k * ec.SIZE] = g.recs[k][0] & 0x7F | r.choice((0, 128, 128))        # (a drydock?)
+            g.send_home(0, by); b.c.send_home(0, by)
+            for turn in range(20):
+                mine = [b.arr(a, 160)[0] for a in ('ux', 'uy', 'uflag', 'umoves', 'uwork')]
+                ref = [g.units[0][0], g.units[0][1], g.flag[0], g.moves[0], g.work[0]]
+                if mine != ref or bool(b.c.full_moves(0)) != bool(g.full_moves(0)):
+                    print(f'game {seed}, ship {kind} hit by {by}, turn {turn}: C {mine}, reference {ref}')
+                    return False
+                if g.units[0][0] < 58 and not g.flag[0] & 2: seen['repaired'] += 1; break
+                if g.units[0][0] >= 240: seen['to Europe'] += 1; break
+                g.mend(); b.c.mend()
+    print(f'{count} wagon trains and 48 damaged ships agree: {dict(seen)}')
+    return {'lost', 'turned away', 'grudged'} <= set(seen)
+
+
 def check_forts(lib, seed, count=400):
     """a ship beside a fort, at sea or in a town that stands next to it: do the guns fire, and what becomes of her?"""
     b = Both(lib, seed)
@@ -2514,6 +2554,7 @@ def main(games=12, nkeys=2500, first=1):
             return 1
         copy = Path(tmp) / 'tribute.so'
         copy.write_bytes(lib.read_bytes())
+        if not check_angry(copy, first): return 1
         if not check_tribute(copy, first):
             return 1
         copy = Path(tmp) / 'forts.so'

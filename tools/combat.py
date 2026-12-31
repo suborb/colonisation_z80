@@ -178,12 +178,22 @@ class Combat:
                 if n and (best is None or n <= best[0]):
                     best = n, c
         self.moves[i] = 0
+        self.flag[i] = HURT
+        turns = max(12 if u[2] == FRIGATE else 1, min(by, DEF[u[2]]))      # TABLE (hunk 86 +$D02, hunk 79 +$1C6): a turn for each point of the winner's defence, at most for each of its own
         if best:
             u[0], u[1] = best[1][:2]
+            self.work[i] = turns                                # (mend())
         elif self.rebellion:
             self.lose_unit(i)                                   # (Europe is closed)
         else:
-            u[0], u[1] = europe.TO_EUROPE, max(4 if u[2] == FRIGATE else 1, DEF[u[2]] - by)
+            u[0], u[1] = europe.TO_EUROPE, turns
+
+    def mend(self):
+        """TABLE (hunk 79 +$122): ships under repair in a town, two turns' work in each"""
+        for i, u in enumerate(self.units):
+            if u[3] == 0 and self.is_ship(i) and self.flag[i] & HURT and u[0] < 58:
+                self.work[i] = max(0, self.work[i] - 2)
+                if not self.work[i]: self.flag[i] &= ~HURT
 
     def fort_fire(self, i):
         """ship i has just moved: the forts beside her open fire if they are an enemy's.  True when she is gone from there"""

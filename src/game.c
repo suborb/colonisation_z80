@@ -194,6 +194,9 @@ uint8_t can_found(uint8_t i)
     v = terrain_map[(uint16_t)uy[i] * MAP_W + ux[i]];
     if (is_water_sq(v) || (v >> 5) == 5 || (v & 31) == 24 || colony_at(ux[i], uy[i]) != 255)
         return 0;
+    for (v = 0; v < 8; v++)                             /* TABLE (@TOONEAR): nor next to a town */
+        if (colony_at(ux[i] + DX[v], uy[i] + DY[v]) != 255)
+            return 0;
     for (v = 0; v < nv; v++)
         if (wx[v] == ux[i] && wy[v] == uy[i])
             return 0;
@@ -239,6 +242,8 @@ uint8_t raze_city(uint16_t at)
 /* the movement points a turn gives unit i: none in Europe or on the ocean */
 uint8_t full_moves(uint8_t i)
 {
+    if (uflag[i] & HURT && is_ship(utype[i]))           /* (under repair) */
+        return 0;
     return unation[i] == DEAD || ux[i] >= OFF_MAP ? 0 : (unit_moves[utype[i]] + (unation[i] == PLAYER && is_ship(utype[i]) && has_father(MAGELLAN))) * 3;
 }
 
@@ -262,8 +267,8 @@ uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec)              
     utype[i] = type;
     unation[i] = PLAYER;
     uspec[i] = spec;
-    umoves[i] = full_moves(i);
     uboard[i] = uflag[i] = uwork[i] = 0;
+    umoves[i] = full_moves(i);
     if (i == nu)
         nu++;
     return i + 1;
