@@ -75,7 +75,14 @@ class Braves:
         mad = bool(t['met']) and t['anger'] >= 75
         cross = mad or bool(t['met']) and v['anger'] >= 128
         foe = self.foe[tribe] & 3 if self.foe[tribe] and not cross else 0       # incited against another power: tools/tribes.py
-        if self.moves[i] >= 3:
+        now, goal = self.turn - self.turn // 25, None
+        near = None if mad else self.nearest_town(*u[:2])
+        calls = wagon = None
+        if near:                                                # is he due?
+            since = now - self.work[i] & 255
+            wagon = None if near[0] == 1 else next((w[:2] for w in self.units if w[2] == 12 and w[3] == 0 and max(abs(w[0] - u[0]), abs(w[1] - u[1])) < 2 and self.town_at(*w[:2]) is None), None)
+            calls = (near[0] == 1 or wagon) and (v['anger'] >= 128 or since >= 2 * natives.dist(u[0] - v['x'], u[1] - v['y']) + 5)
+        if self.moves[i] >= 3 and (not calls or cross or foe):  # (who has come for a visit attacks nobody on the way: +$9A6)
             best, start = None, self.rnd()
             for n in range(8):
                 x, y = u[0] + mv.DIRS[start + n & 7][0], u[1] + mv.DIRS[start + n & 7][1]
@@ -88,13 +95,8 @@ class Braves:
                 if not foe: self.mood[tribe] = 1
                 self.raid(i, *best[1:])
                 return True
-        now, goal = self.turn - self.turn // 25, None
-        near = None if mad else self.nearest_town(*u[:2])
-        if near:                                                # is he due?
-            since = now - self.work[i] & 255
-            wagon = None if near[0] == 1 else next((w[:2] for w in self.units if w[2] == 12 and w[3] == 0 and max(abs(w[0] - u[0]), abs(w[1] - u[1])) < 2 and self.town_at(*w[:2]) is None), None)
-            beside = near[0] == 1 or wagon
-            if beside and (v['anger'] >= 128 or since >= 2 * natives.dist(u[0] - v['x'], u[1] - v['y']) + 5):
+        if near:
+            if calls:
                 if not self.plea:                               # (else he waits)
                     self.work[i] = now & 255
                     if wagon: self.brave_at(i, *wagon)

@@ -153,11 +153,12 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - On the map each town has its name under it, and a number: how many live there. The number is white, green when most of them want independence, and light blue when all do.
 - A native village has marks ("!") when towns or soldiers near it trouble it: the more marks, the greater the trouble. When it is you who trouble it the marks are on black, and their colour is its temper: green (calm), light blue, yellow, red (angry).
   One mark on red, blue, yellow or orange is another nation's trouble (the colour of its flag). A cross is a mission, in the colour of its nation, bright when an expert missionary founded it. The marks are worked out when a turn ends.
+  A gold star is the tribe's capital.
 - Also in the Orders menu: "Pillage" for soldiers and others who can fight, on a square with a field or a road outside a town (the field goes first; it ends the turn; not beside a town of a power you have peace with); "Throw cargo
   overboard" for a ship with goods; "Disband", which asks first and cannot be undone. A ship at sea that carries people cannot be disbanded.
 - Trade routes: the Trade menu lists them; there can be twelve, each with up to four stops, by sea (your ports and Europe) or by land, and at each stop up to six goods to unload and six to With a ship or wagon train selected, T (or Begin a route) lists those it can follow, and can make a new one; one with fewer than two stops opens so that it can be finished.
   load. Then T with a ship or wagon train. At a stop it takes 100 tons of each good on the list in turn until it is full; in Europe it buys while there is gold, so mind your purse.
-- Sym Shift 8, or the Reports menu: the Foreign Affairs report, who is at war with whom; with Jan de Witt in the Congress also how large and how strong each power is.
+- Sym Shift 8, or the Reports menu: the Foreign Affairs report, who is at war with whom; and how many of each power's people are Rebels and Tories; with Jan de Witt in the Congress also how large and how strong each power is.
 - Schools: somebody with a trade can teach it in a schoolhouse (farmers, fishermen, trappers, lumberjacks, miners, carpenters, pioneers, scouts), a college (planters, the other craftsmen, soldiers) or a university (preachers,
   statesmen, missionaries): one, two or three teachers. It takes 4, 6 or 8 turns on end; then the first criminal, servant or free colonist of the town becomes a servant, free, or learns the trade. With nobody to teach, the teacher
   starts again. Free colonists who grow sugar, tobacco or cotton or trap furs sometimes learn that by themselves; criminals and servants very seldom.

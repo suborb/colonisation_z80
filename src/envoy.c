@@ -23,7 +23,7 @@ static const char *const tribe_word[8] = { TRIBE_WORDS };
 
 uint8_t e_pick, e_say, e_enemy;
 uint16_t e_sum;
-int16_t e_table[6][4];                  /* the report: towns, people, average town, military, naval, merchant */
+int16_t e_table[7][4];                  /* the report: towns, people, average town, military, naval, merchant, rebels */
 
 uint8_t e_list[8], e_n;           /* the tribes they could fight */
 static const uint8_t lines_of[10] = { 1, 4, 1, 4, 4, 2, 3, 1, 1, 1 };
@@ -297,7 +297,7 @@ uint8_t envoy_key(uint16_t keys) __banked                        /* returns what
 
 /* ---- the screens ---- */
 static const char *const pact_name[3] = { "strangers", "peace", "war" };
-static const char *const row_name[6] = { "Towns", "People", "Average", "Military", "Naval", "Merchant" };
+static const char *const row_name[8] = { "Towns", "People", "Average", "Military", "Naval", "Merchant", "Rebels", "Tories" };
 static const uint8_t pair_a[6] = { 0, 0, 0, 1, 1, 2 }, pair_b[6] = { 1, 2, 3, 2, 3, 3 };
 
 void count_powers(void)                                 /* the report's figures */
@@ -305,7 +305,7 @@ void count_powers(void)                                 /* the report's figures 
     static uint8_t i, n, t;
 
     for (n = 0; n < 4; n++) {
-        for (i = 0; i < 6; i++)
+        for (i = 0; i < 7; i++)
             e_table[i][n] = 0;
         e_table[3][n] = muster(n);
     }
@@ -316,9 +316,11 @@ void count_powers(void)                                 /* the report's figures 
             e_table[1][n] += cpop[i];
         }
     }
-    for (n = 0; n < 4; n++)
+    for (n = 0; n < 4; n++) {
         if (e_table[0][n])
             e_table[2][n] = e_table[1][n] / e_table[0][n];
+        e_table[6][n] = rebels_of(n);
+    }
     for (i = 0; i < nu; i++) {
         n = unation[i];
         t = utype[i];
@@ -330,9 +332,16 @@ void count_powers(void)                                 /* the report's figures 
     }
 }
 
+static void says(uint8_t row, uint8_t n)                /* a sentence that is with those of the War, where there is room */
+{
+    para(row);
+    tell_part(T_OURWAR, n);
+    para_end();
+}
+
 static void draw_report(void)
 {
-    static uint8_t i, n;
+    static uint8_t i, n, row;
 
     para_text(0, "Foreign Affairs");
     speaker(TROOPER);
@@ -345,24 +354,28 @@ static void draw_report(void)
         para_add(pact_name[i < 3 && secret(i + 1) ? PEACE : pact[i]]);
         para_end();
     }
+    row = 15;
+    i = 0;
     if (!has_father(DE_WITT)) {
-        para_text(12, "(Jan de Witt would tell more.)");
-        return;
+        says(11, 14);
+        i = 6;                                          /* (the last two are known to all) */
     }
     count_powers();
     para_width = 62;                                    /* (below the portrait) */
     para(13);
     for (n = 0; n < 4; n++) {
-        para_to(11 + 13 * n);
+        para_to(11 + 12 * n);
         para_add(nation_name[n]);
     }
     para_end();
-    for (i = 0; i < 6; i++) {
-        para(15 + i);
+    for (; i < 8; i++) {
+        para(row++);
         para_add(row_name[i]);
         for (n = 0; n < 4; n++) {
-            para_to(11 + 13 * n);
-            para_num(e_table[i][n]);
+            if (i > 5 && FREED >> n & 1)                /* (a free power has neither) */
+                continue;
+            para_to(11 + 12 * n);
+            para_num(i == 7 ? e_table[1][n] - e_table[6][n] : e_table[i][n]);
         }
         para_end();
     }
@@ -405,20 +418,20 @@ void draw_envoy(void) __banked
         told_s[0] = name;
         text = T_SCOUTCOLONY;
     } else if (envoy == CAUGHT) {
-        para_text(tell(3, T_LOSTOURSCOUTS) + 1, "Their horses have been taken to the colony stables.");
+        tell(3, T_LOSTOURSCOUTS);
     } else if (envoy == MAYOR) {
         told_s[0] = people_of(PLAYER);
         told_s[1] = they;
         text = muster(cnation[e_town]) > muster(PLAYER) ? T_OLDPEACEMANLY : T_OLDPEACEMEEK;
     } else if (envoy == WHOM) {
-        para_text(3, "Whom shall they attack?");
+        says(3, 15);
         para_width = 62;
         own_choice(12, 0, people_of(other(0)));
         own_choice(14, 1, people_of(other(1)));
         own_choice(16, 2, "A native tribe");
         own_choice(18, 3, "Never mind.");
     } else if (envoy == TRIBE) {
-        para_text(3, "Which tribe shall they attack?");
+        says(3, 16);
         para_width = 62;
         for (i = 0; i <= e_n; i++)
             own_choice(12 + i, i, i == e_n ? "Never mind." : tribe_word[e_list[i]]);
@@ -428,7 +441,7 @@ void draw_envoy(void) __banked
         text = envoy == COST ? T_MAYBEWITHDRAW : e_enemy < 4 ? T_SMITEEUROPE : T_SMITEINDIANS;
         purse_note(18);
     } else if (e_say == NO_TRIBES)
-        para_text(3, "\"No natives live near us.\"");
+        says(3, 17);
     else {
         if (e_say == ALREADY || e_say == NO_CONTACT)
             told_s[0] = enemy;

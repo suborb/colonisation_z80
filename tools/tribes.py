@@ -62,7 +62,7 @@ class Tribes:
         if no:
             self.plea = SHUNNED
             self.mad |= 1 << t
-            self.offend(t, 50 if self.power_of(0) == 1 else 100)
+            self.offend(t, 100)
         else:
             self.plea = PIPE
             self.settle_land(a['x'], a['y'])

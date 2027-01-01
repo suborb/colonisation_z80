@@ -41,7 +41,7 @@ void plat_move(uint8_t fx, uint8_t fy, uint8_t x, uint8_t y, uint8_t n) { if (y 
 void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { if (x % 16 + w > 16 || y % 16 + h > 16) abort(); part(x, y, h, 2048 + c + 256 * w + (x % 16 << 16)); }
 void plat_sign(uint8_t x, uint8_t y, uint8_t ch, uint8_t c) { part(x * 4, y * 8, 8, 4096 + ch + 256 * c + (x % 4 << 16)); }
 /* src/signs.c */
-uint8_t cpop[MAXC], rebel[MAXC], v_mark[MAXV], v_mission[MAXV], wtribe[MAXV]; int16_t v_anger[MAXV], t_anger[8], n_strength;
+uint8_t cpop[MAXC], rebel[MAXC], v_mark[MAXV], v_flags[MAXV], v_mission[MAXV], wtribe[MAXV]; int16_t v_anger[MAXV], t_anger[8], n_strength;
 uint8_t d_get(const uint8_t *p) { return *p; }
 int16_t d_get16(const int16_t *p) { return *p; }
 void plat_peek(uint8_t page, uint16_t at, uint8_t *to, uint16_t n) { *to = rebel[at / REC_SIZE]; }

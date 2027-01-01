@@ -248,8 +248,8 @@ void offend(uint8_t tribe, int16_t delta) __banked        /* the tribe is angrie
     uint8_t v;
     int16_t was = t_anger[tribe], now, top;
 
-    if (delta > 0 && has_father(POCAHONTAS))
-        delta >>= 1;
+    if (delta > 0)
+        delta = eased(delta);
     now = at_least(was + delta, 0);
     if (now > 100)
         now = 100;
@@ -292,6 +292,8 @@ static void village_turn(uint8_t v, uint8_t t)
         c <<= capital;
         if (has_father(LAS_CASAS))
             c += c;
+        if (has_father(SEPULVEDA))
+            c >>= 1;
         t_calm[t] += c;
         v_anger[v] = at_least(v_anger[v] - 3 * c, 0);
     }
@@ -898,13 +900,14 @@ void found_mission(void) __banked                                /* the missiona
     for (v = 0; v < nv; v++)
         if (wtribe[v] == t && ours(v))
             n++;
+    if (has_father(SEPULVEDA))
+        n += n;
     if (has_father(LAS_CASAS))
         n >>= 1;
-    if (has_father(POCAHONTAS))
-        n >>= 1;
+    n = eased(n);
     alarm = n * 8 - (mood == 0 ? 25 : 20 - 5 * mood);
-    if (v_flags[n_vil] & CAPITAL)
-        alarm += (alarm < 0 ? -alarm : alarm) * 8;
+    if (alarm && v_flags[n_vil] & CAPITAL)
+        alarm += alarm < 0 ? -8 : 8;
     if (alarm >= -5 && mood < 1)
         mood = 1;
     if (alarm > 0 && mood < 2)

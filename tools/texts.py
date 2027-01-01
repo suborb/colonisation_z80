@@ -18,7 +18,7 @@ TEXTS = {                                                       # name: what is 
     'OTHERGRANTED': [('%STRING2 elected first President of the new republic.  %STRING3', 'The new republic')],      # (no names for the other powers' leaders)
     'PROVOKE': [], 'TRIBUTE': [], 'PIRACY': [], 'SIEGES': [], 'HEATHEN': [], 'APOSTATES': [], 'WANTSTUFF': [], 'GIVECASH': [],
     'MERCENARIES': [('(%STRING1)', '(%NUMBER1 units)')],
-    'SCOUTCOLONY': [], 'LOSTOURSCOUTS': [], 'OLDPEACEMANLY': [], 'MAYBEWITHDRAW': [], 'SMITEINDIANS': [], 'SMITEEUROPE': [],
+    'SCOUTCOLONY': [], 'LOSTOURSCOUTS': [('Excellency!', 'Excellency!  Their horses have been taken to the colony stables.')], 'OLDPEACEMANLY': [], 'MAYBEWITHDRAW': [], 'SMITEINDIANS': [], 'SMITEEUROPE': [],
     'OLDPEACEMEEK': [('wise leader %STRING2 %STRING3', 'wise leader')],
     'WITHDRAW': [], 'NOTWITHDRAW': [], 'NOTHINGWITHDRAW': [], 'THREATS': [], 'GIFTS': [], 'ALREADYSMITE': [], 'NOCONTACT': [], 'UNFORTUNATE': [], 'MERCENARY': [], 'RID': [],
     'VILLAGEHAPPY': [], 'VILLAGEMEDIUM': [], 'VILLAGEBAD': [], 'VILLAGEWAR': [], 'INDIANPEACE': [], 'INDIANWELCOME': [], 'INDIANSHUN': [], 'INDIANCOME': [], 'TRADEWHICH': [], 'PICKACARGO': [], 'BUYWHICH': [], 'TRADE0': [], 'TRADE1': [], 'BUY0': [], 'BUY1': [],
@@ -36,7 +36,7 @@ TEXTS = {                                                       # name: what is 
     'WHACKINDIANS': [], 'HAVETREATY': [], 'EUROPEWIN': DEFEAT, 'EUROPELOSE': DEFEAT, 'INDIANLOSE': DEFEAT, 'INDIANWIN0': [], 'EVASIVE': [], 'SHIPSUNK': [], 'SHIPDAMAGE': [], 'DEMOTE': [],
     'ARTILLERY': [], 'ARTILLERY2': [], 'COLONISTCAPTURE': [], 'WAGONCAPTURE': [], 'LOOTCAPTURE': [], 'LOOT': [], 'LOOT2': [], 'CAPTURED3': [], 'VETERAN': [], 'CONTINENTAL': [], 'VALOR': [],
     'INDIANSLAVES': [], 'LOOTCASH': [],
-    'TRADEWITH': [], 'TRADEMERCANTILISM': [], 'TRADENOCARGO': [], 'TRADENOWANT': [], 'TRADEATWAR': [],
+    'TRADEWITH': [], 'TRADEMERCANTILISM': [('please."', 'please."  (Jan de Witt would change that.)')], 'TRADENOCARGO': [], 'TRADENOWANT': [], 'TRADEATWAR': [],
     'CARGOLOAD': [], 'CARGOUNLOAD': [], 'OVERBOARD': [], 'TRADENONE2': [], 'SUREDISBAND': [], 'DISBANDSHIP': [],
     'LOSTCITY0': [], 'RECRUITCHOOSE': [('%COUNTRY', '%STRING1')],
     'SAILHOME': [], 'EUROPENOTLEAVE': [], 'HOWMUCH1': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH2': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH4': [('Amount:', ''), ('How much', 'How %STRING3')], 'HOWMUCH5': [('Amount:', ''), ('How much', 'How %STRING3')], 'LANDFALL': [], 'LANDFALL2': [], 'PRICEUP': [], 'PRICEDOWN': [], 'TUTORIAL1': [], 'TUTORIAL2': [], 'TUTORIAL3': [], 'INDIANSCONVERT': [], 'TIMECHANGE': [('^^Colonization Help: Time Scale ^ ', '')],
@@ -82,7 +82,19 @@ TEXTS = {                                                       # name: what is 
         'Rebel Sentiment: %NUMBER0%%   Tory Sentiment: %NUMBER1%%\n'
         'Independence requires %NUMBER0%% Rebel Sentiment and a port.\n'
         '(Ships and people at sea or in Europe will be lost.)\n'
-        'Press Enter for your score\nThe War of Independence',
+        'Press Enter for your score\nThe War of Independence\n'
+        'King\'s army: %NUMBER0 regulars, %NUMBER1 cavalry, %NUMBER2 guns, %NUMBER3 ships\n'
+        # (and for src/merchant.c, src/envoy.c and src/visit.c, where there is no room)
+        '"We will give you %NUMBER2 gold in exchange for your %NUMBER1 %STRING1.  Is this satisfactory?"\n'
+        '"We will give you %NUMBER0 %STRING0 in exchange for your %NUMBER1 %STRING1.  Is this satisfactory?"\n'
+        '(Jan de Witt would tell more.)\n'
+        'Whom shall they attack?\n'
+        'Which tribe shall they attack?\n'
+        '"No natives live near us."\n'
+        ': waits, for this ship is full\n'
+        ': will board the next ship to leave\n'
+        'They thank you for the trade.\n'
+        '(You have brought %NUMBER3 tons.)',
 }
 
 

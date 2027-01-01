@@ -89,7 +89,7 @@ void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t in
 void para(uint8_t row) __banked;                 /* a paragraph in the small letters, black on BG_HEAD: where it begins, */
 void para_add(const char *text);        /* its pieces, */
 uint16_t gathered(void) __banked;       /* stand.c: the crosses, as they are shown */
-void para_rank(uint8_t t, uint8_t spec) __banked;       /* round.c: whether a soldier or scout is a proven one */
+void para_rank(uint8_t t, uint8_t spec) __banked;       /* rank.c: whether a soldier or scout is a proven one */
 void para_unit(uint8_t i) __banked;     /* colony.c: a unit by its name: a colonist by his trade */
 void para_num(uint16_t n);
 uint8_t para_end(void) __banked;                 /* and the row after it */
@@ -258,8 +258,9 @@ extern uint16_t rng;
 extern uint8_t v_mark[MAXV];            /* data.asm: by village, 0 or: for the player's trouble, how many marks (1 to 4), MARK_FAINT, the anger (0 to 3) << 4; for another's, MARK_OTHERS and the power << 3 (5 is the King) */
 #define MARK_FAINT 8                    /* the last one is dark */
 #define MARK_OTHERS 64
+#define MARK_CAPITAL 128                /* the tribe's capital */
 void mark_village(uint8_t v, uint8_t by);                /* anger_by() has just answered */
-void mark_villages(void);
+void mark_villages(void) __banked;
 uint16_t signs_sum(void) __banked;       /* another number when what signs() writes in the view may have changed */
 void signs(uint8_t tx, uint8_t ty, uint8_t over, uint8_t who) __banked;       /* (as draw_square() in view.c) */
 #define A_VILLAGE 8                     /* in `who` */
@@ -320,6 +321,7 @@ void rival_hoard(uint8_t n, uint8_t x, uint8_t y, uint8_t much) __banked;
 void dig_in(void) __banked;
 
 uint8_t rebels_in(uint8_t k) __banked;
+uint16_t rebels_of(uint8_t n) __banked;                 /* king.c */
 void king_turn(void) __banked;                   /* king.c */
 void king_key(void);
 uint8_t missions_to(uint8_t who) __banked;       /* natives.c, for king.c */
@@ -363,6 +365,7 @@ void d_put16(int16_t *p, int16_t n) __banked;
 void d_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked;
 void j_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked;      /* the same for orders.c */
 void offend(uint8_t tribe, int16_t delta) __banked;                       /* natives.c */
+int16_t eased(int16_t much) __banked;   /* hints.c: a tribe's anger at the player, when he is French or has Pocahontas */
 void remove_colonist(uint8_t i) __banked;
 void clear_trade(uint8_t i) __banked;              /* he forgets his trade */
 extern uint8_t sure;                     /* 1: P has been pressed once; 2: O, for the last colonist */

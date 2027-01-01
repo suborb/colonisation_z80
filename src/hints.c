@@ -113,3 +113,12 @@ void draw_hint(void) __banked
     }
     para_text(23, go_hint);
 }
+
+int16_t eased(int16_t much) __banked                    /* a tribe is half as angry at the French, and at one who has Pocahontas */
+{
+    if (REALM == FRANCE)
+        much >>= 1;
+    if (has_father(POCAHONTAS))
+        much >>= 1;
+    return much;
+}

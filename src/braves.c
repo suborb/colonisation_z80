@@ -102,7 +102,7 @@ static uint8_t look_round(uint8_t i, uint8_t foe)
 
 uint8_t brave_turn(uint8_t i) __banked                  /* 1 when that decided his turn */
 {
-    static uint8_t n, d, x, y, k, start, foe, known, mad, now, since, away, beside, wagon, gx, gy, bx, by;
+    static uint8_t n, d, x, y, k, start, foe, known, mad, since, away, calls, gx, gy, bx, by;
     static int16_t s, best;
     static uint16_t folk;
 
@@ -115,7 +115,12 @@ uint8_t brave_turn(uint8_t i) __banked                  /* 1 when that decided h
     cross = mad || (known && grim >= 128);
     foe = cross ? 0 : tribe_foe[b_t] & 3;               /* incited against another power: tribes.c */
     n = look_round(i, foe);
-    if (umoves[i] >= 3) {
+    k = nearest_town(ux[i], uy[i]);
+    since = turn - turn / 25 - uwork[i];
+    calls = 0;                                          /* is he due? */
+    if (!mad && k != NONE && (far_off == 1 || stopped != NONE) && (grim >= 128 || since >= 2 * span(ux[i], uy[i], wx[b_v], wy[b_v]) + 5))
+        calls = 1;
+    if (umoves[i] >= 3 && (!calls || cross || foe)) {   /* (who has come for a visit attacks nobody on the way) */
         start = rnd();
         best = NOT_WORTH;
         if (n && (foe || (known && d_get(brave_mood + b_t) != 2)))
@@ -146,19 +151,12 @@ uint8_t brave_turn(uint8_t i) __banked                  /* 1 when that decided h
         }
     }
     gx = 0;                                             /* where he goes: nowhere */
-    k = nearest_town(ux[i], uy[i]);
-    if (!mad && k != NONE) {                            /* is he due? */
-        now = turn - turn / 25;
-        since = now - uwork[i];
-        beside = far_off == 1;
-        wagon = beside ? NONE : stopped;
-        if (wagon != NONE)
-            beside = 1;
-        if (beside && (grim >= 128 || since >= 2 * span(ux[i], uy[i], wx[b_v], wy[b_v]) + 5)) {
+    if (!mad && k != NONE) {
+        if (calls) {
             if (!plea) {                                /* (else he waits) */
-                uwork[i] = now;
-                if (wagon != NONE)
-                    brave_at(i, ux[wagon], uy[wagon]);
+                uwork[i] += since;
+                if (far_off != 1)
+                    brave_at(i, ux[stopped], uy[stopped]);
                 else
                     brave_in_town(i, k);
             }

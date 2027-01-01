@@ -258,6 +258,10 @@ static void part(uint8_t n)                             /* of what the screens s
 
 void draw_cause(void) __banked                                   /* on the Congress screen, in peace */
 {
+    for (line = 0; line < 4; line++)                    /* (the Amiga: hunk 82 +$BA4) */
+        told_n[line] = force[line];
+    line = 6;
+    part(11);
     line = 4;
     told_n[0] = rebels;
     told_n[1] = 100 - rebels;

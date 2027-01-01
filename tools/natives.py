@@ -17,7 +17,7 @@ import europe
 import movement as mv
 import sav
 
-FATHERS = dict(coronado=6, pocahontas=16, brebeuf=22, las_casas=24)
+FATHERS = dict(coronado=6, pocahontas=16, brebeuf=22, las_casas=24, sepulveda=23)
 EXPERT = 16
 NONE = 255
 TAUGHT, CAPITAL, SPOKE, PAID = 2, 4, 8, 16
@@ -249,7 +249,9 @@ class Natives:
             if d > 6:
                 continue
             r, pop = self.recs[k], self.recs[k][ec.R_POP]
-            bonus = (sum(bin(b).count('1') for b in r[:6]) - 8 >> 2) + (self.hard if c[2] == 0 else 0)
+            built = sum(bin(b).count('1') for b in r[:6])
+            if c[2] == 0: built = built * (2, 3, 4, 6, 8)[self.hard] >> 2       # AMIGA (hunk 90 +$450): half of them for a Discoverer, all for a Conquistador, twice as many for a Viceroy
+            bonus = (built - 8 >> 2) + (self.hard if c[2] == 0 else 0)
             p6 = min(pop, 6)
             score = div((min(pop >> 1, level) + (pop - p6) * 2 + p6 + bonus) * 2 - (d + 1), d + 4)
             if self.region[c[1] * mv.W + c[0]] != self.region[y * mv.W + x]:
@@ -275,8 +277,9 @@ class Natives:
         return min(4, 1 + much // 4), much - 4 * min(3, much // 4) < 3, 3 if self.tribe[v['tribe']]['anger'] >= 75 else min(3, max(0, v['anger']) >> 5)
 
     def offend(self, tribe, delta):
-        """WINDOWS: the tribe is angrier (or, below 0, less)"""
+        """AMIGA (hunk 90 +$136): the tribe is angrier (or, below 0, less); half as much at the French, and with Pocahontas"""
         t = self.tribe[tribe]
+        if delta > 0 and self.power_of(0) == 1: delta >>= 1
         if delta > 0 and self.has_father(FATHERS['pocahontas']):
             delta >>= 1
         was, t['anger'] = t['anger'], min(100, max(0, t['anger'] + delta))
@@ -319,6 +322,7 @@ class Natives:
         if ours(v):
             c = (4 if v['mission'] & EXPERT else 1) << shift
             if self.has_father(FATHERS['las_casas']): c <<= 1
+            if self.has_father(FATHERS['sepulveda']): c >>= 1            # AMIGA (hunk 89 +$196C)
             t['calm'] += c
             v['anger'] = max(0, v['anger'] - 3 * c)
         if by == 0:
@@ -616,14 +620,16 @@ class Natives:
         self.say(TRIBUTE_PAID, k)
 
     def mission(self, v):
-        """WINDOWS: the missionary stays"""
+        """AMIGA (hunk 89 +$1F20): the missionary stays"""
         a, tribe = self.nat, v['tribe']
         n = sum(w['tribe'] == tribe and ours(w) for w in self.village)
+        if self.has_father(FATHERS['sepulveda']): n <<= 1        # (AMIGA, hunk 89 +$1F20: he and the French too)
         if self.has_father(FATHERS['las_casas']): n >>= 1
         if self.has_father(FATHERS['pocahontas']): n >>= 1
+        if self.power_of(0) == 1: n >>= 1
         mood = factor(self.tribe[tribe]['anger'])
         alarm = n * 8 - (25, 15, 10, 5)[mood]
-        if v['flags'] & CAPITAL: alarm += abs(alarm) * 8
+        if v['flags'] & CAPITAL and alarm: alarm += 8 if alarm > 0 else -8       # (AMIGA, +$2004)
         if alarm >= -5: mood = max(1, mood)
         if alarm > 0: mood = max(2, mood)
         if alarm >= 10: mood = 3

@@ -512,8 +512,8 @@ def king_session(turns=240):
     g, keys, seen, tribes = new_game(), [], [], 0
     while g.turn < turns and not {11, 14, 16} <= {s[1] for s in seen}:
         k = 'enter' if g.asked else 'b' if g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea or g.fight or g.visit else 't'
-        if g.plea == 14:                                # (a tribe's welcome: the second is refused)
-            if tribes == 1 and not g.wish['pick']: k = 'x'
+        if g.plea == 14:                                # (a tribe's welcome: the fifth is refused)
+            if tribes == 4 and not g.wish['pick']: k = 'x'
             else: tribes += 1
         if g.talk > 10: seen.append((g.turn, g.talk, g.them))
         g.key(k)

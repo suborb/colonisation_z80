@@ -20,7 +20,8 @@ PIC_BAY = 121                                           # 4: sea with land on tw
 PIC_TRADE = 125                                         # 28: a colonist, by his trade (TABLE, the Amiga program's hunk 31: tools/mkdata.py PERSON)
 PIC_ORDINARY = 153                                      # 5: a soldier, pioneer, missionary, dragoon and scout who is no expert at it
 PIC_HURT = 158                                          # a damaged gun
-NPICS = 160                                             # (one is free)
+PIC_STAR = 159                                          # a tribe's capital has it over the village's picture (the Amiga: Icons.ss 17)
+NPICS = 160
 # Phys0.ss pictures the atlas overlays come from: (first atlas picture, first Phys0 picture, count)
 ATLAS_FROM_PHYS0 = [(PIC_MOUNTAIN, 32, 16), (PIC_HILLS, 48, 16), (PIC_FOREST, 64, 16), (PIC_RIVER_MAJOR, 0, 16), (PIC_RIVER_MINOR, 16, 16), (PIC_LOST_CITY, 103, 1), (PIC_BAY, 150, 4), (PIC_UNEXPLORED, 148, 1),
                     (PIC_PLOWED, 149, 1)]

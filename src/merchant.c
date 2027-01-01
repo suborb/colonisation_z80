@@ -203,15 +203,7 @@ void draw_barter(void) __banked
             tell(3, T_TRADEWITH);
         else {                                          /* (the Amiga's text is for both) */
             para(3);
-            para_add("\"We will give you ");
-            if (m_cash) {
-                para_num(m_cash);
-                para_add(" gold");
-            } else
-                lot(m_swap_tons, m_swap);
-            para_add(" in exchange for your ");
-            lot(m_tons, m_good);
-            para_add(".  Is this satisfactory?\"");
+            tell_part(T_OURWAR, m_cash ? 12 : 13);
             para_end();
         }
         para_width = 62;                                /* (below the portrait) */
@@ -224,7 +216,7 @@ void draw_barter(void) __banked
         tell(3, T_TRADENOCARGO);
     else {
         told_s[0] = sovereign[home_of(cnation[m_town])];
-        para_text(tell(3, T_TRADEMERCANTILISM) + 1, "(Jan de Witt would change that.)");
+        tell(3, T_TRADEMERCANTILISM);
     }
     para_text(23, barter <= DEAL ? choose_hint : go_hint);
 }

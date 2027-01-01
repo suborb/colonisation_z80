@@ -159,13 +159,14 @@ def make_atlas(out):
     for n in range(28): pics[terrain.PIC_TRADE + n] = edged(icon16(PERSON[n]))
     for i, icon in enumerate((74, 73, 77, 76, 75)): pics[terrain.PIC_ORDINARY + i] = edged(icon16(icon))
     pics[terrain.PIC_HURT] = edged(icon16(65))
+    pics[terrain.PIC_STAR] = placed16('Icons', 17)
     atlas = b''.join(pics) + make_pieces()
     for bank in range(3):
         (out / f'atlas_{bank}.bin').write_bytes(atlas[bank * 16384:(bank + 1) * 16384])
     (out / 'atlas.h').write_text(
         '/* made by tools/mkdata.py: picture numbers in the atlas (tools/terrain.py), and where it is */\n'
         + f'#define ATLAS_PAGE 40                    /* its first 8 KB page */\n#define SCRATCH_PAGE {portraits.SCRATCH}                  /* for unpacking */\n'
-        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNEXPLORED', 'PIC_PLOWED', 'PIC_UNITS', 'PIC_LOST_CITY', 'PIC_BAY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT', 'PIECE_FRINGE', 'PIECE_COAST', 'PIECE_MOUTH', 'PIECE_ROAD', 'PIECE_RESOURCE', 'PIECE_LETTER'))
+        + ''.join(f'#define {k} {getattr(terrain, k)}\n' for k in ('PIC_MOUNTAIN', 'PIC_HILLS', 'PIC_FOREST', 'PIC_RIVER_MAJOR', 'PIC_RIVER_MINOR', 'PIC_UNEXPLORED', 'PIC_PLOWED', 'PIC_UNITS', 'PIC_LOST_CITY', 'PIC_BAY', 'PIC_TRADE', 'PIC_ORDINARY', 'PIC_HURT', 'PIC_STAR', 'PIECE_FRINGE', 'PIECE_COAST', 'PIECE_MOUTH', 'PIECE_ROAD', 'PIECE_RESOURCE', 'PIECE_LETTER'))
         + f'#define PIC_COLONY (PIC_UNITS + {SPRITE_COLONY})\n#define PIC_VILLAGE(level) (PIC_UNITS + {SPRITE_VILLAGE} + (level))\n'
         + f'#define PIC_UNIT(type) (PIC_UNITS + {SPRITE_UNIT} + (type))\n')
     return len(icons)

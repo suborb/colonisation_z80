@@ -14,6 +14,7 @@
 #define PIC_TRADE 125
 #define PIC_ORDINARY 153
 #define PIC_HURT 158
+#define PIC_STAR 159
 #define PIECE_FRINGE 0
 #define PIECE_COAST 48
 #define PIECE_MOUTH 80

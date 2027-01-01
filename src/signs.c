@@ -4,11 +4,12 @@
 #include "game.h"
 #include "visit.h"
 #include "saves.h"
+#include "atlas.h"
 
-extern uint8_t v_mission[MAXV];         /* natives.c, bank D, as the next two: by d_get() */
+extern uint8_t v_flags[MAXV], v_mission[MAXV];         /* natives.c, bank D, as the next two: by d_get() */
 extern int16_t v_anger[MAXV], t_anger[8];
 
-/* (these two in the main code, where there is more room) */
+/* (this one in the main code, as natives.c calls it too) */
 void mark_village(uint8_t v, uint8_t by)
 {
     uint8_t n = 0;
@@ -26,19 +27,9 @@ void mark_village(uint8_t v, uint8_t by)
             n += (uint8_t)anger >> 5 << 4;
     } else if (by != NONE)
         n = MARK_OTHERS | by << 3;
+    if (d_get(v_flags + v) & 4)
+        n |= MARK_CAPITAL;
     v_mark[v] = n;
-}
-
-void mark_villages(void)
-{
-    uint8_t v, by;
-
-    colony_worths();
-    for (v = 0; v < nv; v++)
-        if (wx[v] != 255) {
-            by = anger_by(v);
-            mark_village(v, by);
-        }
 }
 
 #pragma codeseg BANK_35
@@ -97,14 +88,18 @@ static void town_number(uint8_t col, uint8_t row, uint8_t k)
 
 static const uint8_t dark_flag[4] = { DARK_RED, DARK_BLUE, DARK_YELLOW, 23 };
 
-static void village_marks(uint8_t x, uint8_t y, uint8_t v)       /* (its square's top left pixel) */
+static void village_marks(uint8_t x, uint8_t y, uint8_t v)       /* (its square in the view) */
 {
     static uint8_t n, ink, last, paper;
 
     n = v_mark[v];
+    if (n & MARK_CAPITAL) {
+        plat_sprite(x, y, PIC_STAR);
+        n &= ~MARK_CAPITAL;
+    }
     paper = BLACK;
-    x += 6;
-    y += 4;
+    x = (x << 4) + 6;
+    y = (y << 4) + 4;
     if (n & MARK_OTHERS) {
         paper = FLAG_COLOUR_0 + power_of(n >> 3 & 7);
         last = BLACK;
@@ -154,7 +149,7 @@ void signs(uint8_t tx, uint8_t ty, uint8_t over, uint8_t who) __banked
     else if (who == A_VILLAGE) {
         for (i = 0; i < nv; i++)
             if (wx[i] == x && wy[i] == y)
-                village_marks(tx << 4, ty << 4, i);
+                village_marks(tx, ty, i);
     } else if (!over && y) {
         y--;
         for (i = 0; (i = plat_find(cy, y, i, nc)) != 255; i++) {

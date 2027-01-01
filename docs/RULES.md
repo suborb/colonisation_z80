@@ -118,7 +118,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the player chooses who emigrates), Penn (preachers +50%), las Casas (converts become colonists).
 - Among the natives: Coronado (no chief kills a scout), Pocahontas (all anger forgotten, later anger halved), Brebeuf (every missionary an expert), las Casas (missions calm twice as much).
 - In a fight: Drake (privateers half as strong again), Washington (every winning soldier without a trade is promoted), Revere (a town's people defend it with muskets when 50 are stored), Cortes (always treasure, and
-  half as much again or more; the King takes only the tax rate), Sepulveda (more converts from a beaten village; that he makes missions less welcome is not in).
+  half as much again or more; the King takes only the tax rate), Sepulveda (more converts from a beaten village; missions calm half as much, and new ones are less welcome).
 - Every father now has an effect.
 - The custom house sells what is ticked down to 50 tons whenever 100 or more are stored, at Europe's price less the tax. A new one has sugar, tobacco, cotton, furs, ore, silver, rum, cigars,
   cloth and coats ticked (SAVE: the word at 138 of the colony record is this or 0 except where there is a custom house).
@@ -132,7 +132,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - WINDOWS: what a village has and needs (from the land within 2 squares, its size, its tribe's level and what was traded), the price they pay, haggling, gifts, what they sell; what
   a village teaches (once; a capital always); the chief's answers; missions and how they are received; what braves bring to a town (goods, food when it is short, converts from a mission).
 - AMIGA (hunk 94 +$3562, +$282), the first meeting: when a unit of yours on land comes next to a village or a brave of a tribe you have not met, or a brave comes next to a unit or a town of yours, the tribe welcomes you, offers the land you stand on and asks for peace. Its anger is
-  at most 20 from then on. No: 100 angrier (50 for the French; half with Pocahontas), which is war.
+  at most 20 from then on. No: 100 angrier (half for the French, and half with Pocahontas), which is war.
 - PORT: that square really becomes yours, so no tribe objects to what you do with it; in the Amiga's program nothing comes of the gift. The braves are looked at when all have moved, not at each step.
 - Differences on purpose: the squares that towns use are left out of what a village has (the original looks for them on the wrong side
   of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game.
@@ -187,6 +187,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 ## Implemented: tools/land.py = the second half of src/pioneer.c (the natives' land)
 - WINDOWS: a tribe that has met us objects to a field, a clearing or a road within its village's reach, unless the square is settled; leave it, pay, or take it. The price: (the tribe's level + twice the
   difficulty + 6 + squares sold - distance - half of what England's people are short of 10, at least 1, double for a prime resource) x 65 / 2, x 1 to 4 by anger, half as much again near a capital.
+- AMIGA (hunk 90 +$450): a town troubles the villages by its people and its buildings. Of your buildings a Discoverer's count half, an Explorer's three quarters, a Conquistador's as they are, a Governor's half as much again and a Viceroy's twice;
+  the difficulty is added. Whatever makes a tribe angrier (+$136) does so by half for the French, and by half with Pocahontas.
 - WINDOWS: a field taken angers the tribe once (5 and the difficulty; x 2 at 2 squares, x 3 beside the village; double for a prime resource). Colonists who place themselves keep off such land.
 - TABLE (Colonizopedia): Minuit makes it free. PORT: and nobody is angry; the other powers farm such land without a word.
 - The squares a tribe has sold are counted in the high bits of t_met, so that saved games stay valid (this did not raise SAVE_VERSION).
@@ -300,6 +302,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (@SCOUTCOLONY, @PEACE..., @WITHDRAW ..., @GIFTS, @THREATS, @PROVOKE, @SMITEEUROPE ...): what a scout can do at a foreign town, what can be asked of a mayor and what he may answer; a scout who is caught leaves his 50 horses there;
   none of it in the War of Independence.
 - MANUAL: the answers depend on how strong the two powers are; the report has who is at war with whom, and with de Witt the towns, people, average town and military, naval and merchant strength of each power.
+  AMIGA (hunk 82 +$2DE8): the Rebels and Tories of each power that is not yet free are known without him.
 - PORT, as the files give no figures: strength is the attack of soldiers and guns ashore. Forces beside our towns go home for nothing when we are more than twice as strong, for 150 gold each when more than half as strong. A gift is a
   quarter of their gold, 50 to 1000, once in 16 turns, from a power less than half as strong. A weaker player who threatens risks war (1 in 4). War on another power costs 750 gold and 50 for each point that power is the stronger, and
   lasts at least 16 turns. A scout is caught 5 times in 16, a seasoned one 2.
@@ -339,7 +342,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - Going to a foreign town or a village by order is "go to a place", with the place chosen on the map.
 
 ## Implemented: tools/braves.py = src/braves.c, src/demand.c, src/worth.c, src/heresy.c (what braves do)
-- AMIGA (hunk 89 +$2DC): a brave looks at the squares round him and attacks what is worth most. Towns are safe from a tribe below 75 whose village is below 128. Outside towns there is danger from 26 for the tribe and 32 for the
+- AMIGA (hunk 89 +$2DC): a brave looks at the squares round him and attacks what is worth most. One who has come for a visit to a town attacks nobody there, unless his tribe is at war or his village above 127. Towns are safe from a tribe below 75 whose village is below 128. Outside towns there is danger from 26 for the tribe and 32 for the
   village, and earlier for a man, a gun, a loaded wagon train or a treasure that is alone.
 - AMIGA: he visits a town whose people are as near to his village as half their number, when he has not for some turns (more the farther it is and the more people you have). In his village he takes muskets and horses. A tribe at
   war comes to your nearest town on its land, however far; an angry village alone goes 3 squares.
@@ -463,7 +466,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 ## Implemented: src/signs.c (what the map writes over its squares; checked by tools/play_check.py and tools/scroll_check.py)
 - TABLE (hunk 31 +$D84): a town's name and number, and the number's colour: white, green with a rebel majority, light blue when all are rebels. PORT: the name is left out of squares where somebody stands and is at most 16 letters;
   the Amiga shows another nation's town as the player last saw it, here it is as it is now.
-- TABLE (hunk 31 +$7F4 and hunk 90 +$450, the rule by which villages grow angry): one "!" for each 4 of the trouble, the last one dark when there is little left over; the colour is the village's anger / 32, or red when its tribe's is 75 or more.
+- TABLE (hunk 31 +$7F4 and hunk 90 +$450, the rule by which villages grow angry): one "!" for each 4 of the trouble, the last one dark when there is little left over; the colour is the village's anger / 32, or red when its tribe's is 75 or more. A tribe's capital has a gold star.
   Another power has one "!" in its colour. A cross is a mission. PORT: 4 marks at most, worked out at the end of the turn and when a game is loaded.
 - TABLE (hunk 54 +$1AB2, @NATION0A to @NATION3B in GameSmallENG.txt): the two pages about the nation when a game starts (src/start.c). The file's "An Audience With The King" is not shown: the Amiga's program never asks for it.
 

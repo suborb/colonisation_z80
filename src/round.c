@@ -121,11 +121,3 @@ uint8_t founds_at_once(void) __banked                   /* he joins the town or 
 {
     return can_join(sel) || (utype[sel] != 2 && can_found(sel)) || order_now(DO_FOUND);
 }
-
-void para_rank(uint8_t t, uint8_t spec) __banked        /* a soldier or dragoon who is a veteran (21), a scout who is seasoned (22) */
-{
-    if (spec == 21 && (t == 1 || t == 4))
-        para_add("Veteran ");
-    else if (spec == 22 && t == 5)
-        para_add("Seasoned ");
-}

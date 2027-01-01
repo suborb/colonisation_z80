@@ -7,6 +7,7 @@
 #include "visit.h"
 #include "anger_tab.h"
 
+static const uint8_t built_of[] = { 2, 3, 4, 6, 8 };    /* fourths: how many of the player's buildings count, by difficulty */
 extern uint8_t v_mission[];             /* natives.c, bank D: by d_get() */
 static int16_t c_worth[MAXC], c_force[25], c_near[6];
 static uint8_t c_half[MAXC], c_region[MAXC], c_owner[25], c_army[MAXU], c_narmy;
@@ -18,13 +19,16 @@ void colony_worths(void) __banked                         /* what the towns weig
 
     for (k = 0; k < nc; k++) {
         load_colony(k);
-        n = -8;
+        n = 0;
         for (i = 0; i < 6; i++)
             for (b = rec[R_BLD + i]; b; b >>= 1)
                 n += b & 1;
-        n >>= 2;
-        if (cnation[k] == PLAYER)
-            n += DIFFICULTY;
+        i = 0;
+        if (cnation[k] == PLAYER) {
+            i = DIFFICULTY;
+            n = n * built_of[i] >> 2;
+        }
+        n = ((n - 8) >> 2) + i;
         pop = rec[R_POP];
         c_worth[k] = n + pop + (pop > 6 ? pop - 6 : 0);
         c_half[k] = pop >> 1;

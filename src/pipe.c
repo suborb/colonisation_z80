@@ -20,7 +20,7 @@ void smoke(uint8_t no) __banked
     if (no) {
         plea = SHUNNED;
         tribe_foe[MAD] |= 1 << t;                       /* (they have said so) */
-        offend(t, home_of(PLAYER) - 1 ? 100 : 50);      /* (the French half) */
+        offend(t, 100);
     } else {
         plea = PIPE;
         settle_at(p_unit, p_first);

@@ -39,8 +39,13 @@ void draw_where(void) __banked
 #endif
     if (sel != 255) {
         para_unit(sel);
-        THEN("moves ");
-        para_num((umoves[sel] + 2) / 3);
+#ifndef AQPLUS
+        if (utype[sel] != PIONEER)                      /* (he has one, and there is no room for it) */
+#endif
+        {
+            THEN("moves ");
+            para_num((umoves[sel] + 2) / 3);
+        }
         if (uboard[sel])
             THEN("aboard");
         if (utype[sel] != PIONEER && can_found(sel))

@@ -1,5 +1,6 @@
 /* What the King does besides taxes, and the other powers' independence.  The rules and where they come from are in tools/king.py: tools/play_check.py compares this with it.
    In code bank I (bank 37), with its screens; its variable is in the main memory, as other banks ask about it. */
+#include "plat.h"
 #include "game.h"
 #include "tribes.h"
 #include "texts.h"
@@ -160,23 +161,29 @@ void cede(uint8_t weak, uint8_t strong) __banked        /* as we declare our ind
     report(CEDED, weak, 0, strong);
 }
 
+static uint16_t all;
+
+uint16_t rebels_of(uint8_t n) __banked                   /* how many of power n's people are for independence */
+{
+    static uint8_t k;
+
+    all = 0;
+    for (k = 0; (k = plat_find(cnation, n, k, nc)) != 255; k++)
+        all += (uint16_t)cpop[k] * rebels_in(k);
+    return all / 100;
+}
+
 static uint8_t next_free(uint8_t n)                     /* does power n become independent? */
 {
     static uint8_t k, people, need, at;
-    static uint16_t all;
 
     if (!n || turn < 100 || FREED >> n & 1)
         return 0;
     people = folk_of(n);
     if (!people)
         return 0;
-    all = 0;
-    for (k = 0; k < nc; k++)
-        if (cnation[k] == n)
-            all += (uint16_t)cpop[k] * rebels_in(k);
-    all /= 100;
     k = turn > 350 ? 100 : 2 * (turn - 100) / 5;
-    all += (uint16_t)people * k / 100;
+    all = rebels_of(n) + (uint16_t)people * k / 100;
     if (all > 100)
         all = 100;
     need = 40 + 10 * (4 - DIFFICULTY);

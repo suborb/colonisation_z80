@@ -173,12 +173,14 @@ class Envoys:
         self.envoy = PRICE
 
     def report(self):
-        """the Foreign Affairs report's figures with de Witt: for each power its towns, people, average town, and military, naval and merchant strength"""
+        """the Foreign Affairs report's figures for each power its towns, people, average town, and military, naval and merchant strength, which de Witt tells;
+        AMIGA (hunk 82 +$2DE8): and its rebels, which are known to all"""
         out = []
         for n in range(4):
             towns = [c[3] for c in self.cols if c[2] == n]
             mine = [u[2] for u in self.units if u[3] == n]
-            out.append([len(towns), sum(towns), sum(towns) // len(towns) if towns else 0, self.muster(n), sum(combat.ATT[t] for t in mine if 13 <= t < 19), sum(mv_holds(t) for t in mine if 13 <= t < 16)])
+            out.append([len(towns), sum(towns), sum(towns) // len(towns) if towns else 0, self.muster(n), sum(combat.ATT[t] for t in mine if 13 <= t < 19), sum(mv_holds(t) for t in mine if 13 <= t < 16),
+                        sum(c[3] * self.colony(k).sons() for k, c in enumerate(self.cols) if c[2] == n) // 100])
         return out
 
 

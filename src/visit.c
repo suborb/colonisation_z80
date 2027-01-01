@@ -90,7 +90,7 @@ static void draw_said(void)
     }
     if (n_said == DONE) {
         para(3);
-        para_add("They thank you for the trade.");
+        tell_part(T_OURWAR, 20);
         para_end();
         return;
     }
@@ -178,9 +178,8 @@ void draw_village(void) __banked
         i = tell(3, screen_text());
         if (visit == SELL) {
             para(i + 1);
-            para_add("(You have brought ");
-            para_num(n_tons);
-            para_add(" tons.)");
+            told_n[3] = n_tons;
+            tell_part(T_OURWAR, 21);
             para_end();
         }
     }
@@ -209,5 +208,5 @@ void draw_converts(uint8_t k, uint8_t tribe) __banked
 
 void says_boarding(void) __banked                       /* in the town's header, of one who is to go aboard */
 {
-    para_add(cur_ship != 255 && !free_holds(cur_ship) ? ": waits, for this ship is full" : ": will board the next ship to leave");
+    tell_part(T_OURWAR, cur_ship != 255 && !free_holds(cur_ship) ? 18 : 19);
 }
