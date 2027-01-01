@@ -147,7 +147,7 @@ class Colony:
 
     # --- what is made
     def field_yield(self, d, job, spec):
-        """WINDOWS (over the TABLE yields): what a colonist of specialty `spec` makes at field job `job` on the square in direction d"""
+        """AMIGA (hunk 84 +$1926, over the TABLE yields): what a colonist of specialty `spec` makes at field job `job` on the square in direction d"""
         x, y = self.x + DIRS[d][0], self.y + DIRS[d][1]
         v, res = self.land.at(x, y), self.land.resource(x, y)
         road, river, major = self.land.bit(self.land.road, x, y), v >> 6 & 1, v >> 6 == 3
@@ -189,7 +189,7 @@ class Colony:
             n = 0
         if job == FURS and self.father(HUDSON):
             n *= 2
-        if spec == CONVERT and job in (0, 1, 2, 3, 4, 8):
+        if n and spec == CONVERT and job in (0, 1, 2, 3, 4, 8):
             n += 1
         if n and morale < 0:
             n = max(0, n + morale)

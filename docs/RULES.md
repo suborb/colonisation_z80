@@ -54,6 +54,7 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
 - AMIGA (hunk 93 +$1F8): no more wagon trains than towns: one that is finished waits, with its hammers, and it is told (@NOMOREWAGONS).
 - AMIGA (hunk 84 +$1F98), the town's own square: 3 food on open land, 2 in woods, hills and mountains, 1 in desert and scrub; 2 more with an oasis, wheat or game, 1 more if plowed. The best other good but lumber,
   with its resource and river. A rebel majority and unanimity add 1 each to both. Discoverer adds 2 food and 1 of the other good, Explorer 1 food; the other levels nothing.
+- AMIGA (hunk 84 +$1926): the eight squares, written out from the listing and compared with ours in 480000 cases: the same. The shops (+$1D4A) have been read, and agree. A convert makes 1 more in the fields, but only where he makes something.
 - Schools: TABLE (the JOB table's third column, @NOTEACHER ... @UNIV3, @TRAIN...): which school a trade needs, how many teachers, who becomes what. GUIDE (the official strategy guide, pp. 49-50, and players' tests, as told on
   https://civilization.fandom.com/wiki/Education_(Col)): 4, 6 or 8 turns; the first in the town's list is taught; rebels do not teach faster, though the game's text says so; only sugar, tobacco, cotton and furs are learned on the job.
   MANUAL: Clear Specialty; no leaving below 3 people with a stockade. PORT: the odds of learning on the job (about 1 in 50 a turn, 1 in 256 for criminals and servants, half that if there is such an expert anywhere); the last colonist stays.

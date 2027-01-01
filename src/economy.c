@@ -208,7 +208,7 @@ static uint8_t field_yield(uint8_t d, uint8_t job, uint8_t spec)
         n = 0;
     if (job == 4 && father(HUDSON))
         n += n;
-    if (spec == CONVERT && (job < G_LUMBER || job == JOB_FISHERMAN))
+    if (n && spec == CONVERT && (job < G_LUMBER || job == JOB_FISHERMAN))
         n++;
     if (n && morale < 0) {
         n += morale;
