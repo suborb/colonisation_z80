@@ -964,7 +964,7 @@ def merchants_session():
 
 def land_session():
     """The keys of quarrels over the natives' land: a trading game without Peter Minuit, for the gold; then a field that is left, paid for and taken (a pioneer's quarrels: pioneers_session without Minuit)"""
-    keys = europe_session(5, minuit=False, idle=1)               # (a turn later: else the tribes take the port)
+    keys = europe_session(5, minuit=False, idle=2)               # (two turns later: else the port is taken)
     g, said = new_game(), []
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
     for k in keys:

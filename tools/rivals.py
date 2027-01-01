@@ -8,6 +8,8 @@ Their economy is the player's (tools/economy.py), with what the Windows version 
     the King take a quarter, and 1% more every 4 turns (SAVE: their taxes climb like that).  The purse pays for 50 muskets when a garrison lacks them, for a colonist when there is 1000 in it (600), and for the ships of tools/voyages.py.  Who takes a town takes its
     people's share of the loser's gold (WINDOWS: the braves' looting reckons so; that it is so here is this port's).
   * PORT: a town of 3 has a garrison of half its people, at most 3: soldiers, dug in, armed with muskets it makes or buys, looked at every 16 turns.  At war a town of 5 with its garrison sends more of them out to fight.
+  * AMIGA, hunk 83: horses at the market's price, 10% cheaper a level from turn 100; a gun for 1000 less 100 a level, from turn 40; gold for nothing each turn from turn 20, by the level (+$5E3E).
+    PORT: who gets them: every 16 turns a second soldier in a town his horse, a town without a gun one, or a second at war (half the price with an armory); no free gold for who has 10000.
 """
 import economy as ec
 import natives
@@ -22,7 +24,7 @@ BELL_VALUE = 4
 FIELDS = (1, 2, 3, 4, 6, 7)             # field jobs of the rest
 SHOPS = (9, 10, 11, 12, 14, 15)
 BUILD = [6, 0, 36, 15, 3, 1, 37, 19, 40, 16, 12, 7, 20, 2, 4, 13, 17]                      # docks, stockade, mill, warehouse, armory, fort, church, press, smith, expansion, school, drydock, newspaper, fortress ...
-SOLDIER, FORT = 1, 1
+SOLDIER, DRAGOON, GUN, FORT, ARMORY, ENOUGH = 1, 4, 11, 1, 3, 10000
 TRADE = (1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 15)              # what they sell
 RICH, HIRE, FULL, PIONEERS = 1000, 600, 60000, 1000
 
@@ -179,6 +181,42 @@ class Rivals:
             else: self.purse[n] -= 100
             return
 
+    def arm(self, k, t, n):
+        """a town of three has a garrison, and every 16 turns what its power can pay for: muskets, a horse, a gun"""
+        pop, muskets, ships = t.pop(), t.stock(ec.MUSKETS), (self.turn + k) & 15 == 0
+        cost = 50 * self.price[ec.MUSKETS] + 50
+        if ships and muskets < 50 and self.purse[n] >= cost:
+            muskets += 50
+            self.purse[n] -= cost
+        men = [i for i, u in enumerate(self.units) if u[:2] == self.cols[k][:2] and u[2] in (SOLDIER, DRAGOON)]
+        guns = sum(u[:2] == self.cols[k][:2] and u[2] == GUN for u in self.units)
+        keep, war = len(men) < min(3 + (self.purse[n] >> 12), pop >> 1), pop >= 5 and self.embattled(n)
+        if muskets >= 50 and (keep or war) and self.slot() < 160 - UNITS_LEFT:
+            i = self.new_unit(SOLDIER, *self.cols[k][:2], t.spec(pop - 1)) - 1
+            self.units[i][3], self.flag[i] = n, FORT if keep else 0
+            t.remove(pop - 1)
+            muskets -= 50
+            men.append(i)
+        ec.put16(t.r, ec.R_GOODS + 2 * ec.MUSKETS, muskets)
+        if not ships: return
+        cost = (1000 - 100 * self.hard) >> (1 if t.has(ARMORY) else 0)
+        if self.turn >= 40 and (not guns or war and guns < 2) and self.purse[n] >= cost and self.slot() < 160 - UNITS_LEFT:
+            self.purse[n] -= cost
+            i = self.new_unit(GUN, *self.cols[k][:2]) - 1
+            self.units[i][3], self.flag[i] = n, 0 if guns else FORT
+        on_foot = [i for i in men if self.units[i][2] == SOLDIER]
+        cost = (5 * self.price[ec.HORSES] + 5) * (10 - (self.hard if self.turn >= 100 else 0))
+        if len(men) > 1 and on_foot and self.purse[n] >= cost:
+            self.purse[n] -= cost
+            self.units[on_foot[-1]][2] = DRAGOON
+
+    def subsidy(self, n, towns):
+        y = self.year()
+        much = (towns + (y - 1500) // 50) * (2 if y >= 1700 else 1) * self.hard
+        if self.hard == 3: much += much >> 1
+        elif self.hard == 4: much *= 2
+        if self.turn >= 20 and self.purse[n] < ENOUGH: self.pay_in(n, 4 * much)
+
     def rivals_turn(self):
         gain = [2] * 4
         for k, c in enumerate(self.cols):
@@ -194,28 +232,16 @@ class Rivals:
             gain[c[2]] += t.net(ec.CROSSES)
             if (self.turn + k) & 15 == 8:
                 self.sell_surplus(t, c[2])
-            pop, muskets = t.pop(), t.stock(ec.MUSKETS)
-            if pop >= 3:
-                cost = 50 * self.price[ec.MUSKETS] + 50
-                if (self.turn + k) & 15 == 0 and muskets < 50 and self.purse[c[2]] >= cost:
-                    muskets += 50
-                    self.purse[c[2]] -= cost
-                guards = sum(u[:2] == c[:2] and u[2] in (1, 4, 11) for u in self.units)
-                keep = guards < min(3, pop >> 1)
-                if muskets >= 50 and (keep or pop >= 5 and self.embattled(c[2])) and self.slot() < 160 - UNITS_LEFT:
-                    i = self.new_unit(SOLDIER, c[0], c[1], t.spec(pop - 1)) - 1
-                    self.units[i][3], self.flag[i] = c[2], FORT if keep else 0
-                    t.remove(pop - 1)
-                    muskets -= 50
-                ec.put16(t.r, ec.R_GOODS + 2 * ec.MUSKETS, muskets)
+            if t.pop() >= 3: self.arm(k, t, c[2])
             c[3] = t.pop()
         for n in (1, 2, 3):
             people = sum(c[3] for c in self.cols if c[2] == n)
             if not people:
                 self.pilgrims[n] = 0
                 continue
+            self.subsidy(n, sum(c[2] == n for c in self.cols))
             self.pilgrims[n] += gain[n]
-            hired = self.turn & 7 == n and self.purse[n] >= RICH
+            hired = self.turn & (3 if self.purse[n] >= 4096 else 7) == n and self.purse[n] >= RICH
             enough = 2 * (people + sum(u[3] == n for u in self.units)) + 8
             if self.power_of(n) == 0: enough = enough * 2 // 3                      # (England)
             if not hired and self.pilgrims[n] <= enough:

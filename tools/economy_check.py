@@ -34,7 +34,7 @@ uint8_t enough_wagons(void) { return 0; }
 uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
 uint8_t claimed(uint8_t x, uint8_t y) { return 0; } uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) { return 0; }
 uint8_t open_col = 255, csel, outsider = 255, price[16]; void pay_in(uint8_t n, uint16_t m) { }
-uint8_t embattled(uint8_t n) { return 0; } uint8_t free_slot(void) { return nu; }
+uint8_t embattled(uint8_t n) { return 0; } void arm(void) { } uint8_t free_slot(void) { return nu; }
 uint16_t warehouse_now(void) { return warehouse(); } uint8_t full_told, heard[64][3], nheard; uint16_t full_goods; void tell_later(uint8_t kind, uint8_t k, uint8_t arg, uint8_t much) { if (kind == EV_FULL) { full_told++; full_goods |= 1 << arg; } if (kind > EV_FULL && nheard < 64) { heard[nheard][0] = kind; heard[nheard][1] = arg; heard[nheard++][2] = much; } }
 void turn_of_town(void) { one_turn(); save_colony(); }
 void plan_town(void) { plan(); save_colony(); }

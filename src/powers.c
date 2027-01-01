@@ -427,3 +427,15 @@ void draw_talk(void) __banked
     }
     para_text(23, choose_hint);
 }
+
+uint8_t need_men(uint8_t men) __banked                  /* for the open town: 1 its garrison is short of some, 2 they are at war (tools/rivals.py arm()) */
+{
+    static uint8_t n, want;
+
+    n = cnation[rec_col];
+    want = 3 + ((uint8_t)(purse[n] >> 8) >> 4);
+    n = rec[R_POP] >= 5 && embattled(n) ? 2 : 0;
+    if (men < want)
+        n++;
+    return n;
+}

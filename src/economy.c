@@ -1135,35 +1135,6 @@ static void plan(void)                                  /* who does what in a ri
     }
 }
 
-static void arm(uint8_t k)                              /* a garrison for a town of three */
-{
-    static uint8_t i, n, guards, keep;
-    static uint16_t muskets, cost;
-
-    muskets = stock(G_MUSKETS);
-    cost = 50 * (uint16_t)price[G_MUSKETS] + 50;
-    n = cnation[k];
-    if (((TICK + k) & 15) == 0 && muskets < 50 && purse[n] >= cost) {       /* a ship brings some */
-        muskets += 50;
-        purse[n] -= cost;
-    }
-    guards = 0;
-    for (i = 0; i < nu; i++)
-        if (ux[i] == cx[k] && uy[i] == cy[k] && (utype[i] == 1 || utype[i] == 4 || utype[i] == 11))
-            guards++;
-    i = rec[R_POP] >> 1;
-    keep = guards < (i > 3 ? 3 : i);
-    if (muskets >= 50 && (keep || (rec[R_POP] >= 5 && embattled(cnation[k]))) && free_slot() < MAXU - UNITS_LEFT) {
-        i = rec[R_POP] - 1;
-        guards = new_unit(1, cx[k], cy[k], rec[R_FOLK + 1 + 2 * i]) - 1;
-        unation[guards] = cnation[k];
-        uflag[guards] = keep ? FORT : 0;               /* (at war the rest go out to fight) */
-        remove_colonist(i);
-        muskets -= 50;
-    }
-    put16(R_GOODS + 2 * G_MUSKETS, muskets);
-}
-
 uint16_t purse[4];                                      /* their gold (the player's is `gold`) */
 static const uint8_t trade_goods[11] = { 1, 2, 3, 4, 6, 7, 9, 10, 11, 12, G_MUSKETS };
 
@@ -1222,6 +1193,48 @@ static void improve_land(uint8_t power)                 /* their pioneers: a fie
     }
 }
 
+uint8_t pays(uint16_t cost) __banked                    /* can the power whose town is open pay that? */
+{
+    static uint8_t n;
+
+    n = cnation[rec_col];
+    if (purse[n] < cost)
+        return 0;
+    purse[n] -= cost;
+    return 1;
+}
+
+uint8_t enlist(uint8_t type, uint8_t spec, uint8_t out, uint16_t cost) __banked       /* a unit for the open town, another power's, 255 if there can be none: at war some go out to fight */
+{
+    static uint8_t i;
+
+    if (free_slot() >= MAXU - 20 || !pays(cost))                 /* (they leave some for the others) */
+        return 255;
+    i = new_unit(type, cx[rec_col], cy[rec_col], spec) - 1;
+    unation[i] = cnation[rec_col];
+    uflag[i] = out ? 0 : FORT;
+    return i;
+}
+
+static void subsidy(uint8_t n, uint8_t much)          /* gold for a power with so many towns */
+{
+    static uint16_t sum;
+
+    if (turn < 20 || purse[n] >= 10000)
+        return;
+    sum = much;
+    if (turn >= 58)                                     /* (the year less 1500, by 50) */
+        sum += (turn + 92) / 100;
+    if (turn >= 308)                                    /* 1700 */
+        sum += sum;
+    sum *= DIFFICULTY;
+    if (DIFFICULTY == 3)
+        sum += sum >> 1;
+    else if (DIFFICULTY == 4)
+        sum += sum;
+    pay_in(n, 4 * sum);
+}
+
 void rivals_turn(void) __banked
 {
     static uint8_t k, i, n, hired;
@@ -1248,22 +1261,25 @@ void rivals_turn(void) __banked
         if (((TICK + k) & 15) == 8)
             sell_surplus(n);
         if (rec[R_POP] >= 3)
-            arm(k);
+            arm();
         save_colony();
     }
     for (n = 1; n < 4; n++) {
-        people = 0;
+        people = hired = 0;
         for (k = 0; k < nc; k++)
-            if (cnation[k] == n)
+            if (cnation[k] == n) {
                 people += cpop[k];
+                hired++;
+            }
         if (!people) {
             pilgrims[n] = 0;
             continue;
         }
+        subsidy(n, hired);
         for (i = 0; i < nu; i++)
             if (unation[i] == n)
                 people++;
-        hired = (TICK & 7) == n && purse[n] >= RICH;
+        hired = (TICK & (purse[n] >= 4096 ? 3 : 7)) == n && purse[n] >= RICH;
         if (!hired) {
             people = 2 * people + 8;
             if (power_of(n) == ENGLAND)

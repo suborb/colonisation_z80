@@ -187,10 +187,15 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - SAVE: a computer's town has the player's economy and half the difficulty level in food besides (11 of its towns come out exactly as in the save pair). WINDOWS: it is given the tools a building needs, and lumber if it has no forest, and does
   not starve for a shortage under 3. People come from Europe by crosses, as to the player, less England's advantage.
 - PORT: who does what, planned every 8 turns: farmers until there is 4 food to spare, a lumberjack, a carpenter, the rest at what pays best; the building order (the original's, shortened); at most 12 people;
-  newcomers go straight to a town; a town of 3 or more has half its people, at most 3, as soldiers dug in, with muskets from a ship every 16 turns.
+  newcomers go straight to a town; a town of 3 or more has half its people, at most 3 (one more for each 4096 gold the power has), as soldiers dug in, with muskets from a ship every 16 turns.
+- Horses and guns (src/levy.c). AMIGA, hunk 83: soldiers get horses at the market's price, 10% cheaper a level from turn 100; a gun costs 1000 gold, 100 less a level, from turn 40. PORT: by town, every 16 turns:
+  one of two or more soldiers gets a horse, and a town without a gun buys one, or a second at war, at half the price with an armory.
+- AMIGA, hunk 83 +$5E3E: from turn 20 each power is given gold every turn: 4 x (its towns + a point for every 50 years since 1500), twice that from 1700, times the level, half as much again at Governor and double at
+  Viceroy; nothing at Discoverer. PORT: not while it has 10000.
+- Measured in games played by tools/rivals.py at Discoverer, turn 206: 2 to 11 horsemen (7 on average) and up to 3 guns a power. The saves (turns 200 to 240) have 12 and 4 on average.
 - Their size is a little over the saves': by turn 200, 6 to 8 people a town on average; the Amiga's have roughly 3 to 6 at turns 206 and 331.
 - PORT: every 16 turns a town sells what it has over 20 tons (100 of muskets) at the player's prices, without moving them, less 25% and 1% more every 4 turns; SAVE: the rivals have 0 to 4000 gold in the
-  saves, about what comes out here. They pay for 50 muskets (when under 50), a colonist (600, when they have 1000), a ship of settlers (600) or soldiers (800).
+  saves, about what comes out here. They pay for 50 muskets (when under 50), a colonist (600, when they have 1000: every 8 turns, every 4 when they have 4096), a ship of settlers (600) or soldiers (800).
 - PORT: a captured town brings its people's share of the loser's gold, whoever wins or loses it.
 - Not in: prices of their own.
 
@@ -204,8 +209,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT, since the files give no figures (all at the top of tools/powers.py): which demand comes first, half the biggest store and at most 100 tons, a quarter of their purse and at most 1000, 200 gold a mercenary times the
   difficulty level and one, war half the time when we deny our privateers. What is withdrawn is in Europe at once. Mercenaries come to the biggest town.
 - TABLE (@SIGNTREATY, @DECLAREWAR): the status line tells of their treaties and wars with each other.
-- Not in: a treaty that divides the land (@WORTHY): the files have its text, and nothing says what it does; anything of theirs after independence. What the
-  player can ask of them: tools/envoys.py below.
+- Not in: anything of theirs after independence. What the player can ask of them: tools/envoys.py below.
 
 ## Implemented: tools/voyages.py = src/voyages.c (the rivals' ships from Europe)
 - PORT, all of it: the original plans real passengers between Europe, towns and beaches. Here every 16 turns a power that has a town, no ship on an errand and room in the unit table sends one. At war it

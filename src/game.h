@@ -797,6 +797,10 @@ void order_field(uint8_t i, uint8_t d, uint8_t sure) __banked;  /* the player's 
 void order_indoors(uint8_t i) __banked;
 void order_build(void) __banked;
 void colony_turn(void) __banked;                  /* a turn for all the player's colonies, */
+void arm(void) __banked;                         /* levy.c: a garrison for the open town, one of theirs */
+uint8_t pays(uint16_t cost) __banked;            /* can its power pay that? */
+uint8_t need_men(uint8_t men) __banked;          /* powers.c: does the open town want more than so many soldiers? 1: for its garrison, 2: its power is at war */
+uint8_t enlist(uint8_t type, uint8_t spec, uint8_t out, uint16_t cost) __banked;
 void rivals_turn(void) __banked;                  /* and for the other powers' (tools/rivals.py) */
 extern int16_t pilgrims[4];
 extern uint16_t purse[4];                /* the rivals' gold; the first is the King's, for his army (army.c) */

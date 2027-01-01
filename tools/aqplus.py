@@ -168,7 +168,7 @@ def gen():
     with open(g / 'colours.inc', 'a') as f: f.write('slide_ink:\n' + row(n for _, n in other) + 'slide_cost:\n' + row(e for e, _ in other))
     first, left = tables(pals)
     sets = b''.join(a + b + b''.join(shown(p) for p in q) + bytes(steps(c) for p in q for c in p) for q in map(palettes, range(len(SETS))) for a, b in [tables(q)])
-    (g / 'records.bin').write_bytes((ASSETS / 'art_4.bin').read_bytes()[:8192] + sets.ljust(8192, b'\0')); assert len(sets) == 3 * 2496
+    (g / 'records.bin').write_bytes((ASSETS / 'art_4.bin').read_bytes()[:8192] + sets); assert len(sets) == 3 * 2496
     (g / 'tiles.bin').write_bytes((first + bytes(3 * 256) + left + bytes(v >> 4 for v in left)).ljust(8192, b'\0'))           # (target/aqplus/tiles.asm says what is where)
     (g / 'tables.inc').write_text(t)
     entries = re.findall(r'defw    (\d+)\n\s+defb    (\d+), (\d+)\n\s+defw    (\d+)', (ASSETS / 'sound_tab.inc').read_text())
