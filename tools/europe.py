@@ -167,7 +167,7 @@ class Europe:
 
     # --- the holds.  A colonist takes a hold, like up to 100 tons of one good
     def free_holds(self, ship):
-        return max(0, HOLDS[self.units[ship][2]] - sum(h[0] == ship for h in self.holds) - sum(b == ship + 1 for b in self.board))
+        return max(0, HOLDS[self.units[ship][2]] - sum(h[0] == ship for h in self.holds) - sum(6 if self.units[i][2] == 10 else 1 for i, b in enumerate(self.board) if b == ship + 1))         # (a treasure fills its galleon)
 
     def room(self, ship, good):
         return sum(100 - n for s, g, n in self.holds if (s, g) == (ship, good)) + (100 if self.free_holds(ship) and len(self.holds) < MAX_HOLDS else 0)
@@ -324,6 +324,7 @@ class Europe:
                     if at == IN_PORT:
                         self.board[j] = 0
                         self.flag[j] &= ~STAYS
+                        self.treasure_home(j)
                     elif at < 240:
                         self.moves[j] = self.full_moves(j)
 

@@ -721,6 +721,10 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
 
 void fight_key(uint16_t keys) __banked
 {
+    if (fight >= KINGS_OFFER) {
+        treasure_key(keys);
+        return;
+    }
     if (fight == PRIZE) {
         prize_key(keys);
         return;

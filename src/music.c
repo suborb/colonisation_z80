@@ -178,7 +178,7 @@ static void sound_frame(void)
         if (told_id == T_WINNING)
             noise = SND_VICTORY;
     }
-    if (fight == RESULT && was_fight != RESULT && f_end != CASHED)
+    if (fight == RESULT && was_fight != RESULT)
         fight_sound();
     was_fight = fight;
     if (news == 1) {

@@ -35,7 +35,7 @@ TEXTS = {                                                       # name: what is 
     **{f'LOSTCITY{n}': [] for n in range(1, 10)}, 'SCREWED': [], 'BURIAL1': [], 'BURIAL2': [], 'BURIAL3': [],
     'WHACKINDIANS': [], 'HAVETREATY': [], 'EUROPEWIN': DEFEAT, 'EUROPELOSE': DEFEAT, 'INDIANLOSE': DEFEAT, 'INDIANWIN0': [], 'EVASIVE': [], 'SHIPSUNK': [], 'SHIPDAMAGE': [], 'DEMOTE': [],
     'ARTILLERY': [], 'ARTILLERY2': [], 'COLONISTCAPTURE': [], 'WAGONCAPTURE': [], 'LOOTCAPTURE': [], 'LOOT': [], 'LOOT2': [], 'CAPTURED3': [], 'VETERAN': [], 'CONTINENTAL': [], 'VALOR': [],
-    'INDIANSLAVES': [], 'LOOTCASH': [],
+    'INDIANSLAVES': [], 'LOOTCASH': [], 'KINGGALLEON2': KING, 'KINGGALLEON3': KING, 'CASHTREASURE': [],
     'TRADEWITH': [], 'TRADEMERCANTILISM': [('please."', 'please."  (Jan de Witt would change that.)')], 'TRADENOCARGO': [], 'TRADENOWANT': [], 'TRADEATWAR': [],
     'CARGOLOAD': [], 'CARGOUNLOAD': [], 'OVERBOARD': [], 'TRADENONE2': [], 'SUREDISBAND': [], 'DISBANDSHIP': [],
     'LOSTCITY0': [], 'RECRUITCHOOSE': [('%COUNTRY', '%STRING1')],
@@ -94,7 +94,13 @@ TEXTS = {                                                       # name: what is 
         ': waits, for this ship is full\n'
         ': will board the next ship to leave\n'
         'They thank you for the trade.\n'
-        '(You have brought %NUMBER3 tons.)',
+        '(You have brought %NUMBER3 tons.)\n'
+        # (and for src/slots.c: what is said in a town's header, and on the page of the saved games)
+        'Abandon this colony and all of our hard work?  Once more: yes\n'
+        'This colonist forgets the trade?  Once more: yes\n'
+        'The last colonist cannot leave while a ship is in port\n'
+        'With a stockade three colonists must stay in the town\n'
+        'The game is saved.\nThe card cannot be written.\nNothing is saved there.\nThat saved game is damaged.\nThe card failed: start again.  (Error %NUMBER0)',
 }
 
 

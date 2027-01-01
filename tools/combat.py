@@ -32,7 +32,8 @@ MARCH = 12
 HUNT = 6                                                        # how far a warship sees a ship to chase
 MISSED, HIT, SUNK = range(3)                                    # a fort's fire
 ASK, RESULT, PRIZE = 1, 2, 4                                              # the screens
-LOST, WON, EVADED, CASHED = range(4)                            # what came of it
+OFFER, CASHED = 5, 6                                                     # treasure: the King's galleon would take it, and what it has brought
+LOST, WON, EVADED = range(3)                            # what came of it
 KING, REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY = 5, 6, 7, 8, 9  # the War of Independence: tools/revolution.py
 GONE, CAPTURED, DEMOTED, DAMAGED = range(4)                     # what became of the loser
 NO_TOWN, SMALLER, BURNT, TAKEN = range(4)                       # and of the town
@@ -53,6 +54,7 @@ class Combat:
     def combat_start(self):
         self.flag = [0] * len(self.units)
         self.fight = 0                                          # a screen is open: ASK, RESULT, PRIZE
+        self.haul = dict(unit=0, pick=0, pct=0, sum=0)
         self.prize, self.prize_pick = [], 0                     # [good, tons] of a beaten ship
         self.bat = dict(unit=0, x=0, y=0, pick=0, att=0, dfn=0, who=0, end=0, fate=0, town=0, extra=0, sum=0)
 
@@ -355,6 +357,7 @@ class Combat:
 
     def fight_key(self, k):
         b = self.bat
+        if self.fight >= OFFER: return self.treasure_key(k)
         if self.fight == PRIZE: return self.prize_key(k)
         if k in ('w', 'x'):
             if self.fight == ASK: b['pick'] = (b['pick'] + (1 if k == 'x' else b['n'] - 1)) % b['n']
@@ -496,20 +499,40 @@ class Combat:
             return ((self.range(4, 10) if capital else self.range(2, 6)) + (6 if cortes else 0)) * 10
         return ((25 if capital else 16) + (10 if cortes else 0)) * (self.range(0, 4) + 2)
 
-    def treasure_home(self, i):
-        """WINDOWS: treasure in a port: the King's galleon takes it to Europe, for his share.  True when it is done"""
-        u = self.units[i]
-        k = self.town_at(u[0], u[1])
-        if u[2] != TREASURE or self.rebellion or k is None or not self.land.coastal(u[0], u[1]):
-            return False
-        pct = min(90, self.tax if self.has_father(CORTES) else max(60, 2 * self.tax))
-        n = self.spec[i] * 100
-        n -= n * pct // 100
+    def takes(self, ship, i):
+        """TABLE, and @LOSTCITY: treasure needs all six holds of a galleon, anybody else one"""
+        return self.free_holds(ship) > (5 if self.units[i][2] == TREASURE else 0)
+
+    def cash(self, i, pct):
+        n = self.spec[i] * (100 - pct)
         self.gold += n
+        self.haul = dict(self.haul, pct=pct, sum=(self.haul['sum'] if self.fight == CASHED else 0) + n)
+        self.fight = CASHED
         self.lose_unit(i)
-        self.fight = RESULT
-        self.bat.update(end=CASHED, sum=n, who=pct)
         return True
+
+    def treasure_home(self, i):
+        """treasure has come to a port, or to Europe: True when it is sold, or the King offers to take it.  AMIGA (hunk 47 +$CFA, hunk 86 +$1BB6): he does when the player has no galleon, and keeps twice the tax, at
+        least 50% and 5 more for each level; or when Cortes is in the Congress, for the tax alone; 90% at most.  Who has a galleon takes it himself, and pays the tax there, at most 50% (hunk 63 +$87C).
+        In the War of Independence foreign agents buy it, for all it is worth"""
+        u = self.units[i]
+        if u[2] != TREASURE: return False
+        if u[0] == europe.IN_PORT: return self.cash(i, min(50, self.tax))
+        if self.town_at(u[0], u[1]) is None or not self.land.coastal(u[0], u[1]): return False
+        if self.rebellion: return self.cash(i, 0)
+        pct = self.tax
+        if not self.has_father(CORTES):
+            if any(w[2] == GALLEON and w[3] == 0 for w in self.units): return False
+            pct = max(50 + 5 * self.hard, 2 * self.tax)
+        self.haul = dict(self.haul, unit=i, pick=0, pct=min(90, pct))
+        self.fight = OFFER
+        return True
+
+    def treasure_key(self, k):
+        if k in ('w', 'x') and self.fight == OFFER: self.haul['pick'] ^= 1
+        elif k in ('b', 'enter'):
+            if self.fight == OFFER and not self.haul['pick']: self.cash(self.haul['unit'], self.haul['pct'])
+            else: self.fight = 0
 
     # --- orders on the map
     def dig_in(self):

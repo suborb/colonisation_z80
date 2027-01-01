@@ -309,7 +309,8 @@ void draw_fight(void) __banked;
 uint8_t can_attack(uint8_t i, uint8_t d) __banked;
 void ask_fight(uint8_t i, uint8_t d) __banked;
 void fight_key(uint16_t keys) __banked;
-uint8_t treasure_home(uint8_t i) __banked;
+uint8_t treasure_home(uint8_t i) __banked;      /* (1: it is sold, or the King offers) */
+uint8_t takes(uint8_t ship, uint8_t i) __banked;
 void rival_finds(uint8_t i) __banked;
 void rival_loots(uint8_t n, uint8_t v, uint8_t level) __banked;
 void rival_cash(uint8_t i) __banked;

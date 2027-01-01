@@ -348,9 +348,16 @@ new colonists or the Fountain of Youth, which brings you eight emigrants. You mi
 nothing, anger a tribe or lose whoever you sent. Scouts are safer, and seasoned scouts safest of
 all. With Hernando de Soto in the Congress, scouts always find something good.
 
-Take treasure to one of your ports. The King ships it to Europe and keeps a share, at least 60%.
-With Hernan Cortes in the Congress he only takes the tax. The other powers find treasure too, and
-you can capture it on its way home.
+Take treasure to one of your ports. If you don't have a galleon, the King offers to ship it for you,
+but he keeps at least half of it on the easiest level, and 70% on the hardest. With Hernan Cortes in
+the Congress he only takes the tax. You can refuse, and bring the treasure back into the town later
+to be asked again.
+
+If you have a galleon, carry it to Europe yourself and pay only the normal tax, never more than
+half. Treasure fills all six holds, so the galleon has to be empty. After you declare independence,
+foreign agents buy it in your ports for its full value.
+
+The other powers find treasure too, and you can capture it on its way home.
 
 Scouts can visit foreign towns as well. They can meet the mayor, look around inside, or attack. The
 mayor can be asked to pull soldiers back from your towns, or paid to go to war with someone else.

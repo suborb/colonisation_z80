@@ -35,7 +35,7 @@ def choices(lib):
 
     town = val('cx').value, val('cy').value
     village = val('wx').value, val('wy').value
-    LOST, WON, EVADED, CASHED = range(4)
+    LOST, WON, EVADED = range(3)
     GONE, CAPTURED, DEMOTED, DAMAGED = range(4)
     NO_TOWN, SMALLER, BURNT, TAKEN = range(4)
 
@@ -45,7 +45,7 @@ def choices(lib):
         (fight(1, 1, WON, at=town), ['MUSKETS', 'STORMED']), (fight(5, 19, WON, at=village), ['CAVALRY', 'STORMED']), (fight(1, D['VILLAGERS'], WON, town=SMALLER, at=village), ['MUSKETS', 'VILLAGE_HIT']),
         (fight(4, D['VILLAGERS'], WON, town=BURNT, at=village), ['CAVALRY', 'VILLAGE_GONE']), (fight(1, D['TOWNSMEN'], WON, town=TAKEN, at=town), ['MUSKETS', 'TOWN_TAKEN']),
         (fight(17, 13, WON, DAMAGED), ['CANNON', 'SHIP_HIT']), (fight(17, 13, WON), ['CANNON', 'SHIP_SUNK']), (fight(16, 17, LOST, DAMAGED), ['CANNON', 'SHIP_HIT']), (fight(16, 17, EVADED), ['CANNON']),
-        (fight(10, 40, CASHED), [])]
+        (hear(fight=6), [])]
     news = lambda kind, arg=0, col=0: hear(news=1, ev_kind=D[kind], ev_arg=arg, ev_col=col)
     cases += [
         (news('EV_BUILT', 3), ['HAMMERS']), (news('EV_PARTY'), ['TEA_PARTY']), (news('EV_STOLEN'), ['RAID_STORES']), (news('EV_LOOTED'), ['RAID_GOLD']), (news('EV_BURNT'), ['FIRE']),

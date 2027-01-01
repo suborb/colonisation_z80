@@ -77,6 +77,8 @@ uint8_t draw_question(void) __banked            /* 0: there is none */
         draw_village();
     else if (fight == PRIZE)
         draw_prize();
+    else if (fight >= KINGS_OFFER)
+        draw_treasure();
     else if (fight)
         draw_fight();
     else if (talk)

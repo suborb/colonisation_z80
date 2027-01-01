@@ -118,10 +118,10 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                 or (nation != NATIVE and any((v[0], v[1]) == (x, y) for v in self.vils))
                 or any((u[0], u[1]) == (x, y) and u[3] != nation and u[3] != DEAD for u in self.units))
 
-    def own_ship_at(self, x, y):
-        """one of the player's ships with a hold free (only the player's land units board)"""
+    def own_ship_at(self, x, y, who):
+        """one of the player's ships with room for him (only the player's land units board)"""
         for i, u in enumerate(self.units):
-            if (u[0], u[1]) == (x, y) and u[3] == PLAYER and u[2] in mv.SHIPS and self.free_holds(i):
+            if (u[0], u[1]) == (x, y) and u[3] == PLAYER and u[2] in mv.SHIPS and self.takes(i, who):
                 return i
         return 255
 
@@ -150,14 +150,14 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             if not (1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2):
                 return False
             if mv.is_water(self.world.terrain(x, y)):
-                aboard = self.own_ship_at(x, y) if u[3] == PLAYER else 255
+                aboard = self.own_ship_at(x, y, i) if u[3] == PLAYER else 255
                 if aboard == 255:
                     return False
         if self.blocked_for(u[3], x, y):
             return False
         if ship and u[3] == PLAYER and self.town_at(u[0], u[1]) is not None:        # the sentries of the town come aboard
             for j, other in enumerate(self.units):
-                if self.flag[j] & orders.SENTRY and other[:2] == u[:2] and not europe.WAGON <= other[2] <= 18 and self.free_holds(i): self.board[j] = i + 1
+                if self.flag[j] & orders.SENTRY and other[:2] == u[:2] and not europe.WAGON <= other[2] <= 18 and self.takes(i, j): self.board[j] = i + 1
         cost = self.world.step_cost(u[2], (u[0], u[1]), (x, y))
         self.moves[i] = max(0, self.moves[i] - cost)
         u[0], u[1] = x, y

@@ -36,7 +36,7 @@ uint8_t free_holds(uint8_t ship)
             n--;
     for (i = 0; i < nu; i++)
         if (uboard[i] == ship + 1 && n)
-            n--;
+            n = utype[i] == 10 ? 0 : n - 1;             /* (a treasure fills its galleon) */
     return n;
 }
 
@@ -645,6 +645,7 @@ static void ships_turn(void)
                 if (at == IN_PORT) {
                     uboard[j] = 0;
                     uflag[j] &= ~FORT;
+                    treasure_home(j);
                 }
                 else if (at < OFF_MAP)
                     umoves[j] = full_moves(j);

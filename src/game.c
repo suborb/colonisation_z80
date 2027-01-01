@@ -95,12 +95,12 @@ uint8_t blocked_for(uint8_t nation, uint8_t x, uint8_t y)       /* (asked hundre
     return 0;
 }
 
-static uint8_t own_ship_at(uint8_t x, uint8_t y)               /* one of the player's ships with a hold free (only the player's land units board) */
+static uint8_t own_ship_at(uint8_t x, uint8_t y, uint8_t who)  /* one of the player's ships with room for him (only the player's land units board) */
 {
     uint8_t i;
 
     for (i = 0; i < nu; i++)
-        if (ux[i] == x && uy[i] == y && unation[i] == PLAYER && is_ship(utype[i]) && free_holds(i))
+        if (ux[i] == x && uy[i] == y && unation[i] == PLAYER && is_ship(utype[i]) && takes(i, who))
             return i;
     return 255;
 }
@@ -140,7 +140,7 @@ uint8_t try_move(uint8_t i, uint8_t d)
         if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2)
             return 0;
         if (is_water_sq(v)) {
-            aboard = unation[i] == PLAYER ? own_ship_at(x, y) : 255;
+            aboard = unation[i] == PLAYER ? own_ship_at(x, y, i) : 255;
             if (aboard == 255)
                 return 0;
         }
@@ -157,7 +157,7 @@ uint8_t try_move(uint8_t i, uint8_t d)
         cost = terr_cost(v) * 3;
     if (ship && unation[i] == PLAYER && colony_at(ux[i], uy[i]) != 255)
         for (j = 0; j < nu; j++)                    /* the sentries of the town come aboard */
-            if (uflag[j] & SENTRY && ux[j] == ux[i] && uy[j] == uy[i] && utype[j] < 12 && free_holds(i))
+            if (uflag[j] & SENTRY && ux[j] == ux[i] && uy[j] == uy[i] && utype[j] < 12 && takes(i, j))
                 uboard[j] = i + 1;
     if (options)
         show_step(i, x, y);

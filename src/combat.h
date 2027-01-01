@@ -3,7 +3,9 @@
 #define RESULT 2
 #define PRIZE 4                         /* which cargo of a beaten ship (cargo.c) */
 #define TRIBUTE 3                       /* (at once: he has chosen to demand it, natives.c) */
-enum { LOST, WON, EVADED, CASHED };     /* f_end */
+#define KINGS_OFFER 5                         /* not fights, but treasure: the King's galleon would take it home (treasure.c); */
+#define CASHED 6                        /* and what it has brought */
+enum { LOST, WON, EVADED };             /* f_end */
 enum { GONE, CAPTURED, DEMOTED, DAMAGED };              /* f_fate: what became of the loser */
 enum { NO_TOWN, SMALLER, BURNT, TAKEN };                /* f_town (SMALLER in an attack on a town of his: somebody was killed, by trade f_breaks) */
 #define JOINED 1                        /* f_extra */
@@ -27,10 +29,15 @@ enum { F_VETERAN, F_DRAKE, F_CARGO, F_TERRAIN, F_COLONY, F_VILLAGE, F_FORTIFIED,
 #define POINTS 32
 #define LOWER 64
 #define THEIRS 128
-extern uint16_t f_sum;                  /* treasure: hundreds of gold; CASHED: gold */
+extern uint16_t f_sum;                  /* treasure: hundreds of gold */
 /* somebody attacks the player: the same variables, seen from his side (f_kind is his unit, or TOWNSMEN; f_who theirs; f_unit the town, or 255; f_end what he did), kept to be told (battle.c) */
 void set_upon(uint8_t i, uint8_t kind, uint8_t x, uint8_t y) __banked;       /* before: unit i attacks his `kind` */
 void fought(uint8_t end, uint8_t fate, uint8_t loser) __banked;              /* after; f_town, f_sum, f_now and f_extra may have been set in between */
+/* treasure.c */
+void treasure_sold(uint8_t i) __banked;
+extern uint8_t h_unit, h_pick;
+void treasure_key(uint16_t keys) __banked;
+void draw_treasure(void) __banked;
 /* raid.c */
 uint8_t improve(uint8_t i, int16_t base, int16_t bonus) __banked;           /* the winner may be promoted */
 uint8_t loot(uint8_t level, uint8_t capital) __banked;                       /* in hundreds of gold */

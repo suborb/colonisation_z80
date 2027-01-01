@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the screens that speak in the Amiga game's words (the King, the other powers, their mayors, the villages) in every state, on the host, and checks that the text ends above the answers and
 the hint, with nothing off the screen.  usage: text_check.py [-v]  (-v prints them all)"""
-import ctypes, re, sys, tempfile
+import itertools, ctypes, re, sys, tempfile
 from pathlib import Path
 import play_check, texts
 
@@ -405,7 +405,10 @@ def main(show):
                                 draw(f'fight: {end} {fate} {foe} {who} {extra} {spec}', c.draw_fight, 22)
                                 cu('uspec')[man], cu('utype')[man] = old
         put(f_foe=3, f_who=255, f_town=towns['TAKEN'], f_extra=2, f_end=1); val('f_sum', u16).value = 0; draw('fight: town taken', c.draw_fight, 22)
-        put(f_end=ends['CASHED'], f_who=60); val('f_sum', u16).value = 10000; draw('fight: treasure home', c.draw_fight, 22)
+        for war, h, sums in ((0, 5, (0,)), (0, 6, (900, 30000)), (2, 6, (2400, 36000))):
+            for pct, n, pick in itertools.product((50, 70, 90) if not war else (0,), sums, (0, 1)):
+                cu('cause')[0] = war; put(fight=h, h_pct=pct, h_pick=pick); val('h_sum', u16).value = n; draw(f'treasure {war} {h} {pct} {n} {pick}', c.draw_treasure, 22)
+        cu('cause')[0] = 0
         on = val('options').value                       # the options (src/menu.c): the sixth is the combat analysis, a bit of `rumours`, and the seventh the hints
         for line, before, after in ((5, (on, 0), (on, 128)), (6, (on, 0), (on ^ 32, 0)), (4, (on, 0), (on ^ 16, 0)), (0, (on, 0), (on ^ 1, 0))):
             put(menu_pick=line, options=before[0], rumours=before[1]); c.toggle_option()

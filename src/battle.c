@@ -251,19 +251,6 @@ void draw_fight(void) __banked
 
     box();
     line = 1;
-    if (f_end == CASHED && fight == RESULT) {
-        ours = people_of(PLAYER);
-        para_text(0, "News from Europe");
-        speaker(GENTLEMAN);
-        told_s[0] = ours;
-        told_s[1] = home_port;
-        told_n[0] = f_sum / (uint8_t)(100 - f_who) * 100;
-        told_n[1] = f_who;
-        told_n[2] = f_sum;
-        next(T_LOOTCASH);
-        para_text(23, go_hint);
-        return;
-    }
     the_sides();
     para(0);
     para_add("Our ");

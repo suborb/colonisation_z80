@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(R=42, A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
-BANK = dict(aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(refuse='Q', galleon='R', aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='R', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'aboard', 'first', 'pipe', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'rank', 'mark', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'levy', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'aboard', 'first', 'pipe', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'rank', 'mark', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'levy', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'refuse', 'galleon', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -1132,15 +1132,17 @@ class Both:
         for name, got, want in (('terrain', 'terrain_map', g.land.t), ('prime resources', 'resource_map', g.land.res), ('roads', 'road_bits', g.land.road), ('plowed land', 'plow_bits', g.land.plow), ('seen squares', 'seen_bits', g.seen)):
             yield name, bytes(self.arr(got, len(want))), bytes(want)
         yield 'fight', v('fight'), g.fight
-        if v('fight') and (g.bat.get('end') != cb.CASHED or g.fight == cb.ASK): yield 'the table of the fight', *table_of(self.c)
-        if g.fight:
+        if 0 < v('fight') < cb.OFFER: yield 'the table of the fight', *table_of(self.c)
+        if g.fight >= cb.OFFER:
+            yield 'treasure', tuple(v(n) for n in (('h_unit', 'h_pick', 'h_pct') if g.fight == cb.OFFER else ('h_pct',))) + ((v('h_sum', ctypes.c_uint16),) if g.fight == cb.CASHED else ()), tuple(g.haul[n] for n in (('unit', 'pick', 'pct') if g.fight == cb.OFFER else ('pct', 'sum')))
+        elif g.fight:
             w = g.bat
             yield 'fight: lines', v('f_lines') if g.fight == cb.ASK else 0, w['n'] if g.fight == cb.ASK else 0
-            yield 'fight: who, strengths', (v('f_unit'), v('f_x'), v('f_y'), v('f_pick'), v('f_who'), v('f_att', i16), v('f_def', i16)) if w['end'] != cb.CASHED or g.fight == cb.ASK else (v('f_who'),), \
-                tuple(w[x] for x in ('unit', 'x', 'y', 'pick', 'who', 'att', 'dfn')) if w['end'] != cb.CASHED or g.fight == cb.ASK else (w['who'],)
+            yield 'fight: who, strengths', (v('f_unit'), v('f_x'), v('f_y'), v('f_pick'), v('f_who'), v('f_att', i16), v('f_def', i16)), \
+                tuple(w[x] for x in ('unit', 'x', 'y', 'pick', 'who', 'att', 'dfn'))
             if g.fight == cb.RESULT:
                 yield 'fight: end', (v('f_end'), v('f_sum', ctypes.c_uint16)), (w['end'], w['sum'])
-                if w['end'] != cb.CASHED:
+                if True:
                     yield 'fight: result', (v('f_fate'), v('f_town'), v('f_extra')), (w['fate'], w['town'], w['extra'])
                     if w['fate'] == cb.DEMOTED and w['end'] == cb.LOST: yield 'fight: demoted to', v('f_now'), g.units[w['unit']][2]
         if g.prize or g.fight == cb.PRIZE: yield 'the beaten ship\'s cargo', (v('prizes'), list(zip(a('prize_good', v('prizes')), a('prize_tons', v('prizes')))), v('prize_pick')), (len(g.prize), [tuple(h) for h in g.prize], g.prize_pick)
@@ -1544,6 +1546,67 @@ def check_score(lib, seed, count=1500):
             return False
     print(f'{count} random scores agree')
     return True
+
+
+def check_treasure(lib, seed, count=3000):
+    """treasure in a port and in Europe: whether the King offers, what he keeps, which ships have room for it, and the voyage in a galleon"""
+    b, seen = Both(lib, seed), Counter()
+    g, r, gold = b.g, b.rnd, b.val('gold', ctypes.c_int32)
+    port, inland = (next(c[:2] for c in g.cols if g.land.coastal(*c[:2]) == want) for want in (True, False))
+    fields = ('ux', 'uy', 'utype', 'unation')
+    n = 12
+    del g.units[n:], g.spec[n:], g.moves[n:], g.board[n:], g.flag[n:], g.work[n:], g.home[n:]
+    b.val('nu').value = n
+    for t in range(count):
+        g.hard = b.arr('setup', 2)[0] = r.randrange(5)
+        g.tax = b.val('tax').value = r.choice((0, 5, 24, 25, 30, 36, 45, 49, 50, 51, 75, 90))
+        g.rebellion = b.arr('cause', 7)[0] = 2 * (r.random() < .2)
+        g.fathers = (r.random() < .3) << cb.CORTES
+        b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        g.holds[:] = []
+        b.val('nhold').value = 0
+        for i, u in enumerate(g.units):
+            ship = 6 <= i
+            u[:] = [*(port if r.random() < .8 else inland), r.choice((13, 14, 15, 15, 16, 17) if ship else (0, 10, 10, 10)), r.choice((0, 0, 0, 1))] if r.random() < .7 else [255, 255, 0, 7]
+            g.spec[i], g.board[i], g.flag[i] = r.choice((1, 21, 36, 160)), 0, 0
+        for i in range(6):                                          # some are aboard, and some of the ships at sea
+            s = r.randrange(6, 12)
+            if g.units[i][3] == g.units[s][3] == 0 and r.random() < .5 and g.takes(s, i): g.board[i], g.units[i][:2] = s + 1, g.units[s][:2]
+        for s in range(6, 12):
+            if g.units[s][3] == 0 and r.random() < .5:
+                for i in range(12):
+                    if i == s or g.board[i] == s + 1: g.units[i][:2] = [240, r.choice((1, 1, 2)) if i == s else 0]
+        for i, u in enumerate(g.units):
+            for name, v in zip(fields, u): b.arr(name, 160)[i] = v
+            b.arr('uspec', 160)[i], b.arr('uboard', 160)[i], b.arr('uflag', 160)[i] = g.spec[i], g.board[i], g.flag[i]
+        g.fight = b.val('fight').value = g.gold = gold.value = 0
+        def differs(what):
+            mine = [[b.arr(name, 160)[i] for name in fields] for i in range(n)], list(b.arr('uboard', 160)[:n]), gold.value, b.val('fight').value
+            want = [list(u) for u in g.units], g.board, g.gold, g.fight
+            if g.fight == cb.OFFER: mine, want = mine + (b.val('h_unit').value, b.val('h_pick').value, b.val('h_pct').value), want + tuple(g.haul[k] for k in ('unit', 'pick', 'pct'))
+            if g.fight == cb.CASHED: mine, want = mine + (b.val('h_pct').value, b.val('h_sum', ctypes.c_uint16).value), want + (g.haul['pct'], g.haul['sum'])
+            if mine != want: print(f'treasure, case {t}, {what}: the C has\n  {mine}\nnot\n  {want}')
+            return mine != want
+        for s in range(6, 12):
+            for i in range(6):
+                if g.units[s][3] == 0 and (b.c.takes(s, i) & 255) != g.takes(s, i): return print(f'treasure: has ship {g.units[s]} room for {g.units[i]}?')
+        if not g.rebellion:
+            g.ships_turn(), b.c.ships_turn()
+            if differs('the voyage'): return False
+            if g.fight: seen['sold in Europe'] += 1
+        g.fight = b.val('fight').value = 0
+        i = next((i for i, u in enumerate(g.units) if u[3] == 0 and u[2] == 10 and u[0] < 58 and not g.board[i]), None)
+        if i is None: continue
+        if bool(b.c.treasure_home(i) & 255) != g.treasure_home(i) or differs('in town'): return print('treasure: what happens in town')
+        seen[{0: 'nothing', cb.OFFER: 'the King offers', cb.CASHED: 'sold to agents'}[g.fight]] += 1
+        while g.fight:
+            was, k = g.fight, r.choice(('w', 'x', 'b', 'enter'))
+            g.fight_key(k)
+            b.c.fight_key(ctypes.c_uint16(KEYS[k]))
+            if differs(f'key {k}'): return False
+            if was == cb.OFFER and g.fight != was: seen['taken' if g.fight else 'refused'] += 1
+    print(f'treasure: {count} cases, ' + ', '.join(f'{k} {v}' for k, v in sorted(seen.items())))
+    return min(seen[k] for k in ('sold in Europe', 'nothing', 'the King offers', 'sold to agents', 'taken', 'refused')) > 20
 
 
 def check_sight(lib, seed, count=300):
@@ -2786,6 +2849,10 @@ def main(games=12, nkeys=2500, first=1):
         copy = Path(tmp) / 'forts.so'
         copy.write_bytes(lib.read_bytes())
         if not check_sight(copy, first):
+            return 1
+        copy = Path(tmp) / 'treasure.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_treasure(copy, first):
             return 1
         if not check_forts(copy, first):
             return 1
