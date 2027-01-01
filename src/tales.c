@@ -152,7 +152,7 @@ void draw_tale(void) __banked
         speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_LANDS && kind <= TALE_PEOPLE ? TROOPER : SCOUT_MAN);
     told_s[0] = country_of(PLAYER);
     told_s[1] = home_port;
-    told_s[2] = beaten[turn / 15 & 7];
+    told_s[2] = beaten[HIS_FOE];
     told_n[0] = arg;
     told_n[1] = kind == TALE_TOWNS ? arg : tax;
     told_n[2] = arg;

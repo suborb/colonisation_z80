@@ -201,6 +201,8 @@ void europe_start(void);                 /* in code bank B */
 void emigrate(uint8_t n) __banked;
 void europe_turn(void) __banked;
 void taxes(void) __banked;
+uint8_t tax_turn(void) __banked;
+void raise_tax(uint8_t by) __banked;
 void hold_party(void) __banked;
 void open_europe(void) __banked;
 void europe_key(uint16_t keys) __banked;
@@ -322,16 +324,17 @@ void draw_king(void);
 #define TAX_PAY_ROW 13                  /* where the two answers are, for the mouse */
 #define TAX_PARTY_ROW 15
 void draw_tax(void) __banked;
-extern uint8_t crown[5];                /* bits: the powers that are free (1 << power); that are said to be nearly so; is the succession over; the frigate he gave, + 1; the turn he may offer one again */
+extern uint8_t crown[5];                /* bits: the powers that are free (1 << power); the rebels power 1 was last said to have; the succession is over (bit 0), HIS_FOE, WEDDINGS; the rebels of powers 2 and 3 */
 #define FREED crown[0]
-#define NEARLY crown[1]
+#define HIS_FOE (crown[2] >> 1 & 7)      /* the country the King was last at war with */
+#define WEDDINGS (crown[2] >> 4)
+void cede(uint8_t weak, uint8_t strong) __banked;
 #define NEW_WAR 11                      /* talk: the King's matters, after those of the powers */
 #define NAVY 12
-#define MERCY 13
-#define CEDED 14
-#define MIGHT 15
-#define LESS 16
-#define GRANTED 17
+#define CEDED 13
+#define MIGHT 14
+#define LESS 15
+#define GRANTED 16
 void rally(void) __banked;                       /* rally.c */
 #define HUNT 6                          /* how far a warship sees */
 #define LIES_OFF 255                    /* look_out: nobody, but she is beside an enemy's port */
@@ -471,6 +474,7 @@ extern uint8_t aid[AID];                 /* saved as it is: */
 #define PLOTS aid[6]                     /* bit n: power n bears us a grudge */
 #define SECRET 1                         /* pact_until: at war with us, and we do not know it yet */
 void find_allies(void) __banked;
+uint8_t out_armed(uint8_t n) __banked;          /* by how much its soldiers outside its towns are stronger than ours */
 void help_lands(void) __banked;
 void warn(void) __banked;
 extern uint8_t the_guard;                /* of target(): how many of the King's men the port is worth (revolution.c) */
@@ -672,7 +676,7 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 18                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 19                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
 void old_game(uint8_t version) __banked;                /* older.c */
 #define DISK_HEAD 8

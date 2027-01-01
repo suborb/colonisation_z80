@@ -382,8 +382,6 @@ static void disband(uint8_t i)
 
     while (take_hold(i, 0, &g))
         ;
-    if (crown[3] == i + 1)
-        crown[3] = 0;
     remove_unit(i);
 }
 

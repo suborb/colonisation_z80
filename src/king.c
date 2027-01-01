@@ -11,15 +11,14 @@ uint8_t crown[5];
 #pragma bssseg BANK_37
 
 #define SOLDIER 1
-#define CARAVEL 13
 #define PRIVATEER 16
 #define FRIGATE 17
 #define VETERAN 21
 #define FRANKLIN 19
-#define COOL 30
-#define FOUNDERS 10
+#define NEAR 5
+#define FRIGATE_TAX 10
 #define UTRECHT 109
-#define FIRST_WAR 50
+#define FIRST_WAR 800
 
 extern uint8_t t_third, t_town, t_good; /* powers.c */
 
@@ -45,66 +44,88 @@ static uint8_t report(uint8_t what, uint8_t them, uint16_t n, uint8_t third)
     return 1;
 }
 
-static uint8_t lost_frigate(void)
+/* the player refuses: up to 100 tons are lost, as many bells rung, the tax is as before and Europe will not trade the good */
+void hold_party(void) __banked
 {
-    static uint8_t i;
+    static uint16_t n, bells, cap;
 
-    i = crown[3];
-    if (!i || (utype[i - 1] == FRIGATE && unation[i - 1] == PLAYER))
-        return 0;
-    crown[3] = 0;
-    i = 1 + rnd() % 3;
-    if (i > tax)
-        i = tax;
-    tax -= i;
-    return i ? report(MERCY, 0, i, 0) : 0;
+    load_colony(party_col);
+    n = stock(party_good);
+    if (n > 100)
+        n = 100;
+    add_stock(party_good, -(int16_t)n);
+    bells = get16(R_BELLS) + n;
+    cap = get16(R_BELLS_CAP);
+    put16(R_BELLS, bells > cap ? cap : bells);
+    save_colony();
+    tax -= tax_rise;
+    boycott |= (uint16_t)1 << party_good;
+    note(EV_PARTY, party_good);
+    ev_col = party_col;
+    news = 1;
+}
+
+static uint8_t beside(uint8_t i, uint8_t k)             /* unit i is near town k */
+{
+    return (uint8_t)(ux[i] - cx[k] + NEAR) <= 2 * NEAR && (uint8_t)(uy[i] - cy[k] + NEAR) <= 2 * NEAR;
 }
 
 static uint8_t offer_navy(void)
 {
-    static uint8_t i, best, prey;
+    static uint8_t i, k, near_it, all;
 
-    if ((TICK & 3) != 3 || (uint8_t)(turn >> 2) < crown[4])
+    if (TICK & 7)
         return 0;
-    best = prey = 0;
-    for (i = 0; i < nu; i++)
-        if (unation[i] == PLAYER) {
-            if (is_ship(utype[i]) && utype[i] > best)
-                best = utype[i];
-        } else if (unation[i] < 4 && ux[i] < OFF_MAP && (utype[i] == PRIVATEER || (utype[i] == FRIGATE && pact_of(PLAYER, unation[i]) == WAR)))
-            prey = 1;
-    if (!best || best >= PRIVATEER || !prey || rnd() & 1)
-        return 0;
-    crown[4] = (turn + COOL) >> 2;
-    return report(NAVY, 0, 0, 0);
+    all = 0;
+    for (k = 0; k < nc; k++)
+        if (cnation[k] == PLAYER) {
+            near_it = 0;
+            for (i = 0; i < nu; i++)
+                if (utype[i] == FRIGATE || utype[i] == PRIVATEER) {
+                    if (!unation[i]) {
+                        if (utype[i] == FRIGATE)
+                            return 0;
+                    } else if (unation[i] < 4 && beside(i, k))
+                        near_it |= utype[i] == FRIGATE ? 4 : 1;         /* (one frigate is enough) */
+                }
+            all += near_it;
+        }
+    return all > 3 ? report(NAVY, 0, 0, 0) : 0;
 }
 
 static uint8_t sends_to_war(void)
 {
-    static uint8_t n, i, k, men;
+    static uint8_t n, friends, men;
+    static uint16_t sum, most;
 
-    if (turn < FIRST_WAR || (TICK & 15) != 8 || has_father(FRANKLIN) || rnd() & 3)
+    if (turn * (DIFFICULTY + 2) < FIRST_WAR || tax_turn() || has_father(FRANKLIN))
         return 0;
-    n = rnd() % 3;
-    for (i = 0; i < 3; i++) {
-        if (++n > 3)
-            n = 1;
-        if (pact[n - 1] == PEACE && !(FREED >> n & 1) && folk_of(n))
-            break;
-    }
-    if (i == 3)
+    friends = 0;
+    for (n = 1; n < 4; n++)
+        if (!(FREED >> n & 1)) {
+            if (pact[n - 1] == WAR)
+                return 0;
+            if (pact[n - 1] == PEACE)
+                friends++;
+        }
+    if (!friends || rnd() % (81 - 20 * friends) > DIFFICULTY)
         return 0;
-    men = 3 - (DIFFICULTY >> 1);
+    do
+        n = rnd() & 3;
+    while (!n || pact[n - 1] != PEACE || FREED >> n & 1);
+    sum = out_armed(n);
+    men = (sum >> 3) + 1;
+    if (men > 6 - DIFFICULTY)
+        men = 6 - DIFFICULTY;
+    sum = 100 * (DIFFICULTY + 1) + 25 * sum;
+    most = 500 * (5 - DIFFICULTY);
+    if (sum > most)
+        sum = most;
     set_pact(PLAYER, n, WAR);
-    gold += 100 * (5 - DIFFICULTY);
-    k = 255;
-    for (i = 0; i < nc; i++)
-        if (cnation[i] == PLAYER && (k == 255 || cpop[i] > cpop[k]))
-            k = i;
-    if (k != 255)
-        for (i = 0; i < men; i++)
-            new_unit(SOLDIER, cx[k], cy[k], VETERAN);
-    return report(NEW_WAR, n, 100 * (5 - DIFFICULTY), men);
+    gold += sum;
+    for (friends = 0; friends < men; friends++)
+        new_unit(SOLDIER, IN_PORT, 0, VETERAN);
+    return report(NEW_WAR, n, sum, men);
 }
 
 static void at_peace(uint8_t n)
@@ -119,24 +140,11 @@ static void at_peace(uint8_t n)
         }
 }
 
-static uint8_t succession(void)
+void cede(uint8_t weak, uint8_t strong) __banked        /* as we declare our independence */
 {
-    static uint8_t n, i, weak, strong, folk[4];
+    static uint8_t i;
 
-    if (crown[2] || turn < UTRECHT || rebels < 50 || rnd() & 15)
-        return 0;
-    weak = strong = 0;
-    for (n = 1; n < 4; n++) {
-        folk[n] = FREED >> n & 1 ? 0 : folk_of(n);
-        if (folk[n] && (!weak || folk[n] < folk[weak]))
-            weak = n;
-    }
-    for (n = 1; n < 4; n++)
-        if (n != weak && folk[n] && (!strong || folk[n] > folk[strong]))
-            strong = n;
-    if (!strong)
-        return 0;
-    crown[2] = 1;
+    crown[2] |= 1;
     for (i = 0; i < nc; i++)
         if (cnation[i] == weak)
             cnation[i] = strong;
@@ -149,13 +157,12 @@ static uint8_t succession(void)
             tribe_foe[i] += strong - weak;
     pay_in(strong, purse[weak]);
     purse[weak] = 0;
-    at_peace(weak);
-    return report(CEDED, weak, 0, strong);
+    report(CEDED, weak, 0, strong);
 }
 
 static uint8_t next_free(uint8_t n)                     /* does power n become independent? */
 {
-    static uint8_t k, people, need, near_it;
+    static uint8_t k, people, need, at;
     static uint16_t all;
 
     if (!n || turn < 100 || FREED >> n & 1)
@@ -170,7 +177,9 @@ static uint8_t next_free(uint8_t n)                     /* does power n become i
     all /= 100;
     k = turn > 350 ? 100 : 2 * (turn - 100) / 5;
     all += (uint16_t)people * k / 100;
-    need = (people >> 1) + FOUNDERS;
+    if (all > 100)
+        all = 100;
+    need = 40 + 10 * (4 - DIFFICULTY);
     t_town = people;
     t_good = need;
     if (all >= need) {
@@ -178,27 +187,32 @@ static uint8_t next_free(uint8_t n)                     /* does power n become i
         at_peace(n);
         return report(GRANTED, n, 0, 0);
     }
-    near_it = all >= (uint16_t)need * 3 >> 2;
-    if (near_it == (NEARLY >> n & 1))
+    at = n == 1 ? 1 : n + 1;                            /* (crown[]: how many we were last told of) */
+    k = all;
+    if (k >= need - 20 && k > crown[at])
+        n = report(MIGHT, n, k, 0);
+    else if (k + 5 < crown[at])
+        n = report(LESS, n, k, 0);
+    else
         return 0;
-    NEARLY ^= 1 << n;
-    return report(near_it ? MIGHT : LESS, n, all, 0);
+    crown[at] = k;
+    return n;
 }
 
 void king_turn(void) __banked                                    /* after the powers have talked, if none has */
 {
     if (turn >= UTRECHT && !rebellion && !folk_of(PLAYER))
         going = 0;                                      /* (without a town the game ends from 1600 on) */
-    if (talk || rebellion > 1 || next_free(TICK & 3) || rebellion)
-        return;
-    if (!lost_frigate() && !offer_navy() && !sends_to_war())
-        succession();
+    if (!talk && !rebellion && !next_free(TICK & 3) && !offer_navy())
+        sends_to_war();
 }
 
 void king_key(void)                                     /* the player has read it, or answered */
 {
-    if (talk == NAVY && !t_say)
-        crown[3] = new_unit(FRIGATE, IN_PORT, 0, NO_SPECIALTY);
+    if (talk == NAVY && !t_say) {                       /* (she sails at once) */
+        new_unit(FRIGATE, TO_AMERICA, 1, NO_SPECIALTY);
+        raise_tax(FRIGATE_TAX);
+    }
 }
 
 void draw_king(void)
@@ -218,13 +232,6 @@ void draw_king(void)
         tell(3, T_KINGFRIGATE);
         tell_line(12, T_KINGFRIGATE, 1, t_say ? BG_HEAD : GOLD);
         tell_line(14, T_KINGFRIGATE, 2, t_say ? GOLD : BG_HEAD);
-        para(17);
-        para_add("(She will wait for us in Europe.)");
-        para_end();
-    } else if (talk == MERCY) {
-        told_s[2] = unit_name[FRIGATE];
-        told_n[1] = tax;
-        tell(3, T_KINGMERCY);
     } else if (talk == CEDED) {
         if (home_of(t_them) == 3)
             told_s[0] = "The Netherlands";              /* (it begins a sentence) */

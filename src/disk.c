@@ -41,7 +41,7 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN }, { &tutored, 2, IN_MAIN }, { &rumours, 1, IN_MAIN }, { aid, AID, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN }, { &tutored, 2, IN_MAIN }, { &rumours, 1, IN_MAIN }, { aid, AID, IN_MAIN }, { crown, 1, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13; since 19 crown's other bytes mean something else, and its first is there again: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define VERSION (head[4] & 31)          /* (above it the turn's high byte) */
@@ -157,11 +157,12 @@ static uint8_t load_game(uint8_t slot)
     ok = pass(TAKE);
     plat_file_close(0);
     if (VERSION < 14) {
-        crown[4] >>= 2;
         for (head[0] = 0; head[0] < 6; head[0]++)
             if (pact_until[head[0]] == 255)
                 pact_until[head[0]] = NEVER;
     }
+    if (VERSION < 19)
+        crown[1] = crown[3] = crown[4] = 0;
     if (VERSION < 8)                                    /* (its first towns are the scenario's) */
         for (head[0] = 0; head[0] < nc0; head[0]++)
             town_name[head[0]] = head[0];

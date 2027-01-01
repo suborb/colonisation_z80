@@ -127,7 +127,7 @@ class Powers:
 
     def hirelings(self):
         """AMIGA (hunk 70 +$1F18): in the war, one turn in three when no help is on its way, the strongest power offers 2 to 4 infantry and one cavalry or gun, if we could pay (third: the infantry - 2, and 8 for a gun)"""
-        if self.rebellion != 1 or self.next_father != 100 and self.aid[3] or self.range(0, 2): return
+        if self.talk or self.rebellion != 1 or self.next_father != 100 and self.aid[3] or self.range(0, 2): return
         n = self.range(0, (4 - self.hard) // 2)
         cost = (200 * self.hard + 600 + 100 * self.range(0, 6)) * (n + 4)
         n += 8 * self.range(0, 1)

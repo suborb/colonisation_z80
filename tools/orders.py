@@ -234,7 +234,6 @@ class Orders:
 
     def disband(self, i):
         self.holds = [h for h in self.holds if h[0] != i]
-        if self.crown[3] == i + 1: self.crown[3] = 0
         self.remove_unit(i)
 
     # --- the screens

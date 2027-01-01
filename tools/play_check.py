@@ -460,10 +460,11 @@ class Both:
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
             files, lens = self.arr('files', 200000), self.arr('file_len', 5, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            assert data[4] & 31 == 18, 'a new version of the saved games: this check has to know it'
-            if g.slots[s][0] < 256:
-                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 18))         # (there was no war before version 3)
-                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069, 14: 1070, 15: 1071, 16: 1073, 17: 1074}[old] - 1085]          # (the last are the names, 48 + 64 * 16, the options, the turn's high byte, town_off, two bytes of the hints given and rumours)
+            aged = g.slots[s][1].get('aged')            # (made old before: it is loaded as it is)
+            assert aged or data[4] & 31 == 19, 'a new version of the saved games: this check has to know it'
+            if g.slots[s][0] < 256 and not aged:
+                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 19))         # (there was no war before version 3)
+                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069, 14: 1070, 15: 1071, 16: 1073, 17: 1074, 18: 1085}[old] - 1086]          # (the last are the names, 48 + 64 * 16, the options, the turn's high byte, town_off, two bytes of the hints given and rumours)
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -471,6 +472,7 @@ class Both:
                 data += bytes((one & 255, one >> 8, two & 255, two >> 8))
                 files[s * 40000:s * 40000 + len(data)], lens[s] = data, len(data)
                 was = g.slots[s][1]
+                was['aged'] = 1
                 if old < 17: was['rumours'] = 0
                 was.update(ally=1, hirer=1, aid=[1] * 4, plots=0)
                 if old == 1: was['purse'] = [0] * 4; was['arms'] = 0
@@ -479,7 +481,7 @@ class Both:
                 if old < 6: was.update(foe=[0] * 8, mad=0)
                 n = was['named']
                 if old < 8: was.update(hard=2, realm=0, town_name=list(range(n)) + [255] * (len(was['cols']) - n))
-                was['crown'] = [*was['crown'][:4], was['crown'][4] >> 2] if 8 < old < 14 else was["crown"] if old > 8 else [0] * 5              # (when the King offers a frigate again: since 14 in fours)
+                was['crown'] = [was['crown'][0], 0, was['crown'][2], 0, 0] if old > 8 else [0] * 5              # (the other bytes mean something else since 19)
                 if old < 10: was.update(cuts=int(re.search(r'SCENARIO_CUTS (\d+)', (DATA / 'saves.h').read_text())[1]), due=0)
                 if old < 11: was['income'] = [0] * 16
                 if old < 7: was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
@@ -1477,7 +1479,12 @@ def check_grudges(lib, seed, count=1500):
     r, b, u16, seen = random.Random(seed), Both(lib, seed), ctypes.c_uint16, Counter()
     g, c = b.g, b.c
     pact, until, aid = b.arr('pact', 6), b.arr('pact_until', 6, u16), b.arr('aid', 7)
+    towns, missions = [x[2] for x in g.cols], [v['mission'] for v in g.village]
     for n in range(count):
+        for k, x in enumerate(towns): g.cols[k][2] = b.arr('cnation', 64)[k] = x
+        for k, x in enumerate(missions): g.village[k]['mission'] = b.arr('v_mission', 64)[k] = x
+        g.crown[:] = b.arr('crown', 5)[:] = [0, 0, r.choice((0, 0, 1)), 0, 0]
+        g.talk = b.val('talk').value = 0
         g.hard = b.arr('setup', 4)[0] = r.randrange(5)
         g.turn = b.val('turn', u16).value = r.randrange(1, 500)
         for i in range(len(g.units)):
@@ -1489,6 +1496,9 @@ def check_grudges(lib, seed, count=1500):
         g.plots = aid[6] = r.randrange(8) << 1
         who = r.randint(1, 3)
         g.find_allies(); c.find_allies()
+        got, want = (list(b.arr('cnation', 64)[:len(g.cols)]), list(b.arr('v_mission', 64)[:len(g.village)]), b.val('talk').value), ([x[2] for x in g.cols], [v['mission'] for v in g.village], g.talk)
+        if got != want: print(f'grudges {seed}, state {n}: the succession: C {got}, reference {want}'); return False
+        seen['succession' if g.talk else 'no succession'] += 1
         for _ in range(3): g.piracy(who); c.piracy(who)
         g.plot_now = list(g.pact)
         g.kings_army(); c.kings_army()
@@ -1505,7 +1515,7 @@ def check_grudges(lib, seed, count=1500):
         if got != want: print(f'grudges {seed}, state {n}: C {got}, reference {want}'); return False
         seen[f'ally {g.ally}'] += 1
     print(f'{count} states of grudges and allies agree: {dict(sorted(seen.items()))}')
-    return all(seen[w] for w in ('treaty dropped in secret', 'sneak attack', 'ally 1', 'ally 2', 'ally 3'))
+    return all(seen[w] for w in ('succession', 'treaty dropped in secret', 'sneak attack', 'ally 1', 'ally 2', 'ally 3'))
 
 
 def check_score(lib, seed, count=1500):
@@ -2515,7 +2525,7 @@ def check_king(lib, seed, count=1200):
         for v, m in enumerate(g.village): m['mission'] = arr('v_mission', 64)[v] = r.choice((255, 255, 1, 2, 3, 17, 18, 0))
         for t in range(8): g.foe[t] = arr('tribe_foe', 9)[t] = r.choice((0, 0, 0, 5, 6, 7, 9))
         for m in (1, 2, 3): g.purse[m] = arr('purse', 4, u16)[m] = r.choice((0, 500, 40000))
-        g.pact, g.until = [r.choice((0, 1, 1, 2)) for _ in range(6)], [0] * 6
+        g.pact, g.until = [r.choice((0, 1, 1, 2) if n & 1 else (0, 1, 1, 1)) for _ in range(6)], [0] * 6
         arr('pact', 6)[:], arr('pact_until', 6, u16)[:] = g.pact, g.until
         g.turn = val('turn').value = r.choice((49, 56, 72, 99, 100, 101, 107, 108, 109, 111, 120, 136, 139, 152, 168, 191, 195, 199, 230, 255, 256, 260, 300, 349, 351, 507))
         g.rebellion = arr('cause', 7)[0] = r.choice((0, 0, 0, 1, 2))
@@ -2525,8 +2535,9 @@ def check_king(lib, seed, count=1200):
         val('rebels').value, val('tax').value = g.rebels, g.tax
         g.fathers = r.choice((0, 0, 0, 1 << 19))
         arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
-        mine = [i + 1 for i, u in enumerate(g.units) if u[2] == 17 and u[3] == 0]
-        g.crown = [r.choice((0, 0, 2, 4, 8, 14)), r.choice((0, 0, 2, 8, 14)), r.choice((0, 0, 0, 1)), r.choice((0, 0, 0, 1, *mine)), r.choice((0, 0, g.turn >> 2, (g.turn >> 2) + 1))]
+        g.crown = [r.choice((0, 0, 2, 4, 8, 14)), *(r.choice((0, 0, 12, 19, 25, 40, 45, 60)) for _ in range(4))]
+        g.hard = arr('setup', 2)[0] = r.randrange(5)
+        g.asked = None; val('tax_rise').value = 0
         arr('crown', 5)[:] = g.crown
         g.gold = val('gold', ctypes.c_uint32).value = r.choice((0, 700))
         g.rng = val('rng', u16).value = r.randrange(1, 65536)
@@ -2544,7 +2555,7 @@ def check_king(lib, seed, count=1200):
         for a in (g.spec, g.moves, g.board, g.flag, g.work, g.home): del a[len(was[2]):]
         val('nu').value = len(was[2])
     print(f'{count} states of the King and the other powers agree: {dict(sorted(seen.items()))}')
-    return all(any(k.startswith(str(w)) for k in seen) for w in range(11, 18))
+    return all(any(k.startswith(str(w)) for k in seen) for w in (11, 12, 14, 15, 16))
 
 
 def check_leftovers(lib, seed, count=250):

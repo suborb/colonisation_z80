@@ -268,7 +268,8 @@ class Revolution:
         for each level of difficulty have been rung; with what depends on its people, its strength, its frigates and privateers, and the level"""
         folk = lambda n: sum(u[3] == n and u[2] < 10 for u in self.units) + sum(c[3] for c in self.cols if c[2] == n)
         ours = lambda n, kinds: sum(u[3] == n and u[2] in kinds for u in self.units)
-        _, n, self.hirer = sorted((1, 2, 3), key=lambda n: 3 * ours(n, range(13, 19)) + 2 * sum(c[2] == n for c in self.cols) + folk(n))
+        weak, n, self.hirer = sorted((1, 2, 3), key=lambda n: 3 * ours(n, range(13, 19)) + 2 * sum(c[2] == n for c in self.cols) + folk(n))
+        if not self.crown[2] & 1 and any(c[2] == weak for c in self.cols): self.cede(weak, n)          # (hunk 70 +$260; PORT: not when it has no town)
         h = 4 - self.hard
         ships = (ours(n, (16, 17)) + h // 2 + 4) // 2
         guns = min(2 * ships, ((self.might(n) + 1) // 32 + h // 2 + 4) // 2)

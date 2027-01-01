@@ -318,7 +318,7 @@ def main(show):
             if boxed: littles.extend([name] * val('small_letters').value)
             rows = [bytes(small)[65 * r:65 * r + 64].replace(b'\0', b' ').decode('latin1').rstrip() for r in range(24)]
             faces = [tuple(f) for f in ((ctypes.c_int * 4) * 32).in_dll(c, 'face')][:val('faces', ctypes.c_int).value]
-            if (not faces) != bool(re.match(r'news|TALE_KING|wagon|prices|name|page|hall|tax|talk (NEW_WAR|NAVY|MERCY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
+            if (not faces) != bool(re.match(r'news|TALE_KING|wagon|prices|name|page|hall|tax|talk (NEW_WAR|NAVY|GRANTED)|village says (0|11)$|trade 5|congress many|score|town|disk|title|map|orders|no way|leaf (?!LEAF_RELIGION$|LEAF_PEDIA 5:)', name)): bad.append(f'{name}: {len(faces)} pieces of portrait')
             if name.startswith('europe'):               # (the harbour is its picture, and the only one; words over it are meant)
                 if [f[1] for f in faces] != [104, 104] or rows[4].split() != ['Recruit', 'Purchase', 'Train'] or not rows[10].strip().startswith('Press Enter for: '): bad.append(f'{name}: {faces}, {rows[2:11]}')
                 faces = []
@@ -333,11 +333,11 @@ def main(show):
         man = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if u < 6)
         them = next(k for k in range(val('nc').value) if 0 < (u8 * 64).in_dll(c, 'cnation')[k] < 4)
         put(gold=54321, tax=62, rebels=0)
-        for rebels, turn in ((0, 36), (0, 72), (0, 54), (60, 54)):
-            put(rebels=rebels, turn=turn, tax_rise=8, party_good=13, party_col=0)
-            draw(f'tax, turn {turn}, rebels {rebels}', c.draw_tax, 13)
+        for rise, tax, crown in ((1, 62, 0xD1), (2, 62, 2), (4, 62, 0), (8, 62, 0), (10, 62, 0), (1, 75, 0)):
+            put(tax_rise=rise, tax=tax, party_good=13, party_col=0); (u8 * 5).in_dll(c, 'crown')[2] = crown
+            draw(f'tax, {rise} to {tax}', c.draw_tax, 13)
         talks = {m[1]: int(m[2]) for m in re.finditer(r'^#define ([A-Z_]+) (\d+)\b', (ROOT / 'src/game.h').read_text().split('talk: the screens')[0].rsplit('\n', 1)[1] + (ROOT / 'src/game.h').read_text().split('talk: the screens')[1].split('extern')[0], re.M)}
-        more = {k: v for k, v in re.findall(r'^#define (NEW_WAR|NAVY|MERCY|CEDED|GRANTED|MIGHT|LESS) (\d+)', (ROOT / 'src/game.h').read_text(), re.M)} or enum('src/game.h', 'NEW_WAR')
+        more = {k: v for k, v in re.findall(r'^#define (NEW_WAR|NAVY|CEDED|GRANTED|MIGHT|LESS) (\d+)', (ROOT / 'src/game.h').read_text(), re.M)} or enum('src/game.h', 'NEW_WAR')
         talks = {'OFFER': 1, **talks, **{k: int(v) for k, v in more.items()}}
         assert {'OFFER', 'MERCS', 'NEW_WAR', 'LESS'} <= set(talks), talks
         for name, n in talks.items():

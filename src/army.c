@@ -47,8 +47,8 @@ static void count_powers(void)
         if ((t == SOLDIER || t == DRAGOON) && uspec[i] == VETERAN)
             s += s >> 1;
         land[n] += s;
-        if (colony_at(ux[i], uy[i]) == 255)
-            afield[n] += s;
+        if (colony_at(ux[i], uy[i]) == 255 && (afield[n] += s) > 255)
+            afield[n] = 255;
     }
     for (i = 0; i < nc; i++) {
         n = cnation[i];
@@ -57,6 +57,12 @@ static void count_powers(void)
             folk[n] += cpop[i];
         }
     }
+}
+
+uint8_t out_armed(uint8_t n) __banked
+{
+    count_powers();
+    return afield[n] > afield[0] ? afield[n] - afield[0] : 0;
 }
 
 void find_allies(void) __banked                         /* as we declare: who may join us, with what, and who hires out soldiers */
@@ -74,14 +80,16 @@ void find_allies(void) __banked                         /* as we declare: who ma
             high = n;
     }
     n = low == high ? 1 : 6 - low - high;
+    if (!(crown[2] & 1) && towns[low]) {
+        cede(low, n);
+        count_powers();
+    }
     ALLY = n;
     HIRER = high;
     h = 4 - DIFFICULTY;
     cap = (raiders[n] + (h >> 1) + 4) >> 1;
     AID_SHIPS = cap;
     cap += cap;
-    if (afield[n] > 255)
-        afield[n] = 255;
     AID_GUNS = ((land[n] + 1) / 32 + (h >> 1) + 4) >> 1;
     if (AID_GUNS > cap)
         AID_GUNS = cap;

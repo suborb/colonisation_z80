@@ -196,7 +196,7 @@ def buy_session():
         for k in ks:
             g.key(k)
             keys.append(k)
-            assert len(keys) < 600 and g.turn < 190, 'the session is stuck'
+            assert len(keys) < 600 and g.turn < 260, 'the session is stuck'
             while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea:
                 g.key('b')
                 keys.append('b')
@@ -507,10 +507,10 @@ def cargo_session():
     return keys
 
 
-def king_session(turns=199):
-    """The keys of a quiet game, long enough for the King's wars, his frigate, the succession and the news of who may soon be free"""
+def king_session(turns=240):
+    """The keys of a quiet game, long enough for one of the King's wars, and the news of who may soon be free and who is"""
     g, keys, seen, tribes = new_game(), [], [], 0
-    while g.turn < turns and 15 not in [s[1] for s in seen]:
+    while g.turn < turns and not {11, 14, 16} <= {s[1] for s in seen}:
         k = 'enter' if g.asked else 'b' if g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea or g.fight or g.visit else 't'
         if g.plea == 14:                                # (a tribe's welcome: the second is refused)
             if tribes == 1 and not g.wish['pick']: k = 'x'
@@ -519,7 +519,7 @@ def king_session(turns=199):
         g.key(k)
         keys.append(k)
     print(f'  the King and the powers: {seen}; crown {g.crown}, towns {[sum(c[2] == n for c in g.cols) for n in range(4)]}')
-    assert {11, 12, 14, 15} <= {s[1] for s in seen}, 'the King has done too little'
+    assert {11, 14, 16} <= {s[1] for s in seen}, 'the King has done too little'
     return keys
 
 

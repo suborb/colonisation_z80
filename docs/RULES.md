@@ -91,7 +91,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the back taxes (500 x the asking price) are the Windows version's.
 - Differences on purpose: the King asks after the colonies' turn, not before it; a party cannot ring more bells than the town can count; our random numbers; loading is up to 100 tons at a time; people go
   ashore when their ship enters a town; the other powers do not trade.
-- The King's wars and gifts: tools/king.py below. The Royal University (@KINGRECRUIT) is the training list. Not in: selling units.
+- The King's wars and gifts: tools/king.py below. The Royal University (@KINGRECRUIT) is the training list. Units cannot be sold, only their gear; the Amiga's program has no way either (hunk 96 +$3A10).
 - The docks (@ARMOPTIONS, @EUROPESHIPOPTIONS, and the Amiga's program, hunk 96 from $2e20 and $3a10): stay on the docks or board the next ship, to the front, arm, equip with tools or horses, sell the gear, bless, no longer
   a missionary, sell all cargo. 50 muskets, 50 horses, 100 tools at what Europe asks, sold at what it pays; tools always as 100, however many are used up. No tax is taken, though the adviser's figures are
   less the tax; the tons count for the market, and the price moves when the turn ends. Nothing for converts but selling, no trade in what is boycotted, and a Jesuit stays a missionary.
@@ -99,7 +99,10 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - What the King, the other powers, their mayors, the villages and the tribes that come to the player say, what is told of fights, lost cities and land, trade in foreign towns, who emigrates, the questions about cargo and disbanding, the declaration of independence and how that war ends, is the Amiga's own text: tools/texts.py picks it from GameENG.txt when the data is made (it is not in the repository), packs it (the commonest pairs of letters are one byte), and says where ours has to
   differ; tools/text_check.py draws all those screens.  The portraits beside them (tools/portraits.py) are
   chosen as the Amiga program does: the tribe's chief, angry from the third mood up; the mayor of the nation; a messenger for scouts, missions, mercenaries and rebels abroad.  The King has none there.  The founding fathers (CC-00.ss to CC-24.ss) are beside the choice of the next one, with the colours at the end of the Congress backdrop (Ccbkgd.pik).  In our own words are an offer of peace, a unit lost on land, part of a village burnt, a tribe that submits, a trade done, an offer of only goods or only gold in a foreign town, the tables and reports, which tribe or power to attack, and the lines in brackets.
-- The reasons he gives for a tax (@KINGWIFE, @KINGWAR, @KINGNAVACT, @KINGSTAMPACT) are only words: draw_tax() in src/tax.c picks one by the turn and the rebels.
+- AMIGA (hunk 96 +$62A6): from turn 30 the King looks at the tax every 18 turns, after 1600 every 15, after 1700 every 12, after 1750 every 9; 2 fewer for each level above Conquistador, 2 more for each below. A number from 1 to
+  1000, with your people, a hundredth of your gold, a 30th of the turn and 10 for each per cent of rebels, less 5 for each per cent of tax, decides: below 100 a victory lowers it by 2 to 5 (@KINGVICTORY); below 650 a
+  wedding, 1 more (@KINGWIFE); below 950 a war, 2 more (@KINGWAR), each time with another country; below 1100 the Navigation Act, 3 or 4 more; else the Stamp Act, 5 to 8 more. At most 75. PORT: 14 weddings, not 30;
+  the first country he beats is always the same one, where the original draws it.
 
 ## Implemented: tools/congress.py = src/congress.c (the Continental Congress)
 - SAVE: a power's block has the fathers it has as bits at 7-10 (they add up to the count at 20 in every save), its bells at 12, and the father it is working towards at 18 (-1 none).
@@ -347,17 +350,23 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - PORT: a power at war with a tribe strikes back every 8 turns, without a march: its soldiers' attack (at most 60) against the size of the village and the level of the tribe; the village loses a size, or burns (which is not
   counted against the player's score).
 - MANUAL: a convert who is not put to work in a town goes back to his tribe after 8 turns. (@INDIANSLAVES, frightened people who flock to a mission, is the convert that a won attack may bring.)
-- Not in: a rival who learns that you incited a tribe against him does nothing about it.
+- AMIGA (hunk 89 +$4906, hunk 90 +$136): a rival does nothing about it when you have paid a tribe to attack him; only the tribe's anger at him rises, by 100.
 
 ## Implemented: tools/king.py = src/king.c (what the King does besides taxes; the other powers' independence)
-- TABLE: he declares war on a power and sends us gold and veterans (@KINGNEWWAR); offers a frigate when warships prey on us and we have none (@KINGFRIGATE); lowers the tax when it is lost (@KINGMERCY); a power ravaged by war
-  cedes all it has to another (@SUCCESSION); the others' colonists come to want independence, and get it, with peace all round (@OTHERMIGHT, @OTHERLESS, @OTHERGRANTED). MANUAL: Franklin ends the effect of his wars.
-- PORT, since the files give no figures: his wars 1 time in 4 every 16 turns from turn 50, 100 to 500 gold and 1 to 3 soldiers by difficulty; the frigate waits in Europe, one offer in 30 turns; the succession after 1600, once half
-  our people are rebels, the smallest power to the biggest. Whole games have one or two of his wars.
-- PORT: the others' support is the rebels in their towns (only 10 to 20% in our trials, as their Congresses are not followed) and as many per cent more as 2/5 of the turns after 100; it takes half the people and 10 more. The first
-  warning comes about turn 180, the grants after turn 200, so they matter to who is still at war. A free power gets no more ships from Europe.
-- In saved games of before version 9 nobody is free yet.
-- Not in: an audience with the King (@KINGFUND, @KINGLOWER ...): the game has messages for it but no way to ask for one.
+- AMIGA (hunk 96 +$5F68, @KINGNEWWAR): he goes to war when the turn times the level and two is 800 or more, you have peace with somebody and no war with anybody, and it is not a turn of a new tax. A number from 0 to 80, less 20
+  for each power you have peace with, must be no more than the level. Free powers do not count. He gives 100 gold for the level and one, and 25 for each point their soldiers outside their towns are stronger than yours, at most
+  500 for 5 less the level; and a veteran, one more for every 8 points, at most 6 less the level, who wait on the docks in Europe. MANUAL: with Franklin he starts no wars for you.
+- AMIGA (hunk 79 +$3A0, hunk 36 +$41E, @KINGFRIGATE): every 8th turn he offers a frigate when you have none, and a foreign frigate is within 5 squares of a town of yours, or a privateer near more than 3 of them. She sails from
+  Europe at once, and the tax rises by 10, which can be refused with a party like any other rise. PORT: 5 squares in a straight line; the original wants a way by sea.
+- AMIGA (hunk 79 +$9CE, @OTHERMIGHT, @OTHERLESS, @OTHERGRANTED): a power is free when it has 40 rebels, and 10 more for each level below Viceroy. From 20 fewer on you are told whenever there are more than you were last told of;
+  and when there are more than 5 fewer. A free power makes peace with everybody.
+- PORT: how many rebels they have: those in their towns, and as many per cent of their people as 2/5 of the turns after 100, as their Congresses are not followed; at most 100 count. One power a turn. A free power gets no more
+  ships from Europe.
+- AMIGA (hunk 70 +$260, @SUCCESSION): when you declare your independence, the weakest of the other powers cedes its towns, units and missions to the next one, which is the one that may join you; once in a game. PORT: not if it has
+  no town.
+- In saved games of before version 9 nobody is free yet; in those of before version 19 you have not been told how many rebels anybody has.
+- @KINGMERCY, a lower tax when his frigate is lost, is in the game's files, but the Amiga's program never uses it.
+- Not in: an audience with the King (@KINGFUND, @KINGLOWER ...). The Amiga's program has the code for it (hunk 96 +$4AB6), but nothing calls it, and its first two texts (@AUDIENCE, @KINGGOAWAY) are not in the game's files, nor in the PC's.
 
 ## Implemented: src/ui.c (the mouse, the menus and the keys; checked by tools/ui_check.py and tools/mouse_check.py)
 - MANUAL: the Amiga's keys on the map: W wait, Space no orders, F fortify, S sentry, B found or join, P clear or plow, R road, G go to, T trade route, O overboard, E Europe, V view, M move, C centre, A activate, Shift P pillage,

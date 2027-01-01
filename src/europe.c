@@ -700,39 +700,37 @@ static uint8_t find_party(void)
     return 0;
 }
 
-/* the player refuses: up to 100 tons are lost, as many bells rung, the tax is as before and Europe will not trade the good */
-void hold_party(void) __banked
+void raise_tax(uint8_t by) __banked                     /* he may refuse */
 {
-    uint16_t n, bells, cap;
+    static uint8_t was;
 
-    load_colony(party_col);
-    n = stock(party_good);
-    if (n > 100)
-        n = 100;
-    add_stock(party_good, -(int16_t)n);
-    bells = get16(R_BELLS) + n;
-    cap = get16(R_BELLS_CAP);
-    put16(R_BELLS, bells > cap ? cap : bells);
-    save_colony();
-    tax -= tax_rise;
-    boycott |= (uint16_t)1 << party_good;
-    note(EV_PARTY, party_good);
-    ev_col = party_col;
-    news = 1;
+    was = tax;
+    tax += by;
+    if (tax > 75)
+        tax = 75;
+    if (tax != was) {
+        note(EV_TAX, tax);
+        if (find_party())
+            tax_rise = tax - was;
+    }
 }
 
-void taxes(void) __banked                                        /* every 18 turns (15 after 1600) from turn 30 the King may change the tax */
+uint8_t tax_turn(void) __banked                         /* from turn 30 on every 18 turns, 15 after 1600, 12 after 1700, 9 after 1750; 2 fewer for each level above the middle one */
 {
-    uint8_t i;
-    uint16_t people = 0;
-    uint16_t r;
-    int16_t score;
-    uint8_t was = tax, by;
+    return turn >= 30 && !(turn % (uint8_t)((turn < 110 ? 22 : turn < 310 ? 19 : turn < 410 ? 16 : 13) - 2 * DIFFICULTY));
+}
 
+void taxes(void) __banked                               /* the King may change the tax: for a victory, a wedding, a war, and two Acts */
+{
+    static uint8_t i, by;
+    static uint16_t people, r;
+    static int16_t score;
+
+    people = 0;
     for (i = 0; i < nc; i++)
         if (cnation[i] == PLAYER)
             people += cpop[i];
-    if (turn < 30 || turn % (turn >= 110 ? 15 : 18) || !people || rebellion)
+    if (!people || rebellion || !tax_turn())
         return;
     r = (uint16_t)rnd() << 8;
     r |= rnd();
@@ -740,26 +738,29 @@ void taxes(void) __banked                                        /* every 18 tur
     score -= 5 * tax;
     if (score < 100) {
         by = 2 + roll(4);
-        tax = by > tax ? 0 : tax - by;
-    } else {
-        if (score < 650)
-            by = 1;
-        else if (score < 950)
-            by = 2;
-        else if (score < 1100)
-            by = 3 + roll(2);
-        else
-            by = 5 + roll(4);
-        tax += by;
-        if (tax > 75)
-            tax = 75;
+        if (by > tax)
+            by = tax;
+        if (by) {
+            tax -= by;
+            note(EV_TAX, tax);
+            tell_tale(TALE_KING, by, 0);
+        }
+        return;
     }
-    if (tax != was)
-        note(EV_TAX, tax);
-    if (tax < was)
-        tell_tale(TALE_KING, was - tax, 0);
-    if (tax > was && find_party())
-        tax_rise = tax - was;
+    if (score < 650 && WEDDINGS < 14) {
+        by = 1;
+        crown[2] += 16;
+    } else if (score < 950) {
+        by = 2;
+        do
+            i = rnd() & 7;
+        while (i == HIS_FOE);
+        crown[2] = (crown[2] & 0xF1) | i << 1;
+    } else if (score < 1100)
+        by = 3 + roll(2);
+    else
+        by = 5 + roll(4);
+    raise_tax(by);
 }
 
 void europe_turn(void) __banked

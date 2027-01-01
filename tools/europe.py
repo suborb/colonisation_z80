@@ -356,22 +356,33 @@ class Europe:
         self.ships_turn()
 
     def taxes(self):
-        """WINDOWS: every 18 turns (15 after 1600) from turn 30 the King may change the tax.  PORT: he does it after
-        the colonies' turn, and the player answers when the turn is over"""
+        """AMIGA (hunk 96 +$62A6), and WINDOWS: from turn 30 on, every so many turns (tax_turn), the King may change the tax, each time for a reason of its own: a victory of his (less), a wedding (1), a war (2), a
+        Navigation Act (3 or 4), a Stamp Act (5 to 8).  PORT: he does it after the colonies' turn, and the player answers when the turn is over; he has 14 weddings at most, not 30"""
         people = sum(c[3] for c in self.cols if c[2] == 0)
-        if self.turn < 30 or self.turn % (15 if self.year() > 1600 else 18) or not people or self.rebellion:
+        if not self.tax_turn() or not people or self.rebellion:
             return
         score = (self.rnd() << 8 | self.rnd()) % 1000 + 1 - 5 * self.tax + people + min(self.gold // 100, 1000) + self.turn // 30 + 10 * self.rebels
         if score < 100:
             by = -min(self.tax, 2 + self.rand(4))
-        elif score < 650:
+        elif score < 650 and self.crown[2] >> 4 < 14:
             by = 1
+            self.crown[2] += 16
         elif score < 950:
             by = 2
+            while (land := self.rnd() & 7) == self.crown[2] >> 1 & 7: pass
+            self.crown[2] = self.crown[2] & 0xF1 | land << 1
         elif score < 1100:
             by = 3 + self.rand(2)
         else:
             by = 5 + self.rand(4)
+        self.raise_tax(by)
+
+    def tax_turn(self):
+        """AMIGA: every 18 turns, after 1600 15, after 1700 12, after 1750 9; and 2 fewer for each level above Conquistador, 2 more for each below"""
+        y = self.year()
+        return self.turn >= 30 and self.turn % (18 - 3 * ((y > 1600) + (y > 1700) + (y > 1750)) - 2 * (self.hard - 2)) == 0
+
+    def raise_tax(self, by):
         was, self.tax = self.tax, min(75, self.tax + by)
         if self.tax != was:
             self.events.append((None, 'tax', self.tax))

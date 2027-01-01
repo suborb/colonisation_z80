@@ -13,7 +13,7 @@ BANK = 14                                                       # and half of 15
 KING = [('%STRING0 %STRING1.  ', 'Your Excellency.  ')]         # (no player's name yet)
 DEFEAT = [('%STRING4', 'defeat')]
 TEXTS = {                                                       # name: what is said differently, and why
-    'KINGWIFE': KING, 'KINGWAR': KING, 'KINGNAVACT': KING, 'KINGSTAMPACT': KING, 'KINGFRIGATE': KING, 'KINGMERCY': KING, 'KINGNEWWAR': KING,
+    'KINGWIFE': KING, 'KINGWAR': KING, 'KINGNAVACT': KING, 'KINGSTAMPACT': KING, 'KINGFRIGATE': KING, 'KINGTAX': [], 'KINGNEWWAR': KING,
     'SUCCESSION': [], 'OTHERMIGHT': [], 'OTHERLESS': [],
     'OTHERGRANTED': [('%STRING2 elected first President of the new republic.  %STRING3', 'The new republic')],      # (no names for the other powers' leaders)
     'PROVOKE': [], 'TRIBUTE': [], 'PIRACY': [], 'SIEGES': [], 'HEATHEN': [], 'APOSTATES': [], 'WANTSTUFF': [], 'GIVECASH': [],
