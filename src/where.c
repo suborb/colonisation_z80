@@ -38,7 +38,7 @@ void draw_where(void) __banked
     status(23);
 #endif
     if (sel != 255) {
-        para_add(unit_name[utype[sel]]);
+        para_unit(sel);
         THEN("moves ");
         para_num((umoves[sel] + 2) / 3);
         if (uboard[sel])
@@ -94,7 +94,7 @@ void draw_where(void) __banked
                 for (i = 0; i < nu && !(ux[i] == curx && uy[i] == cury && (unation[i] == PLAYER || in_sight(curx, cury))); i++)
                     ;
                 if (i < nu) {
-                    para_add(unit_name[utype[i]]);
+                    para_unit(i);
                     para_add(" (");
                     para_add(nation_name[unation[i]]);
                     para_add(")");

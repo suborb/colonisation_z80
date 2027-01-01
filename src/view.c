@@ -296,9 +296,20 @@ static void put(uint8_t pri, uint8_t pic, uint8_t flag, uint8_t told)
     }
 }
 
+static void put_unit(uint8_t i)
+{
+    static uint8_t t, f;
+
+    if (!in_view(ux[i], uy[i]) || i == hidden || (uboard[i] && i != arriving))     /* (nor those aboard a ship, until she has taken them along: only one who steps ashore) */
+        return;
+    t = utype[i];
+    f = flag_of(i);
+    put(t >= 13 && t <= 18 ? A_SHIP : A_UNIT, picture(i), f & 7, f >> 3);
+}
+
 static void build_overlay(void)
 {
-    static uint8_t i, t, f;
+    static uint8_t i;
 
     memset(vis_pri, 0, sizeof vis_pri);
     memset(vis_over, 0, sizeof vis_over);
@@ -310,13 +321,10 @@ static void build_overlay(void)
     for (i = 0; i < nv; i++)
         if (in_view(wx[i], wy[i]))
             put(A_VILLAGE, PIC_UNITS + wpic[i], wflag[i], 0);
-    for (i = 0; i < nu; i++) {
-        if (!in_view(ux[i], uy[i]) || i == hidden || (uboard[i] && i != arriving))     /* (nor those aboard a ship, until she has taken them along: only one who steps ashore) */
-            continue;
-        t = utype[i];
-        f = flag_of(i);
-        put(t >= 13 && t <= 18 ? A_SHIP : A_UNIT, picture(i), f & 7, f >> 3);
-    }
+    if (sel != 255)
+        put_unit(sel);                                  /* (the first on a square is the one seen: the one to move) */
+    for (i = 0; i < nu; i++)
+        put_unit(i);
 }
 
 /* a road runs to each neighbour with a road or a town; a town has one to each neighbour with a road */

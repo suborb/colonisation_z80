@@ -263,7 +263,7 @@ static void draw_port(void)
     plat_fill(0, PORT_TOP, 0, STORE_TOP - PORT_TOP, BG_HEAD);
     plat_fill(0, PORT_TOP, 0, 1, BLACK);
     if (cur_ship == 255) {
-        show_on(1, 19, "No ship or wagon train is here", 30, BLACK, BG_HEAD);
+        show_on(1, 19, "No ship or wagon here", 21, BLACK, BG_HEAD);
         return;
     }
     skip = ships_passed();
@@ -446,11 +446,7 @@ void draw_colony(uint8_t k) __banked
         says_refused();
     else if (mine && outsider < A_GOODS_LINE) {                             /* who was chosen outside the gate */
         i = outsider;
-        para_add(unit_name[utype[i]]);
-        if (uspec[i] < 18) {
-            para_add(", ");
-            para_add(job_name[uspec[i]]);
-        }
+        para_unit(i);
         if (utype[i] == PIONEER) {
             para_add(": ");
             para_num(100 - 20 * (uwork[i] >> 4));
@@ -482,7 +478,7 @@ void draw_colony(uint8_t k) __banked
             para_add(": ");
         if (job == 18) {
             para_num(i);
-            para_add(" turns to go");
+            para_add(" turns");
         } else if (job < JOB_IDLE) {
             if (hy != 255) {                                        /* (a workshop with too little raw material) */
                 para_add("short of ");
@@ -679,4 +675,20 @@ void draw_colony(uint8_t k) __banked
         if (st)
             plat_fill(tx + 2, STORE_TOP + 2, 3, 3, GOLD);               /* the custom house sells it */
     }
+}
+
+void para_unit(uint8_t i) __banked                      /* a colonist is called by his trade; the field or shop trade of one with other work is told after that */
+{
+    static uint8_t t;
+
+    t = utype[i];
+    i = t < 6 ? uspec[i] : NO_SPECIALTY;
+    if (t || i == JOB_IDLE || i == NO_SPECIALTY) {          /* (the last two have no trade) */
+        para_rank(t, i);
+        para_add(unit_name[t]);
+        if (i > 17)
+            return;
+        para_add(", ");
+    }
+    para_add(job_name[i]);
 }

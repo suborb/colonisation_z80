@@ -331,7 +331,7 @@ def moves():
 def town():
     s = Session(); settled(s); s.click(86, 82, 60); s.look(); s.key('b'); s.look(); s.key('esc'); s.key('esc', 80); s.look()
     a, b, c = s.run()
-    has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon train is here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492')
+    has(a, 'Exit|Build|Buy|Jobs', 'Georgetown', 'Population 1', 'No ship or wagon here'); has(b, 'Cost to finish', 'Never mind'); has(c, '1492')
 
 
 def clicks():

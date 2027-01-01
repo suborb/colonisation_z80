@@ -14,10 +14,10 @@ void para_good(void) __banked
 {
     if (outsider != A_GOODS_LINE) {
         para_add("Crosses ");
-        para_num(crosses);
+        para_num(gathered());
         para_add(" of ");
-        para_num(need);
-        para_add(" for the next emigrant");
+        para_num(need + 1);
+        para_add(" for an emigrant");
         return;
     }
     para_add(good_name[cur_good]);

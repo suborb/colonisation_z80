@@ -88,6 +88,9 @@ void blank(char *line, uint8_t len);
 void show_on(uint8_t col, uint8_t row, const char *text, uint8_t len, uint8_t ink, uint8_t paper);        /* small letters: col 0-63 */
 void para(uint8_t row) __banked;                 /* a paragraph in the small letters, black on BG_HEAD: where it begins, */
 void para_add(const char *text);        /* its pieces, */
+uint16_t gathered(void) __banked;       /* stand.c: the crosses, as they are shown */
+void para_rank(uint8_t t, uint8_t spec) __banked;       /* round.c: whether a soldier or scout is a proven one */
+void para_unit(uint8_t i) __banked;     /* colony.c: a unit by its name: a colonist by his trade */
 void para_num(uint16_t n);
 uint8_t para_end(void) __banked;                 /* and the row after it */
 extern const char *told_s[4];           /* what the Amiga's texts (T_..., texts.h) name, */

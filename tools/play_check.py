@@ -1549,7 +1549,11 @@ def check_sight(lib, seed, count=300):
     """units and towns strewn over the map: what is in the player's sight, what the status line says is under the cursor, and whether Enter opens the town there"""
     b, seen = Both(lib, seed), Counter()
     g, r = b.g, b.rnd
-    names = (ctypes.c_char_p * 23).in_dll(b.c, 'unit_name')
+    names, trades = ((ctypes.c_char_p * k).in_dll(b.c, name) for k, name in ((23, 'unit_name'), (29, 'job_name')))
+    def called(t, who):                                         # a colonist by his trade, if he has one; the others as what they are, and what they were
+        if t > 5 or who in ec.FREE: return names[t].decode()
+        if t == 0: return trades[who].decode()
+        return ('Veteran ' if who == 21 and t in (1, 4) else 'Seasoned ' if who == 22 and t == 5 else '') + names[t].decode() + (', ' + trades[who].decode() if who < 18 else '')
     n, bits = len(g.units), b.arr('seen_bits', 522)
     clamp = lambda v, top: max(0, min(top, v))
     for t in range(count):
@@ -1591,7 +1595,7 @@ def check_sight(lib, seed, count=300):
             if not g.has_seen(x, y): what, ok = 'unexplored', line.startswith('Unexplored')
             elif town is not None: what, ok = 'town', '  population ' in line and (')  p' in line) != ('Enter: go in' in line)            # (whose it is, unless it is the player's)
             elif any((v['x'], v['y']) == (x, y) for v in g.village): what, ok = 'village', line.startswith('Native village')
-            elif here: what, ok = 'unit', line.startswith(names[here[2]].decode() + ' (')
+            elif here: what, ok = 'unit', line.startswith(called(here[2], g.spec[g.units.index(here)]) + ' (')
             else: what, ok = 'hidden unit' if hidden else 'land', '(' not in line and not line.startswith('Unexp')
             pic = b.arr('vis_over', 176)[(y - b.val('vy').value) * 16 + x - b.val('vx').value]
             if what in ('unit', 'hidden unit', 'land', 'unexplored') and town is None and not any((v['x'], v['y']) == (x, y) for v in g.village) and bool(pic) != bool(here): what, ok = what + f', picture {pic}', False

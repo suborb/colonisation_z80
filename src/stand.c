@@ -134,3 +134,8 @@ void box_number(uint8_t i, uint8_t row, uint16_t n, uint8_t sign, uint8_t ink, u
     small_letters = 0;
 #endif
 }
+
+uint16_t gathered(void) __banked        /* the crosses, as they are shown: somebody comes when there are more than `need`, at the start of a turn, and until then there may be some to spare */
+{
+    return crosses > need ? need + 1 : crosses;
+}

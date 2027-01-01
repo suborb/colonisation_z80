@@ -54,9 +54,9 @@ static void religion(void)
     speaker(PRIEST);
     pen(1, 2);
     say("Crosses: ");
-    say_num(crosses);
+    say_num(gathered());
     say(" of ");
-    say_num(need);
+    say_num(need + 1);
     pen(1, 3);
     say("When there are enough, somebody");
     pen(1, 4);
