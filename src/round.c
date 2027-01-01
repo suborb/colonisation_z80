@@ -32,8 +32,6 @@ void end_turn(void) __banked
         rivals_turn();
         voyages_turn();
         rival_missions();
-        if (p_delta)
-            temper();
         smite();
         if (p_lost != 255)
             lose_village(p_lost, 0);

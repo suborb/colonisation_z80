@@ -45,10 +45,6 @@ uint8_t hint_due(void) __banked
         return 0;
     if ((uint8_t)(TICK - was_turn) > 1)                 /* (another game) */
         known = 0;
-    else if (known && autosave && TICK != was_turn && save_auto()) {
-        was_turn = TICK;
-        return DISK_FAILS;
-    }
     was_turn = TICK;
     was_sel = sel;
     if (sel != 255) {

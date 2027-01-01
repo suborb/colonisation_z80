@@ -28,7 +28,7 @@ TEXTS = {                                                       # name: what is 
     'CHIEFBORED': [], 'CHIEFKILL': [], 'CHIEFGUIDES': [], 'CHIEFAREA': [], 'CHIEFGIFT': [],
     **{f'MISSION{n}': [('%STRING0 %STRING1 mission founded in %STRING2, %NUMBER0.  ', '%STRING0 mission founded.  The ')] for n in range(4)},
     'EXTORTSTUFF': [], 'EXTORTPOOR': [], 'EXTORTLAUGH': [], 'EXTORTNO': [('indeed, %STRING0 %STRING1.', 'indeed.')],
-    'INDIANWAGONS': [], 'INDIANCITY': [('The {%STRING0{ settlers', '"The {%STRING0{ settlers')], 'INDIANGOLD': [], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
+    'INDIANWAGONS': [], 'INDIANCITY': [('The {%STRING0{ settlers', '"The {%STRING0{ settlers')], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
     'INDIANWARFARE': [], 'INDIANBURNCOLONY2': [], 'RAIDWREAK': [], 'HERESY0': [], 'HERESY1': [],
     'INDIANLAND': [], 'INDIANFOREST': [('errrrrrrrrrrr!', 'errrrrrrrrr!')],      # (it must fit beside the widest chief)
     'INDIANROAD': [],
@@ -46,13 +46,13 @@ TEXTS = {                                                       # name: what is 
     'LANDHO': [], 'COLONY': [], 'RENAMECOLONY': [], 'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
     'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to {exile{ in %STRING2', 'You are stripped of titles, and escape to {exile{')],
     # what src/tales.c tells, in the order of its kinds; then the rest
-    'WELLSEASONED': [], 'USEDUPTOOLS': [], 'REFIT': [], 'EXTINCT': [], 'KINGVICTORY': [('%STRING0 %STRING1.  To', 'To')], 'REBELUP': [], 'REBELDOWN': [], 'LOOTFOREIGN': [], 'CARGOCAPTURE': [], 'INDIANGIVEFOOD': [], 'INDIANGIVESTUFF': [], 'NOMOREWAGONS': [], 'KINGBUY': [],
-    'SNEAK': [], 'CONSIDER': [], 'INTERVENTION': [('%STRING4 navy', 'Their navy')], 'INTERVENE': [], 'SEACOLONY': [], 'TOONEAR': [], 'TOOMOUNTAIN': [],
+    'WELLSEASONED': [], 'USEDUPTOOLS': [], 'REFIT': [], 'EXTINCT': [], 'KINGVICTORY': [('%STRING0 %STRING1.  To', 'To')], 'REBELUP': [], 'REBELDOWN': [], 'LOOTFOREIGN': [], 'CARGOCAPTURE': [], 'INDIANGIVEFOOD': [], 'INDIANGIVESTUFF': [], 'NOMOREWAGONS': [], 'KINGBUY': [], 'INDIANSURPRISE': [],
+    'SNEAK': [], 'CONSIDER': [], 'INTERVENTION': [('%STRING4 navy', 'Their navy')], 'INTERVENE': [], 'INDIANGRUDGE': [], 'SEACOLONY': [], 'TOONEAR': [], 'TOOMOUNTAIN': [],
     'TOOARCTIC': 'Colonies cannot be built in the {arctic}, Your Excellency.', 'NOPORT': [], 'TUTNOSPACES': [], 'TUTNOLUMBER': [],
     'REBELUP50': [], 'GRUDGEWAGONS': [], 'KILLWAGONS': [('Excellency! Our', 'Excellency!  Our')],
     # the hints for beginners, 4 to 19 in this order (src/tutor.c).  A text of our own where our screens are not the Amiga's: its words as far as they are true here
     'TUTORIAL4': 'On the {Colony Screen}, you can decide what the colonists in this colony should be doing.  Our colonist is currently producing {%STRING0}.  He could, for instance, produce {%STRING1} instead.  '
-        'To change his job, click on him twice for the {Jobs Menu}, or drag him to a different square, or into one of the buildings.  '
+        'To change his job, click on him twice for the {Jobs Menu}, or drag him to another square or a building.  '
         'To take a colonist out of a colony, drag him to the right of the line below the buildings.',
     'TUTORIAL5': [('are {%STRING1{ ready', 'is a new {%STRING1{ ready'), ('they will gladly set sail with us and become useful members', 'he will gladly set sail with us and become a useful member')],
     'TUTORIAL6': [('If we move a ship into %STRING1, we', 'If we move a ship there, we')],
@@ -63,13 +63,13 @@ TEXTS = {                                                       # name: what is 
         ('you can send it to Europe by pressing \'{G{\'', 'you can send it to Europe with \'{R{\'')],
     'TUTORIAL13': [], 'TUTORIAL14': [], 'TUTORIAL15': [('from the "fence" to', 'from the right of the line below the buildings to')],
     'TUTORIAL16': [('Food is represented by the "corn" icon; if you are not growing enough food each turn to feed all of your colonists, some of the corn in the colonist window will be covered with red "X"\'es.',
-        'At the left of the screen you see how much is grown and how much is eaten; if you are not growing enough to feed all of your colonists, the town is \'Hungry\'.')],
-    'TUTORIAL17': 'The European Status Screen shows your home port in %STRING0, %STRING1.  As new immigrants arrive, they will line up on the docks to await transport to the New World.  '
+        'At the left you see how much is grown and eaten; if you are not growing enough to feed all of your colonists, the town is \'Hungry\'.')],
+    'TUTORIAL17': 'The European Status Screen shows your home port in %STRING0, %STRING1.  New immigrants line up on the docks to await transport to the New World.  '
         'Recruit new immigrants with the {Recruit} or {Train} buttons.  '
-        'Cargo is sold by dragging it from a ship to the warehouse at the bottom of the screen, and bought by dragging it the other way.  There, the first number is the {bidding} price which the port will pay.  The second, in red, is the {asking} price.  '
+        'Drag cargo from a ship to the warehouse at the bottom of the screen to sell it, and the other way to buy.  There, the first number is the {bidding} price which the port will pay.  The second, in red, is the {asking} price.  '
         'To send a ship back to the New World, press \'{S}\'.',
-    'TUTORIAL18': 'Cargo is normally purchased in units of 100.  Since {%STRING0} costs {%NUMBER0$} per unit, we could not afford 100 units.  To move less than 100 units, '
-        'hold down the {SHIFT} key while you drag the cargo.  You will then be asked how many.',
+    'TUTORIAL18': 'Cargo is normally purchased in units of 100.  Since {%STRING0} costs {%NUMBER0$} per unit, we cannot afford 100 units.  To move less, '
+        'hold down the {SHIFT} key while you drag the cargo, and you will be asked how many.',
     'TUTORIAL19': [],
     **{f'NATION{n}{p}': [] for n in range(4) for p in 'AB'},
 }

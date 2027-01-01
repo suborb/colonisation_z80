@@ -898,10 +898,7 @@ static void take_line(void)
         return;
     }
     if (menu == OPTIONS_MENU) {
-        if (menu_pick == 6)
-            autosave ^= 1;
-        else
-            options ^= 1 << menu_pick;
+        options ^= 1 << menu_pick;
         menu_again();
         return;
     }
@@ -1374,8 +1371,6 @@ static void wait_for_player(void)                                   /* the selec
 {
     hint = context == ON_MAP ? hint_due() : tutor_here(context == ON_EUROPE);
     if (hint) {
-        if (hint == DISK_FAILS)
-            hint = 0;
         blinks = 0;
         redraw();
         return;

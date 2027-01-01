@@ -72,7 +72,6 @@ def settled(s, hints=False):
     """America with its towns, from the title; without the beginners' hints, unless they are asked for"""
     s.click(100, 96, 150)
     for _ in range(3): s.key('enter', 80)
-    s.poke('_autosave', 0)
     if not hints: s.poke('_options', 39)                    # (src/game.h: 7, and NO_HINTS)
 
 
@@ -238,15 +237,6 @@ def saving():
     u = Session(); u.card = {'colony1.sav': bytes(bad)}; settled(u); state(u); slot(u, 4); state(u)
     w = u.run(); assert w[:7] == w[8:], 'a damaged game was taken'
     return f'{len(one)} bytes, {nu} units'
-
-
-def autosave():
-    """a turn is saved by itself, when all that it brought has been answered; that is on the page of the saved games at the title, and is loaded"""
-    s = Session(); settled(s); s.poke('_autosave', 1)
-    for k in ('n', 'enter', 'enter', 'enter'): s.key(k, 300)
-    s.run(); assert set(s.files) == {'colony5.sav'} and s.files['colony5.sav'][5] == 2, s.files.keys()
-    t = Session(); t.card = dict(s.files); t.click(100, 124, 100); t.key('up'); t.look(); t.key('enter', 150); t.var('_turn')
-    page, turn = t.run(); has(page, 'Load the autosave: Spring 1493'); assert turn[0] == 2, turn
 
 
 def menus():
@@ -611,7 +601,7 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, autosave=autosave, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, dragged=dragged, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, port=port, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, dragged=dragged, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, port=port, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

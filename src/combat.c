@@ -42,6 +42,7 @@ uint8_t count_forts(void) { return has_building(0) + has_building(1) + has_build
 #pragma bssseg BANK_33
 #include "tribes.h"
 #include "combat_tab.h"
+#include "saves.h"
 
 #define NONE 255
 #define EXPERT 16
@@ -757,7 +758,7 @@ static void tell_raid(uint8_t foe, uint8_t v, uint8_t k, uint8_t what)          
     }
 }
 
-static void raid(uint8_t i, uint8_t x, uint8_t y)       /* a brave attacks the people of a power at (x, y) */
+void raid(uint8_t i, uint8_t x, uint8_t y) __banked     /* a brave attacks the people of a power at (x, y) */
 {
     static uint8_t v, tribe, k, d, won, forced, kind, j, over, foe;
     static int8_t less;
@@ -877,53 +878,47 @@ static void march(uint8_t i)
     }
 }
 
-uint8_t brave_turn(uint8_t i) __banked                           /* a brave whose people are at war, or whose village is: 1 when that decided his turn */
+void brave_march(uint8_t i, uint8_t x, uint8_t y) __banked      /* (braves.c) */
 {
-    static uint8_t v, t, n, d, x, y, k, start, foe, reach;
-
-    v = uspec[i];
-    t = wtribe[v];
-    goal = 0;
-    foe = NONE;
-    if (e_get(t_met + t) && (e_get16(t_anger + t) >= 75 || e_get16(v_anger + v) >= 128)) {
-        foe = PLAYER;
-        reach = REACH;
-    } else if (tribe_foe[t]) {                          /* incited against another power: tribes.c */
-        foe = tribe_foe[t] & 3;
-        reach = FAR_REACH;
-    }
-    if (foe != NONE) {
-        if (umoves[i] >= 3) {
-            start = rnd();
-            for (n = 0; n < 8; n++) {
-                d = (start + n) & 7;
-                x = ux[i] + DX[d];
-                y = uy[i] + DY[d];
-                if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || water_at(x, y))
-                    continue;
-                for (k = 0; k < nu && !(ux[k] == x && uy[k] == y && unation[k] == foe); k++)
-                    ;
-                if (k == nu) {
-                    k = colony_at(x, y);
-                    if (k == NONE || cnation[k] != foe)
-                        continue;
-                }
-                raid(i, x, y);
-                return 1;
-            }
-        }
-        for (k = 0; k < nc; k++)
-            if (cnation[k] == foe && gap(cx[k], uhx[i]) <= reach && gap(cy[k], uhy[i]) <= reach)
-                towards(i, k);
-    } else if (gap(ux[i], uhx[i]) > 2 || gap(uy[i], uhy[i]) > 2) {
-        goal = 1;
-        gx = uhx[i];
-        gy = uhy[i];
-    }
-    if (!goal)
-        return 0;
+    gx = x;
+    gy = y;
     march(i);
-    return 1;
+}
+
+int16_t brave_odds(uint8_t i, uint8_t x, uint8_t y) __banked
+{
+    static int16_t n;
+
+    odds(i, x, y);
+    n = f_att - f_def;
+    return n >= 0 ? n + 30 : n + n;
+}
+
+uint16_t might_of(uint8_t side, uint8_t land) __banked
+{
+    static uint8_t i, s;
+    static uint16_t every, there;
+    uint8_t b;
+
+    noting = 0;
+    every = there = 0;
+    for (i = 0; i < nu; i++) {
+        if (unation[i] != (side == PLAYER ? PLAYER : NATIVE) || (side != PLAYER && wtribe[uspec[i]] != side - NATIVE))
+            continue;
+        if (ux[i] >= MAP_W || is_ship(utype[i]) || !attack_of[utype[i]])
+            continue;
+        s = strength(i, attack_of);
+        every += s;
+        plat_peek(REGION_PAGE, (uint16_t)uy[i] * MAP_W + ux[i], &b, 1);
+        if (b == land && (side != PLAYER || colony_at(ux[i], uy[i]) == NONE))
+            there += s;
+    }
+    if (there > 255)
+        there = 255;
+    might_there = there;
+    if (side != PLAYER && every > 255)                  /* (not as ?: with that condition: 80cc then returns what happens to be in hl) */
+        every = 255;
+    return every;
 }
 
 /* ---- the other powers' soldiers ---- */

@@ -60,10 +60,8 @@ uint8_t answer_key(uint16_t keys) __banked           /* the keys that have just 
     }
     if (declaring) {
         d = declare_key(keys);
-        if (d) {
-            grudges();
+        if (d)
             end_turn();
-        }
         draw_map();
         return 1;
     }

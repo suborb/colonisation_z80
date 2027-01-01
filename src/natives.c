@@ -13,14 +13,17 @@
 #include "natives.h"
 #include "sight.h"
 
-#define PAID 16                         /* v_flags: it has paid tribute lately */
+#define PAID 16                         /* v_flags: it has paid tribute */
 #define TAUGHT 2                        /* v_flags */
 #define CAPITAL 4
 #define SPOKE 8
+#define TORIES 32                        /* its tribe is with the King */
+#define BRAVE 19                         /* and armed, mounted, both */
 
 uint8_t v_flags[MAXV], v_size[MAXV], v_mission[MAXV], v_growth[MAXV], v_refused[MAXV], v_sold[MAXV], v_bought[MAXV];
 int16_t v_anger[MAXV];
 int16_t t_muskets[8], t_herds[8], t_horses[8], t_drift[128], t_calm[8], t_anger[8];
+uint8_t brave_mood[8];                 /* what a tribe has done this turn: 1 demanded, 2 been friendly */
 uint8_t t_met[8], t_count[8];                          /* (t_met: bit 0 met; the rest the squares of land it has sold us, pioneer.c) */
 static int16_t n_sell[16], n_buy[16];                   /* supply(): what the village has and needs of each good */
 static uint8_t n_order[16];                             /* sort_goods() */
@@ -269,8 +272,6 @@ static void village_turn(uint8_t v, uint8_t t)
     uint8_t i, q, by, capital = (v_flags[v] & CAPITAL) != 0, level = tribe_level[t];
     int16_t c;
 
-    if (!((TICK ^ v) & 15))
-        v_flags[v] &= ~PAID;                            /* it may be asked for tribute again */
     if (!(v_flags[v] & 1) && v_size[v] < level * 2 + 3 + (capital ? level + 1 : 0)) {          /* (1: it brings up a brave instead, combat.c) */
         v_growth[v] += v_size[v];
         if (v_growth[v] >= 20) {
@@ -312,11 +313,78 @@ static void village_turn(uint8_t v, uint8_t t)
     }
 }
 
+/* ---- a tribe and its braves (braves.c, demand.c) ---- */
+void new_moods(void)                                    /* of the turn that begins; and in the War of Independence tribes may side with the King, who arms them */
+{
+    static uint8_t t, v, n, was;
+    static int16_t a;
+
+    for (t = 0; t < 8; t++)
+        brave_mood[t] = 0;
+    if (rebellion != 1)
+        return;
+    for (t = 0; t < 8; t++) {
+        a = t_anger[t];
+        n = t_count[t];
+        if (!n || !(t_met[t] & 1) || a < 25)
+            continue;
+        for (v = 0; wtribe[v] != t || wx[v] == 255; v++)
+            ;
+        if (v_flags[v] & TORIES || range(1, 400) > a || range(0, 10 - 2 * DIFFICULTY))
+            continue;
+        offend(t, 100);
+        for (; v < nv; v++)
+            if (wtribe[v] == t && wx[v] != 255) {
+                v_flags[v] |= TORIES;
+                was = v_mission[v];
+                if (was != NONE && !(was & 15))
+                    v_mission[v] = NONE;
+            }
+        a = t_muskets[t];
+        t_muskets[t] = 4 * (a > n ? a : n);
+        a = t_herds[t];
+        if (a > n)
+            a = n;
+        if (a < 1)
+            a = 1;
+        t_herds[t] = a;
+        t_horses[t] = 25 * a;
+        tell_tale(TALE_GRUDGE, t, NONE);
+    }
+}
+
+void calm_down(uint8_t t, uint8_t much) __banked /* an offer soothes them, and down to 70 at least */
+{
+    while (t_anger[t] - much > 70)
+        much += 5;
+    offend(t, -(int16_t)much);
+}
+
+uint8_t arms_himself(uint8_t i, uint8_t t) __banked      /* in his own village */
+{
+    static uint8_t done;
+
+    done = 0;
+    if ((utype[i] - BRAVE) % 2 == 0 && t_muskets[t] > 0) {
+        utype[i]++;
+        if (!range(0, DIFFICULTY))
+            t_muskets[t] -= 1;
+        done = 1;
+    }
+    if (utype[i] < BRAVE + 2 && t_horses[t] >= 25) {
+        utype[i] += 2;
+        t_horses[t] -= 25;
+        done = 1;
+    }
+    return done;
+}
+
 void natives_turn(void) __banked
 {
     uint8_t t, v, i, step;
     int16_t pop, *d;
 
+    new_moods();
     colony_worths();
     for (t = 0; t < 8; t++) {
         if (t_muskets[t] < 0)
@@ -364,16 +432,6 @@ static void town_news(uint8_t kind, uint8_t k, uint8_t arg)
     }
 }
 
-static void asks(uint8_t what, uint8_t i, uint8_t k)    /* tribes.c finds out for what, when the turn ends */
-{
-    if (plea)
-        return;
-    plea = what;
-    p_town = k;
-    p_village = uspec[i];
-    umoves[i] = 0;
-}
-
 void temper(void) __banked                                       /* how a tribe takes what tribes.c says has happened: p_delta */
 {
     if (p_delta == DEFIED) {
@@ -384,31 +442,31 @@ void temper(void) __banked                                       /* how a tribe 
     v_anger[p_village] = p_delta < 0 ? 0 : v_anger[p_village] + 32;
 }
 
-void brave_in_town(uint8_t i, uint8_t k) __banked
-{
-    static uint8_t v, t, level, angry, at, g;
-    static int16_t cap, n, anger;
+uint8_t level_of(uint8_t t) __banked { return tribe_level[t]; }
 
-    v = uspec[i];
+uint8_t greeted(uint8_t v, uint8_t k) __banked
+{
+    v = wtribe[v];
+    if (!meet(v))
+        return 0;
+    town_news(EV_MET, k, v);
+    return 1;
+}
+
+int16_t food_lacks(uint8_t v) __banked
+{
+    supply(v);
+    return n_buy[0] - n_sell[0];
+}
+
+void brave_gives(uint8_t v, uint8_t k, uint8_t fed) __banked
+{
+    static uint8_t t, level, at, g;
+    static int16_t cap, n;
+
     t = wtribe[v];
     level = tribe_level[t];
-    if (meet(t)) {
-        umoves[i] = 0;
-        town_news(EV_MET, k, t);
-        return;
-    }
-    if (t_anger[t] >= 75)
-        return;
-    angry = v_anger[v] >= 128;
-    if (angry && v_anger[v] - 128 > range(1, 128))
-        return;
-    anger = at_least(t_anger[t] - 25, 0) * 4 + v_anger[v];
-    if (anger > range(1, 328) || angry || t_anger[t] >= 50) {
-        asks(ASKS, i, k);
-        return;
-    }
     v_anger[v] = 0;
-    umoves[i] = 0;
     if (ours(v) && range(0, 15) < (level + 2) * (v_mission[v] & EXPERT ? 2 : 1)) {
         if (new_unit(0, cx[k], cy[k], CONVERT)) {
             town_news(EV_CONVERT, k, 0);
@@ -418,11 +476,7 @@ void brave_in_town(uint8_t i, uint8_t k) __banked
     }
     supply(v);
     load_colony(k);
-    if (!plea && n_sell[0] < n_buy[0] && stock(0) >= 100 && !(rnd() & 3)) {
-        asks(BEGS, i, k);
-        return;
-    }
-    if (n_sell[0] > n_buy[0] && stock(0) <= 25) {
+    if (!fed && n_sell[0] > n_buy[0] && stock(0) <= 25) {
         tell_gift(0, 75 - stock(0), k, t);
         put16(R_GOODS, 75);
         save_colony();
@@ -788,65 +842,29 @@ static void see_chief(void)
 
 static void extort(void)                                /* tribute: goods, to the nearest town */
 {
-    static uint8_t t, v, i, k, best, g, at, capital, dx, dy;
-    static uint16_t might;
-    static int16_t n;
+    static uint8_t v, k, g, what;
+    static int16_t n, room;
 
     v = n_vil;
-    t = wtribe[v];
-    capital = (v_flags[v] & CAPITAL) != 0;
-    offend(t, capital ? 3 * (1 + DIFFICULTY) : 1 + DIFFICULTY);
-    v_anger[v] += 64;
-    if (v_flags[v] & PAID) {
-        say(TRIBUTE_NO, 0);
+    what = threat(v);
+    if (what != BOWS) {
+        say(what == LAUGHS ? TRIBUTE_LAUGH : what == SEES_THROUGH ? TRIBUTE_NO : TRIBUTE_POOR, 0);
         return;
     }
-    might = 0;
-    for (i = 0; i < nu; i++)
-        if (unation[i] == PLAYER && gap(ux[i], wx[v]) <= 2 && gap(uy[i], wy[v]) <= 2) {
-            k = utype[i];
-            if (k == 5)                                 /* a scout */
-                might++;
-            else if (k == 1 || k == 4 || k == 7 || k == 9)
-                might += attack_of[k];
-        }
-    if (might > 200)
-        might = 200;
-    n = (v_size[v] + 2 * tribe_level[t] + 2) << capital;
-    if (t_anger[t] >= 75 || range(1, might + n) > (int16_t)might) {
-        say(TRIBUTE_LAUGH, 0);
-        return;
-    }
+    v_flags[v] |= PAID;
     trade_lists(v);
     g = n_order[15];
-    k = NONE;
-    best = 255;
-    for (i = 0; i < nc; i++)
-        if (cnation[i] == PLAYER) {
-            dx = gap(cx[i], wx[v]);
-            dy = gap(cy[i], wy[v]);
-            at = dx > dy ? dx + dy / 2 : dy + dx / 2;
-            if (at < best) {
-                best = at;
-                k = i;
-            }
-        }
-    n = 0;
-    if (k != NONE && n_sell[g] > 0) {
-        load_colony(k);
-        n = 100 + 100 * rec[R_WAREHOUSES] - stock(g);
-        if (n > n_sell[g] + 5)
-            n = n_sell[g] + 5;
-        if (n > 50)
-            n = 50;
-    }
-    if (n <= 0) {
-        say(TRIBUTE_POOR, 0);
-        return;
-    }
+    k = nearest_town(wx[v], wy[v]);
+    load_colony(k);
+    n = 3 * n_sell[g] + 10;
+    if (n > 100)
+        n = 100;
+    room = 100 + 100 * rec[R_WAREHOUSES] - stock(g);
+    if (n > room)
+        n = room;
+    n = at_least(n, 10);
     add_stock(g, n);
     save_colony();
-    v_flags[v] |= PAID;
     n_good = g;
     n_tons = n;
     say(TRIBUTE_PAID, k);
@@ -925,17 +943,6 @@ void native_key(uint16_t keys) __banked                          /* the last lin
         else
             buy_key(n_pick);
     }
-}
-
-void grudges(void) __banked                                      /* the War of Independence: the angry tribes side with the King, who arms them */
-{
-    uint8_t i;
-
-    for (i = 0; i < 8; i++)
-        if (t_met[i] & 1 && t_anger[i] >= GRUDGE) {
-            t_muskets[i] += 2;
-            t_horses[i] += 50;
-        }
 }
 
 void natives_father(uint8_t f) __banked                          /* what a father who joins changes at once */

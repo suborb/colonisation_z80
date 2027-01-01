@@ -7,8 +7,7 @@
 #include "saves.h"
 
 uint8_t disk, disk_pick, disk_said;
-uint16_t slot_turn[SLOTS + 1];
-uint8_t autosave = 1;
+uint16_t slot_turn[SLOTS];
 static uint8_t head[DISK_HEAD];
 
 extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], v_refused[], v_sold[], v_bought[], t_met[], t_count[];     /* natives.c, in bank D */
@@ -172,23 +171,13 @@ static uint8_t load_game(uint8_t slot)
     return ok ? 0 : BROKEN;                             /* (it was whole a moment ago: the card is failing) */
 }
 
-uint8_t save_auto(void) __banked                        /* a new turn has begun.  1: it could not be saved, which he is told, and it is not tried again */
-{
-    if (save_game(AUTO_FILE) == SAVED)
-        return 0;
-    autosave = 0;
-    disk = MESSAGE;
-    disk_said = FAILED;
-    return 1;
-}
-
 void open_disk(void) __banked
 {
     uint8_t s;
 
-    for (s = 0; s <= SLOTS; s++) {
+    for (s = 0; s < SLOTS; s++) {
         slot_turn[s] = 0;
-        if (open_slot(s == SLOTS ? AUTO_FILE : s)) {
+        if (open_slot(s)) {
             slot_turn[s] = head[5] | (uint16_t)(head[4] >> 5) << 8;
             plat_file_close(0);
         }
@@ -207,12 +196,12 @@ void disk_key(uint16_t keys) __banked
     if (keys & (DIR_S | DIR_N))
         do {
             if (keys & DIR_S)
-                disk_pick = disk_pick == 2 * SLOTS + 1 ? 0 : disk_pick + 1;
+                disk_pick = disk_pick == 2 * SLOTS ? 0 : disk_pick + 1;
             else
-                disk_pick = disk_pick ? disk_pick - 1 : 2 * SLOTS + 1;
+                disk_pick = disk_pick ? disk_pick - 1 : 2 * SLOTS;
         } while (title && disk_pick && disk_pick <= SLOTS);         /* (at the title there is nothing to save) */
     else if (keys & (KEY_BUILD | KEY_OPEN)) {
-        disk_said = !disk_pick ? 0 : disk_pick <= SLOTS ? save_game(disk_pick - 1) : load_game(disk_pick > 2 * SLOTS ? AUTO_FILE : disk_pick - 1 - SLOTS);
+        disk_said = !disk_pick ? 0 : disk_pick <= SLOTS ? save_game(disk_pick - 1) : load_game(disk_pick - 1 - SLOTS);
         disk = disk_said ? MESSAGE : 0;
         news = 0;
     }

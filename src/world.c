@@ -85,15 +85,6 @@ void ai_turn(void) __banked
                 dy = ny > uhy[i] ? ny - uhy[i] : uhy[i] - ny;
                 if (dx > leash || dy > leash)
                     continue;
-                if (unation[i] == NATIVE) {
-                    dx = colony_at(nx, ny);
-                    if (dx != 255 && cnation[dx] == PLAYER) {
-                        brave_in_town(i, dx);
-                        continue;
-                    }
-                    if (dx == 255 && brave_at(i, nx, ny))
-                        continue;
-                }
             }
             if (!try_move(i, d))
                 continue;

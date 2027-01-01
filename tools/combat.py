@@ -3,7 +3,7 @@
 Tags as in tools/economy.py.  `Combat` is a part of game_ref.Game.
 
 WINDOWS: strengths, terrain, the odds, who is hurt and how, raids, loot, promotion.  TABLE: each unit's attack and defence.
-PORT: the player is always asked first (the original only when it breaks a peace), and sees the two strengths; braves at war walk to the nearest town within REACH of home, and home again
+PORT: the player is always asked first (the original only when it breaks a peace), and sees the two strengths; where braves go is in tools/braves.py
 (the original weighs every square); a damaged ship is in Europe for its repairs or at once in a town with a drydock, a foreign one is gone; the King always fetches treasure from a port;
 the other European powers do not fight back.
 MANUAL ("Naval Patrol Radius", "Blockading Harbors"): a warship slows enemy ships that pass beside her, unless they slip past (@SHIPSLOW, @SHIPRUN), and attacks those that come and go.  PORT: those that carry
@@ -30,7 +30,6 @@ FORT, HURT = 1, 2                                               # flag: dug in; 
 LACKS_BRAVE = 1                                                 # a village's flag (natives.py has the others)
 MARCH = 12
 HUNT = 6                                                        # how far a warship sees a ship to chase
-REACH = 5
 MISSED, HIT, SUNK = range(3)                                    # a fort's fire
 ASK, RESULT, PRIZE = 1, 2, 4                                              # the screens
 LOST, WON, EVADED, CASHED = range(4)                            # what came of it
@@ -616,37 +615,6 @@ class Combat:
                 kind += 2
             self.units[i][:] = [v['x'], v['y'], kind, 4]
             self.moves[i] = self.full_moves(i)
-
-    def brave_turn(self, i):
-        """a brave whose people are at war, or whose village is: True when that decided his turn"""
-        u, v = self.units[i], self.village[self.spec[i]]
-        t, home = self.tribe[v['tribe']], self.home[i]
-        goal = foe = None
-        if t['met'] and (t['anger'] >= 75 or v['anger'] >= 128): foe, reach = 0, REACH
-        elif self.foe[v['tribe']]: foe, reach = self.foe[v['tribe']] & 3, tribes.REACH               # incited against another power: tools/tribes.py
-        if foe is not None:
-            if self.moves[i] >= 3:
-                start = self.rnd()
-                for n in range(8):
-                    x, y = u[0] + mv.DIRS[start + n & 7][0], u[1] + mv.DIRS[start + n & 7][1]
-                    if not (1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2) or self.land.is_water(x, y):
-                        continue
-                    k = self.town_at(x, y)
-                    if k is not None and self.cols[k][2] == foe or any(w[0] == x and w[1] == y and w[3] == foe for w in self.units):
-                        self.raid(i, x, y)
-                        return True
-            best = REACH + 1
-            for c in self.cols:
-                if c[2] == foe and max(abs(c[0] - home[0]), abs(c[1] - home[1])) <= reach:
-                    n = max(abs(c[0] - u[0]), abs(c[1] - u[1]))
-                    if goal is None or n < best:
-                        best, goal = n, (c[0], c[1])
-        elif max(abs(u[0] - home[0]), abs(u[1] - home[1])) > 2:
-            goal = home
-        if goal is None:
-            return False
-        self.march(i, goal)
-        return True
 
     # --- the other powers' soldiers
     def rival_turn(self, i):

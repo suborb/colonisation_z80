@@ -285,8 +285,6 @@ uint8_t draw_question(void) __banked;
 uint8_t in_sight(uint8_t x, uint8_t y) __banked;             /* a square of the view: does somebody of the player's see it now? */
 void draw_where(void) __banked;                               /* the status line's second row */
 extern uint8_t vx, vy;                               /* the map square at the view's top left */
-void brave_in_town(uint8_t i, uint8_t k) __banked;
-uint8_t brave_at(uint8_t i, uint8_t x, uint8_t y) __banked;             /* tribes.c */
 void remove_unit(uint8_t i);
 uint8_t free_slot(void);
 
@@ -503,7 +501,6 @@ void cause_start(void);                  /* (main code) */
 uint8_t ready(void) __banked;                     /* may we declare our independence? */
 void ask_liberty(void) __banked;
 uint8_t declare_key(uint16_t keys) __banked;
-void grudges(void) __banked;                      /* natives.c, in bank D */
 void revolution_turn(void) __banked;
 void tide(void) __banked;
 void draw_cause(void) __banked;
@@ -601,12 +598,11 @@ uint8_t tutor_map(void) __banked;       /* for the chosen unit; */
 uint8_t tutor_here(uint8_t europe) __banked;    /* in the open town, or in Europe: TUTOR or 0 */
 void draw_tutor(void) __banked;
 /* tales.c: what is told in a box of its own, in the Amiga's words */
-#define DISK_FAILS 10                   /* hint_due(): no hint, but a message of disk.c */
 #define TALE_BOX 8                      /* hint */
 void tell_gift(uint8_t good, uint8_t tons, uint8_t town, uint8_t tribe) __banked;
 uint8_t enough_wagons(void) __banked;
-enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES, TALE_FLEET, TALE_CARGO, TALE_FOOD, TALE_GIFT, TALE_WAGONS, TALE_ARMY,      /* reports; */
-       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS,       /* war; */
+enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES, TALE_FLEET, TALE_CARGO, TALE_FOOD, TALE_GIFT, TALE_WAGONS, TALE_ARMY, TALE_SURPRISE,      /* reports; */
+       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE,       /* war; */
        TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;
@@ -660,16 +656,13 @@ void music_pick(uint8_t line) __banked;
 /* ---- disk.c (code bank F): saving and loading. ---- */
 #define SAVE_VERSION 18                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
-#define AUTO_FILE 4                     /* (3 is the hall of fame) what is written by itself at the start of each turn */
-extern uint8_t autosave;                /* is it?  Like the music it is no part of a game */
-uint8_t save_auto(void) __banked;
 void old_game(uint8_t version) __banked;                /* older.c */
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
 #define MESSAGE 2
 enum { NOT_SAID, SAVED, FAILED, NO_GAME, DAMAGED_GAME, BROKEN };         /* disk_said */
 extern uint8_t disk, disk_pick, disk_said;
-extern uint16_t slot_turn[SLOTS + 1];     /* the turn each saved game is at, 0: none */
+extern uint16_t slot_turn[SLOTS];     /* the turn each saved game is at, 0: none */
 void open_disk(void) __banked;
 void disk_key(uint16_t keys) __banked;
 void draw_disk(void) __banked;

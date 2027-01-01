@@ -116,7 +116,7 @@ def check_hints(c, draw, cu, val, put):
     put(hint=2); draw('hint land', c.draw_hint, 24)
     # what has a box of its own: one after another, not when the reports are off
     tales = re.search(r'enum \{ (TALE_SEASONED.*?)\};', re.sub(r'/\*.*?\*/', '', head, flags=re.S), re.S)[1].replace(',', ' ').split()
-    wanted = {'SEASONED': 'Seasoned', 'FOOD': 'share our bounty', 'GIFT': 'pleased to see', 'WAGONS': 'not allowed', 'ARMY': 'military spending', 'SNEAK': 'treacherous', 'CONSIDER': 'intervention', 'JOINS': 'War of', 'LANDS': 'Intervention Force', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', 'FLEET': 'booty', 'CARGO': 'captured by', **SITES}
+    wanted = {'SEASONED': 'Seasoned', 'FOOD': 'share our bounty', 'GIFT': 'pleased to see', 'WAGONS': 'not allowed', 'ARMY': 'military spending', 'SNEAK': 'treacherous', 'CONSIDER': 'intervention', 'JOINS': 'War of', 'LANDS': 'Intervention Force', 'GRUDGE': 'War Council', 'SURPRISE': 'surprise raid', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', 'FLEET': 'booty', 'CARGO': 'captured by', **SITES}
     for kind, name in enumerate(tales):
         for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((6, 255), (8, 255), (11, 255), (18, 255)) if name == 'TALE_ARMY' else ((21, 1), (240, 2), (40, 3)) if name == 'TALE_FLEET' else ((100, 0x4D), (20, 0x37)) if name == 'TALE_CARGO' else ((1, 255), (2, 255), (3, ours[0])) if name in ('TALE_SNEAK', 'TALE_CONSIDER') else ((1, ours[0]), (2, ours[0]), (3, ours[0]), (3, 255)) if name == 'TALE_JOINS' else ((1, ours[0]), (3, ours[0])) if name == 'TALE_LANDS' else ((3, ours[0]), (7, ours[0])):
             if name == 'TALE_REFIT' and arg > 18: continue
@@ -371,14 +371,13 @@ def main(show):
         put(visit=0, p_who=3, p_foe=3, p_town=them, p_good=13, p_first=1, p_pick=1)
         val('p_sum', u16).value = 1250
         (u8 * 200).in_dll(c, 'v_mission')[0] = 3
-        pleas, says = enum('src/tribes.h', 'MISSIONS'), enum('src/tribes.c', 'NOT_LISTEN')
+        pleas, says = enum('src/tribes.h', 'MISSIONS'), enum('src/tribes.c', 'AT_IT')
         for tribe in range(8):
             (u8 * 200).in_dll(c, 'wtribe')[0] = tribe
             for angry in (0, 60):
                 (ctypes.c_int16 * 8).in_dll(c, 't_anger')[tribe] = angry
                 put(n_tribe=tribe, p_village=0)
                 for name, n in pleas.items():
-                    if name in ('ASKS', 'BEGS'): continue
                     for say in says.values() if name == 'ANSWER' else (0, 1) if name == 'HERESY' else (0, 1, 2, 3, 4) if name == 'SPIES' else (0,):
                         put(plea=n, p_say=say); draw(f'plea {name} {say}', c.draw_plea, {'MISSIONS': 16, 'WHOM_TO': 14}.get(name, 18))
         put(plea=0, f_unit=man, f_x=20, f_y=20, f_pick=1, f_att=12, f_def=8, f_lines=3, f_now=0)

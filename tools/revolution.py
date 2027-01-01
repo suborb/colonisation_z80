@@ -19,13 +19,13 @@ import woodcuts
 
 KING = 5                                        # the nation of his units, and of the towns he takes
 REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY, MAN_O_WAR = 6, 7, 8, 9, 18
+TORIES = 32                                     # a village's flags: its tribe is with the King
 FORCE = [REGULAR, CAVALRY, combat.ARTILLERY, MAN_O_WAR]
 FORCE0 = [31, 15, 14, 8]
 WAVE = [0, 1, 0, 2, 0, 1]                       # what lands: which of FORCE, or the next of which some are left
 HELP = 100                                      # next_father, while another power considers it
 SECRET = 1                                      # self.until: at war with us, and we do not know it yet
 MAJORITY = 50
-GRUDGE = 50                                     # the anger of a tribe that sides with the King
 PEACE_ENDS, WAR_ENDS = 508, 608                 # the last turn: the falls of 1799 and 1849 (@SOONRETIRING0, @SOONRETIRING1)
 NOT_YET, WAR, WON, LOST = range(4)              # self.rebellion
 ROOM = 152
@@ -67,10 +67,22 @@ class Revolution:
         for i, u in enumerate(self.units):
             if 0 < u[3] < 4: self.lose_unit(i)
             elif u[3] == 0 and u[0] >= 240: self.lose_unit(i)
-        for t in self.tribe:
-            if t['met'] and t['anger'] >= GRUDGE:
-                t['muskets'] += 2
-                t['horses'] += 50
+
+    def grudges(self):
+        """AMIGA (hunk 89 +$1AE8), each turn of the war: a tribe of 25 or more may side with the King, once.  He gives it muskets and horses, and it burns our missions.  PORT: muskets for each village or what it has,
+        whichever is more; the program takes whichever is less, so that a tribe without any would get none, against its own message"""
+        for n, t in enumerate(self.tribe):
+            theirs = [v for v in self.village if v['tribe'] == n and v['x'] != 255]
+            if not theirs or not t['met'] or t['anger'] < 25 or theirs[0]['flags'] & TORIES: continue
+            if self.range(1, 400) > t['anger'] or self.range(0, 10 - 2 * self.hard): continue
+            self.offend(n, 100)
+            for v in theirs:
+                v['flags'] |= TORIES
+                if v['mission'] & 15 == 0: v['mission'] = 255
+            t['muskets'] = 4 * max(t['muskets'], self.count[n])
+            t['herds'] = max(1, min(t['herds'], self.count[n]))
+            t['horses'] = 25 * t['herds']
+            self.box()
 
     def kings_army(self):
         """AMIGA (hunk 70 +$1B34): before the war he puts 10 gold aside each turn and 8 for each level of difficulty, twice that from 1600, again from 1700 and from 1750; 1800 buy the unit his army lacks most"""

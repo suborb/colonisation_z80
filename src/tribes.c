@@ -4,11 +4,14 @@
 #include "tribes.h"
 
 uint8_t plea, p_unit, p_town, p_village, p_say, p_first, p_lost, tribe_foe[9];
+uint8_t p_good, p_brave, p_worth, might_there, stop_x, stop_y;
+uint16_t p_sum;
 int8_t p_delta;                         /* what temper() (natives.c) shall do to the tribe */
 
 /* natives.c, in bank D */
 extern uint8_t v_mission[], v_size[], t_met[], t_count[];
-extern int16_t t_anger[], v_anger[];
+extern uint8_t v_flags[];
+extern int16_t t_anger[], v_anger[], t_muskets[], t_herds[], t_horses[];
 
 #pragma codeseg BANK_12
 #pragma constseg BANK_12
@@ -19,17 +22,18 @@ extern int16_t t_anger[], v_anger[];
 
 #define NONE 255
 #define EXPERT 16
+#define CAPITAL 4
+#define BRAVE 19                        /* and armed, mounted, both */
 #define JESUIT 24
 #define BREBEUF 22                      /* a father */
 #define REACH 8
 
-enum { NOT_LISTEN, AT_IT, TOO_FAR, NO_GOLD, WARPATH, CONVERTED, SCORCHED };         /* p_say, for ANSWER */
+enum { AT_IT, TOO_FAR, NO_GOLD, WARPATH, CONVERTED, SCORCHED };         /* p_say, for ANSWER */
 
-uint8_t p_pick, p_good, p_who, p_foe, stop_x, stop_y;           /* (stop_x, stop_y: where the wagon train is that they have stopped) */
-uint16_t p_sum;
+uint8_t p_pick, p_who, p_foe;
 
 static const char *const tribe_word[8] = { TRIBE_WORDS };
-static const uint8_t lines_of[17] = { 1, 3, 4, 2, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2 };
+static const uint8_t lines_of[14] = { 1, 3, 4, 2, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2 };
 
 uint8_t town_near(uint8_t power, uint8_t v) __banked
 {
@@ -45,12 +49,64 @@ uint8_t town_near(uint8_t power, uint8_t v) __banked
 
 static uint8_t expert(void) { return uspec[p_unit] == JESUIT || has_father(BREBEUF); }
 
+/* ---- what a tribe thinks of the powers ---- */
+uint8_t anger_at(uint8_t t, uint8_t power) __banked     /* PORT: with the other powers it is war or not */
+{
+    if (!power)
+        return d_get16(t_anger + t);
+    return tribe_foe[t] && (tribe_foe[t] & 3) == power ? 75 : 0;
+}
+
+void incite(uint8_t power, uint8_t t) __banked          /* for as long as 100 points take to wear off */
+{
+    static uint8_t n;
+
+    n = d_get(t_count + t);
+    n = n ? 80 / n : 80;
+    if (n < 5)
+        n = 5;
+    if (n > 60)
+        n = 60;
+    tribe_foe[t] = power + 4 * n;
+}
+
+static uint16_t price_of_war(uint8_t power, uint8_t sly)        /* what the tribe of p_village wants to attack somebody */
+{
+    static uint8_t t, v, m;
+    static int16_t n;
+    static int32_t sum;
+
+    t = wtribe[p_village];
+    n = d_get16(t_muskets + t);
+    if (n < 0)
+        n = 0;
+    n += d_get16(t_herds + t) + (might_of(NATIVE + t, 0) >> 3);
+    n += n + 6 * d_get(t_count + t);
+    sum = (int32_t)(75 + anger_at(t, power)) * n;
+    if (home_of(power) == FRANCE)
+        sum = sum * 2 / 3;
+    for (v = 0; v < nv; v++) {
+        m = d_get(v_mission + v);
+        if (wtribe[v] != t || wx[v] == 255 || m == NONE || (m & 15) != power)
+            continue;
+        n = m & EXPERT ? 1000 : 250;
+        if (d_get(v_flags + v) & CAPITAL)
+            n += n;
+        sum -= n;
+    }
+    if (sly)
+        sum -= 1500;
+    if (d_get(v_flags + p_village) & CAPITAL)
+        sum -= 500;
+    return sum < 500 ? 500 : sum > 60000 ? 60000 : sum;
+}
+
 /* ---- the end of a turn ---- */
 void rival_missions(void) __banked                               /* before the braves move */
 {
     static uint8_t m, t, j, start, won;
+    static uint16_t price;
 
-    p_delta = 0;
     if (rnd() & 7)
         return;
     p_who = 1 + rnd() % 3;
@@ -66,9 +122,7 @@ void rival_missions(void) __banked                               /* before the b
             j += EXPERT;
         d_put(v_mission + p_village, j);
     } else if ((m & 15) != p_who) {
-        won = (rnd() & 15) < (m & EXPERT ? 4 : 8);
-        if (won)
-            d_put(v_mission + p_village, p_who);
+        won = denounce(p_who, 0);
         if (!(m & 15)) {
             plea = HERESY;
             p_say = won;
@@ -80,9 +134,14 @@ void rival_missions(void) __banked                               /* before the b
             if (p_foe == p_who || pact_of(p_who, p_foe) != WAR || !town_near(p_foe, p_village))
                 continue;
             if (p_foe)
-                tribe_foe[t] = p_foe + 4 * LASTS;
-            else
-                p_delta = 8;
+                incite(p_foe, t);
+            else {
+                price = price_of_war(p_who, 0);
+                if (!(d_get(t_met + t) & 1) || anger_at(t, PLAYER) >= 75 || purse[p_who] < price)
+                    return;
+                purse[p_who] -= price;
+                offend(t, 100);
+            }
             if (d_get(t_met + t) & 1)
                 plea = COUNCIL;
             return;
@@ -126,58 +185,21 @@ void smite(void) __banked                                        /* a power at w
     }
 }
 
-static void what_they_want(uint8_t begs)
-{
-    static uint8_t g, most;
-    static uint16_t n;
-
-    if (cnation[p_town] != PLAYER)
-        return;
-    load_colony(p_town);
-    n = stock(0);
-    if (begs) {
-        if (n < 50)
-            return;
-        plea = BEG_FOOD;
-        p_sum = n / 4;
-        if (p_sum > 100)
-            p_sum = 100;
-        if (p_sum < 25)
-            p_sum = 25;
-        return;
-    }
-    most = 0;
-    for (g = 1; g < 16; g++)
-        if (stock(g) > n) {
-            n = stock(g);
-            most = g;
-        }
-    if (n >= 20) {
-        plea = WANT_GOODS;
-        p_good = most;
-        p_sum = n / 2;
-        if (p_sum > 50)
-            p_sum = 50;
-    } else if (gold >= 100) {
-        plea = WANT_GOLD;
-        p_sum = 25 * (DIFFICULTY + 1) * (tribe_level[wtribe[p_village]] + 1);
-        if (gold / 4 < p_sum)
-            p_sum = gold / 4;
-    } else
-        plea = COMPLAIN;
-}
-
 void natives_ask(void) __banked                                  /* after the braves have moved: what is it that they ask for?  And who declares war? */
 {
     static uint8_t t, angry, b;
+    static uint16_t n;
 
     p_pick = 0;
     for (t = 0; t < 8; t++)
         tribe_foe[t] = tribe_foe[t] >= 8 ? tribe_foe[t] - 4 : 0;
-    if (plea == ASKS || plea == BEGS) {
-        t = plea;
-        plea = 0;
-        what_they_want(t == BEGS);
+    if (plea >= WANT_GOODS && plea <= COMPLAIN) {       /* is there still what they want? */
+        load_colony(p_town);
+        n = stock(plea == WANT_GOODS ? p_good : 0);
+        if (cnation[p_town] != PLAYER || (plea != COMPLAIN && !n))
+            plea = 0;
+        else if (plea != COMPLAIN && p_sum > n)
+            p_sum = n;
     }
     angry = 0;
     for (t = 0, b = 1; t < 8; t++, b <<= 1)
@@ -196,7 +218,7 @@ void natives_ask(void) __banked                                  /* after the br
 }
 
 /* ---- a brave meets a wagon train ---- */
-static uint8_t wagon_at(void)                           /* the player's at stop_x, stop_y: its first hold, or NONE */
+uint8_t wagon_at(void) __banked                         /* the player's at stop_x, stop_y: its first hold, or NONE */
 {
     static uint8_t i, h;
 
@@ -206,41 +228,6 @@ static uint8_t wagon_at(void)                           /* the player's at stop_
                 if (hold_ship[h] == i)
                     return h;
     return NONE;
-}
-
-uint8_t brave_at(uint8_t i, uint8_t x, uint8_t y) __banked      /* brave i would step there: 1 when he has stopped a wagon train, and asks for what is in it */
-{
-    static uint8_t v, t, h, mood;
-    static int16_t anger;
-
-    if (plea)
-        return 0;
-    stop_x = x;
-    stop_y = y;
-    h = wagon_at();
-    if (h == NONE)
-        return 0;
-    v = uspec[i];
-    t = wtribe[v];
-    mood = d_get16(t_anger + t);
-    if (!(d_get(t_met + t) & 1) || mood >= 75)
-        return 0;
-    anger = d_get16(v_anger + v);
-    if (anger >= 128) {
-        if (anger - 128 > range(1, 128))
-            return 0;
-    } else {
-        if (mood > 25)
-            anger += (mood - 25) * 4;
-        if (anger <= range(1, 328))
-            return 0;
-    }
-    plea = WANT_WAGON;
-    p_village = v;
-    p_good = hold_good[h];
-    p_sum = hold_tons[h];
-    umoves[i] = 0;
-    return 1;
 }
 
 static void wagon_robbed(void)                          /* PORT: by the price in Europe, at least a little */
@@ -264,26 +251,17 @@ static void answer(uint8_t what)
 
 static uint8_t speak(uint8_t pick)                      /* a missionary: 1 to found a mission */
 {
-    static uint8_t m, chance;
+    static uint8_t m;
 
-    if (pick == 1) {
-        if ((uint8_t)d_get16(t_anger + wtribe[p_village]) >= 75)
-            answer(NOT_LISTEN);
-        else
-            plea = WHOM_TO;
-    }
+    if (pick == 1)
+        plea = WHOM_TO;
     if (pick)
         return 0;
     m = d_get(v_mission + p_village);
     if (m == NONE || !(m & 15))
         return 1;
-    chance = expert() ? 12 : 8;
-    if (m & EXPERT)
-        chance -= 4;
     p_who = m & 15;
-    m = (rnd() & 15) < chance;
-    if (m)
-        d_put(v_mission + p_village, expert() ? EXPERT : 0);
+    m = denounce(PLAYER, expert());
     remove_unit(p_unit);
     answer(m ? CONVERTED : SCORCHED);
     return 0;
@@ -305,10 +283,37 @@ static void ask_price(void)
         answer(TOO_FAR);
         return;
     }
-    p_sum = 100 * (DIFFICULTY + 1) * (tribe_level[t] + 1) + 10 * (uint8_t)d_get16(t_anger + t);
-    if (expert())
-        p_sum >>= 1;
+    p_sum = price_of_war(PLAYER, expert());
     plea = FOR_GOLD;
+}
+
+static void hands_over(void)                             /* the goods that they have demanded */
+{
+    static uint8_t t, unarmed, afoot;
+
+    t = wtribe[p_village];
+    d_put16(v_anger + p_village, 0);
+    calm_down(t, p_worth);
+    load_colony(p_town);
+    add_stock(p_good, -(int16_t)p_sum);
+    save_colony();
+    unarmed = utype[p_brave] == BRAVE || utype[p_brave] == BRAVE + 2;
+    afoot = utype[p_brave] == BRAVE || utype[p_brave] == BRAVE + 1;
+    if (unation[p_brave] != NATIVE)
+        unarmed = afoot = 0;
+    if (p_good == G_MUSKETS) {
+        if (unarmed)
+            utype[p_brave]++;
+        else
+            d_add(t_muskets + t, 1);
+    }
+    if (p_good == G_HORSES) {
+        d_add(t_herds + t, 1);
+        if (afoot)
+            utype[p_brave] += 2;
+        else
+            d_add(t_horses + t, 50);
+    }
 }
 
 uint8_t plea_key(uint16_t keys) __banked                         /* 1: a missionary founds a mission; p_delta: how the tribe takes the answer */
@@ -339,37 +344,28 @@ uint8_t plea_key(uint16_t keys) __banked                         /* 1: a mission
                 answer(NO_GOLD);
             else {
                 gold -= p_sum;
-                tribe_foe[wtribe[p_village]] = p_foe + 4 * LASTS;
+                incite(p_foe, wtribe[p_village]);
                 answer(WARPATH);
             }
-        } else if (was == WANT_GOODS || was == WANT_GOLD) {
-            p_delta = 2 * (DIFFICULTY + 1);
-            if (pick) {
-                p_delta = -4;
-                if (was == WANT_GOLD)
-                    gold -= p_sum;
-            }
+        } else if (was == WANT_GOODS) {
+            if (pick)
+                hands_over();
+            else
+                p_delta = DEFIED;
         } else if (was == WANT_WAGON) {
             if (pick)
                 p_delta = DEFIED;
             else
                 wagon_robbed();
-        } else if (was == BEG_FOOD) {
-            p_delta = pick ? -6 : DIFFICULTY + 1;
-            p_good = 0;
-        }
-        if (pick && (was == WANT_GOODS || was == BEG_FOOD)) {
-            load_colony(p_town);
-            add_stock(p_good, -(int16_t)p_sum);
-            save_colony();
-        }
+        } else if (was == BEG_FOOD)
+            begged(pick);
     }
     return 0;
 }
 
 /* ---- the screens ---- */
-static const uint8_t plea_text[17] = {                  /* by plea: the Amiga's text; NONE: in draw_plea() */
-    NONE, NONE, T_INDIANWARPATH, T_INDIANWARPATH2, NONE, T_INDIANCITY, T_INDIANGOLD, T_INDIANBEGFOOD, T_INDIANCOMMENT, T_INDIANWAR, NONE, NONE, T_INDIANWARFARE, NONE, NONE, NONE, T_INDIANWAGONS
+static const uint8_t plea_text[14] = {                  /* by plea: the Amiga's text; NONE: in draw_plea() */
+    NONE, NONE, T_INDIANWARPATH, T_INDIANWARPATH2, NONE, T_INDIANCITY, T_INDIANBEGFOOD, T_INDIANCOMMENT, T_INDIANWAR, NONE, NONE, T_INDIANWARFARE, NONE, T_INDIANWAGONS
 };
 
 static uint8_t beside(uint8_t i)                        /* a line to choose, beside the chief: each has room for two rows */
@@ -389,9 +385,7 @@ static void choice(uint8_t i, const char *a, const char *b, const char *c)
 
 static void draw_answer(void)
 {
-    if (p_say == NOT_LISTEN)
-        para_text(3, "They are too angry to listen.");
-    else if (p_say == WARPATH) {
+    if (p_say == WARPATH) {
         para(3);
         para_add(told_s[0]);
         para_add(" braves go on the warpath against the ");
@@ -502,7 +496,7 @@ void draw_plea(void) __banked
             told_s[3] = people_of(p_foe);
         }
         i = tell(3, text) + 1;
-        if (plea == FOR_GOLD || plea == WANT_GOLD) {
+        if (plea == FOR_GOLD) {
             purse_note(i);
         }
         if (plea == WHOM_TO) {

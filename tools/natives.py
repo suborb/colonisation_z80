@@ -10,7 +10,7 @@ calm 54 (i8 each power), treaty 58 (0x20 met, 0x40 peace), anger 70 (i16 each po
 who makes missions less welcome and conquered natives join: the second needs fighting."""
 import sight
 import struct
-import tribes
+import braves
 import economy as ec
 import woodcuts
 import europe
@@ -21,7 +21,7 @@ FATHERS = dict(coronado=6, pocahontas=16, brebeuf=22, las_casas=24)
 EXPERT = 16
 NONE = 255
 TAUGHT, CAPITAL, SPOKE, PAID = 2, 4, 8, 16
-ARMED = {1: 2, 4: 3, 5: 1, 7: 5, 9: 4}                           # who may demand tribute (MANUAL: soldiers, dragoons and scouts), and how much he frightens them
+ARMED = (1, 4, 5, 7, 9)                                          # who may demand tribute (MANUAL: soldiers, dragoons and scouts)
 LEVEL = sav.TRIBE_LEVEL
 LIVE, CHIEF, MISSION, TRADE = 1, 2, 3, 4                         # what a unit can do in a village: colonists and pioneers, scouts, missionaries, wagons and ships
 WHAT = {0: LIVE, 2: LIVE, 5: CHIEF, 3: MISSION, 12: TRADE, **{t: TRADE for t in mv.SHIPS}}
@@ -291,6 +291,8 @@ class Natives:
 
     def natives_turn(self):
         """WINDOWS; SAVE: the growth and anger of a turn"""
+        self.mood = [0] * 8                                     # tools/braves.py
+        if self.rebellion == 1: self.grudges()                     # (revolution.WAR)
         for tribe in range(8):
             t = self.tribe[tribe]
             t['muskets'] = max(0, t['muskets'])
@@ -303,7 +305,6 @@ class Natives:
                 t['horses'] = min(t['horses'] + t['herds'], 2 * sum(v['size'] for v in self.village if v['tribe'] == tribe and v['x'] != 255) + 50)
 
     def village_turn(self, n, v, t):
-        if self.turn & 15 == n & 15: v['flags'] &= ~PAID                              # PORT: it may be asked for tribute again
         if not v['flags'] & 1 and v['size'] < base_size(v['tribe'], v['flags']):      # (1: it brings up a brave instead, tools/combat.py)
             v['growth'] += v['size']
             if v['growth'] >= 20:
@@ -339,50 +340,6 @@ class Natives:
             t['met'], t['anger'] = 1, min(t['anger'], 20)
             self.cut({0: woodcuts.INCA, 1: woodcuts.AZTEC}.get(tribe, woodcuts.NATIVES))
             return True
-
-    # --- a brave comes to one of the player's towns
-    def brave_meets(self, i, k):
-        """WINDOWS.  He may ask for something (tools/tribes.py), or bring a convert from a mission, food or a present"""
-        n = self.spec[i]
-        v = self.village[n]
-        t, level = self.tribe[v['tribe']], LEVEL[v['tribe']]
-        if self.meet(v['tribe']):
-            self.moves[i] = 0
-            self.events.append((k, 'met', v['tribe']))
-            return
-        if t['anger'] >= 75:
-            return
-        angry = v['anger'] >= 128
-        if angry and v['anger'] - 128 > self.range(1, 128):
-            return
-        if max(t['anger'] - 25, 0) * 4 + v['anger'] > self.range(1, 328) or angry or t['anger'] >= 50:
-            return self.asks(tribes.ASKS, i, k)
-        v['anger'] = 0
-        r, c = self.recs[k], self.cols[k]
-        self.moves[i] = 0
-        if ours(v) and self.range(0, 15) < (level + 2) * (2 if v['mission'] & EXPERT else 1):
-            if self.new_unit(0, c[0], c[1], ec.CONVERT):
-                self.events.append((k, 'convert', 0))
-            return
-        sell, buy = self.supply(v)
-        stock = lambda g: ec.u16(r, ec.R_GOODS + 2 * g)
-        if not self.plea and sell[0] < buy[0] and stock(0) >= 100 and self.rnd() & 3 == 0:
-            return self.asks(tribes.BEGS, i, k)
-        if sell[0] > buy[0] and stock(0) <= 25:
-            ec.put16(r, ec.R_GOODS, 75)
-            self.events.append((k, 'gift', 0))
-            return
-        cap = 100 + 100 * r[ec.R_WAREHOUSES]
-        sell = [0] + [1 if stock(g) > cap - 10 else sell[g] for g in range(1, 16)]
-        order = sorted(range(16), key=lambda g: sell[g])
-        at = 16 - self.range(1, 3)
-        while order[at] == 0 or order[at] == ec.SILVER and level < 2:
-            at -= 1
-        g = order[at]
-        n = max(5, min(100, sell[g] + 5, 100 // (self.bid(g) + 1)))
-        n = max(2, min(n, cap - stock(g)))
-        ec.put16(r, ec.R_GOODS + 2 * g, stock(g) + n)
-        self.events.append((k, 'gift', g))
 
     # --- the player's unit in a village
     def say(self, what, arg=0):
@@ -629,30 +586,17 @@ class Natives:
         self.extort(self.village[n])
 
     def extort(self, v):
-        """Tribute.  TABLE (@EXTORT...): goods, delivered to a town; or they have nothing, or laugh, or will not be fooled again.  MANUAL: it angers the tribe, a capital more.
-        PORT: the player's armed units within 2 squares against the size of the village and the level of the tribe, double for a capital; an angry tribe always laughs; a village pays once in 16 turns or so;
-        what they have most of, at most 50 tons, to the nearest town"""
-        a, t = self.nat, self.tribe[v['tribe']]
-        capital = v['flags'] & CAPITAL != 0
-        self.offend(v['tribe'], (1 + self.hard) * (3 if capital else 1))
-        v['anger'] += 64
-        if v['flags'] & PAID: return self.say(TRIBUTE_NO)
-        might = min(200, sum(ARMED.get(u[2], 0) for u in self.units if u[3] == 0 and abs(u[0] - v['x']) <= 2 and abs(u[1] - v['y']) <= 2))
-        theirs = v['size'] + 2 * LEVEL[v['tribe']] + 2 << capital
-        if t['anger'] >= 75 or self.range(1, might + theirs) > might: return self.say(TRIBUTE_LAUGH)
-        sell, _, order = self.trade_lists(v)
-        g, best = order[15], None
-        for k, c in enumerate(self.cols):
-            if c[2] == 0 and (best is None or dist(c[0] - v['x'], c[1] - v['y']) < best[0]): best = dist(c[0] - v['x'], c[1] - v['y']), k
-        if best is None or sell[g] <= 0: return self.say(TRIBUTE_POOR)
-        r = self.recs[best[1]]
-        at = ec.R_GOODS + 2 * g
-        n = min(50, sell[g] + 5, 100 + 100 * r[ec.R_WAREHOUSES] - ec.u16(r, at))
-        if n <= 0: return self.say(TRIBUTE_POOR)
-        ec.put16(r, at, ec.u16(r, at) + n)
+        """Tribute.  AMIGA (hunk 89 +$43BC): threat() (tools/braves.py) has what they make of it; a village pays once: three times what it can spare of its best goods and 10 tons, 10 to 100, to the nearest town"""
+        a, what = self.nat, self.threat(v)
+        if what != braves.BOWS: return self.say((TRIBUTE_LAUGH, TRIBUTE_NO, TRIBUTE_POOR)[what])
         v['flags'] |= PAID
+        sell, _, order = self.trade_lists(v)
+        k, g = self.nearest_town(v['x'], v['y'])[1], order[15]
+        r, at = self.recs[k], ec.R_GOODS + 2 * g
+        n = max(10, min(100, 3 * sell[g] + 10, 100 + 100 * r[ec.R_WAREHOUSES] - ec.u16(r, at)))
+        ec.put16(r, at, ec.u16(r, at) + n)
         a.update(good=g, tons=n)
-        self.say(TRIBUTE_PAID, best[1])
+        self.say(TRIBUTE_PAID, k)
 
     def mission(self, v):
         """WINDOWS: the missionary stays"""

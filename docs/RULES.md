@@ -125,12 +125,12 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   villages that grew angrier and all that did not.  It is one early turn: soldiers near a village, big towns, missions and everything below rest on the Windows version.
 - WINDOWS: what a village has and needs (from the land within 2 squares, its size, its tribe's level and what was traded), the price they pay, haggling, gifts, what they sell; what
   a village teaches (once; a capital always); the chief's answers; missions and how they are received; what braves bring to a town (goods, food when it is short, converts from a mission).
-- Differences on purpose: peace is not a question; braves neither beg nor demand; the squares that towns use are left out of what a village has (the original looks for them on the wrong side
-  of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game; the braves still wander at
-  random, and what they bring happens when they walk into a town.
+- Differences on purpose: peace is not a question; the squares that towns use are left out of what a village has (the original looks for them on the wrong side
+  of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game.
 - TABLE (@EXTORTSTUFF, POOR, LAUGH, NO): tribute is goods, delivered to a town; or they have none, laugh, or will not be fooled. MANUAL: soldiers, dragoons and scouts demand it, and it angers the tribe, a capital more.
-  PORT, as the files give no numbers: the chance (armed units within 2 squares against the village's size and the tribe's level), the anger (3, a capital 9), what (most plentiful good, at most 50 tons), once in up to 16 turns.
-- What the natives ask for, inciting, and the other powers' missions: tools/tribes.py below.
+  AMIGA (hunk 89 +$43BC): half the attack of all your land units and that of those in the region outside towns (half as much again for the Spanish, and with Cortes) against twice the same for the tribe and half its anger, a random
+  part of each. Refused, the tribe is angrier by 1 + the difficulty, paid by twice that; a village pays once in a game: three times what it can spare of its best goods and 10 tons, 10 to 100.
+- What braves do in their turn, and what the natives ask for: tools/braves.py and tools/tribes.py below.
 - Not tested: the Arawak chief's temper (no Arawak village on this map).
 
 ## Implemented: tools/combat.py = src/combat.c, src/battle.c (combat)
@@ -145,7 +145,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - A village loses a size each time it is beaten, and burns at size 1: treasure by the tribe's level (most in a capital, whose fall makes the whole tribe submit), perhaps a convert when it had your mission.
 - Attacking makes a tribe angrier: 7, twice that for a village, 42 for a capital. At 75 (or 128 for one village) its braves attack. A raid that is beaten off may still steal goods or gold, burn a
   building or damage a ship; walls help. One that wins kills a colonist, or destroys a town of one; your last town cannot fall. Each raid calms the tribe. A village raises a new brave for each it lost.
-- Differences on purpose (PORT): the question before every attack; attacks on the player are told together after the turn, with the table of the fight; braves walk straight to the nearest town within 5 squares of home; a damaged ship goes to the nearest town with a
+- Differences on purpose (PORT): the question before every attack; attacks on the player are told together after the turn, with the table of the fight; a damaged ship goes to the nearest town with a
   drydock or to Europe (TABLE, hunks 86 +$D02 and 79 +$122: in Europe a turn for each point of the winner's defence, twice that of a winner on land, at most its own defence, a frigate at least 12; half as long in a town), and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
 - MANUAL: a warship slows enemy ships that pass beside her, unless they slip past, and attacks those that come and go; the computer's warships chase and attack, and lie off an enemy's port. PORT: she slows ships
   with fewer guns than she has, by a square's movement, by chance from the two speeds; the computer sees ships within 6 squares and fights at 1 to 2 or better. A rival with 700 gold and no warship at sea sometimes
@@ -226,7 +226,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   find is told under their voyages; a town built on one by another power ends it. Native owners ask as much for its land as for a prime resource's.
 
 ## Implemented: tools/revolution.py = src/revolution.c (the War of Independence)
-- TABLE (the game's messages): half the people must be for it; it ends the turn; whoever is at sea or in Europe is seized; no Europe, new towns or attacks on foreign towns during the war; angry tribes are armed by the King; veterans
+- TABLE (the game's messages): half the people must be for it; it ends the turn; whoever is at sea or in Europe is seized; no Europe, new towns or attacks on foreign towns during the war; a tribe may side with the King (below); veterans
   become the Continental Army; bells bring another power's help; the land helps our attacks on the King's men outside towns; what wins and what loses the war.
 - SAVE: the King's army, four words at 0x6A of the file (regulars, cavalry, men-o-war, artillery): 31, 15, 8 and 14 at this difficulty in a new game. tools/mkdata.py refuses a save with another army.
 - PORT, the original's figures are not known: waves of 6, every second turn, within 2 squares of a port taken at random; odds of 1 to 2 or better make them attack (tools/combat.py rival_turn), and
@@ -250,7 +250,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Not in: more points for declaring early (the manual gives no figure).
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
-- AMIGA (@GAMEOPTIONS, hunk 64): Autosave writes a file of its own at each turn, and another every tenth year. PORT: only the first; it waits until everything the turn brought has been answered; the option is not saved.
+- AMIGA (@GAMEOPTIONS, hunk 64): Autosave writes a file of its own at each turn. Not in: writing to the card stops the music.
   When the card cannot be written it says so and is switched off.
 - Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; about 22 KB. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
   the War of Independence. Version 4 the villages burned, 5 the squares seen (an older game shows the whole map), 6 the tribes' wars with other powers. Older games can still be loaded: the rivals start with no gold, the King with his first army.
@@ -313,14 +313,26 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - MANUAL: G with a ship lists the ports she can go to, and home in Europe. PORT: nobody aboard is asked for orders unless there is land beside the ship.
 - Going to a foreign town or a village by order is "go to a place", with the place chosen on the map.
 
+## Implemented: tools/braves.py = src/braves.c, src/demand.c, src/worth.c, src/heresy.c (what braves do)
+- AMIGA (hunk 89 +$2DC): a brave looks at the squares round him and attacks what is worth most. Towns are safe from a tribe below 75 whose village is below 128. Outside towns there is danger from 26 for the tribe and 32 for the
+  village, and earlier for a man, a gun, a loaded wagon train or a treasure that is alone.
+- AMIGA: he visits a town whose people are as near to his village as half their number, when he has not for some turns (more the farther it is and the more people you have). In his village he takes muskets and horses. A tribe at
+  war comes to your nearest town on its land, however far; an angry village alone goes 3 squares.
+- AMIGA (hunk 94 from +$4C0), the visit: a tribe that is short of food may beg for half of yours. A calm one brings something. Otherwise he demands what is worth most in the town, at most 100 tons, now and then half of that.
+  Handing it over calms the village and the tribe, by its worth; refusing makes the village angrier by 128, so that it attacks. Muskets and horses arm him. Gold is never demanded.
+- AMIGA (hunk 89 +$1AE8): in the War of Independence a tribe of 25 or more may side with the King, once: muskets, horses, and your missions burn. PORT: the muskets are 4 for each village or musket it has, whichever is more. The
+  program takes whichever is less, which gives nothing to a tribe without any.
+- PORT: one question a turn, the next brave waits; an attack outside a town must be worth more than 10 points; a "surprise raid" is only told in peace, and not with Turn Reports off.
+
 ## Implemented: tools/tribes.py = src/tribes.c (what the natives ask for; missionaries; tribes against other powers)
-- TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
+- TABLE (the game's messages): demands for goods as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
   mission (its converts burn it and erect yours, or burn your missionary); the other powers' missionaries do the same; spies report raids on other powers' towns.
 - MANUAL: a foreign mission makes a village more alarmed at everybody else, an own one less; Jesuits are better at all of it. SAVE: a village keeps the power whose mission it has.
 - AMIGA (hunk 94 from +$4C0): a brave who meets a wagon train of yours, when his village is as angry as for a demand, wants all that is in its first hold. Handed over, it soothes the tribe by its price in Europe;
-  if not ("Circle the wagons"), the village is angrier by 128. PORT: only when the brave comes to the wagon train, not the other way round.
-- PORT, since the files give no figures: how much is asked (half of what the town has most of, at most 50 tons; else gold; food a quarter), what refusing and giving do to the tribe, the price of a war, its 20
-  turns, the chances of a denunciation, and how often rival missionaries come (1 turn in 8, to villages within 8 squares of their towns). All of it is at the top of tools/tribes.py.
+  if not ("Circle the wagons"), the village is angrier by 128. PORT: only when the brave is beside the wagon train after his own turn, not the other way round.
+- AMIGA (hunk 89 +$47C2): a tribe's price for a war grows with its anger at you, its braves, villages, muskets and horses; the French pay two thirds; your missions there, an expert missionary and a capital lower it; at least 500
+  gold. Hunk 89 +$21CC: a mission is denounced with a chance from what each village of the tribe holds against the two powers. Rival missionaries pay a tribe the same way to attack you; it is then at war with you at once.
+- PORT: a war between a tribe and another power lasts 80 turns divided by the tribe's villages (5 to 60); rival missionaries come 1 turn in 8, to villages within 8 squares of their towns.
 - One question or report a turn; a tribe that declares war while another matter is up says so the next turn. Missions of other powers are founded without a missionary walking there.
 - PORT: a power at war with a tribe strikes back every 8 turns, without a march: its soldiers' attack (at most 60) against the size of the village and the level of the tribe; the village loses a size, or burns (which is not
   counted against the player's score).

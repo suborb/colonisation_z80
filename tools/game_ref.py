@@ -36,6 +36,7 @@ import score
 import sight
 import envoys
 import tribes
+import braves
 import orders
 import start as beginning
 import land as native_land
@@ -53,7 +54,7 @@ SEED = 0xACE1
 KEY_DIR = {'w': 0, 'e': 1, 'd': 2, 'c': 3, 'x': 4, 'z': 5, 'a': 6, 'q': 7}
 
 
-class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, king.King, orders.Orders, beginning.Start, newland.Newland, woodcuts.Woodcuts, lane.Lane):
+class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pioneers.Pioneers, rivals.Rivals, powers.Powers, disk.Disk, voyages.Voyages, native_land.Land, merchants.Merchants, cities.Cities, revolution.Revolution, score.Score, sight.Sight, envoys.Envoys, tribes.Tribes, braves.Braves, king.King, orders.Orders, beginning.Start, newland.Newland, woodcuts.Woodcuts, lane.Lane):
     def __init__(self, scenario, terrain, mask, records, land, start, seen, town_names):
         nc, nv, nu = scenario[0], scenario[1], scenario[2]
         p = 3
@@ -106,6 +107,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.lane_start()
         self.envoys_start()
         self.tribes_start()
+        self.braves_start()
         self.orders_start()
         self.start_start(town_names)
 
@@ -212,12 +214,6 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                     nx, ny = u[0] + mv.DIRS[d][0], u[1] + mv.DIRS[d][1]
                     if abs(nx - self.home[i][0]) > leash or abs(ny - self.home[i][1]) > leash:
                         continue
-                    town = next((k for k, c in enumerate(self.cols) if c[2] == PLAYER and (c[0], c[1]) == (nx, ny)), None)
-                    if u[3] == NATIVE and town is not None:
-                        self.brave_meets(i, town)
-                        continue
-                    if u[3] == NATIVE and self.town_at(nx, ny) is None and self.brave_at(i, nx, ny):
-                        continue
                 if self.try_move(i, d):
                     if ship and self.fort_fire(i): break
                     if not ship and u[3] in (1, 2, 3) and self.raze_city(*u[:2]): self.rival_finds(i)
@@ -256,7 +252,6 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.king_turn()
         self.pioneers_turn()
         self.turn += 1
-        if self.auto: self.slots[3] = self.turn, None
         self.sel = 255
         self.select_next()
         self.at_order, self.end_order = 0, 255

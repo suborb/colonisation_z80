@@ -1,34 +1,32 @@
 #!/usr/bin/env python3
 """What the natives ask of the player, what missionaries do besides founding missions, and the tribes' quarrels with the other powers.  The reference for src/tribes.c (tools/play_check.py, tools/game_check.py).
-  * TABLE (the game's messages): @INDIANCITY: a tribe demands goods from a town's stores as reparations: "Man the stockade" or "Hand them over"; @INDIANGOLD: the same for gold; @INDIANBEGFOOD: a tribe asks for
-    food: refuse, or give some of what there is; @INDIANCOMMENT: only a complaint; @INDIANWAR: a tribe declares war.  @INDIANWARPATH, @INDIANWARPATH2: a missionary asks a tribe to attack a power, for gold.
+  * TABLE (the game's messages): @INDIANCITY: a tribe demands goods from a town's stores as reparations: "Man the stockade" or "Hand them over"; (@INDIANGOLD, the same for gold, is in the texts, but the program never asks for it) @INDIANBEGFOOD: a tribe asks for
+    food: refuse, or give half of what there is; @INDIANCOMMENT: only a complaint; @INDIANWAR: a tribe declares war.  @INDIANWARPATH, @INDIANWARPATH2: a missionary asks a tribe to attack a power, for gold.
     @INDIANWARFARE: missionaries of another power incite a tribe.  @HERESY0 and 1: a mission denounced: the converts burn it and erect ours, or burn our missionary.  @RAIDWREAK, @INDIANBURNCOLONY2: spies
     report a raid on another power's town.
   * MANUAL: refusing or paying changes how angry they are; a foreign mission makes a village more alarmed at everybody else; Jesuits are better at all of it.
   * SAVE: a village keeps the power whose mission it has (and 16 for an expert).
-  * PORT, as the figures are not in the files.  A brave who comes to a town but would not bring a gift asks instead, one a turn: half of what the town has most of, at most 50 tons; without 20 tons of anything, gold
-    (25 for each level of the tribe and of difficulty, at most a quarter of the treasury); with under 100 gold he only complains.  A friendly tribe short of food begs 1 time in 4 where there are 100 tons: a
-    quarter, 25 to 100.  Refusing angers the tribe and the village, giving soothes both.  Inciting costs 100 gold for each level of the tribe and of difficulty and 10 for each point of anger, half for an
-    expert; an angry tribe does not listen, and the victim must have a town within 8 squares of one of its villages.  It lasts 20 turns: their braves raid that power's towns as angry ones raid the player's.  A
-    denunciation works 8 times in 16, 4 more for an expert, 4 fewer against one.  One turn in 8 the missionaries of a rival come to a village within 8 squares of a town of theirs: they found a mission, denounce
-    another's, or, where they have one, incite the tribe against somebody they are at war with; against the player that makes it angrier.
+  * AMIGA: what they ask for when a brave comes to a town, and what the answers do: tools/braves.py.  A mission is denounced against all the tribe thinks of the two powers (hunk 89 +$21CC).  What an incited tribe
+    wants depends on how strong it is, how it likes us and our missions there (hunk 89 +$47C2), and it is then as angry as it can be.  Another power's missionaries do that to the player, for its own gold.
+  * PORT.  The original counts a missionary of trade 3 as an expert at denouncing; here it is the Jesuit.  Only how angry a tribe is with the player is kept: war with another power lasts as long as 100 points take to
+    wear off, 80 turns divided by the villages, and the victim must have a town within 8 squares of one of them.  Their braves raid that power's towns as angry ones raid the player's.
+    One turn in 8 the missionaries of a rival come to a village within 8 squares of a town of theirs: they found a mission, denounce another's, or, where they have one, incite the tribe against somebody they are at war with.
     A power at war with a tribe strikes back every 8 turns at its first village within 8 squares of a town of its own, if it has soldiers: their attack (at most 60) against twice the size of the village and the level
     of the tribe, and 2; the village loses a size, or burns."""
 import europe, natives
 import economy as ec
 
-MISSIONS, WHOM, PRICE, SAID, GOODS, MONEY, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, ASKS, BEGS, SMOTE, WAGONS = range(1, 17)         # self.plea: the screens; ASKS and BEGS are decided when the turn ends
-LINES = {MISSIONS: 3, WHOM: 4, PRICE: 2, GOODS: 2, MONEY: 2, BEG: 2, WAGONS: 2}
-NOT_LISTEN, ALREADY, TOO_FAR, TOO_POOR, WARPATH, CONVERTED, BURNT = range(7)                                            # what is said
+MISSIONS, WHOM, PRICE, SAID, GOODS, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, SMOTE, WAGONS = range(1, 14)          # self.plea: the screens
+LINES = {MISSIONS: 3, WHOM: 4, PRICE: 2, GOODS: 2, BEG: 2, WAGONS: 2}
+ALREADY, TOO_FAR, TOO_POOR, WARPATH, CONVERTED, BURNT = range(6)                                            # what is said
 HAVOC, RAZED = 0, 1                                             # what the spies saw
 REACH = 8                                                       # how far from home braves go for a quarrel with another power, and missionaries from their town
-LASTS = 20                                                      # turns
 
 
 class Tribes:
     def tribes_start(self):
         self.plea = 0
-        self.wish = dict(town=0, v=0, pick=0, say=0, sum=0, good=0, who=0, foe=0, first=0, x=0, y=0)
+        self.wish = dict(town=0, v=0, pick=0, say=0, sum=0, good=0, who=0, foe=0, first=0, x=0, y=0, unit=0, mood=0, worth=0)
         self.foe = [0] * 8                                      # whom each tribe is at war with: the power + 4 for each turn left
         self.mad = 0                                            # a bit for each tribe that has declared war
 
@@ -41,13 +39,6 @@ class Tribes:
         v = self.village[n]
         return any(c[2] == power and max(abs(c[0] - v['x']), abs(c[1] - v['y'])) <= reach for c in self.cols)
 
-    def asks(self, what, i, k):
-        """a brave has come to a town (tools/natives.py brave_meets)"""
-        if self.plea: return
-        self.plea = what
-        self.wish.update(town=k, v=self.spec[i], pick=0)
-        self.moves[i] = 0
-
     def wagon_load(self):
         """the player's wagon train at a['x'], a['y']: its first hold"""
         a = self.wish
@@ -56,27 +47,12 @@ class Tribes:
                 for h in self.holds:
                     if h[0] == i: return h
 
-    def brave_at(self, i, x, y):
-        """AMIGA (hunk 94 from +$4C0, +$106C): a brave would step onto a wagon train.  When his village is in the mood for it he demands all that is in its first hold"""
-        if self.plea: return False
-        a, n = self.wish, self.spec[i]
-        a.update(x=x, y=y)
-        h, v = self.wagon_load(), self.village[n]
-        t = self.tribe[v['tribe']]
-        if not h or not t['met'] or t['anger'] >= 75: return False
-        if v['anger'] >= 128:
-            if v['anger'] - 128 > self.range(1, 128): return False
-        elif v['anger'] + 4 * max(0, t['anger'] - 25) <= self.range(1, 328): return False
-        self.plea = WAGONS
-        a.update(v=n, good=h[1], sum=h[2])
-        self.moves[i] = 0
-        return True
-
     def missionary(self, n, first):
         self.plea = MISSIONS
         self.wish.update(v=n, pick=0, first=first)
 
-    def incite(self, power, n, turns=LASTS): self.foe[self.village[n]['tribe']] = power + 4 * turns
+    def incite(self, power, tribe):
+        self.foe[tribe] = power + 4 * max(5, min(60, 80 // max(1, self.count[tribe])))
 
     # --- the end of a turn
     def rival_missions(self):
@@ -92,16 +68,19 @@ class Tribes:
         if m == natives.NONE:
             v['mission'] = p + (natives.EXPERT if self.rnd() & 3 == 0 else 0)
         elif m & 15 != p:
-            won = self.rnd() & 15 < (4 if m & natives.EXPERT else 8)
-            if won: v['mission'] = p
+            won = self.denounce(n, p, False)
             if m & 15 == 0: self.plea, a['say'] = HERESY, int(won)
         else:
             start = self.rnd()
             for j in range(4):
                 foe = start + j & 3
                 if foe != p and self.at_war(p, foe) and self.town_near(foe, n):
-                    if foe: self.incite(foe, n)
-                    else: self.temper(n, 8)
+                    if foe: self.incite(foe, t)
+                    else:
+                        price = self.price_of_war(p, n, False)
+                        if self.tribe[t]['anger'] >= 75 or not self.tribe[t]['met'] or self.purse[p] < price: return
+                        self.purse[p] -= price
+                        self.offend(t, 100)
                     a['foe'] = foe
                     if self.tribe[t]['met']: self.plea = COUNCIL
                     return
@@ -125,18 +104,11 @@ class Tribes:
         """(after the braves have moved) what is it that they ask for?  And who declares war?"""
         a = self.wish
         self.foe = [f - 4 if f >= 8 else 0 for f in self.foe]
-        if self.plea in (ASKS, BEGS):
-            begs, self.plea = self.plea == BEGS, 0
-            r = self.recs[a['town']]
-            stock = [ec.u16(r, ec.R_GOODS + 2 * g) for g in range(16)]
-            if self.cols[a['town']][2] != 0: pass
-            elif begs:
-                if stock[0] >= 50: self.plea, a['sum'] = BEG, max(25, min(100, stock[0] // 4))
-            else:
-                g = stock.index(max(stock))
-                if stock[g] >= 20: self.plea, a['good'], a['sum'] = GOODS, g, min(50, stock[g] // 2)
-                elif self.gold >= 100: self.plea, a['sum'] = MONEY, min(25 * (natives.LEVEL[self.village[a['v']]['tribe']] + 1) * (self.hard + 1), self.gold // 4)
-                else: self.plea = COMMENT
+        if self.plea in (GOODS, BEG, COMMENT):                  # (is there still what they want?)
+            k, g = a['town'], a['good'] if self.plea == GOODS else 0
+            stock = ec.u16(self.recs[k], ec.R_GOODS + 2 * g)
+            if self.cols[k][2] != 0 or self.plea != COMMENT and not stock: self.plea = 0
+            elif self.plea != COMMENT: a['sum'] = min(a['sum'], stock)
         angry = sum(1 << n for n, t in enumerate(self.tribe) if t['met'] and t['anger'] >= 75 and self.count[n])
         self.mad &= angry
         if not self.plea and angry != self.mad:
@@ -163,31 +135,28 @@ class Tribes:
         t = self.tribe[v['tribe']]
         if was == MISSIONS and pick == 0:
             if v['mission'] == natives.NONE or v['mission'] & 15 == 0: return self.mission(v)
-            won = self.rnd() & 15 < 8 + 4 * self.expert_preacher() - (4 if v['mission'] & natives.EXPERT else 0)
             a['who'] = v['mission'] & 15
-            if won: v['mission'] = natives.EXPERT if self.expert_preacher() else 0
+            won = self.denounce(n, 0, self.expert_preacher())
             self.remove_unit(self.nat['unit'])
             self.reply_to(CONVERTED if won else BURNT)
-        elif was == MISSIONS and pick == 1:
-            if t['anger'] >= 75: self.reply_to(NOT_LISTEN)
-            else: self.plea = WHOM
+        elif was == MISSIONS and pick == 1: self.plea = WHOM
         elif was == WHOM and pick < 3:
             a['foe'] = pick + 1
             if self.foe[v['tribe']] and self.foe[v['tribe']] & 3 == a['foe']: self.reply_to(ALREADY)
             elif not any(w['tribe'] == v['tribe'] and w['x'] != 255 and self.town_near(a['foe'], j) for j, w in enumerate(self.village)): self.reply_to(TOO_FAR)
             else:
-                a['sum'] = 100 * (natives.LEVEL[v['tribe']] + 1) * (self.hard + 1) + 10 * t['anger'] >> int(self.expert_preacher())
+                a['sum'] = self.price_of_war(0, n, self.expert_preacher())
                 self.plea = PRICE
         elif was == PRICE and pick == 0:
             if self.gold < a['sum']: self.reply_to(TOO_POOR)
             else:
                 self.gold -= a['sum']
-                self.incite(a['foe'], n)
+                self.incite(a['foe'], v['tribe'])
                 self.reply_to(WARPATH)
-        elif was in (GOODS, BEG):
-            g = a['good'] if was == GOODS else 0
-            if pick: ec.put16(r, ec.R_GOODS + 2 * g, ec.u16(r, ec.R_GOODS + 2 * g) - a['sum'])
-        elif was == MONEY and pick: self.gold -= a['sum']
+        elif was == GOODS:
+            if pick: self.hands_over()
+            else: v['anger'] += 128
+        elif was == BEG: self.begged(pick)
         if was == WAGONS:                               # AMIGA: handed over it soothes them, by its price; a wagon train that gets away makes the village half as angry again as it can bear
             h = self.wagon_load()
             if pick: v['anger'] += 128
@@ -195,5 +164,3 @@ class Tribes:
                 self.holds.remove(h)
                 self.temper(n, -1 - self.bid(h[1]) * h[2] // 25)
             else: self.temper(n, -1)
-        if was in (GOODS, MONEY): self.temper(n, -4 if pick else 2 * (self.hard + 1))
-        elif was == BEG: self.temper(n, -6 if pick else self.hard + 1)

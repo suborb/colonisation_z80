@@ -170,15 +170,15 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   A colonist or pioneer without a trade learns one (each village teaches once, a capital always); a scout speaks with the chief, who may give gold, or kill him if his tribe is angry; a missionary
   founds a mission and stays; a ship or wagon trades: take their price, ask for more (they lose patience), or give it as a gift, and then buy from them. Ships are only received by tribes you
   have met: send somebody on foot first, or wait for their braves to come to a town.
-- Tribute: a soldier or dragoon who steps towards a village can demand it instead of attacking (the third line), and so can a scout inside. If they give in, goods arrive in your nearest town. The more soldiers you have within 2
-  squares, and the smaller the village, the better the chance. Every demand angers the tribe, a capital's three times as much; a village that has paid will not pay again for up to 16 turns.
+- Tribute: a soldier or dragoon who steps towards a village can demand it instead of attacking (the third line), and so can a scout inside. If they give in, goods arrive in your nearest town. What counts is your whole army
+  on land, most of all the part that is out of town on the same land, against the tribe's. Every demand that is heard angers the tribe; a village pays only once.
 - The King's army grows while you wait: now and then you are told that he has added a unit to it, more often in later years and on harder levels.
 - You can have as many wagon trains as you have towns. Angry braves may stop one and demand what is in its first hold.
 - Braves who come to your towns bring gifts, food when you are short, and converts if their village has a mission of yours. Big towns and soldiers near a village make it angry; trade, gifts
   and missions calm it.
-- Braves whose people are uneasy ask instead: for goods from the town, or gold, as reparations; a friendly tribe that is short of food begs for some. Giving calms them, refusing makes
-  them angrier. A tribe that has had enough declares war, and its braves raid your towns.
-- A missionary in a village can also **incite the tribe** against another power, for gold: its braves then raid that power's towns within 8 squares of their villages for 20 turns (not if they are angry with you).
+- Braves whose people are uneasy demand goods instead, those that are worth most in the town; a tribe that is short of food begs for some. Giving calms them. Refuse, and that village
+  will attack. A tribe that has had enough declares war, and its braves come to your towns from any distance. People, wagon trains and treasure that are alone outside a town tempt braves even in peace.
+- A missionary in a village can also **incite the tribe** against another power, for gold: its braves then raid that power's towns within 8 squares of their villages, longer if the tribe is small. Other powers' missionaries may do that to you.
   Where another power has a mission he can **denounce** it: its converts burn it and erect yours, or they burn him. Jesuits do better, and pay half. The other powers' missionaries do all this too, also against you.
 - Fighting: move a soldier, dragoon, gun or scout towards a foreign unit or town, or (not a scout) a village, or a warship towards a ship. You see both strengths and what they are made of (veterans, the land, walls, fatigue and so on), and are asked first; the same table is shown with the result.
   An attack ends the unit's turn. Units must be ashore to attack. Beaten dragoons lose their horses, soldiers their muskets (Q gives them new ones). A burnt village may leave treasure: walk it to one
@@ -197,8 +197,6 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Names: a new game asks for yours, the first land for the country's, each new town for its own. Type one, or press Enter for the one that is offered. The country is offered as New England, New France, New Spain or New Netherlands, as your nation has it. **R** in a town, or a click on its name, gives it another.
 - Loading on the map: **L** and **U** for a ship or a wagon train that is in a town of yours list what can be loaded or unloaded, up to 100 tons at a time.
 - **Retire** in the Game menu ends the game: your score, the hall of fame (the five best, in the file colony4.sav beside the saved games; "View Hall of Fame" at the title), and the title again. So does the end of the game.
-- **Autosave** (Game menu, Options): the game is also saved by itself at the start of each turn, in colony5.sav, never over one of yours. It takes about half a second. "Load the autosave" is the last line of the
-  page of saved games. It is on whenever the program starts.
 - Saving: the Game menu (or the Congress). Three slots, each with the turn it was saved on. The files are colony1.sav to colony3.sav in the folder the game was started from. A new
   save replaces the old one only when it is complete, and a damaged file is refused. Loading throws away the game being played without asking again. Saved games keep working in later versions of the
   program unless its notes say otherwise.
@@ -227,7 +225,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   Europe. After 1600 one power may take over all that another has in the New World. The other powers can become independent too, about 1645 or later: you are warned when one is near.
 - Independence: Sym Shift 3 (the Congress) shows how many of your people are for it, and how large the King's army is; it grows by one every 16 turns. Statesmen make liberty bells, and bells make rebels. From 50% on, and with a port,
   "Declare independence" in the Game menu asks whether to declare it. Prepare first. Your ships and people at sea or in Europe are lost, nobody sails to Europe again, taxes and boycotts end, custom houses go on selling, and no new
-  towns can be founded. The other powers stay out of it and cannot be attacked. Angry tribes get muskets and horses from the King. Veterans in your towns become the Continental Army, others when they win a fight.
+  towns can be founded. The other powers stay out of it and cannot be attacked. A tribe that is not friendly may side with the King, who gives it muskets and horses. Veterans in your towns become the Continental Army, others when they win a fight.
 - Every second turn some 6 of the King's men land within 2 squares of one of your ports ("the King lands!"), and attack from the next turn on. Attack them first, from outside your towns: the land then helps you as it helps
   braves. Up to four men-o-war stay to blockade your ports and attack your ships, and Parliament sends him more men every 8 turns. The Congress screen now shows what he has left. You win when he holds no town and has lost more than half of his men; so take back what he
   takes. You lose when he has all your ports or nine tenths of your people, or if it is not won by 1850. On the first turn your veterans join the Continental Army in towns where at least half the people are for independence: soldiers there first, then veterans at work if the town has 50 muskets for each. The more

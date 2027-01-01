@@ -73,7 +73,7 @@ class Envoys:
                 if pick: self.envoy = MAYOR
                 elif self.spend(them):
                     if a['enemy'] < 4: self.settle_pact(them, a['enemy'], powers.WAR)
-                    else: self.foe[a['enemy'] - 4] = them + 4 * tribes.LASTS
+                    else: self.incite(them, a['enemy'] - 4)
                     self.reply_with(SMITTEN)
             elif was == COST: self.cost(pick)
             elif was == TRIBE:

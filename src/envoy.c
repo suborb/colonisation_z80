@@ -267,7 +267,7 @@ uint8_t envoy_key(uint16_t keys) __banked                        /* returns what
                 if (e_enemy < 4)
                     set_pact(cnation[e_town], e_enemy, WAR);
                 else
-                    tribe_foe[e_enemy - 4] = cnation[e_town] + 4 * LASTS;
+                    incite(cnation[e_town], e_enemy - 4);
                 reply(SMITTEN);
             }
         } else if (was == TRIBE) {

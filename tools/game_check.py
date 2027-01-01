@@ -46,9 +46,6 @@ def made():
     at += 512 + 16384 - 0x8000                          # (bank 5 is first, then bank 2)
     assert b[at] == 7, 'options are not where they were thought to be'
     b[at] = 48 | (7 if sys.argv[1:] == ['moves'] else 0)
-    auto = symbols()['_autosave'] + 512 + 16384 - 0x8000
-    assert b[auto] == 1, 'the autosave is not where it was thought to be'
-    b[auto] = sys.argv[1:] == ['disk']
     f = Path(tempfile.gettempdir()) / f'colonisation_still_{os.getpid()}.nex'
     f.write_bytes(b)
     atexit.register(f.unlink)
@@ -110,8 +107,6 @@ def new_game():
     start['natives']['region'] = page[:4176]
     g = game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), land,
                          start, read('seen.bin'), [c['name'] for c in sav.colonies(d, info['colonies'])])
-    g.auto = sys.argv[1:] == ['disk']
-    g = g
     g.boxed = True
     return g
 
@@ -686,6 +681,7 @@ def europe_session(voyages=3, minuit=True, wanted=None):
 
     def press(*ks):
         for k in ks:
+            assert len(keys) < 3000, 'the session is stuck: ' + ' '.join(keys[-20:])
             g.key(k)
             keys.append(k)
             if g.asked:                                 # the King's tax: throw a party
@@ -700,6 +696,9 @@ def europe_session(voyages=3, minuit=True, wanted=None):
                     keys.append('x')
                 if g.claim and g.gold >= g.claim_price:         # the natives' land: bought when there is the money, else left
                     g.key('x')
+                    keys.append('x')
+                if not minuit and not (g.choosing or g.talk or g.claim or g.rumor or g.sailing) and g.plea in (5, 6) and not g.wish['pick']:
+                    g.key('x')                          # (tribes.GOODS and BEG: who is refused comes back to fight, and the town would be lost)
                     keys.append('x')
                 g.key('b')
                 keys.append('b')
@@ -961,7 +960,7 @@ def merchants_session():
 
 def land_session():
     """The keys of quarrels over the natives' land: a trading game without Peter Minuit, for the gold; then a field that is left, paid for and taken (a pioneer's quarrels: pioneers_session without Minuit)"""
-    keys = europe_session(4, minuit=False)
+    keys = europe_session(5, minuit=False)
     g, said = new_game(), []
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
     for k in keys:
@@ -1022,7 +1021,8 @@ def school_session(most=170):
             assert len(keys) < 700, 'the session is stuck: ' + ' '.join(keys[-20:])
             if g.turn != was: news.extend((g.turn, e[1], e[2]) for e in g.events if e[1] in ('taught', 'no pupil', 'built'))
             while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea or g.fight or g.visit:
-                k = 'enter' if g.asked else 'x' if not g.choosing and peaceful(g) else 'b'
+                gives = not g.choosing and not (g.talk or g.claim or g.rumor or g.sailing) and g.plea in (5, 6) and not g.wish['pick']       # (tribes.GOODS and BEG: who is refused comes back to fight)
+                k = 'enter' if g.asked else 'x' if gives or not g.choosing and peaceful(g) else 'b'
                 g.key(k)
                 keys.append(k)
 
@@ -1090,7 +1090,7 @@ def school_session(most=170):
         press('b')
     press('enter')
     lessons = 0
-    while g.turn < most and lessons < 2:
+    while g.turn < most and (lessons < 2 or not any(c.spec(i) == ec.FURS and c.job(i) != ec.TEACHER for i in range(c.pop()))):
         press('t')
         expert = next((i for i in range(c.pop()) if c.spec(i) == ec.FURS), None)
         if c.has(ec.SCHOOL) and expert is not None and c.count(ec.TEACHER) == 0:
@@ -1135,7 +1135,7 @@ def missions_session():
                     if g.plea and not g.asked and not g.choosing:
                         said.append((g.turn, g.plea) + ((g.wish['say'],) if g.plea in (tribes.SAID, tribes.HERESY, tribes.SPIES) else ()))
                         given[0] ^= 1
-                        if g.plea in (tribes.GOODS, tribes.MONEY, tribes.BEG) and given[0]:
+                        if g.plea in (tribes.GOODS, tribes.BEG) and given[0]:
                             g.key('x')
                             keys.append('x')
                     k = 'enter' if g.asked else 'b'
@@ -1668,7 +1668,7 @@ def main(keys):
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
                          ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('crown', num('crown', 1, 5), ref.crown), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
-                         ('saved games', num('slot_turn', 2, 4) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots[:3]] + [ref.auto_seen] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
+                         ('saved games', num('slot_turn', 2, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
                          ('open sea', list(mem(sym['_ocean_bits'], 522)), list(ref.land.ocean)), ('villages', list(zip(num('wx', 1, len(ref.vils)), num('wy', 1, len(ref.vils)), num('wpic', 1, len(ref.vils)), num('wflag', 1, len(ref.vils)))), [((255, 255) if ref.village[n]['x'] == 255 else tuple(v[:2])) + tuple(v[2:]) for n, v in enumerate(ref.vils)]), ('tribes', num('wtribe', 1, len(ref.vils)), [v['tribe'] for v in ref.village]),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('seen squares', list(mem(sym['_seen_bits'], 522)), list(ref.seen)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
