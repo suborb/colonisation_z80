@@ -24,7 +24,7 @@ On the Aquarius+:
 
 ## Playing
 
-Use the mouse, or the Amiga keys. See [docs/PLAYING.md](docs/PLAYING.md).
+Use the mouse or the keys. See [docs/PLAYING.md](docs/PLAYING.md).
 
 ## Building
 
@@ -64,6 +64,8 @@ Most of the code is banked at $C000. The build prints how much space is left in 
     python3 tools/play_check.py 4 1500 1
 
 `map_check.py`, `ui_check.py`, `text_check.py` and `economy_check.py` test other parts and don't need an emulator. `game_check.py` and `mouse_check.py` run the real .nex in JNext. `aq_check.py` does the same for the Aquarius+, in an emulator that has to be built first (see `tools/aqemu/CMakeLists.txt`).
+
+There is more in [docs/TESTING.md](docs/TESTING.md).
 
 ## Copyright
 
