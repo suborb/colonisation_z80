@@ -228,11 +228,20 @@ static void begin(uint8_t i, uint8_t job)
     toil(i);
 }
 
+void settle_at(uint8_t x, uint8_t y) __banked
+{
+    uint8_t b;                                          /* (on the stack, for plat_poke) */
+    static uint16_t at, off;
+
+    at = (uint16_t)y * MAP_W + x;
+    off = BOUGHT_AT + (at >> 3);
+    b = land_byte(off) | 1 << (at & 7);
+    plat_poke(REGION_PAGE, off, &b, 1);
+}
+
 void claim_key(uint16_t keys) __banked                           /* claim becomes 0 when it is answered; a field is left to the colony screen */
 {
     static uint8_t kind, base;
-    uint8_t b;                                          /* (on the stack, for plat_poke) */
-    static uint16_t off;
 
     if (keys & (DIR_N | DIR_S)) {
         base = keys & DIR_S ? 1 : 2;
@@ -255,9 +264,7 @@ void claim_key(uint16_t keys) __banked                           /* claim become
         offend(wtribe[c_village], prime(w_at) ? base * 2 : base);
     }
     if (c_say == C_PAY || (c_say == C_TAKE && kind == CLAIM_FIELD)) {
-        off = BOUGHT_AT + (w_at >> 3);
-        b = land_byte(off) | 1 << (w_at & 7);
-        plat_poke(REGION_PAGE, off, &b, 1);
+        settle_at(c_x, c_y);
     }
     if (kind == CLAIM_FIELD)
         return;

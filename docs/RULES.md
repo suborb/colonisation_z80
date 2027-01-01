@@ -125,7 +125,10 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   villages that grew angrier and all that did not.  It is one early turn: soldiers near a village, big towns, missions and everything below rest on the Windows version.
 - WINDOWS: what a village has and needs (from the land within 2 squares, its size, its tribe's level and what was traded), the price they pay, haggling, gifts, what they sell; what
   a village teaches (once; a capital always); the chief's answers; missions and how they are received; what braves bring to a town (goods, food when it is short, converts from a mission).
-- Differences on purpose: peace is not a question; the squares that towns use are left out of what a village has (the original looks for them on the wrong side
+- AMIGA (hunk 94 +$3562, +$282), the first meeting: when a unit of yours on land comes next to a village or a brave of a tribe you have not met, the tribe welcomes you, offers the land you stand on and asks for peace. Its anger is
+  at most 20 from then on. No: 100 angrier (50 for the French; half with Pocahontas), which is war.
+- PORT: that square really becomes yours, so no tribe objects to what you do with it; in the Amiga's program nothing comes of the gift. A brave who finds you first has to come into a town.
+- Differences on purpose: the squares that towns use are left out of what a village has (the original looks for them on the wrong side
   of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game.
 - TABLE (@EXTORTSTUFF, POOR, LAUGH, NO): tribute is goods, delivered to a town; or they have none, laugh, or will not be fooled. MANUAL: soldiers, dragoons and scouts demand it, and it angers the tribe, a capital more.
   AMIGA (hunk 89 +$43BC): half the attack of all your land units and that of those in the region outside towns (half as much again for the Spanish, and with Cortes) against twice the same for the tribe and half its anger, a random
@@ -137,7 +140,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - TABLE: each unit's attack, defence, guns and hull, and what terrain adds to a defender. **Nothing here is confirmed by the Amiga saves**: no pair of saves has a fight in it. The rest is WINDOWS.
 - Strength is 8 times the table's number; veterans and Drake's privateers half as much again; ships lose 1 for each hold in use; a damaged gun counts 2 less. The attacker then gets half as much again. The
   attacker wins with a chance of attack / (attack + defence).
-- The combat analysis (its words are the Amiga's) lists what each strength is made of, in the order it is counted. tools/play_check.py checks that the lines give the totals.
+- The combat analysis (its words are the Amiga's; Combat Analysis in the options leaves it out, as there, and nothing else) lists what each strength is made of, in the order it is counted. tools/play_check.py checks that the lines give the totals.
 - The defender adds quarters: terrain 0 to 6, a town 2 and 2 more for each level of its walls, a village 2 (4 for the two most advanced levels, doubled in a capital), dug in 2. In open country the
   terrain helps the braves who attack instead (an ambush). Guns are worth a quarter in the open unless dug in, and twice as much in a town against braves. A unit with less than a move left is weaker.
 - Losers: dragoons become soldiers, soldiers colonists; a gun is damaged, then lost; colonists, wagons and treasure are captured; a ship loses its cargo to the winner, and is damaged or sunk. A slower or

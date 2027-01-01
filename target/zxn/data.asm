@@ -53,8 +53,10 @@ frame_vector:   DEFW    frame_interrupt
         BINARY "target/zxn/font_4x8.bin"
 
 ; the Amiga game's texts (tools/texts.py), for tell() in src/game.c
-        SECTION BANK_42
+        SECTION BANK_14
         BINARY "assets/common/texts_0.bin"
+        SECTION BANK_15
+        BINARY "assets/common/texts_1.bin"
         SECTION BANK_43
         BINARY "assets/common/letters.bin"
 

@@ -183,10 +183,12 @@ static void show(uint8_t what)
         offend(r_tribe, GRAVE_ANGER);
 }
 
-void explore(uint8_t i) __banked                                 /* the player's unit i has just moved: into a lost city? */
+void explore(uint8_t i) __banked                                 /* the player's unit i has just moved: into a lost city, or next to strangers? */
 {
-    if (utype[i] == TREASURE || !raze_city((uint16_t)uy[i] * MAP_W + ux[i]))
+    if (utype[i] == TREASURE || !raze_city((uint16_t)uy[i] * MAP_W + ux[i])) {
+        meet_near(i);
         return;
+    }
     r_unit = i;
     r_pick = angry = 0;
     r_sum = 0;

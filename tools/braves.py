@@ -141,9 +141,7 @@ class Braves:
         """he has come to a town of the player's"""
         n = self.spec[i]
         v = self.village[n]
-        if self.meet(v['tribe']):
-            self.events.append((k, 'met', v['tribe']))
-            return
+        if self.meet(n, *self.cols[k][:2]): return
         mood, a = self.mood_of(n), self.wish
         if not mood: return
         a.update(town=k, v=n, unit=i, pick=0, mood=mood)

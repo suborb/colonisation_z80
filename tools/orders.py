@@ -201,8 +201,8 @@ class Orders:
             if i < len(self.units) and self.units[i][3] == 0 and self.flag[i] & ROUTED:
                 did = True
                 self.obey(i)
-                if self.rumor or self.fight:
-                    if self.rumor: self.sel = i
+                if self.rumor or self.plea or self.fight:
+                    if self.rumor or self.plea: self.sel = i
                     return
             self.at_order += 1
         self.at_order = NONE

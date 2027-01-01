@@ -22,7 +22,7 @@ void unit_step(uint8_t d) __banked                           /* the selected uni
         }
         k = treasure_home(sel);
         explore(sel);
-        if (!k && !rumor && umoves[sel] == 0)
+        if (!k && !rumor && !plea && umoves[sel] == 0)
             select_next();
     } else if (is_ship(utype[sel]))             /* against the shore: whoever sleeps aboard wakes */
         for (k = 0; k < nu; k++)

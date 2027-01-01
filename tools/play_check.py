@@ -36,7 +36,7 @@ void plat_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t c) { drew(2, 
 uint8_t v_mark[64]; void plat_sign(uint8_t c, uint8_t r, uint8_t ch, uint8_t i) { if (quiet) return; view_on = 0; if (r == 22) above = 1; if (c > (r > 21 ? 55 : 63) || r > 23 || (r == 23 && above)) off_screen++; else if (r > 21) small[r][c] = ch; }          /* (the names on the map are not kept) */
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
-void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
+void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 28 && p < 31 ? texts + 8192 * (p - 28) + off : (p == 64 ? regions : page) + off, len); }
 uint8_t file_error, files[5][40000], file_new[40000], card_full; int file_len[5], restarts; uint8_t shift_held; uint8_t plat_shift(void) { return shift_held; } void plat_aside(uint8_t on) { aside = on; } void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
 uint8_t plat_file_open(uint8_t s, uint8_t w) { file_slot = s; file_writes = w; file_at = 0; return w || file_len[s]; }
 uint8_t plat_file_read(uint8_t *to, uint8_t n) { if (file_writes || file_at + n > file_len[file_slot]) return 0; memcpy(to, files[file_slot] + file_at, n); file_at += n; return 1; }
@@ -46,8 +46,8 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
-BANK = dict(target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK_NUMBER = dict(R=42, A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
+BANK = dict(first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'first', 'pipe', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -463,7 +463,7 @@ class Both:
             assert data[4] & 31 == 18, 'a new version of the saved games: this check has to know it'
             if g.slots[s][0] < 256:
                 old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 18))         # (there was no war before version 3)
-                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069, 14: 1070, 15: 1071, 16: 1073, 17: 1078}[old] - 1085]          # (the last are the names, 48 + 64 * 16, the options, the turn's high byte, town_off, two bytes of the hints given and rumours)
+                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069, 14: 1070, 15: 1071, 16: 1073, 17: 1074}[old] - 1085]          # (the last are the names, 48 + 64 * 16, the options, the turn's high byte, town_off, two bytes of the hints given and rumours)
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -1105,7 +1105,7 @@ class Both:
             if g.plea in (4, 9, 10): yield 'plea: said', v('p_say'), w['say']
             if g.plea in (10, 11) or g.plea == 4 and w['say'] > 3: yield 'plea: who', v('p_who'), w['who']
             if g.plea in (3, 11): yield 'plea: against', v('p_foe'), w['foe']
-            if g.plea == 1: yield 'plea: first', v('p_first'), w['first']
+            if g.plea == 14: yield 'plea: where, how many villages', (v('p_unit'), v('p_first'), v('p_sum', ctypes.c_uint16)), (w['x'], w['y'], w['sum'])
             if g.plea in (5, 6): yield 'plea: who came, how', (v('p_brave'), v('brave_says')), (w['unit'], w['mood'])
             if g.plea == 5: yield 'plea: worth', v('p_worth'), w['worth']
         if g.visit:
@@ -1784,7 +1784,7 @@ def check_tribes(lib, seed, count=2500):
         g.plea = 0
         if what in ('visit', 'raid') and r.random() < .1: g.plea = tr.WAR
         if what == 'key':
-            g.plea = r.choice((tr.MISSIONS, tr.MISSIONS, tr.MISSIONS, tr.WHOM, tr.WHOM, tr.WHOM, tr.PRICE, tr.GOODS, tr.GOODS, tr.BEG, tr.BEG, tr.WAR, tr.WAGONS, tr.WAGONS))
+            g.plea = r.choice((tr.MISSIONS, tr.MISSIONS, tr.MISSIONS, tr.WHOM, tr.WHOM, tr.WHOM, tr.PRICE, tr.GOODS, tr.GOODS, tr.BEG, tr.BEG, tr.WAR, tr.WAGONS, tr.WAGONS, tr.WELCOME, tr.WELCOME, tr.PIPE, tr.SHUNNED))
             w['pick'] = r.randrange(tr.LINES.get(g.plea, 1))
             j = next(j for j in others if g.units[j][0] == 57)
             g.units[j][2:] = [3, 0]
@@ -1804,6 +1804,8 @@ def check_tribes(lib, seed, count=2500):
         for name, x in (('plea', g.plea), ('p_village', n), ('p_town', w['town']), ('p_pick', w['pick']), ('p_good', w['good']), ('p_who', 1), ('p_foe', w['foe']), ('p_say', 0), ('p_first', 0), ('visit', 0), ('p_delta', 0), ('ev_count', 0)): b.val(name).value = x
         b.val('p_sum', ctypes.c_uint16).value = w['sum']
         b.val('p_brave').value, b.val('p_worth').value, b.val('brave_says').value = i, w['worth'], w['mood']
+        if g.plea == tr.WELCOME:                        # (a town is in the same place in both)
+            w['x'], w['y'] = b.val('p_unit').value, b.val('p_first').value = g.cols[w['town']][:2]
         g.events, g.visit = [], 0
         was, line = g.plea, w['pick']
         if what == 'key' and not g.plea: continue

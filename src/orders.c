@@ -162,7 +162,7 @@ static uint8_t walk(uint8_t i, uint8_t gx, uint8_t gy)  /* towards (gx, gy) as f
             return 0;
         if (!ship) {
             explore(i);
-            if (rumor)
+            if (rumor || plea)
                 return 0;
         }
         if (ux[i] == gx && uy[i] == gy)
@@ -327,9 +327,9 @@ uint8_t carry_on(void) __banked                                  /* what is stil
             continue;
         did = 1;
         obey(at_order);
-        if (rumor)
+        if (rumor | plea)
             sel = at_order;
-        if (rumor || fight)
+        if (rumor | plea | fight)
             return 1;
     }
     at_order = NONE;

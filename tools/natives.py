@@ -333,13 +333,22 @@ class Natives:
             t['calm'] += 8
             self.offend(v['tribe'], 1)
 
-    def meet(self, tribe):
-        """WINDOWS: the first meeting: peace (PORT: it is not a question)"""
+    def meet(self, n, x, y):
+        """AMIGA (hunk 94 +$282): the first meeting with the tribe of village n, when somebody of ours has come to x, y: they ask for peace (tools/tribes.py)"""
+        tribe = self.village[n]['tribe']
         t = self.tribe[tribe]
         if not t['met']:
+            self.welcome(n, x, y)
             t['met'], t['anger'] = 1, min(t['anger'], 20)
             self.cut({0: woodcuts.INCA, 1: woodcuts.AZTEC}.get(tribe, woodcuts.NATIVES))
             return True
+
+    def meet_near(self, i):
+        """the player's unit i has just moved: next to a village or a brave of a tribe that we have not met?  (AMIGA, hunk 94 +$3562; PORT: a brave who comes to us has to come into a town)"""
+        x, y = self.units[i][:2]
+        if self.is_ship(i) or self.board[i]: return False
+        near = lambda a, b: abs(a - x) <= 1 and abs(b - y) <= 1
+        return any(near(v['x'], v['y']) and self.meet(n, x, y) for n, v in enumerate(self.village)) or any(u[3] == 4 and near(*u[:2]) and self.meet(self.spec[j], x, y) for j, u in enumerate(self.units))
 
     # --- the player's unit in a village
     def say(self, what, arg=0):
@@ -354,6 +363,7 @@ class Natives:
         """a unit with moves left steps towards a village: it stays where it is, and its turn is over"""
         v, kind = self.village[n], self.units[i][2]
         t = self.tribe[v['tribe']]
+        if kind not in mv.SHIPS and self.meet(n, *self.units[i][:2]): return
         self.moves[i] = 0
         self.nat.update(unit=i, v=n)
         self.cut(woodcuts.VILLAGE)
@@ -362,8 +372,7 @@ class Natives:
                 return self.say(NOT_MET)
             if t['anger'] >= 75 or v['anger'] >= 64:
                 return self.say(MAD_AT_SHIPS)
-        self.nat['arg'] = int(bool(self.meet(v['tribe'])))      # (they welcome you)
-        if kind == 3: return self.missionary(n, self.nat['arg'])
+        if kind == 3: return self.missionary(n)
         self.show(GREET, 3 if kind == 5 else 2 if kind in WHAT else 1)      # (a scout may also demand tribute)
 
     def native_key(self, k):

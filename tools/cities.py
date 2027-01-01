@@ -36,9 +36,9 @@ class Cities:
         return True
 
     def explore(self, i):
-        """the player's unit i has just moved: into a lost city?"""
+        """the player's unit i has just moved: into a lost city, or next to strangers?"""
         u, f = self.units[i], self.found_there
-        if u[2] == TREASURE or not self.raze_city(u[0], u[1]): return False
+        if u[2] == TREASURE or not self.raze_city(u[0], u[1]): return self.meet_near(i)
         f.update(unit=i, pick=0, sum=0, tribe=NOBODY, angry=False)
         level = 0 if u[2] != SCOUT else 2 if self.spec[i] == SEASONED else 1
         f['good'] = bool(level and self.has_father(DE_SOTO))

@@ -131,9 +131,7 @@ void event_words(void) __banked
     } else if (ev_kind == EV_GIFT) {
         para_add("braves give ");
         para_add(good_name[ev_arg]);
-    } else if (ev_kind == EV_MET)
-        para_add("natives, in peace");
-    else if (ev_kind == EV_LAND)
+    } else if (ev_kind == EV_LAND)
         para_add(land_word[ev_arg]);
     else if (ev_kind >= EV_BEATEN) {
         if (ev_kind >= EV_RIVAL_WAR) {

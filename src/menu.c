@@ -69,7 +69,24 @@ static const char *const menu_line[] = {
 static const char *const dock_text[] = { "Board the next ship", "Stay on the docks", "Go to the front", "Arm: 50 muskets", "Sell the muskets", "Equip: 100 tools", "Sell the tools", "Equip: 50 horses", "Sell the horses",
     "Bless as missionary", "No longer missionary", "No changes" };
 static const uint8_t shop_from[] = { 0, 3, 3 + BUY_LINES, SHOP_LINES };        /* entries of Europe's list */
-static const char *const option_text[] = { "Show Indian Moves", "Show Foreign Moves", "Show My Moves", "Fast Piece Slide", "Turn Reports", "Tutorial Hints" };        /* (the bits of options) */
+static const char *const option_text[] = { "Show Indian Moves", "Show Foreign Moves", "Show My Moves", "Fast Piece Slide", "Turn Reports", "Combat Analysis", "Tutorial Hints" };        /* (the bits of options) */
+#define TABLE_LINE 5
+static uint8_t option_bit(uint8_t i) { return i > TABLE_LINE ? NO_HINTS : 1 << i; }
+
+static uint8_t is_on(uint8_t i)
+{
+    if (i == TABLE_LINE)
+        return !(rumours & NO_TABLE);
+    return (options ^ (NO_REPORTS | NO_HINTS)) & option_bit(i);
+}
+
+void toggle_option(void) __banked
+{
+    if (menu_pick == TABLE_LINE)
+        rumours ^= NO_TABLE;
+    else
+        options ^= option_bit(menu_pick);
+}
 static const uint8_t type_of[] = { COLONIST, DIGGER, SOLDIER, SCOUT, DRAGOON, PRIEST_TYPE };                   /* the trades outside, as the Amiga lists them */
 static const uint8_t menu_col[] = { 0, 0, 5, 10, 17, 25, 31, 5, 11, 5, 0, 0, 0, DOCK_COL, 5, 5, 5, 0, 5, 10, 10, 2, 23, 44 };     /* below its word in the bar */
 
@@ -219,7 +236,7 @@ static void menu_row(uint8_t i)
         break;
     case OPTIONS_MENU:
         put_str(line, 1, option_text[i]);
-        put_str(line, 23, (options ^ (NO_REPORTS | NO_HINTS)) & 1 << i ? "on" : "off");
+        put_str(line, 23, is_on(i) ? "on" : "off");
         break;
     case TOWNS_MENU:                                                /* @COLONYOPTIONS */
         put_str(line, 1, report_text[i]);
@@ -350,7 +367,7 @@ void open_menu(uint8_t which) __banked
     } else if (which == MUSIC_MENU) {
         menu_n = 3 + NAMED_TUNES;
     } else if (which == OPTIONS_MENU) {
-        menu_n = 6;
+        menu_n = 7;
     } else if (which == TOWNS_MENU) {
         menu_n = 8;
     } else if (which == STAND_MENU) {

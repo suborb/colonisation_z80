@@ -410,14 +410,21 @@ void natives_turn(void) __banked
     }
 }
 
-static uint8_t meet(uint8_t t)                          /* the first meeting: peace.  1 if it is */
+uint8_t meet(uint8_t v) __banked                        /* village v's tribe meets us, at p_unit, p_first: is it the first time?  They ask for peace (pipe.c) */
 {
+    static uint8_t t;
+
+    t = wtribe[v];
     if (t_met[t])
         return 0;
     cut(t ? t == 1 ? CUT_AZTEC : CUT_NATIVES : CUT_INCA);
     t_met[t] = 1;
     if (t_anger[t] > 20)
         t_anger[t] = 20;
+    brave_mood[t] = 2;
+    plea = WELCOME;
+    p_village = v;
+    p_sum = t_count[t];
     return 1;
 }
 
@@ -446,11 +453,9 @@ uint8_t level_of(uint8_t t) __banked { return tribe_level[t]; }
 
 uint8_t greeted(uint8_t v, uint8_t k) __banked
 {
-    v = wtribe[v];
-    if (!meet(v))
-        return 0;
-    town_news(EV_MET, k, v);
-    return 1;
+    p_unit = cx[k];
+    p_first = cy[k];
+    return meet(v);
 }
 
 int16_t food_lacks(uint8_t v) __banked
@@ -537,6 +542,10 @@ void enter_village(uint8_t i, uint8_t v) __banked
 {
     uint8_t t = wtribe[v];
 
+    p_unit = ux[i];
+    p_first = uy[i];
+    if (!is_ship(utype[i]) && meet(v))
+        return;
     umoves[i] = 0;
     n_unit = i;
     n_vil = v;
@@ -552,12 +561,10 @@ void enter_village(uint8_t i, uint8_t v) __banked
         }
     }
     n_can = what_can(utype[i]);
-    n_arg = meet(t);                                    /* (they welcome you) */
     if (n_can == FOUND) {                               /* a missionary: tribes.c */
         plea = MISSIONS;
         p_unit = i;
         p_village = v;
-        p_first = n_arg;
         return;
     }
     screen(GREET, n_can == CHIEF ? 3 : n_can ? 2 : 1);  /* (a scout may also demand tribute) */

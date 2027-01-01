@@ -211,6 +211,8 @@ static void analysis(void)
     static uint8_t a, b;
 
     small_letters = 1;
+    if (rumours & NO_TABLE)
+        return;
     two("Strength ", f_base[0], f_base[1]);
     a = fact_from(0, 0);
     b = fact_from(0, THEIRS);

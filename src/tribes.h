@@ -1,5 +1,5 @@
 /* What the natives ask for, and missionaries: what tribes.c (code bank Q), demand.c (H), braves.c (P), worth.c (G), heresy.c (K), natives.c (D) and combat.c (E) share.  The rules are in tools/tribes.py and tools/braves.py */
-enum { MISSIONS = 1, WHOM_TO, FOR_GOLD, ANSWER, WANT_GOODS, BEG_FOOD, COMPLAIN, VENGEANCE, SPIES, HERESY, COUNCIL, SMOTE, WANT_WAGON };         /* plea: the screens */
+enum { MISSIONS = 1, WHOM_TO, FOR_GOLD, ANSWER, WANT_GOODS, BEG_FOOD, COMPLAIN, VENGEANCE, SPIES, HERESY, COUNCIL, SMOTE, WANT_WAGON, WELCOME, PIPE, SHUNNED };         /* plea: the screens */
 enum { CALM = 1, GRUMBLING, DEMANDING };                         /* braves.c: how the brave is who has come to a town */
 enum { LAUGHS, SEES_THROUGH, TREMBLES, BOWS };                   /* threat() */
 uint8_t town_near(uint8_t power, uint8_t v) __banked;            /* tribes.c, for envoy.c in the same bank */
@@ -12,6 +12,8 @@ uint16_t might_of(uint8_t side, uint8_t land) __banked;          /* combat.c: th
 int16_t brave_odds(uint8_t i, uint8_t x, uint8_t y) __banked;    /* how an attack would go */
 void brave_march(uint8_t i, uint8_t x, uint8_t y) __banked;
 void raid(uint8_t i, uint8_t x, uint8_t y) __banked;
+uint8_t meet(uint8_t v) __banked;                                /* natives.c */
+void smoke(uint8_t no) __banked;                                 /* pipe.c: the answer to WELCOME */
 uint8_t greeted(uint8_t v, uint8_t k) __banked;                  /* natives.c: the first meeting? */
 int16_t food_lacks(uint8_t v) __banked;
 void brave_gives(uint8_t v, uint8_t k, uint8_t fed) __banked;    /* a convert, food (not when they have just been fed) or a present */

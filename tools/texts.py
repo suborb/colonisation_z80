@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Amiga game's own texts for the Next's screens: which of GameENG.txt's we show, and where ours have to differ.  make(out) writes texts.bin (a bank of data: a table of
-offsets, 149 pairs of letters, then the texts) and texts.h (their names), for tell() and tell_line() in src/game.c.
+"""The Amiga game's own texts for the Next's screens: which of GameENG.txt's we show, and where ours have to differ.  make(out) writes texts.bin (three pages of 8 KB, each a table
+of offsets, the pairs of letters, then its texts) and texts.h (their names), for tell() and tell_line() in src/game.c.
 In a text a byte below 9 stands for something the screen fills in: 1 to 4 told_s[0] to [3] (%STRING0 ...), 5 to 8 told_n[0] to [3] (%NUMBER0 ...); a tab begins each answer.  A byte from 128 on, or
 from 10 to 31, is a pair of others, which may be pairs again (those that save most); 31 and two more bytes are a
 few that are elsewhere in the bank.  So the texts take half the room."""
@@ -9,7 +9,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / 'poc/amiga/Colonization/Exe/GameENG.txt'
 PAGES = SRC.with_name('GameSmallENG.txt')                         # (what is told of each nation when a game starts)
-BANK = 42
+BANK = 14                                                       # and half of 15, on the Next
 KING = [('%STRING0 %STRING1.  ', 'Your Excellency.  ')]         # (no player's name yet)
 DEFEAT = [('%STRING4', 'defeat')]
 TEXTS = {                                                       # name: what is said differently, and why
@@ -21,7 +21,7 @@ TEXTS = {                                                       # name: what is 
     'SCOUTCOLONY': [], 'LOSTOURSCOUTS': [], 'OLDPEACEMANLY': [], 'MAYBEWITHDRAW': [], 'SMITEINDIANS': [], 'SMITEEUROPE': [],
     'OLDPEACEMEEK': [('wise leader %STRING2 %STRING3', 'wise leader')],
     'WITHDRAW': [], 'NOTWITHDRAW': [], 'NOTHINGWITHDRAW': [], 'THREATS': [], 'GIFTS': [], 'ALREADYSMITE': [], 'NOCONTACT': [], 'UNFORTUNATE': [], 'MERCENARY': [], 'RID': [],
-    'VILLAGEHAPPY': [], 'VILLAGEMEDIUM': [], 'VILLAGEBAD': [], 'VILLAGEWAR': [], 'INDIANPEACE': [], 'TRADEWHICH': [], 'PICKACARGO': [], 'BUYWHICH': [], 'TRADE0': [], 'TRADE1': [], 'BUY0': [], 'BUY1': [],
+    'VILLAGEHAPPY': [], 'VILLAGEMEDIUM': [], 'VILLAGEBAD': [], 'VILLAGEWAR': [], 'INDIANPEACE': [], 'INDIANWELCOME': [], 'INDIANSHUN': [], 'INDIANCOME': [], 'TRADEWHICH': [], 'PICKACARGO': [], 'BUYWHICH': [], 'TRADE0': [], 'TRADE1': [], 'BUY0': [], 'BUY1': [],
     'DONTKNOWSHIPS': [('We must', '"We must')], 'MADATSHIPS': [], 'MADATWAGONS': [], 'BADCARGO': [], 'BADHAGGLE0': [], 'BADHAGGLE1': [], 'BADHAGGLE2': [], 'DEFICIT': [], 'BRING': [], 'NOTENOUGH': [],
     'LEARNMAD': [('leave_._._._your', 'leave... your')], 'LEARNCRIMINAL': [], 'TEACHCONVERT': [], 'LEARNMASTER': [], 'LEARNALREADY': [], 'LEARNSLOW': [], 'LEARNDONE': [],
     'CHIEFHOWDY': [('known for our {%STRING0{.', 'that could teach one of you to be a {%STRING0{.'), ('or {%STRING3{.', 'or {%STRING3{."')],     # (our trades have no plural)
@@ -135,7 +135,7 @@ AQ_PAGE = 108                                                   # (after the woo
 
 
 def by_page(texts, pairs):
-    """The same for the Aquarius+, which reads them from the card, 8 KB at a time, and has only one such page in the memory: three of them, each with the pairs and with nothing that is in another.
+    """Three pages of 8 KB, as the Aquarius+ has only one in the memory at a time (it reads them from the card): each with the pairs, and with nothing that is in another.
     And the first text of the second and of the third"""
     out, first, splits = b'', 0, []
     head = 2 * len(texts) + len(pairs)
@@ -158,16 +158,14 @@ def make(out):
     all_texts = read()
     texts = [encode(all_texts.get(k, ''), d) for k, d in TEXTS.items()]
     pairs, texts, deep = pack(texts)
-    data, starts, at = share(texts, 2 * len(texts) + len(pairs))
     whole, splits = by_page(texts, pairs)
-    (Path(out) / 'texts_aq.bin').write_bytes(whole)
-    table, data = b''.join(a.to_bytes(2, 'little') for a in starts), pairs + data
-    assert at <= 16384 and len(texts) < 256, at
-    (Path(out) / 'texts_0.bin').write_bytes((table + data).ljust(16384, b'\0'))
-    (Path(out) / 'texts.bin').write_bytes((table + data).ljust(24576, b'\0'))          # (for the checkers)
-    (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, in bank {BANK} */\n#ifdef AQPLUS\n#define TEXT_PAGE {AQ_PAGE}\n#define TEXT_SPLIT {splits[0]}\n#define TEXT_SPLIT2 {splits[1]}\n#else\n#define TEXT_PAGE {2 * BANK}\n#endif\nenum {{ '
+    assert len(texts) < 256, len(texts)
+    (Path(out) / 'texts.bin').write_bytes(whole)
+    (Path(out) / 'texts_0.bin').write_bytes(whole[:16384])                     # (the Next's banks)
+    (Path(out) / 'texts_1.bin').write_bytes(whole[16384:])
+    (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, three pages of 8 KB */\n#ifdef AQPLUS\n#define TEXT_PAGE {AQ_PAGE}\n#else\n#define TEXT_PAGE {2 * BANK}\n#endif\n#define TEXT_SPLIT {splits[0]}\n#define TEXT_SPLIT2 {splits[1]}\nenum {{ '
                                        + ', '.join(f'T_{k}' for k in TEXTS) + ', TEXTS_END };\n#define PAIRS_AT (2 * TEXTS_END)\n#define PAIRS_DEEP ' + str(deep) + '\n')
-    return at
+    return whole
 
 
 if __name__ == '__main__':

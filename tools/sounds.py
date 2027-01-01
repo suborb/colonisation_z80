@@ -90,7 +90,7 @@ def attach(zxn):
     nex, sounds = bytearray((zxn / 'colonisation.nex').read_bytes()), (ROOT / 'assets/common/colony.snd').read_bytes()
     size = 512 + 16384 * nex[9]
     assert nex[:4] == b'Next' and len(nex) == size and nex[10] == 0 and nex[18 + 0], 'not the .nex that was expected'
-    assert [n for n in (5, 2, 0, 1, 3, 4, *range(6, 112)) if nex[18 + n]] == [5, 2, 0, 1, 3, 4, 6, 12, 16, 17, 18, *range(20, 48)] and nex[14:16] == b'\0\x80', 'target/zxn/restart.asm reads other banks than these'
+    assert [n for n in (5, 2, 0, 1, 3, 4, *range(6, 112)) if nex[18 + n]] == [5, 2, 0, 1, 3, 4, 6, 12, 14, 15, 16, 17, 18, *range(20, 48)] and nex[14:16] == b'\0\x80', 'target/zxn/restart.asm reads other banks than these'
     at = int(re.search(r'^_nex_file\s+= \$(\w+)', (zxn / 'colonisation.map').read_text(), re.M)[1], 16)
     assert 0x8000 <= at < 0xC000                                # (bank 2, where it is loaded)
     base = nex.index(b'BASE', 512 + 2 * 16384, 512 + 3 * 16384)  # bank 0 is the third in the file, after 5 and 2

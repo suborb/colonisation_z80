@@ -16,8 +16,8 @@
 import europe, natives
 import economy as ec
 
-MISSIONS, WHOM, PRICE, SAID, GOODS, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, SMOTE, WAGONS = range(1, 14)          # self.plea: the screens
-LINES = {MISSIONS: 3, WHOM: 4, PRICE: 2, GOODS: 2, BEG: 2, WAGONS: 2}
+MISSIONS, WHOM, PRICE, SAID, GOODS, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, SMOTE, WAGONS, WELCOME, PIPE, SHUNNED = range(1, 17)          # self.plea: the screens
+LINES = {MISSIONS: 3, WHOM: 4, PRICE: 2, GOODS: 2, BEG: 2, WAGONS: 2, WELCOME: 2}
 ALREADY, TOO_FAR, TOO_POOR, WARPATH, CONVERTED, BURNT = range(6)                                            # what is said
 HAVOC, RAZED = 0, 1                                             # what the spies saw
 REACH = 8                                                       # how far from home braves go for a quarrel with another power, and missionaries from their town
@@ -47,9 +47,25 @@ class Tribes:
                 for h in self.holds:
                     if h[0] == i: return h
 
-    def missionary(self, n, first):
+    def missionary(self, n):
         self.plea = MISSIONS
-        self.wish.update(v=n, pick=0, first=first)
+        self.wish.update(v=n, pick=0)
+
+    def welcome(self, n, x, y):
+        self.plea, self.mood[self.village[n]['tribe']] = WELCOME, 2
+        self.wish.update(v=n, pick=0, x=x, y=y, sum=self.count[self.village[n]['tribe']])
+
+    def smoke(self, no):
+        """AMIGA (hunk 94 +$1B4, +$45A): peace; or they are 100 angrier (the French: 50), which is war.  Until then (PORT: the question comes when the braves have moved) they do nothing.
+        PORT: the land we stand on is a gift, as they say: no tribe calls it its own any more (on the Amiga nothing comes of it)"""
+        a, t = self.wish, self.village[self.wish['v']]['tribe']
+        if no:
+            self.plea = SHUNNED
+            self.mad |= 1 << t
+            self.offend(t, 50 if self.power_of(0) == 1 else 100)
+        else:
+            self.plea = PIPE
+            self.settle_land(a['x'], a['y'])
 
     def incite(self, power, tribe):
         self.foe[tribe] = power + 4 * max(5, min(60, 80 // max(1, self.count[tribe])))
@@ -157,6 +173,7 @@ class Tribes:
             if pick: self.hands_over()
             else: v['anger'] += 128
         elif was == BEG: self.begged(pick)
+        elif was == WELCOME: self.smoke(pick)
         if was == WAGONS:                               # AMIGA: handed over it soothes them, by its price; a wagon train that gets away makes the village half as angry again as it can bear
             h = self.wagon_load()
             if pick: v['anger'] += 128

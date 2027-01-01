@@ -35,7 +35,7 @@ enum { AT_IT, TOO_FAR, NO_GOLD, WARPATH, CONVERTED, SCORCHED };         /* p_say
 uint8_t p_pick, p_who, p_foe;
 
 static const char *const tribe_word[8] = { TRIBE_WORDS };
-static const uint8_t lines_of[14] = { 1, 3, 4, 2, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2 };
+static const uint8_t lines_of[17] = { 1, 3, 4, 2, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1 };
 
 uint8_t town_near(uint8_t power, uint8_t v) __banked
 {
@@ -361,13 +361,16 @@ uint8_t plea_key(uint16_t keys) __banked                         /* 1: a mission
                 wagon_robbed();
         } else if (was == BEG_FOOD)
             begged(pick);
+        else if (was == WELCOME)
+            smoke(pick);
     }
     return 0;
 }
 
 /* ---- the screens ---- */
-static const uint8_t plea_text[14] = {                  /* by plea: the Amiga's text; NONE: in draw_plea() */
-    NONE, NONE, T_INDIANWARPATH, T_INDIANWARPATH2, NONE, T_INDIANCITY, T_INDIANBEGFOOD, T_INDIANCOMMENT, T_INDIANWAR, NONE, NONE, T_INDIANWARFARE, NONE, T_INDIANWAGONS
+static const uint8_t plea_text[17] = {                  /* by plea: the Amiga's text; NONE: in draw_plea() */
+    NONE, NONE, T_INDIANWARPATH, T_INDIANWARPATH2, NONE, T_INDIANCITY, T_INDIANBEGFOOD, T_INDIANCOMMENT, T_INDIANWAR, NONE, NONE, T_INDIANWARFARE, NONE, T_INDIANWAGONS,
+    T_INDIANWELCOME, T_INDIANPEACE, T_INDIANSHUN
 };
 
 static uint8_t beside(uint8_t i)                        /* a line to choose, beside the chief: each has room for two rows */
@@ -446,10 +449,7 @@ void draw_plea(void) __banked
     told_s[1] = people_of(PLAYER);
     told_n[0] = p_sum;
     if (plea == MISSIONS) {
-        i = 3;
-        if (p_first)
-            i = tell(3, T_INDIANPEACE) + 1;
-        para_text(i, "What shall your missionary do?");
+        para_text(3, "What shall your missionary do?");
         if (m != NONE && m & 15)
             choice(0, "Denounce Heresy of ", people_of(m & 15), " Mission");
         else
@@ -497,10 +497,13 @@ void draw_plea(void) __banked
             told_s[2] = tribe;
             told_s[3] = people_of(p_foe);
         }
+        if (plea == WELCOME)
+            told_s[1] = t < 2 ? "cities" : t < 5 ? "villages" : "camps";
         i = tell(3, text) + 1;
-        if (plea == FOR_GOLD) {
+        if (plea == FOR_GOLD)
             purse_note(i);
-        }
+        if (plea == PIPE)
+            tell(i, T_INDIANCOME);
         if (plea == WHOM_TO) {
             for (i = 0; i < 3; i++)
                 choice(i, "The ", people_of(i + 1), "");

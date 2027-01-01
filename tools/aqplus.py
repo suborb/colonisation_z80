@@ -196,7 +196,7 @@ def pack():
     sd = OUT / 'sd'; sd.mkdir(exist_ok=True)
     (sd / 'colony.dat').write_bytes(data)
     for f in ('colony.aqx', 'colony.bin'): (sd / f).write_bytes((OUT / f).read_bytes())
-    (sd / 'pages.dat').write_bytes(b''.join((ASSETS / f).read_bytes() for b in DISC for f in FILES[b]) + (ASSETS / 'portraits_47.bin').read_bytes() + (ASSETS / 'woodcuts.bin').read_bytes() + (ASSETS / 'texts_aq.bin').read_bytes())
+    (sd / 'pages.dat').write_bytes(b''.join((ASSETS / f).read_bytes() for b in DISC for f in FILES[b]) + (ASSETS / 'portraits_47.bin').read_bytes() + (ASSETS / 'woodcuts.bin').read_bytes() + (ASSETS / 'texts.bin').read_bytes())
     (sd / 'music.dat').write_bytes(tunes()[0]); (sd / 'colony.snd').write_bytes((ASSETS / 'colony.snd').read_bytes())
     for n in range(2): (sd / f'picture{n}.dat').write_bytes((ASSETS / 'pictures.bin').read_bytes()[49152 * n:49152 * (n + 1)])
     for name, left in rows:

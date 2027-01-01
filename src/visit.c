@@ -155,12 +155,7 @@ void draw_village(void) __banked
     if (visit == GREET) {
         told_s[0] = place_word[n_tribe];
         told_s[1] = tribe_name[n_tribe];
-        i = tell(3, mood_text[n_feel]);
-        if (n_arg) {
-            told_s[0] = tribe_name[n_tribe];
-            told_s[1] = people_of(PLAYER);
-            tell(i + 1, T_INDIANPEACE);
-        }
+        tell(3, mood_text[n_feel]);
     } else if (visit == HOLD)
         tell(3, T_TRADEWHICH);
     else if (visit == SAID)

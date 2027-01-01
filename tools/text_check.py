@@ -406,6 +406,16 @@ def main(show):
                                 cu('uspec')[man], cu('utype')[man] = old
         put(f_foe=3, f_who=255, f_town=towns['TAKEN'], f_extra=2, f_end=1); val('f_sum', u16).value = 0; draw('fight: town taken', c.draw_fight, 22)
         put(f_end=ends['CASHED'], f_who=60); val('f_sum', u16).value = 10000; draw('fight: treasure home', c.draw_fight, 22)
+        on = val('options').value                       # the options (src/menu.c): the sixth is the combat analysis, a bit of `rumours`, and the seventh the hints
+        for line, before, after in ((5, (on, 0), (on, 128)), (6, (on, 0), (on ^ 32, 0)), (4, (on, 0), (on ^ 16, 0)), (0, (on, 0), (on ^ 1, 0))):
+            put(menu_pick=line, options=before[0], rumours=before[1]); c.toggle_option()
+            assert (val('options').value, val('rumours').value) == after, f'option {line}'
+            c.toggle_option(); assert (val('options').value, val('rumours').value) == before, f'option {line}, back'
+        for off in (0, 128):
+            put(rumours=off, fight=1, f_foe=3, f_who=4, f_town=0, f_extra=0, f_breaks=0); draw(f'fight: analysis {off}', c.draw_fight, 12)
+            shown = bytes(small_now(c)).decode('latin1')
+            assert ('Strength' in shown) == (not off), 'the combat analysis'
+        put(rumours=0)
         for n in (1, 3, 6):                             # which cargo of a beaten ship
             put(prizes=n, prize_pick=n // 2)
             for h in range(n): cu('prize_good')[h], cu('prize_tons')[h] = 9 + h, 100 - h

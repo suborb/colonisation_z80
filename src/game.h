@@ -441,6 +441,10 @@ void draw_barter(void) __banked;
 #define LOST_CITY 14                     /* in resource_map */
 extern uint8_t rumor;                    /* the screen of what was found, 0 when there is none */
 extern uint8_t rumours;                  /* how many were explored, at most 4; times 8, how many were of Cibola; 64: somebody would have vanished in one; saved */
+#define NO_TABLE 128                     /* in `rumours`, as `options` is full: no combat analysis */
+void meet_near(uint8_t i) __banked;      /* natives.c: the player's unit i has just moved: next to a tribe that we have not met? */
+void settle_at(uint8_t x, uint8_t y) __banked;                   /* pioneer.c: no tribe says any more that this is its land */
+void toggle_option(void) __banked;       /* menu.c */
 extern uint8_t fountain;                 /* so many more are to be chosen on the docks */
 void explore(uint8_t i) __banked;
 void rumor_key(uint16_t keys) __banked;
@@ -810,7 +814,6 @@ void pay_in(uint8_t n, uint16_t money);  /* powers.c, in the main code */
 #define EV_TAX 9                         /* it is ev_arg percent now */
 #define EV_STARVED 10
 #define EV_CONVERT 11                    /* a convert came from a mission */
-#define EV_MET 12                        /* braves of a tribe we had not met */
 #define EV_FATHER 13                     /* founding father ev_arg joined the Congress */
 #define EV_BEATEN 15                     /* braves were beaten off, by unit type ev_arg, or 255: the town */
 #define EV_SHIP_HIT 16                   /* raiders: a ship of type ev_arg is damaged, */

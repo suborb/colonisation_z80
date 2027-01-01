@@ -898,7 +898,7 @@ static void take_line(void)
         return;
     }
     if (menu == OPTIONS_MENU) {
-        options ^= 1 << menu_pick;
+        toggle_option();
         menu_again();
         return;
     }
