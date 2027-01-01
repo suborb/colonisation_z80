@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(R=42, A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
-BANK = dict(aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -2432,17 +2432,23 @@ def check_war(lib, seed, count=700):
                     g.fight = val('fight').value = 0
                 g.cols[k][2] = arr('cnation', 64)[k] = 0
         elif what == 'fleet':
-            for j in (1, 2, 3): g.purse[j] = arr('purse', 4, u16)[j] = r.choice((699, 700, 2000))
+            for j in (1, 2, 3): g.purse[j] = arr('purse', 4, u16)[j] = r.choice((699, 999, 1000, 2499, 6000))
             nation = r.randint(1, 3)
             for i, u in enumerate(g.units):
                 if u[3] == nation and g.is_ship(i) and r.random() < .8: b.put_unit(i, 255, 255, 0, 28, 7, 0)
             val('g_nation').value = nation
             g.crown[0] = arr('crown', 5)[0] = r.choice((0, 0, 0, 1 << nation))
-            had = g.send_warship(nation)
-            if bool(b.c.send_warship() & 255) != had:
-                print(f'war {seed}, state {n}: only one of the two sends a warship')
-                return False
-            seen['warship sent' if had else 'none sent'] += 1
+            g.turn = val('turn').value = r.choice((90, 101, 201))
+            ours = [c for c in g.cols if c[2] == nation]
+            for i in r.sample(range(len(g.units)), 14):
+                who = r.choice((0, 0, 1, 2, 3))
+                x, y = r.choice(ours or g.cols)[:2]
+                x, y = min(max(x + r.randint(-7, 7), 1), 56), min(max(y + r.randint(-7, 7), 1), 70)
+                if g.world.can_enter(13, x, y) and (who == nation) < .3 + r.random() and g.units[i][2] < 13: b.put_unit(i, x, y, r.choice((16, 16, 17)), 28, who, 0)
+            had = Counter(u[2] for u in g.units)
+            g.send_warship(nation); b.c.send_warship()
+            got = Counter(u[2] for u in g.units)
+            seen['privateer sent' if got[16] > had[16] else 'frigate sent' if got[17] > had[17] else 'none sent'] += 1
             if b.differs(f'war {seed}, state {n}, warship'): return False
             g.send_ship(nation); b.c.send_ship()
         elif what == 'landing':
@@ -2559,7 +2565,7 @@ def check_king(lib, seed, count=1200):
 
 
 def check_levies(lib, seed, count=700):
-    """a turn of the other powers' towns, on random states about what they arm themselves with and the gold they are given"""
+    """a turn of the other powers' towns, on random states about what they arm themselves with, the gold they are given and their warships"""
     b, seen = Both(lib, seed), Counter()
     g, r, u16, val, arr = b.g, b.rnd, ctypes.c_uint16, b.val, b.arr
     page = arr('page', 8192)
@@ -2608,8 +2614,25 @@ def check_levies(lib, seed, count=700):
         seen['soldiers'] += max(0, len(g.units) - had)
         seen['no room'] += had >= 140
         seen['richer after 1700' if g.turn >= 308 else 'richer'] += any(x > y for x, y in zip(g.purse, gold))
+        # and who of them gets a warship (tools/voyages.py send_warship)
+        m = r.choice((1, 2, 3))
+        mine = [c for c in g.cols if c[2] == m] or g.cols
+        for i in r.sample(range(len(was[2])), r.choice((0, 3, 8, 16))):
+            x, y = r.choice(mine)[:2]
+            x, y = min(max(x + r.randint(-7, 7), 1), 56), min(max(y + r.randint(-7, 7), 1), 70)
+            who = r.choice((0, 0, 0, 1, 2, 3, m))
+            if (g.world.can_enter(13, x, y) or who == 0 and r.random() < .2) and not g.board[i]: b.put_unit(i, x, y, r.choice((16, 16, 17)), 28, who, 0)
+        g.purse[m] = arr('purse', 4, u16)[m] = r.choice((0, 999, 1000, 1999, 2000, 2499, 2500, 9000))
+        g.turn = val('turn').value = r.choice((59, 60, 100, 100, 101, 200, 201, 300))
+        g.crown[0] = arr('crown', 5)[0] = r.choice((0,) * 9 + (1 << m,))
+        val('g_nation').value, gold, had = m, g.purse[m], sum(u[3] == m and u[2] in (16, 17) for u in g.units)
+        g.send_warship(m); b.c.send_warship()
+        if b.differs(f'navies {seed}, state {n}, power {m}, turn {g.turn}'): return False
+        cost = gold - g.purse[m]
+        seen['ship: ' + ('none' if had == sum(u[3] == m and u[2] in (16, 17) for u in g.units) else 'for nothing, or less' if cost < 1000 or 1000 < cost < 2500 else 'privateer' if cost == 1000 else 'frigate')] += 1
+        g.crown[0] = arr('crown', 5)[0] = 0
     print(f'{count} turns of the other powers\' towns agree: {dict(sorted(seen.items()))}')
-    return len(seen) >= 11 and all(seen.values())
+    return len(seen) >= 15 and all(seen.values())
 
 
 def check_leftovers(lib, seed, count=250):

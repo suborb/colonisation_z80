@@ -8,6 +8,8 @@ All of it is PORT: the original's ships carry real passengers between Europe, to
     One without a town, as at the start, tries every 4 turns until turn 50, and then stays away.
   * A site that can be sailed to straight from the sea lane comes before any that cannot: ships do not find their way round a continent.
   * The ship starts on the sea lane nearest its goal and steers straight for it, to either side when something is in the way; after 30 turns it gives up.  Sunk, it takes everybody with it.
+  * Warships, by the Amiga's rules (hunk 83 +$5F68 to +$6314, hunk 36 +$436): wants_warship().  SAVE: in all of them the player has a privateer and a frigate, and nearly every power 1 or 2 of each.
+    PORT: from turn 60 on; every 4 turns, not every turn; at half the price, as they have half the gold or less; not in: that half a power's people may be threatened, where it asks for half its towns.
   * Settlers found a town of one, with a soldier dug in.  Two veterans land on free squares beside the ship within 2 of the port, and attack from the next turn on (tools/combat.py rival_turn).
 """
 import combat, movement as mv
@@ -18,7 +20,8 @@ TOWNS, TRIES, PATIENCE, EVERY, UNITS_LEFT = 48, 40, 30, 16, 20
 VETERAN = 21
 FIRST = 50                              # a power without a town sends no ship after that
 CHARTER = 8
-COMMISSION = 700                        # what a warship costs them
+NEAR = 5                                # a warship so near a town threatens it
+PRICE = {16: 1000, 17: 2500}            # what a privateer and a frigate cost them (TABLE: 2000 and 5000 in Europe)
 EASY = 30                               # more than any land is worth: rate_site is 24 at most
 FARE = {SETTLERS: 600, TROOPS: 800}
 
@@ -27,21 +30,50 @@ def apart(ax, ay, bx, by): return max(abs(ax - bx), abs(ay - by))
 
 
 class Voyages:
+    def wants_warship(self, n):
+        """(what, for which town) power n wants, and pays: AMIGA, hunk 83 +$5F68 to +$6314 and hunk 36 +$436.  Or None"""
+        fleet = [[sum(u[3] == m and u[2] == t for u in self.units) for t in (combat.PRIVATEER, combat.FRIGATE)] for m in range(4)]
+        privs, frigs = fleet[n]
+        mine, towns, cost = privs + frigs, [k for k, c in enumerate(self.cols) if c[2] == n], 0
+        others = sum(p + 4 * f for m, (p, f) in enumerate(fleet) if m != n)
+        # in answer to others: a frigate if the player has one and we do not, else a second privateer if he has any; what is missing in the purse is made up
+        if others > 3 and sum(fleet[0]):
+            near, threat = [0, 0], None
+            for k in towns:
+                kinds = {u[2] for u in self.units if 0 <= u[3] < 4 and u[3] != n and u[2] in (combat.PRIVATEER, combat.FRIGATE) and apart(u[0], u[1], *self.cols[k][:2]) <= NEAR}
+                near = [near[0] + (combat.PRIVATEER in kinds), near[1] + (combat.FRIGATE in kinds)]
+                if kinds: threat = k
+            if threat is not None:
+                if fleet[0][1] and not frigs and (near[1] >= len(towns) >> 1 or self.turn > 200 and self.purse[n] >= 2000): what = combat.FRIGATE
+                elif fleet[0][0] and privs < 2 and (near[0] >= len(towns) >> 1 or self.turn > 100 and self.purse[n] >= 1000): what = combat.PRIVATEER
+                else: what = None
+                if what:
+                    self.purse[n] = max(self.purse[n], PRICE[what]) - PRICE[what]
+                    return what, threat
+        # and to keep up with them
+        if all(mine > sum(f) for m, f in enumerate(fleet) if m != n) or 4 * frigs + 2 * privs > (sum(self.cols[k][3] for k in towns) >> 1) + len(towns): return None
+        luck = self.rnd()
+        if mine < 8 and luck & 1 and self.purse[n] >= PRICE[combat.FRIGATE]: what = combat.FRIGATE
+        elif mine < 4 and not luck & 6 and self.purse[n] >= PRICE[combat.PRIVATEER]: what = combat.PRIVATEER
+        else: return None
+        self.purse[n] -= PRICE[what]
+        return what, None
+
     def send_warship(self, n):
-        """PORT: a power with the money, and none at sea, sometimes sends a warship to one of the player's ports: a frigate in a war with him, else a privateer.  True when it does"""
-        if self.is_free(n) or self.turn < 60 or self.purse[n] < COMMISSION or self.slot() >= 160 - UNITS_LEFT or any(u[3] == n and self.is_ship(i) and combat.ATT[u[2]] for i, u in enumerate(self.units)) or self.rnd() & 3:
-            return False
-        k = self.rnd() % len(self.cols)
-        for _ in self.cols:
-            c = self.cols[k]
-            if c[2] == 0 and self.land.coastal(c[0], c[1]):
-                at = self.find_lane(c[0], c[1])
-                if at is None or self.blocked_for(n, *at): return False
-                self.purse[n] -= COMMISSION
-                self.units[self.new_unit(combat.FRIGATE if self.at_war(n, 0) else combat.PRIVATEER, *at) - 1][3] = n
-                return True
-            k = (k + 1) % len(self.cols)
-        return False
+        """every 4 turns a power with a town may get a warship.  PORT: she is there at once, on the sea lane nearest the town in danger, or else a port: one of the player's for a privateer or in a war with him, else its own"""
+        if self.is_free(n) or self.turn < 60 or self.slot() >= 160 - UNITS_LEFT or not any(c[2] == n for c in self.cols): return
+        what = self.wants_warship(n)
+        if not what: return
+        what, k = what
+        if k is None:
+            whose = 0 if what == combat.PRIVATEER or self.at_war(n, 0) else n
+            k = self.rnd() % len(self.cols)
+            for _ in self.cols:
+                if self.cols[k][2] == whose and self.land.coastal(*self.cols[k][:2]): break
+                k = (k + 1) % len(self.cols)
+            else: return
+        at = self.find_lane(*self.cols[k][:2])
+        if at is not None and not self.blocked_for(n, *at): self.units[self.new_unit(what, *at) - 1][3] = n
 
     def is_site(self, nation, x, y):
         v = self.land.t[y * mv.W + x]
@@ -155,5 +187,5 @@ class Voyages:
             if 0 < self.units[i][3] < 4 and self.is_ship(i) and self.spec[i] in (SETTLERS, TROOPS):
                 self.sail(i)
         n = self.turn % EVERY
-        if 0 < n < 4 or 0 < n % 4 and self.turn < FIRST and not any(c[2] == n % 4 for c in self.cols):
-            if not self.send_warship(n % 4): self.send_ship(n % 4)
+        if n & 3: self.send_warship(n & 3)
+        if 0 < n < 4 or 0 < n % 4 and self.turn < FIRST and not any(c[2] == n % 4 for c in self.cols): self.send_ship(n % 4)

@@ -72,6 +72,17 @@ TEXTS = {                                                       # name: what is 
         'hold {SHIFT} while you drag the cargo.',
     'TUTORIAL19': [],
     **{f'NATION{n}{p}': [] for n in range(4) for p in 'AB'},
+    # our own, for the War and the Congress screens (src/revolution.c): a part a line
+    'OURWAR': 'The King\'s army: %NUMBER0 units here, %NUMBER1 still to come, and %NUMBER2 men-o-war.\n\n'
+        'He gives up with no town, under %NUMBER3 units here and under 4 to send.\n'
+        'We lose if he takes all our ports, or nine tenths of our people, or if the war goes on until 1850.\n'
+        'No ship sails to Europe.  Custom houses sell to smugglers.\n'
+        '%STRING0 may join us, for more liberty bells: %NUMBER0 of %NUMBER1.\n'
+        '%STRING0 is on our side: %NUMBER0 more ships to come.\n'
+        'Rebel Sentiment: %NUMBER0%%   Tory Sentiment: %NUMBER1%%\n'
+        'Independence requires %NUMBER0%% Rebel Sentiment and a port.\n'
+        '(Ships and people at sea or in Europe will be lost.)\n'
+        'Press Enter for your score\nThe War of Independence',
 }
 
 

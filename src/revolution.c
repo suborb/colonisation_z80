@@ -249,64 +249,53 @@ void tide(void) __banked                                         /* how the war 
 /* ---- the screens ---- */
 static uint8_t line;
 
-static void piece(const char *a, uint16_t n, const char *b)             /* words, a number and words */
+static void part(uint8_t n)                             /* of what the screens say */
 {
-    para_add(a);
-    if (n)
-        para_num(n);
-    else
-        para_add("no");
-    para_add(b);
+    para(line);
+    tell_part(T_OURWAR, n);
+    line = para_end() + 1;
 }
-
-static void next(void) { line = para_end() + 1; para(line); }
 
 void draw_cause(void) __banked                                   /* on the Congress screen, in peace */
 {
-    para(4);
-    para_add("Rebel Sentiment: ");
-    para_num(rebels);
-    para_add("%   Tory Sentiment: ");
-    para_num(100 - rebels);
-    para_add("%");
-    para_end();
+    line = 4;
+    told_n[0] = rebels;
+    told_n[1] = 100 - rebels;
+    part(6);
     if (ready()) {
         para_width = 38;                                /* (beside the father) */
         small_line(22, "T: declare independence", GOLD);
         small_end();
         return;
     }
-    para(5);
-    piece("Independence requires ", MAJORITY, "% Rebel Sentiment and a port.");
-    para_end();
+    line = 5;
+    told_n[0] = MAJORITY;
+    part(7);
 }
 
 void draw_war(void) __banked                                     /* in its place, at war */
 {
     planks();
-    para_text(0, "The War of Independence");
+    line = 0;
+    part(10);
     speaker(TROOPER);
     line = 3;
-    para(line);
-    piece("The King's army: ", count_king(0), " units here, ");
-    piece("", force[0] + force[1] + force[2], " still to come, and ");
-    piece("", force[3] + count_king(1), " men-o-war.");
-    next();
-    piece("He gives up with no town, under ", levy > 1 ? 8 : 1, " units here and under 4 to send.");
-    next();
-    piece("We lose if he takes all our ports, or nine tenths of our people, or if the war goes on until ", 1850, ".");
-    next();
+    told_n[0] = count_king(0);
+    told_n[1] = force[0] + force[1] + force[2];
+    told_n[2] = force[3] + count_king(1);
+    told_n[3] = levy > 1 ? 8 : 1;
+    part(0);
+    part(1);
+    part(2);
+    told_s[0] = nation_name[ALLY];
+    told_n[0] = AID_SHIPS;
     if (next_father == HELP) {
-        para_add(nation_name[ALLY]);
-        piece(" may join us, for more liberty bells: ", liberty, "");
-        piece(" of ", freedom, ".");
-    } else {
-        para_add(nation_name[ALLY]);
-        piece(" is on our side: ", AID_SHIPS, " more ships to come.");
-    }
-    next();
-    para_add("No ship sails to Europe.  Custom houses sell to smugglers.");
-    para_end();
+        told_n[0] = liberty;
+        told_n[1] = freedom;
+        part(4);
+    } else
+        part(5);
+    part(3);
 }
 
 void draw_declare(void) __banked
@@ -314,7 +303,8 @@ void draw_declare(void) __banked
     box();
     speaker(TROOPER);
     told_s[0] = country_of(PLAYER);
-    para_text(tell(3, T_DECLARE) + 1, "(Ships and people at sea or in Europe will be lost.)");
+    line = tell(3, T_DECLARE) + 1;
+    part(8);
     para_width = 62;                                    /* (below the portrait) */
     tell_line(13, T_DECLARE, 1, w_pick ? BG_HEAD : GOLD);
     tell_line(15, T_DECLARE, 2, w_pick ? GOLD : BG_HEAD);
@@ -329,5 +319,6 @@ void draw_end(void) __banked
     para(tell(3, rebellion == VICTORY ? T_WINNING : rebellion != 0 ? turn > WAR_ENDS ? T_RETIRING2 : T_LOSING1 : going != 0 ? T_RETIRING : T_LOSENOCOLONIES) + 1);
     para_date(turn);
     para_end();
-    para_text(23, "Press Enter for your score");
+    line = 23;
+    part(9);
 }

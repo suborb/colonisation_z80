@@ -154,8 +154,13 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Differences on purpose (PORT): the question before every attack; attacks on the player are told together after the turn, with the table of the fight; a damaged ship goes to the nearest town with a
   drydock or to Europe (TABLE, hunks 86 +$D02 and 79 +$122: in Europe a turn for each point of the winner's defence, twice that of a winner on land, at most its own defence, a frigate at least 12; half as long in a town), and a foreign one is gone; the King always fetches treasure from a port; G and U (gear, digging in at once).
 - MANUAL: a warship slows enemy ships that pass beside her, unless they slip past, and attacks those that come and go; the computer's warships chase and attack, and lie off an enemy's port. PORT: she slows ships
-  with fewer guns than she has, by a square's movement, by chance from the two speeds; the computer sees ships within 6 squares and fights at 1 to 2 or better. A rival with 700 gold and no warship at sea sometimes
-  sends one from turn 60 on: a frigate in a war with the player, else a privateer, which attacks in peace too and can be attacked without breaking the peace.
+  with fewer guns than she has, by a square's movement, by chance from the two speeds; the computer sees ships within 6 squares and fights at 1 to 2 or better. Privateers attack in peace too, and can be attacked without breaking it.
+- The rivals' warships (tools/voyages.py). AMIGA, hunk 83 +$5F68 and hunk 36 +$436: a foreign warship within 5 squares threatens a town. When half a power's towns are threatened by frigates (or some are, after turn 200,
+  and it has 2000 gold), the player has a frigate and it has none, it gets one; else when half are threatened by privateers (or some, after turn 100, with 1000 gold) and the player has one, it gets a privateer, up to 2.
+  What its purse lacks is made up. Otherwise it buys to keep up, unless it has the most warships of all, or its ships hold more than half its people and its towns: a frigate by a toss with under 8 warships, a privateer 1 time in 4 with under 4.
+- SAVE: the player has both kinds in all of them, and nearly every power 1 or 2 privateers and 1 or 2 frigates; a game played by the reference with a player who cruises off their ports comes to 1 of each.
+- PORT: from turn 60, every 4 turns; a privateer costs them 1000 and a frigate 2500, half the price in Europe, as they have half the gold or less; she appears on the sea lane nearest the town in danger, or else
+  nearest a port of the player's (a privateer, or a frigate in a war with the player) or one of theirs. Not in: that half the people may be threatened in place of half the towns.
 - Troops aboard cannot attack straight from the ship: neither the manual nor the game's messages has a rule for it, only landing first.
 - MANUAL: the forts and fortresses of coastal towns fire on enemy ships that pass beside them and slow them; guns in the town help. PORT: strength 8 or 16 and 7 a gun, against the ship's defence; sunk or damaged as by a warship.
 

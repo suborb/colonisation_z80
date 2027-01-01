@@ -1,7 +1,13 @@
-/* How much an attack on the player is worth to a brave, and what a village makes of a demand for tribute.  The rules are in tools/braves.py.  In code bank G (bank 35); the villages' variables are in bank D. */
+/* How much an attack on the player is worth to a brave, and what a village makes of a demand for tribute.  The rules are in tools/braves.py.  In code bank R (bank 42) on the Next, G (bank 35) on the Aquarius+; the villages' variables are in bank D. */
+#ifdef AQPLUS
 #pragma codeseg BANK_35
 #pragma constseg BANK_35
 #pragma bssseg BANK_35
+#else
+#pragma codeseg BANK_42
+#pragma constseg BANK_42
+#pragma bssseg BANK_42
+#endif
 #include "game.h"
 #include "tribes.h"
 #include "saves.h"

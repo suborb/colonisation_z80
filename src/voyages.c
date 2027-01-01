@@ -11,8 +11,8 @@
 #define GALLEON 15
 #define PRIVATEER 16
 #define FRIGATE 17
-#define MAN_O_WAR 18
-#define COMMISSION 700                  /* what a warship costs */
+#define ENEMY 254
+#define NEAR 5                          /* a warship so near a town threatens it */
 #define TOWNS 48
 #define TRIES 40
 #define PATIENCE 30
@@ -113,33 +113,112 @@ static uint8_t clear_way(void)                          /* is it all sea, the st
     return 1;
 }
 
-static uint8_t send_warship(void)                       /* a power with the money sometimes sends one to a port of the player's: 1 when it does */
+static uint8_t some_port(uint8_t whose)                 /* a coastal town of that power's, or (ENEMY) of any that g_nation is at war with: any one, or NONE */
 {
-    static uint8_t i, k;
+    static uint8_t i, k, n;
 
-    if (FREED >> g_nation & 1 || turn < 60 || purse[g_nation] < COMMISSION || free_slot() >= ROOM)
-        return 0;
-    for (i = 0; i < nu; i++)
-        if (unation[i] == g_nation && utype[i] >= PRIVATEER && utype[i] <= MAN_O_WAR)
-            return 0;
-    if (rnd() & 3)
-        return 0;
     k = rnd() % nc;
     for (i = 0; i < nc; i++) {
-        if (cnation[k] == PLAYER && coastal(cx[k], cy[k])) {
-            g_x = cx[k];
-            g_y = cy[k];
-            if (!find_lane() || blocked_for(g_nation, l_x, l_y))
-                return 0;
-            purse[g_nation] -= COMMISSION;
-            i = new_unit(pact_of(g_nation, PLAYER) == WAR ? FRIGATE : PRIVATEER, l_x, l_y, NO_SPECIALTY) - 1;
-            unation[i] = g_nation;
-            return 1;
-        }
+        n = cnation[k];
+        if (whose == ENEMY && pact_of(g_nation, n) == WAR)
+            n = ENEMY;
+        if (n == whose && coastal(cx[k], cy[k]))
+            return k;
         if (++k == nc)
             k = 0;
     }
-    return 0;
+    return NONE;
+}
+
+static uint8_t warship(uint8_t i) { return unation[i] < 4 && (utype[i] == PRIVATEER || utype[i] == FRIGATE); }
+
+static void send_warship(void)                          /* g_nation may get a warship, in answer to the others' or to keep up with them */
+{
+    static uint8_t i, k, what, where, towns, others, kinds, by_p, by_f, his_p, his_f, my_p, my_f, fleet[4];
+    static uint16_t n, gold, price;
+
+    if (FREED >> g_nation & 1 || turn < 60 || free_slot() >= ROOM)
+        return;
+    his_p = his_f = my_p = my_f = others = 0;
+    for (i = 0; i < 4; i++)
+        fleet[i] = 0;
+    for (i = 0; i < nu; i++)
+        if (warship(i)) {
+            k = unation[i];
+            fleet[k]++;
+            what = utype[i] == FRIGATE;
+            if (k == g_nation) {
+                my_p++;
+                my_f += what;
+            } else {
+                others += what ? 4 : 1;
+                if (!k) {
+                    his_p++;
+                    his_f += what;
+                }
+            }
+        }
+    others = others > 3 && his_p;                       /* do they matter? */
+    my_p -= my_f;
+    his_p -= his_f;
+    towns = by_p = by_f = 0;
+    n = 0;
+    where = NONE;
+    for (k = 0; k < nc; k++)
+        if (cnation[k] == g_nation) {
+            towns++;
+            n += cpop[k];
+            if (others) {
+                g_x = cx[k];
+                g_y = cy[k];
+                kinds = 0;
+                for (i = 0; i < nu; i++)
+                    if (warship(i) && unation[i] != g_nation && apart(ux[i], uy[i]) <= NEAR)
+                        kinds |= utype[i] == FRIGATE ? 2 : 1;
+                if (kinds) {
+                    where = k;
+                    by_p += kinds & 1;
+                    by_f += kinds >> 1;
+                }
+            }
+        }
+    if (!towns)
+        return;
+    gold = purse[g_nation];
+    what = 0;
+    if (where != NONE) {
+        k = towns >> 1;
+        if (his_f && !my_f && (by_f >= k || (turn > 200 && gold >= 2000)))
+            what = FRIGATE;
+        else if (his_p && my_p < 2 && (by_p >= k || (turn > 100 && gold >= 1000)))
+            what = PRIVATEER;
+    }
+    if (!what) {
+        k = fleet[g_nation];
+        fleet[g_nation] = 0;
+        if ((k > fleet[0] && k > fleet[1] && k > fleet[2] && k > fleet[3]) || 4 * my_f + 2 * my_p > (n >> 1) + towns)
+            return;
+        where = NONE;
+        i = rnd();
+        if (k < 8 && i & 1 && gold >= 2500)
+            what = FRIGATE;
+        else if (k < 4 && !(i & 6) && gold >= 1000)
+            what = PRIVATEER;
+        else
+            return;
+    }
+    price = what == FRIGATE ? 2500 : 1000;
+    if (gold < price)                                   /* when it answers them: what is missing is made up */
+        gold = price;
+    purse[g_nation] = gold - price;
+    if (where == NONE)
+        where = some_port(what == PRIVATEER || pact_of(g_nation, PLAYER) == WAR ? PLAYER : g_nation);
+    if (where == NONE)
+        return;
+    g_x = cx[where];
+    g_y = cy[where];
+    if (find_lane() && !blocked_for(g_nation, l_x, l_y))
+        unation[new_unit(what, l_x, l_y, NO_SPECIALTY) - 1] = g_nation;
 }
 
 static void send_ship(void)                             /* for g_nation */
@@ -163,16 +242,11 @@ static void send_ship(void)                             /* for g_nation */
             return;
     errand = 0;
     if (embattled(g_nation)) {
-        k = rnd() % nc;
-        for (i = 0; i < nc; i++) {
-            if (pact_of(g_nation, cnation[k]) == WAR && coastal(cx[k], cy[k])) {
-                errand = TROOPS;
-                bx = cx[k];
-                by = cy[k];
-                break;
-            }
-            if (++k == nc)
-                k = 0;
+        k = some_port(ENEMY);
+        if (k != NONE) {
+            errand = TROOPS;
+            bx = cx[k];
+            by = cy[k];
         }
     }
     if (!errand && nc < TOWNS) {
@@ -299,6 +373,7 @@ void voyages_turn(void) __banked
     g_nation = TICK & 3;
     if (!g_nation)
         return;
+    send_warship();
     if (TICK & 12) {
         for (i = 0; i < nc; i++)
             if (cnation[i] == g_nation)
@@ -306,6 +381,5 @@ void voyages_turn(void) __banked
         if (turn >= FIRST)
             return;
     }
-    if (!send_warship())
-        send_ship();
+    send_ship();
 }
