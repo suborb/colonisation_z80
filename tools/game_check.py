@@ -19,7 +19,7 @@ SAVE = ROOT / 'poc/amiga/Colonization/Exe/Colony04.sav'
 DEFAULT_KEYS = ['space', 'a', 'a', 'a', 'a', 'a', 't', 'space', 'w', 'w', 'd', 'd', 't', 'space', 'x', 'z', 'c', 'space', 'e', 'e', 'e', 't',
                 'space', 'a', 'a', 'z', 'z', 'z', 't', 'space', 'q', 'q', 'a', 'a', 'a', 'a']
 RAM_BASE = 0x40000             # where the Next's RAM starts in the snapshot's ram.bin
-GAP = 70                       # frames between key presses: the end of a turn takes about 25, later more, and a key pressed meanwhile is lost
+GAP = 80                       # frames between key presses: the end of a turn takes about 25, later more, and a key pressed meanwhile is lost
 
 
 def symbols():
@@ -509,9 +509,12 @@ def cargo_session():
 
 def king_session(turns=199):
     """The keys of a quiet game, long enough for the King's wars, his frigate, the succession and the news of who may soon be free"""
-    g, keys, seen = new_game(), [], []
+    g, keys, seen, tribes = new_game(), [], [], 0
     while g.turn < turns and 15 not in [s[1] for s in seen]:
         k = 'enter' if g.asked else 'b' if g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea or g.fight or g.visit else 't'
+        if g.plea == 14:                                # (a tribe's welcome: the second is refused)
+            if tribes == 1 and not g.wish['pick']: k = 'x'
+            else: tribes += 1
         if g.talk > 10: seen.append((g.turn, g.talk, g.them))
         g.key(k)
         keys.append(k)
@@ -673,7 +676,7 @@ def pioneers_session(most=330, minuit=True):
     return keys
 
 
-def europe_session(voyages=3, minuit=True, wanted=None):
+def europe_session(voyages=3, minuit=True, wanted=None, idle=0):
     """The keys of a trading game: the Caravel lands its people, two towns grow what sells, and the ship carries it to Europe and brings back tools and people"""
     g, keys = new_game(), []
     mv = game_ref.mv
@@ -739,6 +742,7 @@ def europe_session(voyages=3, minuit=True, wanted=None):
         while not done():
             press('t')
     ship = 0
+    press(*['t'] * idle)
     port = min((k for k, c in enumerate(g.cols) if c[2] == 0 and g.land.coastal(*c[:2])), key=lambda k: max(abs(g.cols[k][0] - 56), abs(g.cols[k][1] - 42)))
     in_port = lambda x, y: [x, y] == g.cols[port][:2]
     lane = lambda x, y: g.terrain[y * 58 + x] & 31 == 26
@@ -960,7 +964,7 @@ def merchants_session():
 
 def land_session():
     """The keys of quarrels over the natives' land: a trading game without Peter Minuit, for the gold; then a field that is left, paid for and taken (a pioneer's quarrels: pioneers_session without Minuit)"""
-    keys = europe_session(5, minuit=False)
+    keys = europe_session(5, minuit=False, idle=1)               # (a turn later: else the tribes take the port)
     g, said = new_game(), []
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
     for k in keys:

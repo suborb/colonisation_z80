@@ -443,6 +443,8 @@ extern uint8_t rumor;                    /* the screen of what was found, 0 when
 extern uint8_t rumours;                  /* how many were explored, at most 4; times 8, how many were of Cibola; 64: somebody would have vanished in one; saved */
 #define NO_TABLE 128                     /* in `rumours`, as `options` is full: no combat analysis */
 void meet_near(uint8_t i) __banked;      /* natives.c: the player's unit i has just moved: next to a tribe that we have not met? */
+void all_aboard(uint8_t ship) __banked;  /* aboard.c */
+void braves_near(void) __banked;         /* and the braves: next to one of ours? */
 void settle_at(uint8_t x, uint8_t y) __banked;                   /* pioneer.c: no tribe says any more that this is its land */
 void toggle_option(void) __banked;       /* menu.c */
 extern uint8_t fountain;                 /* so many more are to be chosen on the docks */

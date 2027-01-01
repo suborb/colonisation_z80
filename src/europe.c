@@ -569,11 +569,7 @@ void sail_to_europe(uint8_t ship) __banked
 
 static void sail_to_america(uint8_t ship)               /* whoever is on the docks boards, as long as there is a hold free, but those who were told to stay */
 {
-    uint8_t i;
-
-    for (i = 0; i < nu; i++)
-        if (ux[i] == IN_PORT && !is_ship(utype[i]) && !uboard[i] && !(uflag[i] & FORT) && free_holds(ship))
-            uboard[i] = ship + 1;
+    all_aboard(ship);
     voyage(ship, TO_AMERICA);
 }
 

@@ -106,7 +106,7 @@ the hints for beginners (Tutorial Hints): the Amiga's nineteen, each told once i
 
 When somebody attacks you, a box tells it after the turn, one for each attack (8 at most): who attacked whom, what each side's strength was made of, and what was lost. Turn Reports switches these off too. **Combat Analysis** in the options leaves out only the table of the two strengths, here and when you attack.
 
-The first time a unit of yours comes next to a tribe's village or braves, the tribe asks for peace and gives you the land the unit stands on. No means war.
+The first time a unit of yours comes next to a tribe's village or braves, or they come next to you, the tribe asks for peace and gives you the land the unit stands on. No means war.
 
 The Europe screen: at the top three buttons, Recruit, Purchase and Train, each with a menu of who or what can be had and the price (dim: too dear); below them the ships at sea, inbound and outbound, the ships in port with the holds of the chosen one, and the people on
 the quay; at the bottom the goods in one row, with what Europe pays (black) and asks (red). A hold that is full has no number over it. An S beside somebody on the quay: boards the next ship that sails. With the mouse:

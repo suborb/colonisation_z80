@@ -125,9 +125,9 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   villages that grew angrier and all that did not.  It is one early turn: soldiers near a village, big towns, missions and everything below rest on the Windows version.
 - WINDOWS: what a village has and needs (from the land within 2 squares, its size, its tribe's level and what was traded), the price they pay, haggling, gifts, what they sell; what
   a village teaches (once; a capital always); the chief's answers; missions and how they are received; what braves bring to a town (goods, food when it is short, converts from a mission).
-- AMIGA (hunk 94 +$3562, +$282), the first meeting: when a unit of yours on land comes next to a village or a brave of a tribe you have not met, the tribe welcomes you, offers the land you stand on and asks for peace. Its anger is
+- AMIGA (hunk 94 +$3562, +$282), the first meeting: when a unit of yours on land comes next to a village or a brave of a tribe you have not met, or a brave comes next to a unit or a town of yours, the tribe welcomes you, offers the land you stand on and asks for peace. Its anger is
   at most 20 from then on. No: 100 angrier (50 for the French; half with Pocahontas), which is war.
-- PORT: that square really becomes yours, so no tribe objects to what you do with it; in the Amiga's program nothing comes of the gift. A brave who finds you first has to come into a town.
+- PORT: that square really becomes yours, so no tribe objects to what you do with it; in the Amiga's program nothing comes of the gift. The braves are looked at when all have moved, not at each step.
 - Differences on purpose: the squares that towns use are left out of what a village has (the original looks for them on the wrong side
   of the village); the tools a village wants do not overflow in the cold; the draw of what is taught is our own, so villages do not teach what they do in the Amiga game.
 - TABLE (@EXTORTSTUFF, POOR, LAUGH, NO): tribute is goods, delivered to a town; or they have none, laugh, or will not be fooled. MANUAL: soldiers, dragoons and scouts demand it, and it angers the tribe, a capital more.

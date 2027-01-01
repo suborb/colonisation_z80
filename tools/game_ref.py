@@ -245,6 +245,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.rally()
         self.revolution_turn()
         self.ai_turn()
+        self.braves_near()
         self.natives_ask()
         self.tide()
         self.warn()
@@ -483,6 +484,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         if self.in_europe: return dict(up_down, a='LEFT', d='RIGHT', g='RIGHT', b='ENTER', space='SPACE', l='l', u='u', t='s', s=esc, enter=esc).get(k)
         if self.orders: return dict(up_down, b='ENTER', enter=esc).get(k)
         if self.aim != 255: return dict(pad, b='ENTER', enter=esc).get(k)
+        if k == 'enter' and self.boxes: return 'ENTER'          # (one of the war's boxes: with a town under the cursor or not)
         if k == 'enter': return 'v' if u else 'ENTER' if town(*self.cur) else None
         if k == 'n': return 'SPACE' if u else None
         if k == 'b' and u:

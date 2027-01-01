@@ -39,6 +39,7 @@ void end_turn(void) __banked
     rally();
     revolution_turn();
     ai_turn();
+    braves_near();
     natives_ask();
     tide();
     warn();

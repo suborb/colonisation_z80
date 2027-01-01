@@ -15,27 +15,54 @@
 
 static uint8_t k, x, y;
 
-static uint8_t met(uint8_t v)                           /* somebody of village v is at x, y */
+static void met(uint8_t v)                              /* somebody of village v is at x, y (one question at a time) */
 {
-    return (uint8_t)(x - p_unit + 1) < 3 && (uint8_t)(y - p_first + 1) < 3 && meet(v);
+    if (!plea && (uint8_t)(x - p_unit + 1) < 3 && (uint8_t)(y - p_first + 1) < 3)
+        meet(v);
+}
+
+static void braves(void)                                /* is one next to p_unit, p_first? */
+{
+    for (k = 0; k < nu; k++)
+        if (unation[k] == NATIVE) {                     /* (first: this is done for each of our units, every turn) */
+            x = ux[k];
+            y = uy[k];
+            met(uspec[k]);
+        }
+}
+
+static uint8_t stands(uint8_t i)                        /* unit i, on land */
+{
+    if (is_ship(utype[i]) || uboard[i])
+        return 0;
+    p_unit = ux[i];
+    p_first = uy[i];
+    return 1;
 }
 
 void meet_near(uint8_t i) __banked
 {
-    if (is_ship(utype[i]) || uboard[i])
+    if (!stands(i))
         return;
-    p_unit = ux[i];
-    p_first = uy[i];
     for (k = 0; k < nv; k++) {
         x = wx[k];
         y = wy[k];
-        if (met(k))
-            return;
+        met(k);
     }
-    for (k = 0; k < nu; k++) {
-        x = ux[k];
-        y = uy[k];
-        if (unation[k] == NATIVE && met(uspec[k]))
-            return;
-    }
+    braves();
+}
+
+void braves_near(void) __banked                         /* the braves have moved: next to a town or to somebody of ours? */
+{
+    static uint8_t i;
+
+    for (i = 0; i < nc && !plea; i++)
+        if (cnation[i] == PLAYER) {
+            p_unit = cx[i];
+            p_first = cy[i];
+            braves();
+        }
+    for (i = 0; i < nu && !plea; i++)
+        if (unation[i] == PLAYER && stands(i))
+            braves();
 }

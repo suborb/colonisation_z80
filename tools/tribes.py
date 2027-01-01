@@ -147,7 +147,7 @@ class Tribes:
         if k not in ('b', 'enter'): return
         pick, a['pick'], was, self.plea = a['pick'], 0, self.plea, 0
         n = a['v']
-        v, r = self.village[n], self.recs[a['town']]
+        v = self.village[n]
         t = self.tribe[v['tribe']]
         if was == MISSIONS and pick == 0:
             if v['mission'] == natives.NONE or v['mission'] & 15 == 0: return self.mission(v)

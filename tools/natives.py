@@ -344,11 +344,19 @@ class Natives:
             return True
 
     def meet_near(self, i):
-        """the player's unit i has just moved: next to a village or a brave of a tribe that we have not met?  (AMIGA, hunk 94 +$3562; PORT: a brave who comes to us has to come into a town)"""
+        """the player's unit i has just moved: next to a village or a brave of a tribe that we have not met?  (AMIGA, hunk 94 +$3562)"""""
         x, y = self.units[i][:2]
         if self.is_ship(i) or self.board[i]: return False
         near = lambda a, b: abs(a - x) <= 1 and abs(b - y) <= 1
         return any(near(v['x'], v['y']) and self.meet(n, x, y) for n, v in enumerate(self.village)) or any(u[3] == 4 and near(*u[:2]) and self.meet(self.spec[j], x, y) for j, u in enumerate(self.units))
+
+    def braves_near(self):
+        """the same when the braves have moved: next to a town or to somebody of ours on land?  (PORT: when all of them have, not after each step; and not while there is another question)"""
+        ours = [c[:2] for c in self.cols if c[2] == 0] + [u[:2] for i, u in enumerate(self.units) if u[3] == 0 and not self.is_ship(i) and not self.board[i]]
+        for x, y in ours:
+            for j, u in enumerate(self.units):
+                if self.plea: return
+                if u[3] == 4 and abs(u[0] - x) <= 1 and abs(u[1] - y) <= 1: self.meet(self.spec[j], x, y)
 
     # --- the player's unit in a village
     def say(self, what, arg=0):

@@ -516,7 +516,7 @@ def news():
 
 def turns():
     s = Session(); settled(s)
-    for _ in range(40): s.key('n', 240); s.key('enter', 30)       # (time for the others' moves)
+    for _ in range(50): s.key('n', 240); s.key('enter', 30)       # (time for the others' moves; some are taken by the tribes' welcomes)
     s.key('esc'); s.look()
     for v in ('_turn', '_nu', '_nc'): s.var(v)
     s.var('calls_top', 2); s.lines.append(f'{s.t} peek 56 512 3072'); s.looks.append('bytes')
