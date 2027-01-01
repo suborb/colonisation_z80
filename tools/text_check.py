@@ -116,9 +116,9 @@ def check_hints(c, draw, cu, val, put):
     put(hint=2); draw('hint land', c.draw_hint, 24)
     # what has a box of its own: one after another, not when the reports are off
     tales = re.search(r'enum \{ (TALE_SEASONED.*?)\};', re.sub(r'/\*.*?\*/', '', head, flags=re.S), re.S)[1].replace(',', ' ').split()
-    wanted = {'SEASONED': 'Seasoned', 'FOOD': 'share our bounty', 'GIFT': 'pleased to see', 'WAGONS': 'not allowed', 'ARMY': 'military spending', 'SNEAK': 'treacherous', 'CONSIDER': 'intervention', 'JOINS': 'War of', 'LANDS': 'Intervention Force', 'GRUDGE': 'War Council', 'SURPRISE': 'surprise raid', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', 'FLEET': 'booty', 'CARGO': 'captured by', **SITES}
+    wanted = {'SEASONED': 'Seasoned', 'FOOD': 'share our bounty', 'GIFT': 'pleased to see', 'WAGONS': 'not allowed', 'ARMY': 'military spending', 'SNEAK': 'treacherous', 'CONSIDER': 'intervention', 'JOINS': 'War of', 'LANDS': 'Intervention Force', 'PORTS': 'commerce will be choked', 'TOWNS': 'remaining colonies', 'PEOPLE': 'ever controls 90%', 'GRUDGE': 'War Council', 'SURPRISE': 'surprise raid', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', 'FLEET': 'booty', 'CARGO': 'captured by', **SITES}
     for kind, name in enumerate(tales):
-        for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((6, 255), (8, 255), (11, 255), (18, 255)) if name == 'TALE_ARMY' else ((21, 1), (240, 2), (40, 3)) if name == 'TALE_FLEET' else ((100, 0x4D), (20, 0x37)) if name == 'TALE_CARGO' else ((1, 255), (2, 255), (3, ours[0])) if name in ('TALE_SNEAK', 'TALE_CONSIDER') else ((1, ours[0]), (2, ours[0]), (3, ours[0]), (3, 255)) if name == 'TALE_JOINS' else ((1, ours[0]), (3, ours[0])) if name == 'TALE_LANDS' else ((3, ours[0]), (7, ours[0])):
+        for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((85, 255), (2, 255)) if name in ('TALE_PORTS', 'TALE_TOWNS', 'TALE_PEOPLE') else ((6, 255), (8, 255), (11, 255), (18, 255)) if name == 'TALE_ARMY' else ((21, 1), (240, 2), (40, 3)) if name == 'TALE_FLEET' else ((100, 0x4D), (20, 0x37)) if name == 'TALE_CARGO' else ((1, 255), (2, 255), (3, ours[0])) if name in ('TALE_SNEAK', 'TALE_CONSIDER') else ((1, ours[0]), (2, ours[0]), (3, ours[0]), (3, 255)) if name == 'TALE_JOINS' else ((1, ours[0]), (3, ours[0])) if name == 'TALE_LANDS' else ((3, ours[0]), (7, ours[0])):
             if name == 'TALE_REFIT' and arg > 18: continue
             c.hint_forget(); val('options').value = 16; c.tell_tale(kind, arg, town); assert bool(c.tale_due()) == (kind >= tales.index('TALE_SNEAK')); c.hint_forget()
             val('options').value = 0; c.tell_tale(kind, arg, town); assert c.hint_due() == 8
@@ -166,7 +166,7 @@ def check_tutor(c, draw, cu, val, put):
     turn, tutored = u16of('turn'), u16of('tutored')
     keep = {a: cu(a)[:] for a in ('ux', 'uy', 'utype', 'uboard', 'unation', 'umoves', 'uspec', 'cnation')}
     was, old, met = (val('sel').value, turn.value, val('nu').value, val('nhold').value), val('options').value, cu('t_met')[:8]
-    words = {4: 'Jobs Menu', 5: 'on the docks', 6: 'pick up this cargo', 7: 'Stockade', 8: 'no specialty', 9: 'good place for a road', 10: 'good place to plow', 11: 'valuable units', 12: 'waiting for cargo', 13: 'Our pioneers have arrived',
+    words = {4: 'click on him twice', 5: 'on the docks', 6: 'pick up this cargo', 7: 'Stockade', 8: 'no specialty', 9: 'good place for a road', 10: 'good place to plow', 11: 'valuable units', 12: 'waiting for cargo', 13: 'Our pioneers have arrived',
              14: 'two uses', 15: 'make them citizens', 16: 'eats two units', 17: 'European Status Screen', 18: 'units of 100', 19: 'natives who'}
     def told(what):
         """it is on the screen, and is not told again"""

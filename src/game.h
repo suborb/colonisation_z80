@@ -466,12 +466,14 @@ extern uint8_t aid[AID];                 /* saved as it is: */
 #define SECRET 1                         /* pact_until: at war with us, and we do not know it yet */
 void find_allies(void) __banked;
 void help_lands(void) __banked;
+void warn(void) __banked;
 extern uint8_t the_guard;                /* of target(): how many of the King's men the port is worth (revolution.c) */
 uint8_t target(void) __banked;           /* target.c */
 uint8_t beach(uint8_t x, uint8_t y) __banked;   /* shore.c, as the next two */
 uint8_t lands_on(uint8_t k, uint8_t x, uint8_t y) __banked;
 uint8_t occupants(uint8_t x, uint8_t y) __banked;
-uint8_t sea_side(uint8_t k) __banked;    /* army.c */
+uint8_t sea_side(uint8_t k) __banked;    /* haven.c */
+uint8_t landings(uint8_t k, uint8_t x, uint8_t y) __banked;
 void seize(uint8_t x, uint8_t y) __banked;      /* seize.c */
 int16_t tories(uint8_t k) __banked;      /* tories.c */
 void uprising(void) __banked;            /* rise.c */
@@ -612,7 +614,7 @@ void draw_tutor(void) __banked;
 void tell_gift(uint8_t good, uint8_t tons, uint8_t town, uint8_t tribe) __banked;
 uint8_t enough_wagons(void) __banked;
 enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES, TALE_FLEET, TALE_CARGO, TALE_FOOD, TALE_GIFT, TALE_WAGONS, TALE_ARMY, TALE_SURPRISE,      /* reports; */
-       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE,       /* war; */
+       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE, TALE_PORTS, TALE_TOWNS, TALE_PEOPLE,    /* war; */
        TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;

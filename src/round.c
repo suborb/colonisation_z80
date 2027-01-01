@@ -41,6 +41,7 @@ void end_turn(void) __banked
     ai_turn();
     natives_ask();
     tide();
+    warn();
     powers_turn(); king_turn();                       /* (after the raids: what they ask for is still there, and war is declared before it comes) */
     pioneers_turn();
     tidings();

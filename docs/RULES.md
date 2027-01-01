@@ -237,6 +237,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - AMIGA (hunk 70 +$740, @TORYUPRISING): a turn when nothing can land, loyalists take up arms round the town with the most Tories and the least guard, once in each town: twice its Tories and a few more by level, less its defenders.
 - AMIGA (hunk 79 +$5FA): he gives up when he holds no town, has fewer than 4 to send (all his cavalry count as one, and so do his guns), and has none here, or fewer than 8 if he has ever held a town of ours. He wins with nine
   tenths of the people, or with all our ports.
+- AMIGA (hunk 79 +$7D4, @WARN1 to 3): a warning when we have fewer than 3 ports, when the King has 80% of the people, and when we have fewer than 3 towns (the last of these that is so). PORT: told again only when the number changes.
 - PORT: odds of 1 to 2 or better make his men attack (tools/combat.py rival_turn), and they march on any town; anger of 50 for a tribe to side with the King; the fall of 1849 as the end (@SOONRETIRING1).
 - AMIGA (hunk 70 +$17CA, +$16BE, +$1230; hunk 49 +$A48): the powers are compared as we declare: 3 for a ship, 2 for a town, 1 for each of their people. The weakest is out of it, the strongest hires out mercenaries, and the one between
   joins us (@INTERVENTION) after 2000 liberty bells and 1500 more for each level of difficulty. How much it sends depends on its people, soldiers, frigates and privateers and on the level: each turn a man-o-war brings at most 2

@@ -215,28 +215,50 @@ void kings_army(void) __banked                          /* what he puts aside ea
     tell_tale(TALE_ARMY, rally_force[k], 255);
 }
 
-uint8_t sea_side(uint8_t k) __banked                    /* the square of the sea beside town k with the most land to step on: 0 to 7, or 8 */
+uint8_t landings(uint8_t k, uint8_t x, uint8_t y) __banked      /* how many squares beside town k his men can step on from here */
 {
-    static uint8_t d, e, n, x, y, best, at;
-    uint8_t there;
+    static uint8_t d, n;
 
-    at = 8;
-    best = 0;
-    for (d = 0; d < 8; d++) {
-        x = cx[k] + DX[d];
-        y = cy[k] + DY[d];
-        if (!bit(ocean_bits, (uint16_t)y * MAP_W + x))
-            continue;
-        n = 0;
-        for (e = 0; e < 8; e++)
-            n += lands_on(k, x + DX[e], y + DY[e]);
-        there = occupants(x, y);
-        if (n && there > 127 && there != 255)
-            n = 1;
-        if (n > best) {
-            best = n;
-            at = d;
+    for (d = n = 0; d < 8; d++)
+        n += lands_on(k, x + DX[d], y + DY[d]);
+    return n;
+}
+
+/* ---- the war is nearly lost ---- */
+uint8_t warned[2];                                      /* what was told last, and its number */
+
+void warn(void) __banked                                /* after tide(): told when it is another thing, or another number, than the last time */
+{
+    static uint8_t k, ports, towns, kind, n;
+    static uint16_t ours, his;
+
+    kind = 0;
+    if (rebellion == 1) {
+        ports = towns = 0;
+        ours = his = 0;
+        for (k = 0; k < nc; k++)
+            if (cnation[k] == PLAYER) {
+                towns++;
+                ports += port(k);
+                ours += cpop[k];
+            } else if (cnation[k] == KING)
+                his += cpop[k];
+        if (ports < 3) {
+            kind = TALE_PORTS;
+            n = ports;
         }
+        k = (his + 1) * 100 / (ours + his + 2);
+        if (k >= 80) {
+            kind = TALE_PEOPLE;
+            n = k;
+        }
+        if (towns < 3) {
+            kind = TALE_TOWNS;
+            n = towns;
+        }
+        if (kind && (kind != warned[0] || n != warned[1]))
+            tell_tale(kind, n, 255);
     }
-    return at;
+    warned[0] = kind;
+    warned[1] = n;
 }

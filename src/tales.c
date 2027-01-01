@@ -1,6 +1,7 @@
 /* What is told in a box of its own on the map, in the Amiga's words, one box after another; and what is said about a place for a town.  hints.c asks for them (hint TALE_BOX).
    When, in the Amiga's program: @WELLSEASONED hunk 89 +$414E, @REFIT hunk 79 +$2DA, @KINGVICTORY hunk 96 +$6422, @EXTINCT hunk 89 +$27E, @USEDUPTOOLS hunk 62 +$1E0, @REBELUP, @REBELUP50 and @REBELDOWN hunk 70
    +$2328, @LOOTFOREIGN hunk 83 +$47BA, @CARGOCAPTURE hunk 86 +$85A, the places for towns hunk 15 +$17F4.
+   @WARN1, @WARN2 and @WARN3 hunk 79 +$5FA (army.c warn()),
    @INDIANGIVEFOOD, @INDIANGIVESTUFF hunk 94 from +$ABE, @NOMOREWAGONS hunk 93 +$1F8, @KINGBUY hunk 70 +$1B34, @SNEAK hunk 47 +$538, @CONSIDER hunk 49 +$B54, @INTERVENTION and @INTERVENE
    hunk 70 +$16BE and +$1230, @INDIANGRUDGE hunk 89 +$1AE8, @INDIANSURPRISE before a brave attacks (hunk 89).  In code bank Q (bank 12). */
 #pragma codeseg BANK_12
@@ -148,12 +149,13 @@ void draw_tale(void) __banked
     else if (kind == TALE_GRUDGE || kind == TALE_SURPRISE)
         speaker(arg << 1 | 1);
     else if (kind != TALE_KING)
-        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind == TALE_LANDS ? TROOPER : SCOUT_MAN);
+        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_LANDS && kind <= TALE_PEOPLE ? TROOPER : SCOUT_MAN);
     told_s[0] = country_of(PLAYER);
     told_s[1] = home_port;
     told_s[2] = beaten[turn / 15 & 7];
     told_n[0] = arg;
-    told_n[1] = tax;
+    told_n[1] = kind == TALE_TOWNS ? arg : tax;
+    told_n[2] = arg;
     if (kind == TALE_FLEET) {                           /* (k: whose) */
         told_s[0] = people_of(k);
         told_s[1] = port_name[home_of(k)];

@@ -36,7 +36,7 @@ class Revolution:
     def revolution_start(self):
         self.aid, self.hirer, self.ally, self.plots = [0] * 4, 0, 0, 0     # what the ally can still send: foot, horse, guns, ships
         self.arms = 0                                   # the King's money for them
-        self.rebellion, self.going, self.levy, self.force = NOT_YET, 1, 0, list(FORCE0)      # (levy: has the war begun, 1, and has he held a town of ours, more)
+        self.rebellion, self.going, self.levy, self.force, self.warned = NOT_YET, 1, 0, list(FORCE0), None      # (levy: has the war begun, 1, and has he held a town of ours, more)
         self.declaring = self.liberty_or_death = 0      # the question, and the answer
 
     @property
@@ -313,6 +313,18 @@ class Revolution:
         if self.secret(n):
             self.until[n - 1] = self.turn + powers.TRUCE
             self.box()
+
+    def warn(self):
+        """AMIGA (hunk 79 +$7D4, @WARN1 to 3), after tide(): what we are told when the war is nearly lost: fewer than 3 ports, 80% of the people with the King, fewer than 3 towns; the last that is so, and its number.
+        PORT: the original says it every turn, we when it is another than the last time"""
+        was, self.warned = self.warned, None
+        if self.rebellion != WAR: return
+        ours, his = (sum(c[3] for c in self.cols if c[2] == n) for n in (0, KING))
+        towns, part = sum(c[2] == 0 for c in self.cols), (his + 1) * 100 // (ours + his + 2)
+        if len(self.ports()) < 3: self.warned = 'ports', len(self.ports())
+        if part >= 80: self.warned = 'people', part
+        if towns < 3: self.warned = 'towns', towns
+        if self.warned and self.warned != was: self.box()
 
     def tide(self):
         """how the war stands, when everybody has moved"""

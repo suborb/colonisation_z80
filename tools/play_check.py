@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
-BANK = dict(target='Q', tories='A', rise='I', shore='P', seize='B', braves='P', demand='H', worth='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -2233,6 +2233,9 @@ def check_demands(lib, seed, count=2500):
     return True
 
 
+WARNINGS = dict(ports=19, towns=20, people=21)            # src/game.h TALE_PORTS ...
+
+
 def check_tide(lib, seed, count=1500):
     """tide alone: when the war is won or lost, on states at the very limits of its rules"""
     b, R, ends = Both(lib, seed), revolution, Counter()
@@ -2259,11 +2262,19 @@ def check_tide(lib, seed, count=1500):
         for k, c in enumerate(g.cols): b.arr('cnation', 64)[k], b.arr('cpop', 64)[k] = c[2:]
         for i, u in enumerate(g.units): b.arr('utype', 160)[i], b.arr('unation', 160)[i] = u[2:]
         g.tide(); b.c.tide()
+        b.c.hint_forget()
+        was_told = g.warned
+        g.warn(); b.c.warn()
+        kind, told = b.arr('warned', 2)[:], b.c.tale_due() & 255
+        ends[g.warned and g.warned[0]] += 1
+        if kind[0] != (WARNINGS[g.warned[0]] if g.warned else 0) or g.warned and kind[1] != g.warned[1] or told != (g.warned is not None and g.warned != was_told):
+            print(f'game {seed}, war {n}: the warning: C {kind} told {told}, reference {g.warned}, before {was_told}')
+            return False
         ends[g.rebellion] += 1
         if cause[:] != [g.rebellion, g.going, g.levy] + g.force:
             print(f'game {seed}, war {n}: C {cause[:]}, reference {[g.rebellion, g.going, g.levy] + g.force}; towns {[c for c in g.cols if c[2] != 1]}, left {left}, turn {g.turn}')
             return False
-    print(f'{count} random states of the war agree: it goes on in {ends[1]}, is won in {ends[2]}, lost in {ends[3]}')
+    print(f'{count} random states of the war agree: it goes on in {ends[1]}, is won in {ends[2]}, lost in {ends[3]}; warnings of ports {ends["ports"]}, towns {ends["towns"]}, people {ends["people"]}')
     return True
 
 

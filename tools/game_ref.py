@@ -247,6 +247,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.ai_turn()
         self.natives_ask()
         self.tide()
+        self.warn()
         if self.rebellion: self.hirelings()
         else: self.powers_turn()
         self.king_turn()
