@@ -32,7 +32,7 @@ MARCH = 12
 HUNT = 6                                                        # how far a warship sees a ship to chase
 REACH = 5
 MISSED, HIT, SUNK = range(3)                                    # a fort's fire
-ASK, RESULT = 1, 2                                              # the screens
+ASK, RESULT, PRIZE = 1, 2, 4                                              # the screens
 LOST, WON, EVADED, CASHED = range(4)                            # what came of it
 KING, REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY = 5, 6, 7, 8, 9  # the War of Independence: tools/revolution.py
 GONE, CAPTURED, DEMOTED, DAMAGED = range(4)                     # what became of the loser
@@ -53,7 +53,8 @@ import powers                                           # (it uses the tables ab
 class Combat:
     def combat_start(self):
         self.flag = [0] * len(self.units)
-        self.fight = 0                                          # a screen is open: ASK, RESULT
+        self.fight = 0                                          # a screen is open: ASK, RESULT, PRIZE
+        self.prize, self.prize_pick = [], 0                     # [good, tons] of a beaten ship
         self.bat = dict(unit=0, x=0, y=0, pick=0, att=0, dfn=0, who=0, end=0, fate=0, town=0, extra=0, sum=0)
 
     def nation_of(self, i): return self.units[i][3]
@@ -202,7 +203,7 @@ class Combat:
             return False
         self.patrol(i)
         for k, c in enumerate(self.cols):
-            if max(abs(c[0] - u[0]), abs(c[1] - u[1])) > 1 or not self.at_war(u[3], c[2]) or self.forts(k) < 2:
+            if max(abs(c[0] - u[0]), abs(c[1] - u[1])) > 1 or not self.at_war(u[3], c[2]) or 0 in (u[3], c[2]) and self.secret(u[3] + c[2]) or self.forts(k) < 2:
                 continue
             guns = 8 * (self.forts(k) - 1) + 7 * sum(w[:3] == [c[0], c[1], ARTILLERY] and w[3] == c[2] for w in self.units)
             self.moves[i] = max(0, self.moves[i] - 3)
@@ -279,7 +280,15 @@ class Combat:
                 if u[2] in (21, 22): t['horses'] += 25
         elif self.is_ship(i):
             if self.is_ship(by):
-                for h in [h for h in self.holds if h[0] == i]:  # the cargo that there is room for
+                # AMIGA, hunk 86 +$85A: a hold at a time while there is room, and the player says which (prize_key()).  PORT: not when he was attacked; and as the other powers' ships carry nothing that is
+                # seen, a trader of theirs that he beats has up to three holds of anything but food
+                if w[3] == 0 and not self.rebellion and u[2] < PRIVATEER and self.spec[i] not in (100, 101):
+                    for _ in range(self.rnd() & 3):
+                        n, g = self.range(20, 100), 1 + self.rnd() % 15
+                        if self.room(i, g) >= n: self.stow(i, g, n)
+                mine, self.prize = [h for h in self.holds if h[0] == i], []
+                if w[3] == 0 and self.fight == RESULT: self.prize, mine = [h[1:] for h in mine], []
+                for h in mine:
                     n = min(h[2], self.room(by, h[1]))
                     if n: self.stow(by, h[1], n)
             if self.is_ship(by) and self.range(1, GUNS[w[2]] + HULL[u[2]]) > HULL[u[2]]:
@@ -333,16 +342,21 @@ class Combat:
             return False
         return not (self.rebellion and any(0 < n < 4 and (a, b) == (x, y) for a, b, n in [c[:3] for c in self.cols] + [[w[0], w[1], w[3]] for w in self.units]))      # NOWARSDURINGREV
 
+    def seems_peace(self, who, x, y):
+        n = self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2]
+        return self.pact_with(n) == powers.PEACE or self.secret(n)
+
     def ask_fight(self, i, d):
         u = self.units[i]
         x, y = u[0] + mv.DIRS[d][0], u[1] + mv.DIRS[d][1]
         att, dfn, who = self.odds(i, x, y)
         self.fight = ASK
-        self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) == powers.PEACE and u[2] != PRIVATEER and not (who is not None and self.units[who][2] == PRIVATEER)
+        self.breaks = self.pact_with(self.units[who][3] if who is not None else self.cols[self.town_at(x, y)][2] if self.town_at(x, y) is not None else 4) != powers.STRANGERS and self.seems_peace(who, x, y) and u[2] != PRIVATEER and not (who is not None and self.units[who][2] == PRIVATEER)
         self.bat.update(n=3 if u[2] in na.ARMED and self.village_at(x, y) is not None else 2, unit=i, x=x, y=y, pick=0, att=att, dfn=dfn, who=self.units[who][2] if who is not None else VILLAGERS if self.village_at(x, y) is not None else TOWNSMEN)
 
     def fight_key(self, k):
         b = self.bat
+        if self.fight == PRIZE: return self.prize_key(k)
         if k in ('w', 'x'):
             if self.fight == ASK: b['pick'] = (b['pick'] + (1 if k == 'x' else b['n'] - 1)) % b['n']
         elif k in ('b', 'enter'):
@@ -352,8 +366,27 @@ class Combat:
             elif self.fight == ASK and b['pick']:
                 self.fight = RESULT
                 self.attack(b['unit'], b['x'], b['y'])
+            elif self.fight == RESULT and self.prize_left(): self.fight = PRIZE
             else:
                 self.fight = 0
+
+    def prize_left(self):
+        """what of the beaten ship's cargo there is room for"""
+        self.prize = [h for h in self.prize if self.room(self.bat['unit'], h[0])]
+        self.prize_pick = 0
+        return len(self.prize)
+
+    def prize_key(self, k):
+        """AMIGA, hunk 86 +$150 (@PICKACARGO): one at a time, or no more"""
+        n = len(self.prize)
+        if k in ('w', 'x'): self.prize_pick = (self.prize_pick + (1 if k == 'x' else n)) % (n + 1)
+        elif k in ('b', 'enter'):
+            if self.prize_pick < n:
+                g, tons = self.prize.pop(self.prize_pick)
+                self.stow(self.bat['unit'], g, min(tons, self.room(self.bat['unit'], g)))
+                if self.prize_left(): return
+            self.prize = []
+            self.fight = 0
 
     def attack(self, i, x, y):
         b, u = self.bat, self.units[i]
@@ -371,7 +404,9 @@ class Combat:
             self.offend(tribe, (5 + self.hard) * (1 if n is None else 6 if v['flags'] & na.CAPITAL else 2))
         won = self.range(1, max(1, att + dfn)) <= att
         foe = self.units[d][3] if d is not None else self.cols[k][2] if k is not None else 4
-        if foe < 4 and not (d is not None and self.units[d][2] == PRIVATEER) and (u[2] != PRIVATEER or self.rnd() & 7 == 0): self.settle_pact(0, foe, powers.WAR)       # MANUAL: privateers fly no flag, but rumors travel (PORT: 1 time in 8)
+        if foe < 4 and not (d is not None and self.units[d][2] == PRIVATEER):
+            if u[2] == PRIVATEER: self.piracy(foe)              # MANUAL: privateers fly no flag, but rumors travel
+            else: self.settle_pact(0, foe, powers.WAR)
         self.moves[i] = 0
         if d is not None and self.is_ship(i) and ATT[u[2]] > ATT[self.units[d][2]]:
             a, e = self.ship_speed(i), self.ship_speed(d)
@@ -450,9 +485,9 @@ class Combat:
             t['herds'] -= t['herds'] // (left + 1)
             t['horses'] -= t['horses'] // (left + 1)
 
-    def loot(self, level, capital):
+    def loot(self, level, capital, ours=True):
         """WINDOWS: in hundreds of gold"""
-        cortes, n = self.has_father(CORTES), 0
+        cortes, n = ours and self.has_father(CORTES), 0
         if level < 2:
             if self.range(0, 2 if level else 6) == 0 or capital or cortes:
                 n = self.range(3, 8) if level else self.range(2, 4)
@@ -620,6 +655,15 @@ class Combat:
         u, home, me = self.units[i], self.home[i], self.units[i][3]
         if WAGON <= u[2] < PRIVATEER and self.spec[i] not in (100, 101): return self.ply(i)          # (nor on an errand: tools/voyages.py)
         if self.is_ship(i): return self.sea_turn(i)
+        if u[2] == TREASURE:                            # AMIGA, hunk 83: it makes for their nearest town, and there the whole of it is theirs (the spies report it).  PORT: beside the town is near enough
+            towns = [c for c in self.cols if c[2] == me]
+            if towns:
+                c = min(towns, key=lambda c: max(abs(c[0] - u[0]), abs(c[1] - u[1])))
+                if max(abs(c[0] - u[0]), abs(c[1] - u[1])) < 2:
+                    self.pay_in(me, 100 * self.spec[i])
+                    self.lose_unit(i)
+                else: self.march(i, c)
+            return True
         if ATT[u[2]] < 2:
             return False
         goal = None
@@ -654,6 +698,7 @@ class Combat:
         k, u = self.town_at(x, y), self.units[i]
         foe = self.units[d][3] if d is not None else self.cols[k][2]
         kind = self.units[d][2] if d is not None else TOWNSMEN
+        if foe == 0 and PRIVATEER not in (kind, u[2]): self.betrayed(u[3])
         won = self.range(1, max(1, att + dfn)) <= att
         self.moves[i] = 0
         if self.is_ship(i) and ATT[u[2]] > ATT[kind]:

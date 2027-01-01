@@ -10,6 +10,7 @@ Their economy is the player's (tools/economy.py), with what the Windows version 
   * PORT: a town of 3 has a garrison of half its people, at most 3: soldiers, dug in, armed with muskets it makes or buys, looked at every 16 turns.  At war a town of 5 with its garrison sends more of them out to fight.
 """
 import economy as ec
+import natives
 
 LIMIT = 12                              # WINDOWS: a town's size when it works the 8 squares round it
 SPARE = 4                               # food a turn that a growing town aims to have over
@@ -105,6 +106,29 @@ class Rivals:
     def rivals_start(self):
         self.pilgrims = [0] * 4                 # crosses towards each power's next immigrant
         self.purse = [0] * 4                    # their gold (the player's is `gold`)
+
+    # --- treasure
+    def hoard(self, n, x, y, much):
+        u = self.new_unit(10, x, y, much)
+        if u: self.units[u - 1][3] = n
+        else: self.pay_in(n, 100 * much)
+
+    def rival_finds(self, i):
+        """somebody of theirs has come to a lost city.  AMIGA, hunk 45 (the same for every power): nine things that are as likely, and seven cities of Cibola for all together; two to four thousand in a city of Cibola (only in deserts, hills and
+        mountains) or a burial mound, 30 to 240 in ruins.  PORT: the rest (a chief's small gift, people lost or found, immigrants, an angry tribe) is left out; a mound has a treasure (22 to 36 hundred there), nothing or trinkets, each a third of the time (36, 24 and 40 of 100 there); the sum in ruins is drawn once, not as three dice"""
+        x, y, _, n = self.units[i]
+        what, v = self.rnd() % 9, self.land.at(x, y)
+        if what == 1: what = self.rnd() % 3
+        elif what == 0:
+            if not (v & 32 or v < 24 and v & 7 == 1) or self.rumours & 56 == 56: return
+            self.rumours += 8
+        if what == 0: self.hoard(n, x, y, self.range(21, 40))
+        elif what == 2: self.pay_in(n, 10 * self.range(3, 24))
+
+    def rival_loots(self, n, v):
+        """they burn a village (AMIGA, hunk 86: treasure as for the player)"""
+        much = self.loot(natives.LEVEL[v['tribe']], v['flags'] & natives.CAPITAL, False)
+        if much: self.hoard(n, v['x'], v['y'], much)
 
     def pay_in(self, n, gold):
         self.purse[n] = min(FULL, self.purse[n] + gold)

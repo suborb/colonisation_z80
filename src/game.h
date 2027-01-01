@@ -286,6 +286,7 @@ uint8_t in_sight(uint8_t x, uint8_t y) __banked;             /* a square of the 
 void draw_where(void) __banked;                               /* the status line's second row */
 extern uint8_t vx, vy;                               /* the map square at the view's top left */
 void brave_in_town(uint8_t i, uint8_t k) __banked;
+uint8_t brave_at(uint8_t i, uint8_t x, uint8_t y) __banked;             /* tribes.c */
 void remove_unit(uint8_t i);
 uint8_t free_slot(void);
 
@@ -304,6 +305,14 @@ uint8_t can_attack(uint8_t i, uint8_t d) __banked;
 void ask_fight(uint8_t i, uint8_t d) __banked;
 void fight_key(uint16_t keys) __banked;
 uint8_t treasure_home(uint8_t i) __banked;
+void rival_finds(uint8_t i) __banked;
+void rival_loots(uint8_t n, uint8_t v, uint8_t level) __banked;
+void rival_cash(uint8_t i) __banked;
+void take_cargo(uint8_t i, uint8_t by) __banked;                 /* cargo.c */
+uint8_t prize_left(void) __banked;
+void prize_key(uint16_t keys) __banked;
+void draw_prize(void) __banked;
+void rival_hoard(uint8_t n, uint8_t x, uint8_t y, uint8_t much) __banked;
 void dig_in(void) __banked;
 
 uint8_t rebels_in(uint8_t k) __banked;
@@ -429,9 +438,10 @@ uint8_t enter_market(uint8_t i, uint8_t d) __banked;
 void barter_key(uint16_t keys) __banked;
 void draw_barter(void) __banked;
 
-/* ---- cities.c (code bank G).  The rules are in tools/cities.py. ---- */
+/* ---- cities.c (code bank Q).  The rules are in tools/cities.py. ---- */
 #define LOST_CITY 14                     /* in resource_map */
 extern uint8_t rumor;                    /* the screen of what was found, 0 when there is none */
+extern uint8_t rumours;                  /* how many were explored, at most 4; times 8, how many were of Cibola; 64: somebody would have vanished in one; saved */
 extern uint8_t fountain;                 /* so many more are to be chosen on the docks */
 void explore(uint8_t i) __banked;
 void rumor_key(uint16_t keys) __banked;
@@ -445,6 +455,24 @@ void lose_unit(uint8_t i) __banked;               /* combat.c */
 #define EV_LANDED 25                     /* enemies have come ashore near the town */
 
 /* ---- revolution.c (code bank G).  The rules are in tools/revolution.py. ---- */
+#define AID 7
+extern uint8_t aid[AID];                 /* saved as it is: */
+#define ALLY aid[0]                      /* the power that may join us in the war, */
+#define HIRER aid[1]                     /* and the one that hires out soldiers; */
+#define AID_FOOT aid[2]                  /* what the ally can still send */
+#define AID_HORSE aid[3]
+#define AID_GUNS aid[4]
+#define AID_SHIPS aid[5]
+#define PLOTS aid[6]                     /* bit n: power n bears us a grudge */
+#define SECRET 1                         /* pact_until: at war with us, and we do not know it yet */
+void find_allies(void) __banked;
+void help_lands(void) __banked;
+uint8_t secret(uint8_t n) __banked;
+void piracy(uint8_t n) __banked;
+void betrayed(uint8_t i, uint8_t kind) __banked;
+uint8_t treaty(uint8_t n) __banked;
+uint8_t open_war(uint8_t a, uint8_t b) __banked;
+uint8_t sneak_due(void) __banked;
 #define CAUSE 7
 extern uint8_t cause[CAUSE];             /* saved as it is: */
 #define rebellion cause[0]               /* one of these: */
@@ -465,12 +493,10 @@ void tidings(void) __banked;             /* tales.c: as a turn ends, what the ca
 #define FORCE_1 15
 #define FORCE_2 14
 #define FORCE_3 8
-#define HELP 100                         /* next_father, while France considers helping us; joined, when she does */
-#define HELP_BELLS 6
+#define HELP 100                         /* next_father, while another power considers helping us; joined, when it does */
 #define MAJORITY 50
 #define GRUDGE 50
 #define WAR_ROOM 152
-#define EV_FRIENDS 26                    /* help has come to the town */
 #define EV_INVASION 27                   /* the King's men have landed near it */
 extern uint8_t declaring;                /* the question is on the screen */
 void cause_start(void);                  /* (main code) */
@@ -575,8 +601,12 @@ uint8_t tutor_map(void) __banked;       /* for the chosen unit; */
 uint8_t tutor_here(uint8_t europe) __banked;    /* in the open town, or in Europe: TUTOR or 0 */
 void draw_tutor(void) __banked;
 /* tales.c: what is told in a box of its own, in the Amiga's words */
+#define DISK_FAILS 10                   /* hint_due(): no hint, but a message of disk.c */
 #define TALE_BOX 8                      /* hint */
-enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES,      /* reports; */
+void tell_gift(uint8_t good, uint8_t tons, uint8_t town, uint8_t tribe) __banked;
+uint8_t enough_wagons(void) __banked;
+enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES, TALE_FLEET, TALE_CARGO, TALE_FOOD, TALE_GIFT, TALE_WAGONS, TALE_ARMY,      /* reports; */
+       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS,       /* war; */
        TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;
@@ -606,6 +636,7 @@ void battles_forget(void) __banked;
 #define EV_NO_FOOD 209
 #define EV_LOW_FOOD 210                  /* `much` is left */
 #define EV_OUT_OF 211                    /* there is no raw material arg at all */
+#define EV_WAGONS 213                    /* (only for still(): there may be no more wagon trains) */
 #define EV_CARGO 212                     /* another 100 tons of good arg */
 uint8_t unwanted(uint8_t kind, uint8_t k, uint8_t arg) __banked;     /* notice.c */
 void town_words(uint8_t much) __banked;
@@ -627,14 +658,18 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 16                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 18                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 3
+#define AUTO_FILE 4                     /* (3 is the hall of fame) what is written by itself at the start of each turn */
+extern uint8_t autosave;                /* is it?  Like the music it is no part of a game */
+uint8_t save_auto(void) __banked;
+void old_game(uint8_t version) __banked;                /* older.c */
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
 #define MESSAGE 2
 enum { NOT_SAID, SAVED, FAILED, NO_GAME, DAMAGED_GAME, BROKEN };         /* disk_said */
 extern uint8_t disk, disk_pick, disk_said;
-extern uint16_t slot_turn[SLOTS];     /* the turn each saved game is at, 0: none */
+extern uint16_t slot_turn[SLOTS + 1];     /* the turn each saved game is at, 0: none */
 void open_disk(void) __banked;
 void disk_key(uint16_t keys) __banked;
 void draw_disk(void) __banked;
@@ -749,7 +784,8 @@ void order_build(void) __banked;
 void colony_turn(void) __banked;                  /* a turn for all the player's colonies, */
 void rivals_turn(void) __banked;                  /* and for the other powers' (tools/rivals.py) */
 extern int16_t pilgrims[4];
-extern uint16_t purse[4];                /* the rivals' gold */
+extern uint16_t purse[4];                /* the rivals' gold; the first is the King's, for his army (army.c) */
+void kings_army(void) __banked;
 #define FULL_PURSE 60000u
 #define RICH 1000                        /* a power with so much pays */
 #define HIRE 600                         /* for a colonist */

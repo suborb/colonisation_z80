@@ -51,6 +51,7 @@ WINDOWS rule may differ on the Amiga (but see the save pair above). `tools/econo
 - Settled by the reference: unit col7 x32 = hammers (at least 39), col8 x10 = tools; building tools x10. Save record: 149 warehouse level, 194 and 198 (u32) the bells and
   what they are measured against (0 <= bells <= that in all 387 records), 0x1c bit 0x40 = on the ocean (all 387 agree).
 - Differences on purpose: the last colonist does not starve; a finished building clears the order; the warehouse limit is exact (the original lets 1 ton over); a pioneer from the save is taken to have 100 tools (all of them do).
+- AMIGA (hunk 93 +$1F8): no more wagon trains than towns: one that is finished waits, with its hammers, and it is told (@NOMOREWAGONS).
 - Schools: TABLE (the JOB table's third column, @NOTEACHER ... @UNIV3, @TRAIN...): which school a trade needs, how many teachers, who becomes what. GUIDE (the official strategy guide, pp. 49-50, and players' tests, as told on
   https://civilization.fandom.com/wiki/Education_(Col)): 4, 6 or 8 turns; the first in the town's list is taught; rebels do not teach faster, though the game's text says so; only sugar, tobacco, cotton and furs are learned on the job.
   MANUAL: Clear Specialty; no leaving below 3 people with a stockade. PORT: the odds of learning on the job (about 1 in 50 a turn, 1 in 256 for criminals and servants, half that if there is such an expert anywhere); the last colonist stays.
@@ -161,7 +162,13 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - On a village's land (within 1 square; 2 or 3 for the advanced tribes), unless bought: clearing angers the tribe by 5 and the difficulty, a road by 3 and the difficulty; twice at 2 squares, three times beside it.
 - Differences on purpose (PORT): the keys; no work inside a town; work that is interrupted starts again.
 - PORT: their pioneers are not shown. Every 8 turns a town plows a field it works, or builds a road there, for 20 tools, or 100 gold when its power has 1000 (about 60 by turn 180; their growth stays much the same).
-- PORT: their wagon trains and merchant ships go from town to town, another every 16 turns; whoever of theirs steps on a lost city gets 100 to 800 gold.
+- PORT: their wagon trains and merchant ships go from town to town, another every 16 turns.
+- AMIGA (hunks 45, 83 and 86), @LOOTFOREIGN: the other powers find treasure in lost cities (2100 to 4000 gold in a city of Cibola) and in villages they burn, as the player does. It is a unit that makes for their nearest
+  town and can be captured on the way; there the whole of it is theirs, and spies report it. PORT: beside the town is near enough; less happens to them in a lost city than to the player (treasure, 30 to 240 gold, or
+  nothing). The seven cities of Cibola are for all together.
+- AMIGA (hunk 86 +$85A), @CARGOCAPTURE: a ship that beats another takes its cargo, a hold at a time while there is room, and each is told. @PICKACARGO: the player is asked which, one after another, until he has no room
+  or wants no more. PORT: only when it was he who attacked; else his ship takes what it can. The other powers' ships
+  carry nothing that is seen, so a trader of theirs that he beats has up to three holds of 20 to 100 tons, of anything but food; one with settlers or soldiers has none.
 
 ## Implemented: tools/land.py = the second half of src/pioneer.c (the natives' land)
 - WINDOWS: a tribe that has met us objects to a field, a clearing or a road within its village's reach, unless the square is settled; leave it, pay, or take it. The price: (the tribe's level + twice the
@@ -187,9 +194,9 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: who meets (a unit within 2 squares of a town, one pair of powers a turn), the measure of strength, the coin tossed among rivals; soldiers attack at odds of 1 to 2 or better and march on enemy towns
   within 12 squares of home; no power loses its last town to a computer's soldiers; a dead unit's slot is used again.
 - TABLE (@SIEGES, @PIRACY, @APOSTATES, @HEATHEN, @WANTSTUFF, @GIVECASH, @MERCENARIES): withdraw the soldiers beside our towns, or your privateers; cancel a treaty with our enemy; join us against a tribe; goods as reparations;
-  gold to be spared; soldiers for hire. MANUAL: privateers attack without breaking a treaty, though rumors travel; mercenaries are offered from about 5000 gold on, and are veterans.
+  gold to be spared; soldiers for hire. MANUAL: privateers attack without breaking a treaty, though rumors travel (AMIGA, hunk 47 +$42C: an attack by one is found out 1 to 5 times in 101, by the level, when that power is as strong as we are. It bears us a grudge, and once the treaty has run its time it drops it, 1 turn in 4, and does not say so (hunk 83 +$721A): its attack is then told as @SNEAK. PORT: until then no fort fires, and it does not come to talk; src/army.c); mercenaries are offered from about 5000 gold on, and are veterans.
 - PORT, since the files give no figures (all at the top of tools/powers.py): which demand comes first, half the biggest store and at most 100 tons, a quarter of their purse and at most 1000, 200 gold a mercenary times the
-  difficulty level and one, war half the time when we deny our privateers, and 1 attack in 8 by a privateer found out. What is withdrawn is in Europe at once. Mercenaries come to the biggest town.
+  difficulty level and one, war half the time when we deny our privateers. What is withdrawn is in Europe at once. Mercenaries come to the biggest town.
 - TABLE (@SIGNTREATY, @DECLAREWAR): the status line tells of their treaties and wars with each other.
 - Not in: a treaty that divides the land (@WORTHY): the files have its text, and nothing says what it does; anything of theirs after independence. What the
   player can ask of them: tools/envoys.py below.
@@ -207,23 +214,33 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   the price, the kind worth most. Not interested when their warehouse is full of it, or they have neither gold nor goods to give. A bargain takes the rest of the trader's moves.
 
 ## Implemented: tools/cities.py = src/cities.c (the lost cities)
-- TABLE (the game's messages @LOSTCITY1-9, @BURIAL1-3, @SCREWED): what can be found. TABLE (Pedia): with de Soto always something good.
-- PORT, the original's figures are not known: the chances (ordinary people, scouts, seasoned scouts), the sums, five immigrants for the Fountain of Youth, chosen as @LOSTCITY0 asks; the offended tribe is that of the
-  nearest village within 5 squares, and without one nobody is offended. With no room for new units there is gold instead.
-- PORT: 36 cities, placed by tools/mkdata.py; the saves cannot show where they were, as nearly every square has been visited. In the resource map a city is number 14, so it is drawn and saved with it. Only the player finds
-  them; a town built on one by another power ends it. Native owners ask as much for its land as for a prime resource's.
+- AMIGA (hunk 45): one of nine things, each as likely: the Fountain of Youth, a city of Cibola, ruins, burial mounds, nobody comes back, nothing, a chief's gift, holy shrines, survivors. Then:
+  - The Fountain (eight immigrants, chosen as @LOSTCITY0 asks) is only in warm green land and from the fourth city explored on. The seven cities of Cibola (2100 to 4000 gold, 1000 more for each level of a
+    scout) are only in deserts, hills and mountains. Elsewhere it is nothing, or sometimes something bad.
+  - A scout has a level of 1, a seasoned one 2: nobody comes back half or a third as often. The first to be lost comes upon burial mounds instead, and few people in few towns lose nobody.
+  - Hernando de Soto helps scouts only: a level more, and instead of nothing or something bad another thing is drawn.
+  - Ruins: 30 to 240 gold, more for scouts; a gift: 8 to 80. Shrines anger a tribe with a village within 2 squares.
+  - Mounds: a quarter of the time nothing, else trinkets (30 to 240 gold) or a treasure of 2200 to 3600; scouts do better. The nearer a village, the likelier its tribe takes it amiss, whatever was found.
+- PORT: people are those in the towns; with no room for new units there are ruins or trinkets instead.
+- PORT: 36 cities, placed by tools/mkdata.py; the saves cannot show where they were, as nearly every square has been visited. In the resource map a city is number 14, so it is drawn and saved with it. What the others
+  find is told under their voyages; a town built on one by another power ends it. Native owners ask as much for its land as for a prime resource's.
 
 ## Implemented: tools/revolution.py = src/revolution.c (the War of Independence)
 - TABLE (the game's messages): half the people must be for it; it ends the turn; whoever is at sea or in Europe is seized; no Europe, new towns or attacks on foreign towns during the war; angry tribes are armed by the King; veterans
   become the Continental Army; bells bring another power's help; the land helps our attacks on the King's men outside towns; what wins and what loses the war.
 - SAVE: the King's army, four words at 0x6A of the file (regulars, cavalry, men-o-war, artillery): 31, 15, 8 and 14 at this difficulty in a new game. tools/mkdata.py refuses a save with another army.
-- PORT, the original's figures are not known: the army grows by one every 16 turns; waves of 6, every second turn, within 2 squares of a port taken at random; odds of 1 to 2 or better make them attack (tools/combat.py rival_turn), and
-  they march on any town; surrender below half; six times the bells of a first father for France's help, always France; anger of 50 for a tribe to side with the King; the fall of 1849 as the end (@SOONRETIRING1).
+- PORT, the original's figures are not known: waves of 6, every second turn, within 2 squares of a port taken at random; odds of 1 to 2 or better make them attack (tools/combat.py rival_turn), and
+  they march on any town; surrender below half; anger of 50 for a tribe to side with the King; the fall of 1849 as the end (@SOONRETIRING1).
+- AMIGA (hunk 70 +$17CA, +$16BE, +$1230; hunk 49 +$A48): the powers are compared as we declare: 3 for a ship, 2 for a town, 1 for each of their people. The weakest is out of it, the strongest hires out mercenaries, and the one between
+  joins us (@INTERVENTION) after 2000 liberty bells and 1500 more for each level of difficulty. How much it sends depends on its people, soldiers, frigates and privateers and on the level: each turn a man-o-war brings at most 2
+  cavalry, 2 guns and for the rest infantry (@INTERVENE), to a town of ours taken at random, the bigger the likelier, if it is by the sea.
 - PORT: the other powers' units go home and their towns stand still, to make room in the table of units.
 - Simulated wars from turn 160, 6 towns near each other with 1 to 5 veterans, guns and dragoons each: who attacks what lands won 67 of 288 (51 of 96 before the rules below were added), who sat still lost all 24.
 - MANUAL: on the first turn each town where at least half are for us musters veterans into the Continental Army, more where more are for us (PORT: of its people, (percent - 40) / 60, at least one): first soldiers in
   the town, then veterans at work, who take 50 muskets each (TABLE: @CANTMOBILIZE; src/rally.c).
 - MANUAL: in the war the King's troops attack towns with 50% more, ours too once help has come, and the attacker of a town has as many per cent more as people there are on his side.
+- AMIGA (hunk 70 +$1B34, @KINGBUY; src/army.c): before the war the King puts 10 gold aside each turn and 8 more for each level of difficulty; twice that from 1600, and twice again from 1700 and from 1750. With 1800 he
+  adds the unit his army lacks most (a third as many cavalry as regulars, a quarter as many guns, a man-o-war for every ten), and it is told.
 - TABLE: Parliament votes more troops (@KINGMOBILIZE; PORT: one unit every 8 turns); loyalists take up arms (@TORYUPRISING; PORT: one man, one turn in four, near a town taken at random, if most there are Tories).
 - MANUAL: men-o-war attack ships and blockade ports (PORT: up to four stay for it); smugglers pay custom houses half; the power that may join us offers mercenaries (PORT: every 8 turns, if there is the gold).
 
@@ -233,6 +250,8 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - Not in: more points for declaring early (the manual gives no figure).
 
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
+- AMIGA (@GAMEOPTIONS, hunk 64): Autosave writes a file of its own at each turn, and another every tenth year. PORT: only the first; it waits until everything the turn brought has been answered; the option is not saved.
+  When the card cannot be written it says so and is switched off.
 - Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; about 22 KB. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
   the War of Independence. Version 4 the villages burned, 5 the squares seen (an older game shows the whole map), 6 the tribes' wars with other powers. Older games can still be loaded: the rivals start with no gold, the King with his first army.
 - A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
@@ -298,6 +317,8 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (the game's messages): demands for goods or gold as reparations, begging for food, a complaint, a declaration of war; a missionary asks a tribe to attack a power for gold, or denounces another power's
   mission (its converts burn it and erect yours, or burn your missionary); the other powers' missionaries do the same; spies report raids on other powers' towns.
 - MANUAL: a foreign mission makes a village more alarmed at everybody else, an own one less; Jesuits are better at all of it. SAVE: a village keeps the power whose mission it has.
+- AMIGA (hunk 94 from +$4C0): a brave who meets a wagon train of yours, when his village is as angry as for a demand, wants all that is in its first hold. Handed over, it soothes the tribe by its price in Europe;
+  if not ("Circle the wagons"), the village is angrier by 128. PORT: only when the brave comes to the wagon train, not the other way round.
 - PORT, since the files give no figures: how much is asked (half of what the town has most of, at most 50 tons; else gold; food a quarter), what refusing and giving do to the tribe, the price of a war, its 20
   turns, the chances of a denunciation, and how often rival missionaries come (1 turn in 8, to villages within 8 squares of their towns). All of it is at the top of tools/tribes.py.
 - One question or report a turn; a tribe that declares war while another matter is up says so the next turn. Missions of other powers are founded without a missionary walking there.
@@ -341,6 +362,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - PORT: the twelve entries under Miscellaneous are our own words, as the Amiga's files have only their titles; who thinks of emigrating is in the Religious report; lists are read by pages.
 
 ## Implemented: src/woodcut.c (reference: tools/woodcuts.py)
+- PORT: the woodcuts are not kept in the memory: they are at the end of the .nex, after the title and the victory picture, or on the Aquarius+'s disc, and read when one is shown.
 - WINDOWS (the Amiga's program): a picture the first time that: a ship is next to land; a colony is founded; a tribe is met (the Aztecs and the Inca have their own); the Pacific is sighted; a village is entered; the Fountain of
   Youth is found; a ship reaches Europe with cargo; another power is met; a colony is raided; a colony burns; and at the declaration of independence. The file has one more (COLONY DESTROYED) that nothing shows.
 - SAVE: the word at 0x9A has a bit for each that has been seen. The settled America begins with four seen, as in its save.

@@ -413,7 +413,7 @@ def make_war_h(out, d):
     assert [regulars, cavalry, guns, ships] == r.FORCE0, 'the army in src/game.h and tools/revolution.py is not the one of this save'
     row = lambda v: ', '.join(map(str, v))
     (out / 'war_tab.h').write_text('/* made by tools/mkdata.py from tools/revolution.py */\n'
-        f'static const uint8_t war_force[] = {{ {row(r.FORCE)} }}, war_wave[] = {{ {row(r.WAVE)} }}, war_friends[] = {{ {row(r.FRIENDS)} }};\n')
+        f'static const uint8_t war_force[] = {{ {row(r.FORCE)} }}, war_wave[] = {{ {row(r.WAVE)} }};\n')
     (out / 'rally_tab.h').write_text('/* made by tools/mkdata.py from tools/revolution.py */\n'
         f'static const uint8_t rally_force[] = {{ {row(r.FORCE)} }};\n#define MILITIA {r.MILITIA}\n')
 
@@ -468,9 +468,7 @@ def make_cities_h(out, d, info):
     names = [n for n, _ in sorted(((k, v) for k, v in vars(c).items() if k in ('NOTHING', 'VANISHED', 'SHRINES', 'MOUNDS', 'SURVIVORS', 'GIFT', 'RUINS', 'CIBOLA', 'FOUNTAIN', 'SACRED', 'EMPTY', 'TRINKETS', 'HOARD')), key=lambda t: t[1])]
     row = lambda v: ', '.join(map(str, v))
     (out / 'city_tab.h').write_text('/* made by tools/mkdata.py from tools/cities.py */\n' + ''.join(f'#define {n} {i + 1}\n' for i, n in enumerate(names))
-        + ''.join(f'#define {n} {getattr(c, n)}\n' for n in ('NEAR', 'YOUTH', 'SHRINE_ANGER', 'GRAVE_ANGER')) + f'#define DIG_BAD {sum(c.DIG[:2])}\n'
-        + f'static const uint8_t city_chance[] = {{ {row(sum(c.CHANCE, []))} }}, city_bad[] = {{ {row(sum(k[:3]) for k in c.CHANCE)} }}, dig_chance[] = {{ {row(c.DIG)} }};\n'
-        + ''.join(f'static const uint8_t sum_{n}[] = {{ {row([0] + [c.SUM.get(i, (0, 0))[j] for i in range(1, len(names) + 1)])} }};\n' for j, n in enumerate(('least', 'most'))))
+        + ''.join(f'#define {n} {getattr(c, n)}\n' for n in ('YOUTH', 'GRAVE_ANGER', 'WARM', 'SEVEN', 'SPARED')))
 
 
 def main(save, out):

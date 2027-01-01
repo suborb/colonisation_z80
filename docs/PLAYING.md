@@ -172,6 +172,8 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
   have met: send somebody on foot first, or wait for their braves to come to a town.
 - Tribute: a soldier or dragoon who steps towards a village can demand it instead of attacking (the third line), and so can a scout inside. If they give in, goods arrive in your nearest town. The more soldiers you have within 2
   squares, and the smaller the village, the better the chance. Every demand angers the tribe, a capital's three times as much; a village that has paid will not pay again for up to 16 turns.
+- The King's army grows while you wait: now and then you are told that he has added a unit to it, more often in later years and on harder levels.
+- You can have as many wagon trains as you have towns. Angry braves may stop one and demand what is in its first hold.
 - Braves who come to your towns bring gifts, food when you are short, and converts if their village has a mission of yours. Big towns and soldiers near a village make it angry; trade, gifts
   and missions calm it.
 - Braves whose people are uneasy ask instead: for goods from the town, or gold, as reparations; a friendly tribe that is short of food begs for some. Giving calms them, refusing makes
@@ -195,12 +197,15 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Names: a new game asks for yours, the first land for the country's, each new town for its own. Type one, or press Enter for the one that is offered. The country is offered as New England, New France, New Spain or New Netherlands, as your nation has it. **R** in a town, or a click on its name, gives it another.
 - Loading on the map: **L** and **U** for a ship or a wagon train that is in a town of yours list what can be loaded or unloaded, up to 100 tons at a time.
 - **Retire** in the Game menu ends the game: your score, the hall of fame (the five best, in the file colony4.sav beside the saved games; "View Hall of Fame" at the title), and the title again. So does the end of the game.
+- **Autosave** (Game menu, Options): the game is also saved by itself at the start of each turn, in colony5.sav, never over one of yours. It takes about half a second. "Load the autosave" is the last line of the
+  page of saved games. It is on whenever the program starts.
 - Saving: the Game menu (or the Congress). Three slots, each with the turn it was saved on. The files are colony1.sav to colony3.sav in the folder the game was started from. A new
   save replaces the old one only when it is complete, and a damaged file is refused. Loading throws away the game being played without asking again. Saved games keep working in later versions of the
   program unless its notes say otherwise.
 - Peace and war: when your people and another power's come near each other's towns, they offer you peace. From turn 80 the stronger ones demand gold: pay, or it is war, and
   if you cannot pay it is war at once. An agreement holds for 16 turns. Their soldiers then march on towns within 12 squares of their own and take any that nobody defends, though never your last one.
-  Attacking somebody you have peace with breaks it, except with a privateer, which flies no flag: they seldom find out. Benjamin Franklin keeps them all friendly. From about turn 60 they may send warships: frigates in a war, privateers even in peace. A warship beside yours can slow her, and one with more guns may chase and sink her; you can attack a privateer without breaking a peace. The rivals make peace and war with each other too.
+  The ship that wins takes the loser's cargo, as much as there is room for: leave some holds of a privateer empty. When you attacked, you choose which, one cargo at a time.
+  Attacking somebody you have peace with breaks it, except with a privateer, which flies no flag. Now and then a power that is as strong as you finds out and bears you a grudge: it drops the treaty without telling you, and attacks. Benjamin Franklin keeps them all friendly. From about turn 60 they may send warships: frigates in a war, privateers even in peace. A warship beside yours can slow her, and one with more guns may chase and sink her; you can attack a privateer without breaking a peace. The rivals make peace and war with each other too.
 - The other powers may also want your soldiers away from their towns, your privateers off the sea, an end to your treaty with their enemy, or goods; to refuse a demand is war (a request you may refuse). Whoever you withdraw is
   sent to Europe, and you must fetch them. Weaker ones may pay to be spared, and with 5000 gold in your purse their Kings offer you trained soldiers, who come to your biggest town.
 - Ships come from Europe for the rivals, at most one every 16 turns for each. In peace one may bring settlers, who found a new town on a free piece of coast. In war it brings two veteran soldiers, who land
@@ -226,14 +231,15 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Every second turn some 6 of the King's men land within 2 squares of one of your ports ("the King lands!"), and attack from the next turn on. Attack them first, from outside your towns: the land then helps you as it helps
   braves. Up to four men-o-war stay to blockade your ports and attack your ships, and Parliament sends him more men every 8 turns. The Congress screen now shows what he has left. You win when he holds no town and has lost more than half of his men; so take back what he
   takes. You lose when he has all your ports or nine tenths of your people, or if it is not won by 1850. On the first turn your veterans join the Continental Army in towns where at least half the people are for independence: soldiers there first, then veterans at work if the town has 50 muskets for each. The more
-  rebels in a town, the harder you hit when you retake it and the less the King does when he attacks; where most are Tories, some take up arms for him. Custom houses get half price from smugglers, and France may offer you mercenaries.
-  Liberty bells bring France in: cavalry, guns, regulars and a man-o-war, to your biggest port.
+  rebels in a town, the harder you hit when you retake it and the less the King does when he attacks; where most are Tories, some take up arms for him. Custom houses get half price from smugglers, and another power may offer you mercenaries.
+  Another power may join you: when you declare independence you are told which, and how many liberty bells it takes (2000, and 1500 more for each level of difficulty). Then a man-o-war comes each turn with up to six units, to one of your ports, until it has no more ships.
 
 - With Jan de Witt in your Congress, a ship or wagon train can trade with a power you have peace with: move it into one of their towns and choose a cargo. They offer goods, gold or both;
   take one, or neither. They pay the price in Europe without the King's tax, and half as much again for what they are short of, but never more gold than their power has. A bargain ends the trader's turn.
 - The gold masks on the map are lost cities. Move somebody on foot (or a wagon train) onto one: there may be gold, treasure to take to a port, people who join you, a gift, the Fountain of Youth
-  (choose five emigrants, who wait on the docks), or nothing; or an angry tribe, or your people are never seen again. Scouts fare better, seasoned scouts best; with Hernando de Soto in the Congress it is
-  always good. Burial mounds: you choose whether to dig. Games saved before this was added have no lost cities.
+  (choose eight emigrants, who wait on the docks), or nothing; or an angry tribe, or your people are never seen again. Scouts are lost less often, seasoned scouts least; with Hernando de Soto scouts
+  always find something good. Look for the Seven Cities in deserts, hills and mountains, and for the Fountain in warm green land. Burial mounds: you choose whether to dig. Games saved before this was added have no lost cities.
+  The other powers find treasure too, there and in villages they burn: you can capture it before it comes to a town of theirs. When it does, your spies tell you.
 
 Mines run out in the end, sooner the more is dug. A convert left outside a town for 8 turns goes home. With no town at all the game ends from 1600 on, and you are told why. Games saved by earlier versions still load, and go on to 1800.
 

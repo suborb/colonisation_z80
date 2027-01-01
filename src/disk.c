@@ -7,7 +7,8 @@
 #include "saves.h"
 
 uint8_t disk, disk_pick, disk_said;
-uint16_t slot_turn[SLOTS];
+uint16_t slot_turn[SLOTS + 1];
+uint8_t autosave = 1;
 static uint8_t head[DISK_HEAD];
 
 extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], v_refused[], v_sold[], v_bought[], t_met[], t_count[];     /* natives.c, in bank D */
@@ -41,7 +42,7 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN }, { &tutored, 2, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN }, { &tutored, 2, IN_MAIN }, { &rumours, 1, IN_MAIN }, { aid, AID, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13: new ones go at the end, and an old game is read without them) */
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define VERSION (head[4] & 31)          /* (above it the turn's high byte) */
@@ -153,23 +154,7 @@ static uint8_t load_game(uint8_t slot)
     plat_file_close(0);
     if (!ok || !open_slot(slot))
         return DAMAGED_GAME;
-    for (ok = 1; ok < 4; ok++)                          /* (what a game of version 1 does not say) */
-        purse[ok] = 0;
-    cause_start();                                      /* (nor one of version 2, */
-    burned = 0;                                         /* nor of version 3, */
-    if (VERSION < 5)                                    /* nor of version 4, where all could be seen) */
-        memset(seen_bits, 255, BITS);
-    memset(tribe_foe, 0, 9);                            /* (nor one of version 5) */
-    no_orders();                                        /* (nor of 6) */
-    no_setup();                                         /* (nor of 7) */
-    cuts_seen = SCENARIO_CUTS;                          /* (nor of 9) */
-    memset(income, 0, 64);                              /* (nor of 10) */
-    mark_villages();
-    forget_names();                                     /* (nor of 11) */
-    sailing = 0;
-    turn = 0;                                           /* (nor of 13) */
-    town_off = 0;                                       /* (nor of 14) */
-    tutored = 0xFFFF;                                   /* (nor of 15: who has played so far is no beginner) */
+    old_game(VERSION);
     ok = pass(TAKE);
     plat_file_close(0);
     if (VERSION < 14) {
@@ -187,13 +172,23 @@ static uint8_t load_game(uint8_t slot)
     return ok ? 0 : BROKEN;                             /* (it was whole a moment ago: the card is failing) */
 }
 
+uint8_t save_auto(void) __banked                        /* a new turn has begun.  1: it could not be saved, which he is told, and it is not tried again */
+{
+    if (save_game(AUTO_FILE) == SAVED)
+        return 0;
+    autosave = 0;
+    disk = MESSAGE;
+    disk_said = FAILED;
+    return 1;
+}
+
 void open_disk(void) __banked
 {
     uint8_t s;
 
-    for (s = 0; s < SLOTS; s++) {
+    for (s = 0; s <= SLOTS; s++) {
         slot_turn[s] = 0;
-        if (open_slot(s)) {
+        if (open_slot(s == SLOTS ? AUTO_FILE : s)) {
             slot_turn[s] = head[5] | (uint16_t)(head[4] >> 5) << 8;
             plat_file_close(0);
         }
@@ -212,12 +207,12 @@ void disk_key(uint16_t keys) __banked
     if (keys & (DIR_S | DIR_N))
         do {
             if (keys & DIR_S)
-                disk_pick = disk_pick == 2 * SLOTS ? 0 : disk_pick + 1;
+                disk_pick = disk_pick == 2 * SLOTS + 1 ? 0 : disk_pick + 1;
             else
-                disk_pick = disk_pick ? disk_pick - 1 : 2 * SLOTS;
+                disk_pick = disk_pick ? disk_pick - 1 : 2 * SLOTS + 1;
         } while (title && disk_pick && disk_pick <= SLOTS);         /* (at the title there is nothing to save) */
     else if (keys & (KEY_BUILD | KEY_OPEN)) {
-        disk_said = !disk_pick ? 0 : disk_pick <= SLOTS ? save_game(disk_pick - 1) : load_game(disk_pick - 1 - SLOTS);
+        disk_said = !disk_pick ? 0 : disk_pick <= SLOTS ? save_game(disk_pick - 1) : load_game(disk_pick > 2 * SLOTS ? AUTO_FILE : disk_pick - 1 - SLOTS);
         disk = disk_said ? MESSAGE : 0;
         news = 0;
     }

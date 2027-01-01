@@ -1,10 +1,10 @@
-/* The War of Independence: the King's army, the declaration, his landings, help from France, and how it ends.  The rules and where they come from are in tools/revolution.py: tools/play_check.py compares this with it.
+/* The War of Independence: the King's army, the declaration, his landings, help from another power, and how it ends.  The rules and where they come from are in tools/revolution.py: tools/play_check.py compares this with it.
    In code bank G (bank 35).  Its variables are in the main memory, as the other banks ask about them. */
 #include <string.h>
 #include "game.h"
 #include "texts.h"
 
-uint8_t cause[CAUSE], declaring;
+uint8_t cause[CAUSE], aid[AID], declaring;
 
 void cause_start(void)                                  /* also for a saved game from before there was a war */
 {
@@ -57,6 +57,8 @@ static void declare(void)
     boycott = 0;
     liberty = 0;
     next_father = HELP;
+    find_allies();
+    tell_tale(TALE_CONSIDER, ALLY, 255);
     for (i = 0; i < 3; i++) {                           /* (the pairs of powers with the player) */
         pact[i] = PEACE;
         pact_until[i] = NEVER;
@@ -150,20 +152,13 @@ void revolution_turn(void) __banked                              /* after the ri
 {
     static uint8_t i, k, here;
 
-    if (!rebellion) {
-        if ((TICK & 15) == 0)
-            force[(TICK >> 4) & 3]++;
+    if (!rebellion)                                     /* (his army before the war: army.c) */
         return;
-    }
     if (joined == HELP) {
         joined = NONE;
-        k = biggest_port();
-        if (k != NONE) {
-            for (i = 0; i < sizeof(war_friends); i++)
-                new_unit(war_friends[i], cx[k], cy[k], NO_SPECIALTY);
-            word_of(EV_FRIENDS, k);
-        }
+        tell_tale(TALE_JOINS, ALLY, biggest_port());
     }
+    help_lands();
     here = 0;                                           /* men-o-war go back: those not needed here, and one when all are here and there are more men to bring */
     for (i = 0; i < nu; i++)
         if (unation[i] == KING && utype[i] == MAN_O_WAR && (++here > PATROL || (!force[3] && to_land()))) {
@@ -268,10 +263,13 @@ void draw_war(void) __banked                                     /* in its place
     piece("We lose if he takes all our ports, or nine tenths of our people, or if there is no end to the war by ", 1850, ".");
     next();
     if (next_father == HELP) {
-        piece("France may join us, for more liberty bells: ", liberty, " so far");
+        para_add(nation_name[ALLY]);
+        piece(" may join us, for more liberty bells: ", liberty, " so far");
         piece(" of ", freedom, ".");
-    } else
-        para_add("France is on our side.");
+    } else {
+        para_add(nation_name[ALLY]);
+        piece(" is on our side, with ", AID_SHIPS, " more ships to come.");
+    }
     next();
     para_add("Ships cannot sail to Europe.  Custom houses sell to smugglers.");
     para_end();

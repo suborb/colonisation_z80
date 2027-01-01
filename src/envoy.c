@@ -10,6 +10,8 @@ uint8_t envoy, e_unit, e_town, e_dir;
 #pragma bssseg BANK_36
 #include "combat_tab.h"
 #include "tribes.h"
+#include "tribe_text.h"
+static const char *const tribe_word[8] = { TRIBE_WORDS };
 
 #define SCOUT 5
 #define SEASONED 22
@@ -22,7 +24,7 @@ int16_t e_table[6][4];                  /* the report: towns, people, average to
 uint8_t e_list[8], e_n;           /* the tribes they could fight */
 static const uint8_t lines_of[10] = { 1, 4, 1, 4, 4, 2, 3, 1, 1, 1 };
 
-uint16_t muster(uint8_t n)                       /* the attack of a power's soldiers and guns */
+uint16_t muster(uint8_t n) __banked /* the attack of a power's soldiers and guns */
 {
     static uint8_t i, t;
     static uint16_t sum;
@@ -336,7 +338,7 @@ static void draw_report(void)
         para_to(12);
         para_add(nation_name[pair_b[i]]);
         para_to(26);
-        para_add(pact_name[pact[i]]);
+        para_add(pact_name[i < 3 && secret(i + 1) ? PEACE : pact[i]]);
         para_end();
     }
     if (!has_father(DE_WITT)) {

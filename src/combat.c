@@ -452,7 +452,7 @@ uint8_t fort_fire(uint8_t i) __banked                            /* ship i has j
         return 0;
     patrol(i);
     for (k = 0; k < nc; k++) {
-        if ((uint8_t)(cx[k] - x + 1) > 2 || (uint8_t)(cy[k] - y + 1) > 2 || pact_of(unation[i], cnation[k]) != WAR)
+        if ((uint8_t)(cx[k] - x + 1) > 2 || (uint8_t)(cy[k] - y + 1) > 2 || !open_war(unation[i], cnation[k]))
             continue;
         load_colony(k);
         guns = count_forts();
@@ -486,7 +486,7 @@ uint8_t fort_fire(uint8_t i) __banked                            /* ship i has j
 
 static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit i has lost to unit `by`: what becomes of it */
 {
-    static uint8_t t, w, h, n, sea;
+    static uint8_t t, w, n, sea;
 
     t = utype[i];
     w = utype[by];
@@ -501,14 +501,7 @@ static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit 
         }
     } else if (is_ship(t)) {
         if (sea) {
-            for (h = 0; h < nhold; h++)                 /* the cargo that there is room for */
-                if (hold_ship[h] == i) {
-                    n = hold_room(by, hold_good[h]);
-                    if (n > hold_tons[h])
-                        n = hold_tons[h];
-                    if (n)
-                        stow(by, hold_good[h], n);
-                }
+            take_cargo(i, by);
             if (range(1, guns_of[w] + hull_of[t]) > hull_of[t]) {
                 gone(i);
                 return GONE;
@@ -585,7 +578,7 @@ void ask_fight(uint8_t i, uint8_t d) __banked
     if (f_foe == NATIVE)
         f_foe = 8 + wtribe[o_village != NONE ? o_village : uspec[o_who]];
     f_who = o_who != NONE ? utype[o_who] : o_village != NONE ? VILLAGERS : TOWNSMEN;
-    f_breaks = f_kind != PRIVATEER && f_who != PRIVATEER && pact_of(PLAYER, foe()) == PEACE;
+    f_breaks = f_kind != PRIVATEER && f_who != PRIVATEER && treaty(foe());
     f_lines = 2;
     if (o_village != NONE && f_kind != ARTILLERY)
         f_lines = 3;
@@ -642,8 +635,12 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         offend(tribe, t);
     }
     won = wins();
-    if (foe() < 4 && !(o_who != NONE && utype[o_who] == PRIVATEER) && (utype[i] != PRIVATEER || !(rnd() & 7)))         /* (privateers fly no flag, but rumors travel) */
-        set_pact(PLAYER, foe(), WAR);
+    if (foe() < 4 && !(o_who != NONE && utype[o_who] == PRIVATEER)) {
+        if (utype[i] == PRIVATEER)                      /* (they fly no flag, but rumors travel) */
+            piracy(foe());
+        else
+            set_pact(PLAYER, foe(), WAR);
+    }
     umoves[i] = 0;
     if (slips_off(i)) {
         f_end = EVADED;
@@ -723,6 +720,10 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
 
 void fight_key(uint16_t keys) __banked
 {
+    if (fight == PRIZE) {
+        prize_key(keys);
+        return;
+    }
     if (keys & (DIR_N | DIR_S)) {
         if (fight == ASK)
             f_pick = keys & DIR_S ? (f_pick == f_lines - 1 ? 0 : f_pick + 1) : (f_pick ? f_pick - 1 : f_lines - 1);
@@ -732,7 +733,9 @@ void fight_key(uint16_t keys) __banked
         else if (fight == ASK && f_pick) {
             fight = RESULT;
             attack(f_unit, f_x, f_y);
-        } else
+        } else if (fight == RESULT && prize_left())
+            fight = PRIZE;
+        else
             fight = 0;
     }
 }
@@ -965,8 +968,10 @@ static void storm(uint8_t i, uint8_t x, uint8_t y)      /* one of them attacks a
     k = o_town;
     foe = d != NONE ? unation[d] : cnation[k];
     kind = d != NONE ? utype[d] : TOWNSMEN;
-    if (foe == PLAYER)
+    if (foe == PLAYER) {
+        betrayed(i, kind);
         set_upon(i, kind, x, y);
+    }
     j = wins();
     umoves[i] = 0;
     if (slips_off(i)) {
@@ -1079,9 +1084,19 @@ uint8_t rival_turn(uint8_t i) __banked                           /* a soldier or
         return ply(i);
     if (is_ship(utype[i]))
         return sea_turn(i);
+    goal = 0;
+    if (utype[i] == TREASURE) {                         /* to their nearest town */
+        for (k = 0; k < nc; k++)
+            if (cnation[k] == me)
+                towards(i, k);
+        if (goal && least < 2)
+            rival_cash(i);
+        else if (goal)
+            march(i);
+        return 1;
+    }
     if (attack_of[utype[i]] < 2)
         return 0;
-    goal = 0;
     if (embattled(me)) {
         if (umoves[i] >= 3) {
             start = rnd();

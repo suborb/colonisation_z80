@@ -237,7 +237,8 @@ uint8_t loot(uint8_t level, uint8_t capital) __banked     /* in hundreds of gold
 {
     static uint8_t n, cortes;
 
-    cortes = has_father(CORTES);
+    cortes = !(level & RIVALS) && has_father(CORTES);
+    level &= ~RIVALS;
     if (level < 2) {
         n = 0;
         if (range(0, level ? 2 : 6) == 0 || capital || cortes)

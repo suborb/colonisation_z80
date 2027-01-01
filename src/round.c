@@ -22,6 +22,7 @@ void end_turn(void) __banked
     freedom_level();
     colony_turn();
     taxes();
+    kings_army();
     i = joined;
     congress_turn();
     natives_father(i);                   /* (255: nobody joined) */
@@ -74,6 +75,8 @@ uint8_t draw_question(void) __banked            /* 0: there is none */
         draw_plea();
     else if (visit)
         draw_village();
+    else if (fight == PRIZE)
+        draw_prize();
     else if (fight)
         draw_fight();
     else if (talk)
@@ -112,4 +115,9 @@ void dig_in(void) __banked                                       /* U: the chose
             sel = i;
             return;
         }
+}
+
+uint8_t founds_at_once(void) __banked                   /* he joins the town or founds one with B; a pioneer, for whom that is a road, by way of the orders */
+{
+    return can_join(sel) || (utype[sel] != 2 && can_found(sel)) || order_now(DO_FOUND);
 }

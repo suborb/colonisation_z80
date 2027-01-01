@@ -91,7 +91,7 @@ void draw_score(void) __banked
     item(6, "Rebel sentiment", rebels, " ");
     item(7, "Villages burned", s_lost, s_lost ? "-" : " ");
     if (rebellion)
-        item(8, "Bells, France with us", s_bells, " ");
+        item(8, "Bells, with an ally", s_bells, " ");
     k = free_powers();
     if (rebellion == VICTORY)
         para_text(9, !k ? "Independence achieved:  doubled" : k == 1 ? "Independence achieved:  + half" : k == 2 ? "Independence:  + a quarter" : "Independence achieved");

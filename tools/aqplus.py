@@ -9,10 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS, OUT = ROOT / 'assets/common', ROOT / 'build/aqplus'
-CODE = [25, 24, 23, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 6, 43]
-DATA = [20, 21, 22, 26, 27, 32, 42, 47, 1, 0, 30]               # 26 and 27: the town's art, packed (pack_art()); 1: the tune that plays, with its player; 0: the sound that plays; 30: the towns' records
-DISC = [12, 13, 14, 15, 16, 17, 18, 19, 44, 45, 46, 4, 29, 43]         # read when needed, an 8 KB page at a time: pages.dat
-FILES = {b: [f'portraits_{b}.bin'] for b in DISC} | {4: ['music_4.bin'], 29: ['art_3.bin'], 43: ['letters.bin', 'portraits_43.bin']}              # (the last three for the Colonizopedia's texts in them; bank 43 itself has code here)
+CODE = [25, 24, 23, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 6, 43, 12]
+DATA = [20, 21, 22, 26, 27, 32, 47, 1, 0, 30]               # 26 and 27: the town's art, packed (pack_art()); 1: the tune that plays, with its player; 0: the sound that plays; 30: the towns' records
+DISC = [16, 17, 18, 44, 45, 46, 4, 29, 43]         # read when needed, an 8 KB page at a time: pages.dat
+FILES = {b: [f'portraits_{b}.bin'] for b in DISC} | {4: ['music_4.bin'], 29: ['art_3.bin'], 43: ['letters.bin', 'portraits_43.bin']}              # (4, 29 and 43 for the Colonizopedia's texts in them; bank 43 itself has code here)
+CUT_PAGE, CUT_PAGES = 96, (ASSETS / 'woodcuts.bin').stat().st_size // 8192 + 3           # tools/portraits.py: the woodcuts are after all those, and then the Amiga's texts (tools/texts.py)
 FIRST, MAIN5 = 32, 58                           # the RAM's first page; bank 5's, which is always at $8000 (the bootstrap has the program in pages 56 to 59)
 PAGE = {b: FIRST + i + 4 * (i > 23) - (i > 23) for i, b in enumerate(CODE + DATA)} | {5: MAIN5}         # (not 56 to 58)
 PICTURE = 61                                    # the picture in the memory, three pages: 256 x 192, a byte a pixel, the Next's colours
@@ -154,8 +155,9 @@ def gen():
     s = '; made by tools/aqplus.py\n'
     for b, p in PAGE.items(): s += f'        SECTION BANK_{b}\n        org     ${p:02X}0000 + ${0x8000 if b == 5 else 0xC000:04X}\n'
     (g / 'banks.inc').write_text(s)
-    where = lambda p: PAGE[p >> 1] | (p & 1) << 7 if p >> 1 in PAGE and p >> 1 not in DISC and p >> 1 != 5 and p != CACHE else 0x40 | 2 * DISC.index(p >> 1) + (p & 1) if p >> 1 in DISC else 0x40 | 2 * len(DISC) if p == CACHE else 0
-    t = '; made by tools/aqplus.py\npage_of:                                ; where each of the Next\'s 8 KB pages is: the page here, +$80 its upper half; $40 on, the number in pages.dat; 0 nowhere\n' + row(where(p) for p in range(96))
+    where = lambda p: PAGE[p >> 1] | (p & 1) << 7 if p >> 1 in PAGE and p >> 1 not in DISC and p >> 1 != 5 and p != CACHE else 0x40 | 2 * DISC.index(p >> 1) + (p & 1) if p >> 1 in DISC else 0x40 | 2 * len(DISC) if p == CACHE else 0x40 | 2 * len(DISC) + 1 + p - CUT_PAGE if p >= CUT_PAGE else 0
+    assert 2 * len(DISC) + 1 + CUT_PAGES <= 64
+    t = '; made by tools/aqplus.py\npage_of:                                ; where each of the Next\'s 8 KB pages is: the page here, +$80 its upper half; $40 on, the number in pages.dat; 0 nowhere\n' + row(where(p) for p in range(CUT_PAGE + CUT_PAGES))
     t += 'dat_pages:                              ; what is in colony.dat\n' + row([PAGE[b] for b in CODE + DATA + [5]] + [0])
     t += 'palettes:                               ; green and blue, red\n' + ''.join(row(shown(p)) for p in pals)
     t += 'pen_of:                                 ; the text\'s colour for each of the Next\'s\n' + row(pens)
@@ -194,7 +196,7 @@ def pack():
     sd = OUT / 'sd'; sd.mkdir(exist_ok=True)
     (sd / 'colony.dat').write_bytes(data)
     for f in ('colony.aqx', 'colony.bin'): (sd / f).write_bytes((OUT / f).read_bytes())
-    (sd / 'pages.dat').write_bytes(b''.join((ASSETS / f).read_bytes() for b in DISC for f in FILES[b]) + (ASSETS / 'portraits_47.bin').read_bytes())
+    (sd / 'pages.dat').write_bytes(b''.join((ASSETS / f).read_bytes() for b in DISC for f in FILES[b]) + (ASSETS / 'portraits_47.bin').read_bytes() + (ASSETS / 'woodcuts.bin').read_bytes() + (ASSETS / 'texts_aq.bin').read_bytes())
     (sd / 'music.dat').write_bytes(tunes()[0]); (sd / 'colony.snd').write_bytes((ASSETS / 'colony.snd').read_bytes())
     for n in range(2): (sd / f'picture{n}.dat').write_bytes((ASSETS / 'pictures.bin').read_bytes()[49152 * n:49152 * (n + 1)])
     for name, left in rows:

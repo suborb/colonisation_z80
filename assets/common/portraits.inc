@@ -20,21 +20,6 @@
         SECTION BANK_18
         BINARY "assets/common/portraits_18.bin"
 
-        SECTION BANK_12
-        BINARY "assets/common/portraits_12.bin"
-
-        SECTION BANK_13
-        BINARY "assets/common/portraits_13.bin"
-
-        SECTION BANK_14
-        BINARY "assets/common/portraits_14.bin"
-
-        SECTION BANK_15
-        BINARY "assets/common/portraits_15.bin"
-
-        SECTION BANK_19
-        BINARY "assets/common/portraits_19.bin"
-
         SECTION BANK_43
         BINARY "assets/common/portraits_43.bin"
 

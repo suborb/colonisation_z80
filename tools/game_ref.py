@@ -85,6 +85,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.rng = SEED
         self.turn = 1
         self.sel = 255
+        self.boxed, self.boxes = False, 0
         self.events = []
         self.congress_start(start)                                                                      # tools/congress.py's state
         self.natives_start(start['natives'])                                                            # tools/natives.py's state
@@ -193,7 +194,9 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
 
     def ai_turn(self):
         """the computer's units: a random walk (see src/game.c ai_turn)"""
-        for i in range(len(self.units)):
+        i = -1
+        while i + 1 < len(self.units):                  # (there may be more of them on the way: treasure)
+            i += 1
             u = self.units[i]
             if u[3] in (PLAYER, DEAD) or self.board[i] or self.flag[i] & combat.FORT:
                 continue
@@ -213,9 +216,15 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
                     if u[3] == NATIVE and town is not None:
                         self.brave_meets(i, town)
                         continue
+                    if u[3] == NATIVE and self.town_at(nx, ny) is None and self.brave_at(i, nx, ny):
+                        continue
                 if self.try_move(i, d):
                     if ship and self.fort_fire(i): break
-                    if not ship and u[3] in (1, 2, 3) and self.raze_city(*u[:2]): self.pay_in(u[3], 100 + 100 * (self.rnd() & 7))        # PORT: a lost city of theirs, for gold
+                    if not ship and u[3] in (1, 2, 3) and self.raze_city(*u[:2]): self.rival_finds(i)
+
+    def enough_wagons(self):
+        """AMIGA (hunk 93 +$1F8): no more wagon trains than towns"""
+        return sum(u[2] == 12 and u[3] == PLAYER for u in self.units) >= sum(c[2] == PLAYER for c in self.cols)
 
     def full_moves(self, i):
         u = self.units[i]
@@ -228,6 +237,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.europe_turn()
         self.colony_turn()
         self.taxes()
+        self.kings_army()
         self.congress_turn()
         self.raise_braves()
         self.natives_turn()
@@ -246,6 +256,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.king_turn()
         self.pioneers_turn()
         self.turn += 1
+        if self.auto: self.slots[3] = self.turn, None
         self.sel = 255
         self.select_next()
         self.at_order, self.end_order = 0, 255
@@ -411,7 +422,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         for k, c in enumerate(self.cols):
             if c[2] == PLAYER:
                 col = self.colony(k)
-                self.events += [(k, *e) for e in col.turn(lambda kind: self.new_unit(kind, c[0], c[1]), self.rnd, self.earn)]
+                self.events += [(k, *e) for e in col.turn(lambda kind: not (kind == 12 and self.enough_wagons()) and self.new_unit(kind, c[0], c[1]), self.rnd, self.earn)]
                 self.crosses += col.net(economy.CROSSES)
                 self.ring(col.net(economy.BELLS))
                 c[3] = self.recs[k][economy.R_POP]
@@ -495,7 +506,14 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.carry_on()
         self.look()
 
+    def box(self):
+        """one of the boxes of the war is to be read (src/tales.c): only tools/game_check.py, whose keys they take, asks for them"""
+        if self.boxed: self.boxes += 1
+
     def act(self, k):
+        if self.boxes and not (self.title or self.disk or self.busy() or self.open is not None or self.in_europe):
+            if k in ('b', 'enter', 'space'): self.boxes -= 1
+            return
         if self.title and not self.disk: return self.title_key(k) if k not in ('o', 'p') else None
         if k == 'n' and (self.aim != 255 or self.busy()): return
         if k == 'o' and self.aim == 255 and not self.busy(): return self.open_orders()

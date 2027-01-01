@@ -134,6 +134,22 @@ _plat_screen:
         or      a
         ret     nz
         dec     l
+        ld      a,c                     ; picture n is pieces 6 n on
+        add     a,a
+        add     a,c
+        add     a,a
+        ld      c,a
+        ld      b,6
+        ld      a,ZXN_SCREEN_PAGE
+
+; What follows the sounds at the end of the .nex: the two pictures, and then the woodcuts (tools/sounds.py: attach()).
+; In: b pieces of 8 KB from piece c on, into the pages from a on.  Out: hl = 1, or 0 when they are not there
+        PUBLIC  read_pieces
+read_pieces:
+        ld      (ps_now),a
+        add     a,b
+        ld      (ps_end),a
+        ld      hl,0
         ld      a,(_nex_file)
         inc     a
         ret     z
@@ -144,23 +160,19 @@ _plat_screen:
         nextreg $C0,0
         ld      a,$83
         out     ($6B),a
-        ld      hl,(screens_at)
-        ld      de,(screens_at + 2)     ; de:hl = where
-        ld      a,c
-        or      a
-        jr      z,ps_seek
-        ld      bc,49152
-ps_next:
-        add     hl,bc
-        jr      nc,ps_same
-        inc     de
-ps_same:
-        dec     a
-        jr      nz,ps_next
-ps_seek:
-        ld      b,d
-        ld      c,e
-        ex      de,hl                   ; bcde = where
+        ld      l,c
+        add     hl,hl                   ; 8192 * c is 256 * 32 * c
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      de,(screens_at + 1)
+        add     hl,de
+        ld      b,0
+        ld      c,h
+        ld      d,l
+        ld      a,(screens_at)
+        ld      e,a                     ; bcde = where
         ld      ix,0                    ; (from the beginning, for esxDOS and for NextZXOS)
         ld      iy,$5C3A
         ld      l,0
@@ -168,9 +180,8 @@ ps_seek:
         rst     8
         defb    $9F                     ; F_SEEK
         jr      c,ps_out
-        ld      a,ZXN_SCREEN_PAGE
 ps_page:
-        ld      (ps_now),a
+        ld      a,(ps_now)
         nextreg $57,a
         ld      ix,$E000
         ld      iy,$5C3A
@@ -183,9 +194,10 @@ ps_page:
         cp      $20
         scf
         jr      nz,ps_out
-        ld      a,(ps_now)
-        inc     a
-        cp      ZXN_SCREEN_PAGE + 6
+        ld      hl,ps_now
+        inc     (hl)
+        ld      a,(ps_end)
+        cp      (hl)
         jr      nz,ps_page
         or      a
 ps_out: di
@@ -200,6 +212,7 @@ ps_done:
         call    music_go
         pop     hl
         ret
+ps_end:         defb    0
 ps_now:         defb    0
         PUBLIC  screens_at
 screens_at:     defm    "TITL"

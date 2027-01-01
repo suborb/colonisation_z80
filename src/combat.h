@@ -1,6 +1,7 @@
 /* A fight: what its rules (combat.c, code bank E) and its screen (battle.c, code bank C) share, with the variables in the main memory (battle.c).  Names as in tools/combat.py */
 #define ASK 1                           /* fight: the screens */
 #define RESULT 2
+#define PRIZE 4                         /* which cargo of a beaten ship (cargo.c) */
 #define TRIBUTE 3                       /* (at once: he has chosen to demand it, natives.c) */
 enum { LOST, WON, EVADED, CASHED };     /* f_end */
 enum { GONE, CAPTURED, DEMOTED, DAMAGED };              /* f_fate: what became of the loser */
@@ -33,3 +34,4 @@ void fought(uint8_t end, uint8_t fate, uint8_t loser) __banked;              /* 
 /* raid.c */
 uint8_t improve(uint8_t i, int16_t base, int16_t bonus) __banked;           /* the winner may be promoted */
 uint8_t loot(uint8_t level, uint8_t capital) __banked;                       /* in hundreds of gold */
+#define RIVALS 128                      /* with the level: it is not the player who burns the village */

@@ -21,14 +21,14 @@ TEXTS = {                                                       # name: what is 
     'SCOUTCOLONY': [], 'LOSTOURSCOUTS': [], 'OLDPEACEMANLY': [], 'MAYBEWITHDRAW': [], 'SMITEINDIANS': [], 'SMITEEUROPE': [],
     'OLDPEACEMEEK': [('wise leader %STRING2 %STRING3', 'wise leader')],
     'WITHDRAW': [], 'NOTWITHDRAW': [], 'NOTHINGWITHDRAW': [], 'THREATS': [], 'GIFTS': [], 'ALREADYSMITE': [], 'NOCONTACT': [], 'UNFORTUNATE': [], 'MERCENARY': [], 'RID': [],
-    'VILLAGEHAPPY': [], 'VILLAGEMEDIUM': [], 'VILLAGEBAD': [], 'VILLAGEWAR': [], 'INDIANPEACE': [], 'TRADEWHICH': [], 'BUYWHICH': [], 'TRADE0': [], 'TRADE1': [], 'BUY0': [], 'BUY1': [],
+    'VILLAGEHAPPY': [], 'VILLAGEMEDIUM': [], 'VILLAGEBAD': [], 'VILLAGEWAR': [], 'INDIANPEACE': [], 'TRADEWHICH': [], 'PICKACARGO': [], 'BUYWHICH': [], 'TRADE0': [], 'TRADE1': [], 'BUY0': [], 'BUY1': [],
     'DONTKNOWSHIPS': [('We must', '"We must')], 'MADATSHIPS': [], 'MADATWAGONS': [], 'BADCARGO': [], 'BADHAGGLE0': [], 'BADHAGGLE1': [], 'BADHAGGLE2': [], 'DEFICIT': [], 'BRING': [], 'NOTENOUGH': [],
     'LEARNMAD': [('leave_._._._your', 'leave... your')], 'LEARNCRIMINAL': [], 'TEACHCONVERT': [], 'LEARNMASTER': [], 'LEARNALREADY': [], 'LEARNSLOW': [], 'LEARNDONE': [],
     'CHIEFHOWDY': [('known for our {%STRING0{.', 'that could teach one of you to be a {%STRING0{.'), ('or {%STRING3{.', 'or {%STRING3{."')],     # (our trades have no plural)
     'CHIEFBORED': [], 'CHIEFKILL': [], 'CHIEFGUIDES': [], 'CHIEFAREA': [], 'CHIEFGIFT': [],
     **{f'MISSION{n}': [('%STRING0 %STRING1 mission founded in %STRING2, %NUMBER0.  ', '%STRING0 mission founded.  The ')] for n in range(4)},
     'EXTORTSTUFF': [], 'EXTORTPOOR': [], 'EXTORTLAUGH': [], 'EXTORTNO': [('indeed, %STRING0 %STRING1.', 'indeed.')],
-    'INDIANCITY': [('The {%STRING0{ settlers', '"The {%STRING0{ settlers')], 'INDIANGOLD': [], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
+    'INDIANWAGONS': [], 'INDIANCITY': [('The {%STRING0{ settlers', '"The {%STRING0{ settlers')], 'INDIANGOLD': [], 'INDIANBEGFOOD': [], 'INDIANCOMMENT': [], 'INDIANWAR': [], 'INDIANWARPATH': [], 'INDIANWARPATH2': [],
     'INDIANWARFARE': [], 'INDIANBURNCOLONY2': [], 'RAIDWREAK': [], 'HERESY0': [], 'HERESY1': [],
     'INDIANLAND': [], 'INDIANFOREST': [('errrrrrrrrrrr!', 'errrrrrrrrr!')],      # (it must fit beside the widest chief)
     'INDIANROAD': [],
@@ -46,12 +46,13 @@ TEXTS = {                                                       # name: what is 
     'LANDHO': [], 'COLONY': [], 'RENAMECOLONY': [], 'DECLARE': [], 'WINNING': [('General %STRING0 accepts', 'Your Excellency accepts'), ('of %STRING1.', 'of the colonies.'), ('proclaims %STRING0 the', 'proclaims you the')],
     'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to {exile{ in %STRING2', 'You are stripped of titles, and escape to {exile{')],
     # what src/tales.c tells, in the order of its kinds; then the rest
-    'WELLSEASONED': [], 'USEDUPTOOLS': [], 'REFIT': [], 'EXTINCT': [], 'KINGVICTORY': [('%STRING0 %STRING1.  To', 'To')], 'REBELUP': [], 'REBELDOWN': [], 'SEACOLONY': [], 'TOONEAR': [], 'TOOMOUNTAIN': [],
+    'WELLSEASONED': [], 'USEDUPTOOLS': [], 'REFIT': [], 'EXTINCT': [], 'KINGVICTORY': [('%STRING0 %STRING1.  To', 'To')], 'REBELUP': [], 'REBELDOWN': [], 'LOOTFOREIGN': [], 'CARGOCAPTURE': [], 'INDIANGIVEFOOD': [], 'INDIANGIVESTUFF': [], 'NOMOREWAGONS': [], 'KINGBUY': [],
+    'SNEAK': [], 'CONSIDER': [], 'INTERVENTION': [('%STRING4 navy', 'Their navy')], 'INTERVENE': [], 'SEACOLONY': [], 'TOONEAR': [], 'TOOMOUNTAIN': [],
     'TOOARCTIC': 'Colonies cannot be built in the {arctic}, Your Excellency.', 'NOPORT': [], 'TUTNOSPACES': [], 'TUTNOLUMBER': [],
     'REBELUP50': [], 'GRUDGEWAGONS': [], 'KILLWAGONS': [('Excellency! Our', 'Excellency!  Our')],
     # the hints for beginners, 4 to 19 in this order (src/tutor.c).  A text of our own where our screens are not the Amiga's: its words as far as they are true here
     'TUTORIAL4': 'On the {Colony Screen}, you can decide what the colonists in this colony should be doing.  Our colonist is currently producing {%STRING0}.  He could, for instance, produce {%STRING1} instead.  '
-        'To change his job, click on him twice to bring up the {Jobs Menu}, then choose what you want him to do.  You can also drag him to a different square, or into one of the buildings in the colony.  '
+        'To change his job, click on him twice for the {Jobs Menu}, or drag him to a different square, or into one of the buildings.  '
         'To take a colonist out of a colony, drag him to the right of the line below the buildings.',
     'TUTORIAL5': [('are {%STRING1{ ready', 'is a new {%STRING1{ ready'), ('they will gladly set sail with us and become useful members', 'he will gladly set sail with us and become a useful member')],
     'TUTORIAL6': [('If we move a ship into %STRING1, we', 'If we move a ship there, we')],
@@ -64,11 +65,11 @@ TEXTS = {                                                       # name: what is 
     'TUTORIAL16': [('Food is represented by the "corn" icon; if you are not growing enough food each turn to feed all of your colonists, some of the corn in the colonist window will be covered with red "X"\'es.',
         'At the left of the screen you see how much is grown and how much is eaten; if you are not growing enough to feed all of your colonists, the town is \'Hungry\'.')],
     'TUTORIAL17': 'The European Status Screen shows your home port in %STRING0, %STRING1.  As new immigrants arrive, they will line up on the docks to await transport to the New World.  '
-        'You can recruit new immigrants by pressing the {Recruit} or {Train} buttons.  When ships arrive in the harbor, their cargo can be sold by dragging it from the cargo holds to the warehouse at the bottom of the screen.  '
-        'Cargo can also be purchased by dragging it from the warehouse to a ship\'s holds.  There, the first number is the {bidding} price which the port will pay.  The second, in red, is the {asking} price should you wish to buy.  '
+        'Recruit new immigrants with the {Recruit} or {Train} buttons.  '
+        'Cargo is sold by dragging it from a ship to the warehouse at the bottom of the screen, and bought by dragging it the other way.  There, the first number is the {bidding} price which the port will pay.  The second, in red, is the {asking} price.  '
         'To send a ship back to the New World, press \'{S}\'.',
-    'TUTORIAL18': 'Cargo is normally purchased in units of 100.  Since {%STRING0} costs {%NUMBER0$} per unit, we could not afford 100 units.  If you want to load or unload less than 100 units of cargo onto a ship, '
-        'simply hold down the {SHIFT} key while you drag the cargo with the mouse.  You will then be prompted to enter the number of units you wish to buy.',
+    'TUTORIAL18': 'Cargo is normally purchased in units of 100.  Since {%STRING0} costs {%NUMBER0$} per unit, we could not afford 100 units.  To move less than 100 units, '
+        'hold down the {SHIFT} key while you drag the cargo.  You will then be asked how many.',
     'TUTORIAL19': [],
     **{f'NATION{n}{p}': [] for n in range(4) for p in 'AB'},
 }
@@ -130,16 +131,41 @@ def encode(text, differ):
     return s.encode() + b'\0'
 
 
+AQ_PAGE = 108                                                   # (after the woodcuts: tools/aqplus.py)
+
+
+def by_page(texts, pairs):
+    """The same for the Aquarius+, which reads them from the card, 8 KB at a time, and has only one such page in the memory: three of them, each with the pairs and with nothing that is in another.
+    And the first text of the second and of the third"""
+    out, first, splits = b'', 0, []
+    head = 2 * len(texts) + len(pairs)
+    while first < len(texts):
+        few, many = first + 1, len(texts)
+        while few < many:                                       # the most that fit
+            n = (few + many + 1) // 2
+            if share(texts[first:n], head)[2] <= 8192: few = n
+            else: many = n - 1
+        data, starts, _ = share(texts[first:few], head)
+        starts = [0] * first + starts + [0] * (len(texts) - few)
+        out += (b''.join(a.to_bytes(2, 'little') for a in starts) + pairs + data).ljust(8192, b'\0')
+        first = few
+        splits.append(first)
+    assert len(out) == 3 * 8192, len(out)
+    return out, splits
+
+
 def make(out):
     all_texts = read()
     texts = [encode(all_texts.get(k, ''), d) for k, d in TEXTS.items()]
     pairs, texts, deep = pack(texts)
     data, starts, at = share(texts, 2 * len(texts) + len(pairs))
+    whole, splits = by_page(texts, pairs)
+    (Path(out) / 'texts_aq.bin').write_bytes(whole)
     table, data = b''.join(a.to_bytes(2, 'little') for a in starts), pairs + data
     assert at <= 16384 and len(texts) < 256, at
     (Path(out) / 'texts_0.bin').write_bytes((table + data).ljust(16384, b'\0'))
     (Path(out) / 'texts.bin').write_bytes((table + data).ljust(24576, b'\0'))          # (for the checkers)
-    (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, in bank {BANK} */\n#define TEXT_PAGE {2 * BANK}\nenum {{ '
+    (Path(out) / 'texts.h').write_text(f'/* made by tools/mkdata.py from tools/texts.py: the Amiga game\'s texts, in bank {BANK} */\n#ifdef AQPLUS\n#define TEXT_PAGE {AQ_PAGE}\n#define TEXT_SPLIT {splits[0]}\n#define TEXT_SPLIT2 {splits[1]}\n#else\n#define TEXT_PAGE {2 * BANK}\n#endif\nenum {{ '
                                        + ', '.join(f'T_{k}' for k in TEXTS) + ', TEXTS_END };\n#define PAIRS_AT (2 * TEXTS_END)\n#define PAIRS_DEEP ' + str(deep) + '\n')
     return at
 

@@ -8,10 +8,11 @@
   * TABLE (KINGMOBILIZE, TORYUPRISING): the King's army grows in the war too, and loyalists take up arms.  PORT: by one every 8 turns; and one man one turn in four, near a town where most are against us.
   * MANUAL ("Blockading Harbors"): his men-o-war attack our ships (tools/combat.py sea_turn).  PORT: up to PATROL stay for that.
   * SAVE: the King's army at the start of a game, by difficulty: here 31 regulars, 15 cavalry, 14 guns and 8 men-o-war (0x6A in the file).
-  * PORT, the original's figures are not known: his army grows by one every 16 turns (KINGBUY); every second turn of the war up to 6 of his units land within 2 squares of one of the player's ports, taken at random, as
+  * PORT, the original's figures are not known: every second turn of the war up to 6 of his units land within 2 squares of one of the player's ports, taken at random, as
     long as a man-o-war is left to bring them.  He gives up when less than half of his ground forces are left.  They march and attack as the rivals' soldiers do
     (tools/combat.py rival_turn), but on any town.  The other powers
-    stay out of it: their units go home and their towns stand still, which also makes room for the King's in the table of units.  France helps, after six times the bells of a first father, with FRIENDS; there are no more fathers.  The war must be won in 50 turns after the game's last ordinary one.
+    stay out of it: their units go home and their towns stand still, which also makes room for the King's in the table of units.  there are no more fathers.  The war must be won in 50 turns after the game's last ordinary one.
+  * AMIGA: who joins us (find_allies, help_lands) and sneak attacks (piracy, plot, betrayed).  PORT: that our own fort does not fire on those who have secretly dropped the treaty, nor theirs on us, and that they do not come to talk.
 """
 import combat, economy as ec, europe, movement as mv, powers
 import woodcuts
@@ -21,9 +22,8 @@ REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY, MAN_O_WAR = 6, 7, 8, 9, 18
 FORCE = [REGULAR, CAVALRY, combat.ARTILLERY, MAN_O_WAR]
 FORCE0 = [31, 15, 14, 8]
 WAVE = [0, 1, 0, 2, 0, 1]                       # what lands: which of FORCE, or the next of which some are left
-FRIENDS = [CAVALRY, CAVALRY, combat.ARTILLERY, combat.ARTILLERY, REGULAR, REGULAR, MAN_O_WAR]
-HELP = 100                                      # next_father, while France considers it
-HELP_BELLS = 6
+HELP = 100                                      # next_father, while another power considers it
+SECRET = 1                                      # self.until: at war with us, and we do not know it yet
 MAJORITY = 50
 GRUDGE = 50                                     # the anger of a tribe that sides with the King
 PEACE_ENDS, WAR_ENDS = 508, 608                 # the last turn: the falls of 1799 and 1849 (@SOONRETIRING0, @SOONRETIRING1)
@@ -35,6 +35,8 @@ MILITIA = 50                                    # Tories rise where fewer are fo
 
 class Revolution:
     def revolution_start(self):
+        self.aid, self.hirer, self.ally, self.plots = [0] * 4, 0, 0, 0     # what the ally can still send: foot, horse, guns, ships
+        self.arms = 0                                   # the King's money for them
         self.rebellion, self.going, self.levy, self.force = NOT_YET, 1, 0, list(FORCE0)
         self.declaring = self.liberty_or_death = 0      # the question, and the answer
 
@@ -58,6 +60,8 @@ class Revolution:
         self.rebellion, self.levy = WAR, 0           # (levy: rally(), on the first turn)
         self.tax = self.boycott = self.liberty = 0
         self.next_father = HELP
+        self.find_allies()
+        self.box()
         for n in range(3):                              # (the pairs of powers with the player: tools/powers.py)
             self.pact[n], self.until[n] = powers.PEACE, powers.NEVER
         for i, u in enumerate(self.units):
@@ -67,6 +71,17 @@ class Revolution:
             if t['met'] and t['anger'] >= GRUDGE:
                 t['muskets'] += 2
                 t['horses'] += 50
+
+    def kings_army(self):
+        """AMIGA (hunk 70 +$1B34): before the war he puts 10 gold aside each turn and 8 for each level of difficulty, twice that from 1600, again from 1700 and from 1750; 1800 buy the unit his army lacks most"""
+        if self.rebellion: return
+        self.plot()
+        self.arms += 10 + 8 * self.hard << (self.turn >= 108) + (self.turn >= 308) + (self.turn >= 408)
+        if self.arms < 1800: return
+        self.arms -= 1800
+        foot, horse, guns, ships = self.force
+        n = 3 if (foot + horse + guns + 5) // 10 > ships else 2 if foot // 4 > guns else 1 if (foot + 2) // 3 > horse else 0
+        if self.force[n] < 255: self.force[n] += 1
 
     def rally(self):
         """before the King's ships, in the war: who takes up arms (src/rally.c)"""
@@ -122,12 +137,11 @@ class Revolution:
 
     def revolution_turn(self):
         """after the rivals' ships"""
-        if not self.rebellion:
-            if self.turn & 15 == 0: self.force[self.turn >> 4 & 3] += 1
-            return
+        if not self.rebellion: return                   # (his army before the war: kings_army())
         if self.joined == HELP:
             self.joined = 255
-            self.friends()
+            self.box()
+        self.help_lands()
         here = 0                                        # men-o-war go back: those that are not needed here, and one when all are here and there are more men to bring
         for i, u in enumerate(self.units):
             if u[3] == KING and u[2] == MAN_O_WAR:
@@ -172,13 +186,61 @@ class Revolution:
         self.units[i][3], self.moves[i] = KING, 0
         return i
 
-    def friends(self):
-        """to the biggest port"""
-        ports = self.ports()
-        if ports:
-            k = max(ports, key=lambda k: self.cols[k][3])
-            for kind in FRIENDS: self.new_unit(kind, *self.cols[k][:2])
-            self.events.append((k, 'friends', 0))
+    def might(self, n, afield=False):
+        """of a power ashore: 8 for each point of attack, half as much again for veterans"""
+        return sum(combat.ATT[u[2]] * (12 if u[2] in (1, 4) and self.spec[i] == combat.VETERAN else 8) for i, u in enumerate(self.units)
+                   if u[3] == n and u[2] < 13 and not (afield and self.town_at(u[0], u[1]) is not None))
+
+    def find_allies(self):
+        """AMIGA (hunk 70 +$17CA): 3 for each ship of a power, 2 for a town, 1 for each of its people.  The weakest is out of it, the strongest hires out soldiers, the other may join us, when 2000 bells and 1500
+        for each level of difficulty have been rung; with what depends on its people, its strength, its frigates and privateers, and the level"""
+        folk = lambda n: sum(u[3] == n and u[2] < 10 for u in self.units) + sum(c[3] for c in self.cols if c[2] == n)
+        ours = lambda n, kinds: sum(u[3] == n and u[2] in kinds for u in self.units)
+        _, n, self.hirer = sorted((1, 2, 3), key=lambda n: 3 * ours(n, range(13, 19)) + 2 * sum(c[2] == n for c in self.cols) + folk(n))
+        h = 4 - self.hard
+        ships = (ours(n, (16, 17)) + h // 2 + 4) // 2
+        guns = min(2 * ships, ((self.might(n) + 1) // 32 + h // 2 + 4) // 2)
+        horse = min(2 * ships, ((min(255, self.might(n, True)) + 1) // 16 + h // 2 + 2) // 2)
+        self.ally, self.aid = n, [min(6 * ships - guns - horse, (folk(n) // 10 + h + 5) // 2), horse, guns, ships]
+
+    def help_lands(self):
+        """AMIGA (hunk 70 +$1230): each turn a man-o-war brings at most 2 cavalry, 2 guns and for the rest infantry, to one of our towns, the bigger the likelier; not if that is not by the sea, or the way is barred"""
+        if self.next_father == HELP or not self.aid[3] or self.slot() > 152: return
+        people = sum(c[3] for c in self.cols if c[2] == 0)
+        if not people: return
+        n = self.rnd() << 8
+        n = (n | self.rnd()) % people
+        for k, c in enumerate(self.cols):
+            if c[2] == 0:
+                if n < c[3]: break
+                n -= c[3]
+        sea = [(c[0] + dx, c[1] + dy) for dx, dy in mv.DIRS if self.land.bit(self.land.ocean, c[0] + dx, c[1] + dy) and not self.blocked_for(0, c[0] + dx, c[1] + dy)]
+        if not sea: return
+        horse, guns = min(2, self.aid[1]), min(2, self.aid[2])
+        foot = min(self.aid[0], 6 - horse - guns)
+        self.aid = [self.aid[0] - foot, self.aid[1] - horse, self.aid[2] - guns, self.aid[3] - 1]
+        self.box()
+        self.new_unit(MAN_O_WAR, *sea[0])
+        for kind, n in ((combat.CONT_ARMY, foot), (combat.CONT_CAVALRY, horse), (combat.ARTILLERY, guns)):
+            for _ in range(n): self.new_unit(kind, *c[:2])
+
+    def secret(self, n): return 0 < n < 4 and self.pact[n - 1] == powers.WAR and self.until[n - 1] == SECRET
+
+    def piracy(self, n):
+        """AMIGA (hunk 47 +$42C): a privateer of ours has attacked power n: 1 to 5 times in 101, by the level, it bears us a grudge, if it is as strong as we are"""
+        if self.rnd() % 101 <= self.hard and self.might(n) >= self.might(0): self.plots |= 1 << n
+
+    def plot(self):
+        """AMIGA (hunk 83 +$721A): who bears us a grudge drops the treaty 1 time in 4, once it has run its time, and does not say so: then his attack is a sneak attack (@SNEAK, hunk 47 +$538)"""
+        for n in 1, 2, 3:
+            if self.plots >> n & 1 and self.pact[n - 1] == powers.PEACE and self.turn >= self.until[n - 1] and self.rnd() & 3 == 0:
+                self.plots &= ~(1 << n)
+                self.pact[n - 1], self.until[n - 1] = powers.WAR, SECRET
+
+    def betrayed(self, n):
+        if self.secret(n):
+            self.until[n - 1] = self.turn + powers.TRUCE
+            self.box()
 
     def tide(self):
         """how the war stands, when everybody has moved"""

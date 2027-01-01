@@ -37,7 +37,7 @@ uint8_t v_mark[64]; void plat_sign(uint8_t c, uint8_t r, uint8_t ch, uint8_t i) 
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 84 ? texts + 8192 * (p - 84) + off : (p == 64 ? regions : page) + off, len); }
-uint8_t file_error, files[4][40000], file_new[40000], card_full; int file_len[4], restarts; uint8_t shift_held; uint8_t plat_shift(void) { return shift_held; } void plat_aside(uint8_t on) { aside = on; } void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
+uint8_t file_error, files[5][40000], file_new[40000], card_full; int file_len[5], restarts; uint8_t shift_held; uint8_t plat_shift(void) { return shift_held; } void plat_aside(uint8_t on) { aside = on; } void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
 uint8_t plat_file_open(uint8_t s, uint8_t w) { file_slot = s; file_writes = w; file_at = 0; return w || file_len[s]; }
 uint8_t plat_file_read(uint8_t *to, uint8_t n) { if (file_writes || file_at + n > file_len[file_slot]) return 0; memcpy(to, files[file_slot] + file_at, n); file_at += n; return 1; }
 uint8_t plat_file_write(const uint8_t *p, uint8_t n) { if (card_full && file_at > 9000) return 0; memcpy(file_new + file_at, p, n); file_at += n; return 1; }
@@ -46,8 +46,8 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 '''
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
-BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30)
-BANK = dict(fame='M', slots='K', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='P', stand='B', tutor='P', treasure='E', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='G', revolution='G', score='M', battle='O', envoy='H', tribes='H', orders='J', start='K', rally='A', king='I', warship='I', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK_NUMBER = dict(A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
+BANK = dict(fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='Q', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='Q', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -167,8 +167,9 @@ class Both:
 
     def __init__(self, lib, seed, fresh=False):
         self.c = c = ctypes.CDLL(str(lib))
-        ctypes.c_uint8.in_dll(c, 'options').value = 0                   # (the states made up below are not looked at first, as drawing a move does; play() has them on)
+        ctypes.c_uint8.in_dll(c, 'autosave').value = 0; ctypes.c_uint8.in_dll(c, 'options').value = 0                   # (the states made up below are not looked at first, as drawing a move does; play() has them on)
         self.g = game_check.new_game()
+        self.g.boxed = False
         self.rnd, self.seed = random.Random(seed), seed
         page = (DATA / 'colonies.bin').read_bytes()
         self.arr('page', 8192)[:len(page)] = page
@@ -447,7 +448,7 @@ class Both:
     def disks(self, lib, seen):
         """at the map: save, or load, and then sometimes load the same game in a new copy of the program, which knows nothing but the file; or a full card, a damaged file.  Returns what it did"""
         g, r, s = self.g, self.rnd, self.rnd.randrange(3)
-        what = r.choice(('save', 'save', 'load', 'new', 'new', 'full', 'damage', 'old'))
+        what = r.choice(('save', 'save', 'load', 'new', 'new', 'full', 'damage', 'old', 'auto', 'auto'))
         keys = lambda n: ['l', 's'] + ['x'] * n + ['b']
         if what == 'full':
             g.card_full = True; self.val('card_full').value = 1
@@ -456,12 +457,18 @@ class Both:
             g.card_full = False; self.val('card_full').value = 0
         elif what == 'load':
             self.go(keys(4 + s))
+        elif what == 'auto':                                    # as src/hints.c has it at the start of a turn; or that is loaded
+            if g.slots[3] and r.random() < .5: self.go(keys(7))
+            else:
+                g.write(3)
+                assert not self.c.save_auto()
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
-            files, lens = self.arr('files', 160000), self.arr('file_len', 4, ctypes.c_int)
+            files, lens = self.arr('files', 200000), self.arr('file_len', 5, ctypes.c_int)
             data = bytearray(files[s * 40000:s * 40000 + lens[s]])
-            if data[4] & 31 == 15 and g.slots[s][0] < 256:
-                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 15))         # (there was no war before version 3)
-                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069, 14: 1070}[old] - 1075]          # (the last are the names, 48 + 64 * 16, the options and the turn's high byte)
+            assert data[4] & 31 == 18, 'a new version of the saved games: this check has to know it'
+            if g.slots[s][0] < 256:
+                old = r.choice((3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)) if g.slots[s][1]['rebellion'] else r.choice(range(1, 18))         # (there was no war before version 3)
+                data = data[:{1: -1100, 2: -1092, 3: -1085, 4: -1084, 5: -562, 6: -553, 7: -141, 8: -75, 9: -70, 10: -68, 11: -4, 12: 1068, 13: 1069, 14: 1070, 15: 1071, 16: 1073, 17: 1078}[old] - 1085]          # (the last are the names, 48 + 64 * 16, the options, the turn's high byte, town_off, two bytes of the hints given and rumours)
                 data[4], one, two = old, 0, 0
                 for x in data:
                     one = one + x & 0xFFFF
@@ -469,22 +476,24 @@ class Both:
                 data += bytes((one & 255, one >> 8, two & 255, two >> 8))
                 files[s * 40000:s * 40000 + len(data)], lens[s] = data, len(data)
                 was = g.slots[s][1]
-                if old == 1: was['purse'] = [0] * 4
+                if old < 17: was['rumours'] = 0
+                was.update(ally=1, hirer=1, aid=[1] * 4, plots=0)
+                if old == 1: was['purse'] = [0] * 4; was['arms'] = 0
                 if old < 4: was['burned'] = 0
                 if old < 5: was['seen'] = bytearray([255] * 522)
                 if old < 6: was.update(foe=[0] * 8, mad=0)
                 n = was['named']
                 if old < 8: was.update(hard=2, realm=0, town_name=list(range(n)) + [255] * (len(was['cols']) - n))
-                was['crown'] = [*was['crown'][:4], was['crown'][4] >> 2] if old > 8 else [0] * 5              # (when the King offers a frigate again: since 14 in fours)
+                was['crown'] = [*was['crown'][:4], was['crown'][4] >> 2] if 8 < old < 14 else was["crown"] if old > 8 else [0] * 5              # (when the King offers a frigate again: since 14 in fours)
                 if old < 10: was.update(cuts=int(re.search(r'SCENARIO_CUTS (\d+)', (DATA / 'saves.h').read_text())[1]), due=0)
                 if old < 11: was['income'] = [0] * 16
                 if old < 7: was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
                 if old < 3: was.update(rebellion=0, going=1, levy=0, force=list(revolution.FORCE0))
             self.go(keys(4 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
-            n = self.arr('file_len', 4, ctypes.c_int)[s]
+            n = self.arr('file_len', 5, ctypes.c_int)[s]
             at = s * 40000 + r.randrange(8, n)
-            self.arr('files', 160000)[at] ^= 1 << r.randrange(8)
+            self.arr('files', 200000)[at] ^= 1 << r.randrange(8)
             g.slots[s] = g.slots[s][0], None
             self.go(keys(4 + s))
         seen['disk ' + what + f' {g.disk_said}'] += 1
@@ -494,17 +503,17 @@ class Both:
             self.go('b')
             other = Path(str(lib) + f'.{seen["disk new 1"]}.so')
             other.write_bytes(Path(lib).read_bytes())
-            files, lens = bytes(self.arr('files', 160000)), list(self.arr('file_len', 4, ctypes.c_int))
+            files, lens = bytes(self.arr('files', 200000)), list(self.arr('file_len', 5, ctypes.c_int))
             self.c = c = ctypes.CDLL(str(other))
             self.ended = False
             page = (DATA / 'colonies.bin').read_bytes()
             self.arr('page', 8192)[:len(page)] = page
             c.congress_start(); c.start_game(); c.natives_start()
-            self.arr('files', 160000)[:], self.arr('file_len', 4, ctypes.c_int)[:] = files, lens
+            self.arr('files', 200000)[:], self.arr('file_len', 5, ctypes.c_int)[:] = files, lens
             self.val('ev_count').value = len(g.events)
             if r.random() < .5:                         # (by way of the title)
                 self.val('title').value = 1
-                self.go(r.choice((['x'] * 4, ['w'] * 2)) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
+                self.go(r.choice((['x'] * 4, ['w'] * 2)) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (4 - s)) + ['b'], True)
             else: self.go(keys(4 + s), True)
             self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
 
@@ -1092,8 +1101,8 @@ class Both:
         if g.plea:
             yield 'plea: village, line', (v('p_village'), v('p_pick')), (w['v'], w['pick'])
             if g.plea in (5, 6, 7, 8, 10): yield 'plea: town', v('p_town'), w['town']
-            if g.plea in (3, 5, 6, 7): yield 'plea: sum', v('p_sum', ctypes.c_uint16), w['sum']
-            if g.plea == 5: yield 'plea: good', v('p_good'), w['good']
+            if g.plea in (3, 5, 6, 7, 16): yield 'plea: sum', v('p_sum', ctypes.c_uint16), w['sum']
+            if g.plea in (5, 16): yield 'plea: good', v('p_good'), w['good']
             if g.plea in (4, 10, 11): yield 'plea: said', v('p_say'), w['say']
             if g.plea in (11, 12) or g.plea == 4 and w['say'] > 4: yield 'plea: who', v('p_who'), w['who']
             if g.plea in (3, 12): yield 'plea: against', v('p_foe'), w['foe']
@@ -1114,7 +1123,7 @@ class Both:
                     yield 'visit: wants', a('n_wants', 3), g.wants
         yield 'flags', a('uflag', len(g.units)), g.flag
         yield 'pilgrims', a('pilgrims', 4, i16)[1:], g.pilgrims[1:]
-        yield 'purses', a('purse', 4, ctypes.c_uint16)[1:], g.purse[1:]
+        yield 'purses', a('purse', 4, ctypes.c_uint16), [g.arms] + g.purse[1:]
         yield 'jobs', a('uwork', len(g.units)), g.work
         for name, got, want in (('terrain', 'terrain_map', g.land.t), ('prime resources', 'resource_map', g.land.res), ('roads', 'road_bits', g.land.road), ('plowed land', 'plow_bits', g.land.plow), ('seen squares', 'seen_bits', g.seen)):
             yield name, bytes(self.arr(got, len(want))), bytes(want)
@@ -1130,7 +1139,10 @@ class Both:
                 if w['end'] != cb.CASHED:
                     yield 'fight: result', (v('f_fate'), v('f_town'), v('f_extra')), (w['fate'], w['town'], w['extra'])
                     if w['fate'] == cb.DEMOTED and w['end'] == cb.LOST: yield 'fight: demoted to', v('f_now'), g.units[w['unit']][2]
-        yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 3, ctypes.c_uint16)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 3, ctypes.c_uint16)) if g.disk else ())
+        if g.prize or g.fight == cb.PRIZE: yield 'the beaten ship\'s cargo', (v('prizes'), list(zip(a('prize_good', v('prizes')), a('prize_tons', v('prizes')))), v('prize_pick')), (len(g.prize), [tuple(h) for h in g.prize], g.prize_pick)
+        yield 'rumours', v('rumours'), g.rumours
+        yield 'ally', a('aid', 7), [g.ally, g.hirer] + g.aid + [g.plots]
+        yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 4, ctypes.c_uint16)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 4, ctypes.c_uint16)) if g.disk else ())
         if g.envoy == 9: yield 'tribes to choose from', a('e_list', 8)[:v('e_n')], g.env['list']
         yield 'crown', a('crown', 5), g.crown
         if g.talk in (15, 16): yield 'support', (v('t_town'), v('t_good')), g.shown
@@ -1286,7 +1298,7 @@ def play(lib, seed, nkeys, seen):
                 print(f'game {seed}, key {n}: who angers a village and how much (village, C, reference): {[(i, x, y) for i, (x, y) in enumerate(zip(got, want)) if x != y][:4]}')
                 return False
         asking = g.claim, g.claim_say
-        finding, uprising = g.rumor, g.rebellion
+        finding, uprising, taking = g.rumor, g.rebellion, g.fight == cb.PRIZE
         selling = g.barter, g.deal['pick'], len(g.holds)
         had, before = g.boycott, (g.turn, g.gold, len(g.holds), g.in_europe, len(g.units), sum(map(bool, g.board)))
         fighting = g.fight == cb.RESULT
@@ -1307,12 +1319,13 @@ def play(lib, seed, nkeys, seen):
         if g.sailing: seen[('the way home', 'no way home', 'landfall?', 'landfall, a river?')[g.sailing - 1]] += 1
         if g.rebellion != uprising: seen[f'war {uprising} -> {g.rebellion}'] += 1
         for e in g.events if g.turn != before[0] else ():
-            if e[1] == 'friends': seen['France helps'] += 1
+            pass
         for e in g.events:
             if e[1] in ('fort', 'guns') and (g.turn != before[0] or e[1] == 'fort' and k in game_ref.KEY_DIR): seen[f'{e[1]} {e[2]}'] += 1
         if g.rumor and g.rumor != finding:
             seen[f'lost city {g.rumor}'] += 1
             if g.slot() >= 160: seen['lost city, no room'] += 1
+        if g.fight == cb.PRIZE and not taking: seen[f'which cargo, of {len(g.prize)}'] += 1
         if g.barter != selling[0] and g.barter > 1:
             seen[f'barter {g.barter}'] += 1
         if selling[0] == 2 and g.barter < 2:
@@ -1456,6 +1469,42 @@ def check_forts(lib, seed, count=400):
         g.cols[j][:2] = b.arr('cx', 64)[j], b.arr('cy', 64)[j] = old
     print(f'{sum(seen.values())} ships beside an enemy fort agree: {dict(seen)}')
     return min(seen['in port'], seen['at sea']) > 0
+
+
+def check_grudges(lib, seed, count=1500):
+    """who may join us in the war and with what; and powers that drop a treaty in secret, and their sneak attacks: on random units and towns"""
+    r, b, u16, seen = random.Random(seed), Both(lib, seed), ctypes.c_uint16, Counter()
+    g, c = b.g, b.c
+    pact, until, aid = b.arr('pact', 6), b.arr('pact_until', 6, u16), b.arr('aid', 7)
+    for n in range(count):
+        g.hard = b.arr('setup', 4)[0] = r.randrange(5)
+        g.turn = b.val('turn', u16).value = r.randrange(1, 500)
+        for i in range(len(g.units)):
+            if r.random() < .3 and not g.is_ship(i) and g.units[i][3] < 4 and g.units[i][2] < 12: b.put_unit(i, *g.units[i][:2], r.choice((0, 1, 1, 4, 11, 5)), r.choice((21, 28)), r.randrange(4), 3)
+        for p in range(3): g.pact[p], g.until[p] = pact[p], until[p] = r.randrange(3), r.choice((0, 1, g.turn, g.turn + 1))
+        big = [r.choice((1, 3, 12)) for _ in range(4)]
+        for k, col in enumerate(g.cols):
+            if col[2] < 4: col[3] = b.arr('cpop', 64)[k] = big[col[2]]
+        g.plots = aid[6] = r.randrange(8) << 1
+        who = r.randint(1, 3)
+        g.find_allies(); c.find_allies()
+        for _ in range(3): g.piracy(who); c.piracy(who)
+        g.plot_now = list(g.pact)
+        g.kings_army(); c.kings_army()
+        if g.pact != g.plot_now: seen['treaty dropped in secret'] += 1
+        c.hint_forget()
+        i = next((i for i, u in enumerate(g.units) if u[3] == who and not g.is_ship(i)), None)
+        if i is not None:
+            was = g.secret(who)
+            g.betrayed(who); c.betrayed(i, 1)
+            if bool(c.sneak_due() & 255) != was: print(f'grudges {seed}, state {n}: only one of the two is told of the attack'); return False
+            if was: seen['sneak attack'] += 1
+        want = [g.ally, g.hirer] + g.aid + [g.plots], g.pact, g.until, g.rng
+        got = list(aid), list(pact), list(until), b.val('rng', u16).value
+        if got != want: print(f'grudges {seed}, state {n}: C {got}, reference {want}'); return False
+        seen[f'ally {g.ally}'] += 1
+    print(f'{count} states of grudges and allies agree: {dict(sorted(seen.items()))}')
+    return all(seen[w] for w in ('treaty dropped in secret', 'sneak attack', 'ally 1', 'ally 2', 'ally 3'))
 
 
 def check_score(lib, seed, count=1500):
@@ -1643,9 +1692,11 @@ def check_tribes(lib, seed, count=2500):
     spots = {n: [(x, y) for x in range(max(1, v['x'] - 10), min(57, v['x'] + 11)) for y in range(max(1, v['y'] - 10), min(71, v['y'] + 11)) if not g.land.is_water(x, y) and not any((x, y) == w[:2] for w in g.vils)] for n, v in enumerate(g.village)}
     home = {i: tuple(g.units[i][:2]) for i in braves}
     kinds = {i: g.units[i][2] for i in braves}
+    whose = {i: g.spec[i] for i in braves}
     at0 = [(v['x'], v['y']) for v in g.village]
     for t in range(count):
-        what = r.choice(('key', 'key', 'key', 'rivals', 'rivals', 'asks', 'visit', 'raid', 'raid', 'raid', 'fall', 'father', 'smite', 'smite', 'smite'))
+        what = r.choice(('key', 'key', 'key', 'rivals', 'rivals', 'asks', 'visit', 'raid', 'raid', 'raid', 'fall', 'father', 'smite', 'smite', 'smite', 'treasure', 'finds', 'wagon', 'wagon'))
+        for j in braves: g.spec[j] = b.arr('uspec', 160)[j] = whose[j]
         i = r.choice(braves)
         n = g.spec[i] if what != 'rivals' else None
         rng = r.randrange(1, 65536)
@@ -1706,6 +1757,13 @@ def check_tribes(lib, seed, count=2500):
             g.moves[j], g.board[j], g.flag[j], g.work[j] = 3, 0, 0, 0
             for name, x in (('ux', u[0]), ('uy', u[1]), ('utype', u[2]), ('unation', u[3]), ('uspec', g.spec[j]), ('umoves', 3), ('uboard', 0), ('uflag', 0), ('uwork', 0)): b.arr(name, 160)[j] = x
         g.holds[:] = []
+        wagon = next(j for j in others if g.units[j][0] == 57)
+        if what in ('wagon', 'key'):                    # a wagon train beside the brave, and what is in it
+            d = r.choice(game_ref.mv.DIRS)
+            stop = [max(1, min(56, g.units[i][0] + d[0])), max(1, min(70, g.units[i][1] + d[1]))]
+            for q, name in zip((*stop, 12, 0), ('ux', 'uy', 'utype', 'unation')): b.arr(name, 160)[wagon] = q
+            g.units[wagon][:] = [*stop, 12, 0]
+            g.holds[:] = [[wagon, r.randrange(16), r.choice((1, 20, 100))] for _ in range(r.randrange(3))]
         b.put_holds()
         for p in range(6): g.pact[p] = b.arr('pact', 6)[p] = r.choice((0, 1, 2, 2))
         for m, q in enumerate(g.tribe):
@@ -1723,7 +1781,7 @@ def check_tribes(lib, seed, count=2500):
         g.plea = 0
         if what in ('visit', 'raid') and r.random() < .1: g.plea = tr.WAR
         if what == 'key':
-            g.plea = r.choice((tr.MISSIONS, tr.MISSIONS, tr.MISSIONS, tr.WHOM, tr.WHOM, tr.WHOM, tr.PRICE, tr.GOODS, tr.MONEY, tr.BEG, tr.WAR))
+            g.plea = r.choice((tr.MISSIONS, tr.MISSIONS, tr.MISSIONS, tr.WHOM, tr.WHOM, tr.WHOM, tr.PRICE, tr.GOODS, tr.MONEY, tr.BEG, tr.WAR, tr.WAGONS, tr.WAGONS))
             w['pick'] = r.randrange(tr.LINES.get(g.plea, 1))
             j = next(j for j in others if g.units[j][0] == 57)
             g.units[j][2:] = [3, 0]
@@ -1731,6 +1789,9 @@ def check_tribes(lib, seed, count=2500):
             g.nat.update(unit=j, v=n)
             for name in ('n_unit', 'p_unit'): b.val(name).value = j
             b.val('n_vil').value = n
+            if g.plea == tr.WAGONS:
+                w.update(x=stop[0] + (r.random() < .1), y=stop[1], good=g.holds[0][1] if g.holds and r.random() < .9 else w['good'])
+                b.val('stop_x').value, b.val('stop_y').value = w['x'], w['y']
             if g.plea == tr.GOODS: ec.put16(g.recs[w['town']], ec.R_GOODS + 2 * w['good'], 120)
             if g.plea == tr.BEG: ec.put16(g.recs[w['town']], ec.R_GOODS, 120)
             b.arr('page', 8192)[:len(g.recs) * ec.SIZE] = b''.join(map(bytes, g.recs))
@@ -1790,6 +1851,17 @@ def check_tribes(lib, seed, count=2500):
             g.cols[k][2] = b.arr('cnation', 64)[k] = 0
             g.brave_meets(i, k)
             c.brave_in_town(i, k)
+        elif what in ("treasure", "finds"):             # somebody of another power with a treasure, near a town of theirs; or in a lost city
+            who, near = r.randrange(1, 4), [k for k in g.cols if 0 < k[2] < 4]
+            x, y = r.choice(near)[:2] if near and r.random() < .7 else g.units[i][:2]
+            g.units[i][:] = [max(1, min(56, x + r.randrange(-3, 4))), max(1, min(70, y + r.randrange(-3, 4))), 10 if what == 'treasure' else 1, who]
+            for name, v in zip(('ux', 'uy', 'utype', 'unation'), g.units[i]): b.arr(name, 160)[i] = v
+            g.spec[i] = b.arr('uspec', 160)[i] = r.randrange(2, 241)
+            units, rich = len(g.units), g.purse[who]
+            if what == 'finds': g.rival_finds(i); c.rival_finds(i)
+            else: extra = [('his turn', c.brave_fights(i) & 255, int(g.rival_turn(i)))]
+            seen[f'{what}: ' + ('gold' if g.purse[who] > rich else 'a treasure' if len(g.units) > units else 'nothing' if what == 'finds' else 'on its way')] += 1
+        elif what == 'wagon': extra = [('stopped', c.brave_at(i, *stop) & 255, int(g.brave_at(i, *stop)))]
         elif what == 'raid':
             did = int(g.brave_turn(i))
             extra = [('his turn', c.brave_fights(i) & 255, did)]
@@ -2249,6 +2321,7 @@ def check_war(lib, seed, count=700):
         g.going = arr('cause', 7)[1] = 1
         g.pact = [r.randrange(3) for _ in range(6)]
         arr('pact', 6)[:] = g.pact
+        for p in range(3): g.until[p] = arr('pact_until', 6, u16)[p] = r.choice((R.SECRET, 0, 20))
         g.next_father = val('next_father').value = r.choice((R.HELP, 255))
         g.turn = val('turn').value = r.choice((12, 48, 60, 64, 65, 72, 76, 84, 88, 100, 204, 220, 256, 264, 300, 508, 560))
         g.events, g.talk, g.fight = [], 0, 0
@@ -2336,11 +2409,17 @@ def check_war(lib, seed, count=700):
         elif what == 'landing':
             g.force = [r.choice((0, 0, 1, 9)) for _ in range(4)]
             arr('cause', 7)[3:] = g.force
-            g.joined = val('joined').value = 255
+            g.joined = val('joined').value = r.choice((255, 255, R.HELP))
+            g.ally, g.hirer = r.randint(1, 3), 2
+            g.aid = [r.choice((0, 1, 4, 9)) for _ in range(3)] + [r.choice((0, 1, 2, 5))]
+            arr('aid', 7)[:6] = [g.ally, g.hirer] + g.aid
+            had = g.aid[3]
             for i in [i for i, u in enumerate(g.units) if u[3] == 7][:r.randrange(7)]:
                 x, y = r.choice(ocean)
                 if not g.blocked_for(R.KING, x, y): b.put_unit(i, x, y, r.choice((18, 18, 18, 17)), 28, R.KING, 6)
             g.revolution_turn(); b.c.revolution_turn()
+            if g.aid[3] != had: seen['help lands'] += 1
+            b.c.hint_forget()
         else:
             good, tons = r.randrange(1, 16), r.choice((1, 7, 50))
             g.earn(good, tons); b.c.earn(good, tons)    # (to smugglers)
@@ -2552,7 +2631,7 @@ def main(games=12, nkeys=2500, first=1):
             return 1
         copy = Path(tmp) / 'score.so'
         copy.write_bytes(lib.read_bytes())
-        if not check_score(copy, first):
+        if not check_grudges(copy, first) or not check_score(copy, first):
             return 1
         copy = Path(tmp) / 'tribute.so'
         copy.write_bytes(lib.read_bytes())

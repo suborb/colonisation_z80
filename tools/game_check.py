@@ -46,6 +46,9 @@ def made():
     at += 512 + 16384 - 0x8000                          # (bank 5 is first, then bank 2)
     assert b[at] == 7, 'options are not where they were thought to be'
     b[at] = 48 | (7 if sys.argv[1:] == ['moves'] else 0)
+    auto = symbols()['_autosave'] + 512 + 16384 - 0x8000
+    assert b[auto] == 1, 'the autosave is not where it was thought to be'
+    b[auto] = sys.argv[1:] == ['disk']
     f = Path(tempfile.gettempdir()) / f'colonisation_still_{os.getpid()}.nex'
     f.write_bytes(b)
     atexit.register(f.unlink)
@@ -105,8 +108,12 @@ def new_game():
     land.cleared, land.bought = page[4176:4176 + 2088], page[4176 + 2088:]
     start = europe.start_state(d, info)
     start['natives']['region'] = page[:4176]
-    return game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), land,
+    g = game_ref.Game(read('scenario.bin'), ls[0], ls[1], read('colonies.bin'), land,
                          start, read('seen.bin'), [c['name'] for c in sav.colonies(d, info['colonies'])])
+    g.auto = sys.argv[1:] == ['disk']
+    g = g
+    g.boxed = True
+    return g
 
 
 def answered(keys):
@@ -347,6 +354,7 @@ def disk_session():
         nonlocal g
         for k in ks:
             keys.append(k)
+            if k == 't': keys.append('pause')           # (in this session the turns are saved as well)
             if k == 'pause': continue
             if k == 'off':
                 g = switch_off(g)
@@ -833,6 +841,9 @@ def revolution_session(most=640):
                 k = 'enter' if g.asked else 'b'
                 g.key(k)
                 keys.append(k)
+            while g.boxes and not g.busy():
+                g.key('enter')
+                keys.append('enter')
     press('space')
     for _ in range(20):
         if g.sel == 255: break
@@ -865,7 +876,7 @@ def revolution_session(most=640):
                     if g.sel == i: press(name[d], 'x', 'b')
                     break
         press('t')
-        news += [e[1] for e in g.events if e[1] in ('invasion', 'friends', 'taken', 'beaten', 'lost')]
+        news += [e[1] for e in g.events if e[1] in ('invasion', 'taken', 'beaten', 'lost')]
     if g.rebellion > 1: press('b')                      # (the score)
     print(f'  what the war brought: { {k: news.count(k) for k in sorted(set(news))} }; war {g.rebellion} on turn {g.turn}, score {g.score()}, still to come {g.force}, the King has {sum(c[2] == 5 for c in g.cols)} towns, we {sum(c[2] == 0 for c in g.cols)}; {len(keys)} keys')
     return keys
@@ -1132,7 +1143,7 @@ def missions_session():
                     keys.append(k)
 
         def visit():
-            if g.sel != 255: press('enter')
+            while g.sel != 255: press('enter')
             while g.cur != home: press(name[mv.DIRS.index(tuple((a > b) - (a < b) for a, b in zip(home, g.cur)))])
             press('enter')
 
@@ -1657,7 +1668,7 @@ def main(keys):
         bad.append(f'tribes (anger, calm, horses, met, drift): game {tribes}, reference {ref.tribe}')
     for n, got, want in (('type', num('utype', 1, len(ref.units)), [u[2] for u in ref.units]), ('nation', num('unation', 1, len(ref.units)), [u[3] for u in ref.units]),
                          ('flags', num('uflag', 1, len(ref.units)), ref.flag), ('fight', num('fight', 1), [ref.fight]), ('pacts', num('pact', 1, 6), ref.pact), ('crown', num('crown', 1, 5), ref.crown), ('truces', num('pact_until', 2, 6), ref.until), ('talk', num('talk', 1), [ref.talk]), ('pilgrims', num('pilgrims', 2, 4)[1:], ref.pilgrims[1:]), ('purses', num('purse', 2, 4)[1:], ref.purse[1:]), ('jobs', num('uwork', 1, len(ref.units)), ref.work),
-                         ('saved games', num('slot_turn', 2, 3) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
+                         ('saved games', num('slot_turn', 2, 4) if any(ref.slots) else [], [s[0] if s else 0 for s in ref.slots[:3]] + [ref.auto_seen] if any(ref.slots) else []), ('terrain', list(mem(sym['_terrain_map'], 4176)), list(ref.land.t)), ('prime resources', list(mem(sym['_resource_map'], 2088)), list(ref.land.res)), ('regions', list(sna[RAM_BASE + 64 * 8192:][:4176]), list(ref.region)), ('under the forest', list(sna[RAM_BASE + 64 * 8192 + 4176:][:2088]), list(ref.land.cleared)),
                          ('open sea', list(mem(sym['_ocean_bits'], 522)), list(ref.land.ocean)), ('villages', list(zip(num('wx', 1, len(ref.vils)), num('wy', 1, len(ref.vils)), num('wpic', 1, len(ref.vils)), num('wflag', 1, len(ref.vils)))), [((255, 255) if ref.village[n]['x'] == 255 else tuple(v[:2])) + tuple(v[2:]) for n, v in enumerate(ref.vils)]), ('tribes', num('wtribe', 1, len(ref.vils)), [v['tribe'] for v in ref.village]),
                          ('roads', list(mem(sym['_road_bits'], 522)), list(ref.land.road)), ('plowed land', list(mem(sym['_plow_bits'], 522)), list(ref.land.plow)), ('seen squares', list(mem(sym['_seen_bits'], 522)), list(ref.seen)), ('muskets', num('t_muskets', 2, 8), [t['muskets'] for t in ref.tribe]),
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
@@ -1679,6 +1690,7 @@ def main(keys):
         bad.append(f"envoy: game {num('envoy', 1)[0]}, reference {ref.envoy}")
     if num('barter', 1)[0] != ref.barter:
         bad.append(f"foreign trade: game {num('barter', 1)[0]}, reference {ref.barter}")
+    if num('aid', 1, 7) != [ref.ally, ref.hirer] + ref.aid + [ref.plots]: bad.append(f"the ally: game {num('aid', 1, 7)}, reference {[ref.ally, ref.hirer] + ref.aid + [ref.plots]}")
     if num('cause', 1, 7) != [ref.rebellion, ref.going, ref.levy] + ref.force or num('burned', 1) != [ref.burned] or num('scoring', 1) != [ref.scoring]:
         bad.append(f"war: game {num('cause', 1, 7)}, reference {[ref.rebellion, ref.going, ref.levy] + ref.force}")
     if num('father_bits', 4)[0] != ref.fathers:

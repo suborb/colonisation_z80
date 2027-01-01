@@ -9,7 +9,8 @@ from pathlib import Path
 import mknext, ss
 
 ROOT = Path(__file__).resolve().parent.parent
-BANKS = [44, 45, 46, 47, 16, 17, 18, 12, 13, 14, 15, 19, 43]       # (Layer 2 is in 9 to 11, the game from 20 on; the first page of 43 is the texts')
+BANKS = [44, 45, 46, 47, 16, 17, 18, 43]                           # (Layer 2 is in 9 to 11, the game from 20 on; the first page of 43 is the texts')
+CUT_PAGE = 96                           # the woodcuts are seen once each: they are in pages from here on, which are in no bank but in woodcuts.bin, on the disc or at the end of the .nex, and are read one at a time
 TEXTS = 86
 SCRATCH = 95                            # the last page of bank 47: strips are unpacked there
 FATHER_COLOURS = 64                     # where the 32 colours of the founding fathers go in the palette: they have their own, at the end of the Congress backdrop
@@ -92,14 +93,18 @@ def make(out):
             return strips[n][0], Path(f'{f}.zx0').read_bytes()
         with ThreadPoolExecutor(6) as pool: strips = list(pool.map(pack, range(len(strips))))
     numbers = [p for b in BANKS for p in (2 * b, 2 * b + 1) if p not in (SCRATCH, TEXTS)]
+    kept, numbers = len(numbers), numbers + list(range(CUT_PAGE, CUT_PAGE + 16))
+    cuts = head[-len(CUTS)][2]
     pages = [bytearray() for _ in numbers]
     where = [None] * len(strips)
     for n in sorted(range(len(strips)), key=lambda n: -len(strips[n][1])):              # the largest first, each where it fits
-        p = next((p for p in range(len(pages)) if len(pages[p]) + len(strips[n][1]) <= 8192), None)
+        p = next((p for p in (range(kept, len(pages)) if n >= cuts else range(kept)) if len(pages[p]) + len(strips[n][1]) <= 8192), None)
         assert p is not None, 'the portraits do not fit in their banks'
         where[n] = (numbers[p], len(pages[p]), strips[n][0])
         pages[p] += strips[n][1]
+    pages = pages[:kept] + [p for p in pages[kept:] if p]
     page = {n: bytes(p.ljust(8192, b'\0')) for n, p in zip(numbers, pages)}
+    (out / 'woodcuts.bin').write_bytes(b''.join(page[CUT_PAGE + n] for n in range(len(pages) - kept)))
     inc = '; made by tools/portraits.py\n'
     for b in BANKS:
         (out / f'portraits_{b}.bin').write_bytes(page.get(2 * b, b'') + page.get(2 * b + 1, b''))

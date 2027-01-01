@@ -38,6 +38,10 @@ class Player(play_check.Both):
     def frame(self):
         self.left()
         self.c.ui_frame()
+        while self.c.tale_due() & 255:                  # (one would take a click: tools/text_check.py looks at them)
+            self.c.tale_does(13, 255)
+            self.val('hint').value = 0
+            self.seen['a box'] += 1
 
     def left(self):
         """PORT: whoever comes out of a town finds the ship there chosen, or the next who waits for orders"""

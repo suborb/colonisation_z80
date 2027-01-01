@@ -86,11 +86,13 @@ void ai_turn(void) __banked
                 if (dx > leash || dy > leash)
                     continue;
                 if (unation[i] == NATIVE) {
-                    nx = colony_at(nx, ny);
-                    if (nx != 255 && cnation[nx] == PLAYER) {
-                        brave_in_town(i, nx);
+                    dx = colony_at(nx, ny);
+                    if (dx != 255 && cnation[dx] == PLAYER) {
+                        brave_in_town(i, dx);
                         continue;
                     }
+                    if (dx == 255 && brave_at(i, nx, ny))
+                        continue;
                 }
             }
             if (!try_move(i, d))
@@ -99,14 +101,14 @@ void ai_turn(void) __banked
                 if (fort_fire(i))
                     break;
             } else if (unation[i] < 4 && raze_city((uint16_t)uy[i] * MAP_W + ux[i]))
-                pay_in(unation[i], 100 + 100 * (uint16_t)(rnd() & 7));          /* (a lost city of theirs, for gold) */
+                rival_finds(i);
         }
     }
 }
 
 static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
 static const char *const fort_word[3] = { "fires, misses", "ship damaged!", "our ship sunk!" };
-static const char *const war_word[21] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "France helps!", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " for the King", "a mine is worked out", "a convert goes home" };
+static const char *const war_word[21] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " for the King", "a mine is worked out", "a convert goes home" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 void event_words(void) __banked

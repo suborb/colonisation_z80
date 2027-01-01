@@ -268,24 +268,24 @@ void powers_turn(void) __banked
 {
     uint8_t p = turn % 6;
 
-    if (rebellion) {                                    /* the power that may join us in the war offers mercenaries */
+    if (rebellion) {                                    /* a power that stays out of the war offers mercenaries */
         if (rebellion == 1 && next_father == HELP && (TICK & 7) == 4) {
             hirelings();
             if (gold >= t_gold) {
                 talk = MERCS;
-                t_them = 1;
+                t_them = HIRER;
                 t_say = 0;
             }
         }
         return;
     }
-    if (turn >= pact_until[p] && close(pair_a[p], pair_b[p]))
+    if (turn >= pact_until[p] && !(p < 3 && secret(p + 1)) && close(pair_a[p], pair_b[p]))
         negotiate(p);
 }
 
 void parley(uint8_t b) __banked                                  /* a scout has gone to one of their mayors: a peace that still holds is not talked about */
 {
-    if (turn >= pact_until[b - 1] || pact[b - 1] != PEACE)
+    if (!secret(b) && (turn >= pact_until[b - 1] || pact[b - 1] != PEACE))
         negotiate(b - 1);
 }
 

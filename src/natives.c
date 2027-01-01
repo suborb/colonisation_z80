@@ -376,6 +376,10 @@ static void asks(uint8_t what, uint8_t i, uint8_t k)    /* tribes.c finds out fo
 
 void temper(void) __banked                                       /* how a tribe takes what tribes.c says has happened: p_delta */
 {
+    if (p_delta == DEFIED) {
+        v_anger[p_village] += 128;
+        return;
+    }
     offend(wtribe[p_village], p_delta);
     v_anger[p_village] = p_delta < 0 ? 0 : v_anger[p_village] + 32;
 }
@@ -419,10 +423,10 @@ void brave_in_town(uint8_t i, uint8_t k) __banked
         return;
     }
     if (n_sell[0] > n_buy[0] && stock(0) <= 25) {
+        tell_gift(0, 75 - stock(0), k, t);
         put16(R_GOODS, 75);
         save_colony();
         town_news(EV_GIFT, k, 0);
-        tell_later(EV_GIFT, k, 0, 0);
         return;
     }
     cap = 100 + 100 * rec[R_WAREHOUSES];
@@ -441,10 +445,11 @@ void brave_in_town(uint8_t i, uint8_t k) __banked
     n = at_least(n, 5);
     if (n > cap - (int16_t)stock(g))
         n = cap - stock(g);
-    add_stock(g, at_least(n, 2));
+    n = at_least(n, 2);
+    add_stock(g, n);
     save_colony();
     town_news(EV_GIFT, k, g);
-    tell_later(EV_GIFT, k, g, 0);
+    tell_gift(g, n, k, t);
 }
 
 /* ---- the player's unit in a village ---- */

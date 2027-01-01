@@ -985,7 +985,7 @@ _plat_unpack:
         ld      hl,2
         add     hl,sp
         ld      a,(hl)
-        nextreg $57,a
+        ld      (pu_to),a
         inc     hl
         inc     hl
         ld      e,(hl)
@@ -995,11 +995,47 @@ _plat_unpack:
         ld      d,a
         inc     hl
         ld      a,(hl)
+        cp      CUT_PAGE
+        jr      c,pu_here
+        push    de
+        ld      hl,cut_there            ; a woodcut's page: is it still there?
+        cp      (hl)
+        jr      z,pu_there
+        ld      (hl),a
+        sub     CUT_PAGE - 12           ; (12 pieces are the pictures)
+        ld      c,a
+        ld      b,1
+        ld      a,(code_page)
+        push    af
+        ld      a,2 * 35
+        call    code_set
+        ld      a,CUT_ROOM
+        ld      hl,read_pieces
+        call    call_hl
+        pop     af
+        call    code_set
+        dec     l
+        jr      z,pu_there
+        pop     de
+        xor     a
+        ld      (cut_there),a
+        ret                             ; (nothing is unpacked)
+pu_there:
+        pop     de
+        ld      a,CUT_ROOM
+pu_here:
         nextreg $56,a
+        ld      a,(pu_to)
+        nextreg $57,a
         ex      de,hl                   ; hl = the packed bytes
         ld      de,$E000
         call    asm_dzx0_standard
         jp      pages_back
+        defc    CUT_PAGE = 96           ; tools/portraits.py
+        defc    CUT_ROOM = 26           ; the first page of bank 13, which nothing else uses
+        EXTERN  read_pieces
+pu_to:          defb    0
+cut_there:      defb    0
 
 ; void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len) __smallc: len bytes of 8 KB page `page` from offset off, copied to dest
         PUBLIC  _plat_peek

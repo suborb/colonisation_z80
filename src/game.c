@@ -376,11 +376,19 @@ void para_text(uint8_t row, const char *text)
 const char *told_s[4];
 uint16_t told_n[4];
 
+#ifdef AQPLUS
+static uint8_t text_page;                               /* all of a text is in one: they are on the card */
+#endif
+
 static uint8_t text_byte(uint16_t at)
 {
     uint8_t b;
 
+#ifdef AQPLUS
+    plat_peek(text_page, at, &b, 1);
+#else
     plat_peek(TEXT_PAGE + (at >> 13), at & 0x1FFF, &b, 1);
+#endif
     return b;
 }
 
@@ -388,9 +396,13 @@ static uint8_t later[PAIRS_DEEP + 1];
 
 void tell_part(uint8_t id, uint8_t n)
 {
-    uint16_t at = text_byte(2 * id) | (uint16_t)text_byte(2 * id + 1) << 8, pair, back;
+    uint16_t at, pair, back;
     uint8_t c, deep = 0, run = 0;
 
+#ifdef AQPLUS
+    text_page = id >= TEXT_SPLIT2 ? TEXT_PAGE + 2 : id >= TEXT_SPLIT ? TEXT_PAGE + 1 : TEXT_PAGE;
+#endif
+    at = text_byte(2 * id) | (uint16_t)text_byte(2 * id + 1) << 8;
     for (;;) {
         if (deep)
             c = later[--deep];
@@ -573,6 +585,8 @@ uint16_t waited;                         /* frames at the title: no two games ar
 void new_game(void)
 {
     tutored = 0;
+    rumours = 0;
+    PLOTS = 0;
     options &= LAND_TOLD - 1;
     rng ^= waited;
     if (!rng)

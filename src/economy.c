@@ -804,6 +804,8 @@ static void construct(void)
             return;
         }
     }
+    if (enough_wagons())
+        return;
     if (item >= UNIT_ITEM && !new_unit(item - UNIT_ITEM + 11, cx[rec_col], cy[rec_col], NO_SPECIALTY))
         return;
     put16(R_GOODS + 2 * G_TOOLS, stock(G_TOOLS) - tools);

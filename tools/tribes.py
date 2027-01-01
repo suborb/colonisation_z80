@@ -17,8 +17,8 @@
 import europe, natives
 import economy as ec
 
-MISSIONS, WHOM, PRICE, SAID, GOODS, MONEY, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, ASKS, BEGS, SMOTE = range(1, 16)         # self.plea: the screens; ASKS and BEGS are decided when the turn ends
-LINES = {MISSIONS: 3, WHOM: 4, PRICE: 2, GOODS: 2, MONEY: 2, BEG: 2}
+MISSIONS, WHOM, PRICE, SAID, GOODS, MONEY, BEG, COMMENT, WAR, SPIES, HERESY, COUNCIL, ASKS, BEGS, SMOTE, WAGONS = range(1, 17)         # self.plea: the screens; ASKS and BEGS are decided when the turn ends
+LINES = {MISSIONS: 3, WHOM: 4, PRICE: 2, GOODS: 2, MONEY: 2, BEG: 2, WAGONS: 2}
 NOT_LISTEN, ALREADY, TOO_FAR, TOO_POOR, WARPATH, CONVERTED, BURNT = range(7)                                            # what is said
 HAVOC, RAZED = 0, 1                                             # what the spies saw
 REACH = 8                                                       # how far from home braves go for a quarrel with another power, and missionaries from their town
@@ -28,7 +28,7 @@ LASTS = 20                                                      # turns
 class Tribes:
     def tribes_start(self):
         self.plea = 0
-        self.wish = dict(town=0, v=0, pick=0, say=0, sum=0, good=0, who=0, foe=0, first=0)
+        self.wish = dict(town=0, v=0, pick=0, say=0, sum=0, good=0, who=0, foe=0, first=0, x=0, y=0)
         self.foe = [0] * 8                                      # whom each tribe is at war with: the power + 4 for each turn left
         self.mad = 0                                            # a bit for each tribe that has declared war
 
@@ -47,6 +47,30 @@ class Tribes:
         self.plea = what
         self.wish.update(town=k, v=self.spec[i], pick=0)
         self.moves[i] = 0
+
+    def wagon_load(self):
+        """the player's wagon train at a['x'], a['y']: its first hold"""
+        a = self.wish
+        for i, u in enumerate(self.units):
+            if u[2] == 12 and u[3] == 0 and u[:2] == [a['x'], a['y']]:
+                for h in self.holds:
+                    if h[0] == i: return h
+
+    def brave_at(self, i, x, y):
+        """AMIGA (hunk 94 from +$4C0, +$106C): a brave would step onto a wagon train.  When his village is in the mood for it he demands all that is in its first hold"""
+        if self.plea: return False
+        a, n = self.wish, self.spec[i]
+        a.update(x=x, y=y)
+        h, v = self.wagon_load(), self.village[n]
+        t = self.tribe[v['tribe']]
+        if not h or not t['met'] or t['anger'] >= 75: return False
+        if v['anger'] >= 128:
+            if v['anger'] - 128 > self.range(1, 128): return False
+        elif v['anger'] + 4 * max(0, t['anger'] - 25) <= self.range(1, 328): return False
+        self.plea = WAGONS
+        a.update(v=n, good=h[1], sum=h[2])
+        self.moves[i] = 0
+        return True
 
     def missionary(self, n, first):
         self.plea = MISSIONS
@@ -91,6 +115,7 @@ class Tribes:
         if not att or self.rnd() % (att + 2 * v['size'] + 2 * natives.LEVEL[t] + 2) >= att: return
         if v['size'] > 1: v['size'] -= 1
         else:
+            self.rival_loots(b, v)
             self.lose_village(n, False)
             if not self.plea:
                 self.plea = SMOTE
@@ -163,5 +188,12 @@ class Tribes:
             g = a['good'] if was == GOODS else 0
             if pick: ec.put16(r, ec.R_GOODS + 2 * g, ec.u16(r, ec.R_GOODS + 2 * g) - a['sum'])
         elif was == MONEY and pick: self.gold -= a['sum']
+        if was == WAGONS:                               # AMIGA: handed over it soothes them, by its price; a wagon train that gets away makes the village half as angry again as it can bear
+            h = self.wagon_load()
+            if pick: v['anger'] += 128
+            elif h and h[1] == a['good']:
+                self.holds.remove(h)
+                self.temper(n, -1 - self.bid(h[1]) * h[2] // 25)
+            else: self.temper(n, -1)
         if was in (GOODS, MONEY): self.temper(n, -4 if pick else 2 * (self.hard + 1))
         elif was == BEG: self.temper(n, -6 if pick else self.hard + 1)

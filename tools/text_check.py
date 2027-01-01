@@ -116,11 +116,11 @@ def check_hints(c, draw, cu, val, put):
     put(hint=2); draw('hint land', c.draw_hint, 24)
     # what has a box of its own: one after another, not when the reports are off
     tales = re.search(r'enum \{ (TALE_SEASONED.*?)\};', re.sub(r'/\*.*?\*/', '', head, flags=re.S), re.S)[1].replace(',', ' ').split()
-    wanted = {'SEASONED': 'Seasoned', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', **SITES}
+    wanted = {'SEASONED': 'Seasoned', 'FOOD': 'share our bounty', 'GIFT': 'pleased to see', 'WAGONS': 'not allowed', 'ARMY': 'military spending', 'SNEAK': 'treacherous', 'CONSIDER': 'intervention', 'JOINS': 'War of', 'LANDS': 'Intervention Force', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', 'FLEET': 'booty', 'CARGO': 'captured by', **SITES}
     for kind, name in enumerate(tales):
-        for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((3, ours[0]), (7, ours[0])):
+        for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((6, 255), (8, 255), (11, 255), (18, 255)) if name == 'TALE_ARMY' else ((21, 1), (240, 2), (40, 3)) if name == 'TALE_FLEET' else ((100, 0x4D), (20, 0x37)) if name == 'TALE_CARGO' else ((1, 255), (2, 255), (3, ours[0])) if name in ('TALE_SNEAK', 'TALE_CONSIDER') else ((1, ours[0]), (2, ours[0]), (3, ours[0]), (3, 255)) if name == 'TALE_JOINS' else ((1, ours[0]), (3, ours[0])) if name == 'TALE_LANDS' else ((3, ours[0]), (7, ours[0])):
             if name == 'TALE_REFIT' and arg > 18: continue
-            c.hint_forget(); val('options').value = 16; c.tell_tale(kind, arg, town); assert bool(c.tale_due()) == (kind >= tales.index('TALE_SEA')); c.hint_forget()
+            c.hint_forget(); val('options').value = 16; c.tell_tale(kind, arg, town); assert bool(c.tale_due()) == (kind >= tales.index('TALE_SNEAK')); c.hint_forget()
             val('options').value = 0; c.tell_tale(kind, arg, town); assert c.hint_due() == 8
             put(hint=8); draw(f'{name} {arg}', c.draw_hint, 24)
             shown = ' '.join(l.decode('latin1').replace('\0', ' ') for l in [bytes(small_now(c))]); assert wanted[name[5:]] in ' '.join(shown.split()), (name, shown)
@@ -407,6 +407,11 @@ def main(show):
                                 cu('uspec')[man], cu('utype')[man] = old
         put(f_foe=3, f_who=255, f_town=towns['TAKEN'], f_extra=2, f_end=1); val('f_sum', u16).value = 0; draw('fight: town taken', c.draw_fight, 22)
         put(f_end=ends['CASHED'], f_who=60); val('f_sum', u16).value = 10000; draw('fight: treasure home', c.draw_fight, 22)
+        for n in (1, 3, 6):                             # which cargo of a beaten ship
+            put(prizes=n, prize_pick=n // 2)
+            for h in range(n): cu('prize_good')[h], cu('prize_tons')[h] = 9 + h, 100 - h
+            draw(f'fight: {n} cargoes', c.draw_prize, 12)
+        put(prizes=0)
         put(fight=0, r_unit=man, r_pick=0); val('r_sum', u16).value = 4000
         for n in range(1, 14):
             for tribe in (3, 255): put(rumor=n, r_tribe=tribe); draw(f'city {n} {tribe}', c.draw_rumor, 12)

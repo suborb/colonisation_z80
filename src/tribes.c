@@ -1,5 +1,5 @@
 /* What the natives ask of the player, his missionaries in their villages, the other powers' missions, and the tribes' quarrels with those powers.  The rules are in tools/tribes.py: tools/play_check.py
-   compares this with it.  In code bank H (bank 36).  The first part is in the main code and memory: the villages' variables are in bank D. */
+   compares this with it.  In code bank Q (bank 12).  The first part is in the main code and memory: the villages' variables are in bank D. */
 #include "game.h"
 #include "tribes.h"
 
@@ -8,11 +8,11 @@ int8_t p_delta;                         /* what temper() (natives.c) shall do to
 
 /* natives.c, in bank D */
 extern uint8_t v_mission[], v_size[], t_met[], t_count[];
-extern int16_t t_anger[];
+extern int16_t t_anger[], v_anger[];
 
-#pragma codeseg BANK_36
-#pragma constseg BANK_36
-#pragma bssseg BANK_36
+#pragma codeseg BANK_12
+#pragma constseg BANK_12
+#pragma bssseg BANK_12
 #include "combat_tab.h"
 #include "tribe_text.h"
 #include "texts.h"
@@ -25,13 +25,13 @@ extern int16_t t_anger[];
 
 enum { NOT_LISTEN, AT_IT, TOO_FAR, NO_GOLD, WARPATH, CONVERTED, SCORCHED };         /* p_say, for ANSWER */
 
-uint8_t p_pick, p_good, p_who, p_foe;
+uint8_t p_pick, p_good, p_who, p_foe, stop_x, stop_y;           /* (stop_x, stop_y: where the wagon train is that they have stopped) */
 uint16_t p_sum;
 
-const char *const tribe_word[8] = { TRIBE_WORDS };
-static const uint8_t lines_of[16] = { 1, 3, 4, 2, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1 };
+static const char *const tribe_word[8] = { TRIBE_WORDS };
+static const uint8_t lines_of[17] = { 1, 3, 4, 2, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2 };
 
-uint8_t town_near(uint8_t power, uint8_t v)
+uint8_t town_near(uint8_t power, uint8_t v) __banked
 {
     static uint8_t k, x, y;
 
@@ -117,6 +117,7 @@ void smite(void) __banked                                        /* a power at w
         return;
     }
     p_lost = v;
+    rival_loots(b, v, tribe_level[t]);
     if (!plea) {
         plea = SMOTE;
         p_village = v;
@@ -192,6 +193,66 @@ void natives_ask(void) __banked                                  /* after the br
     plea = VENGEANCE;
     for (p_village = 0; wtribe[p_village] != t; p_village++)
         ;
+}
+
+/* ---- a brave meets a wagon train ---- */
+static uint8_t wagon_at(void)                           /* the player's at stop_x, stop_y: its first hold, or NONE */
+{
+    static uint8_t i, h;
+
+    for (i = 0; i < nu; i++)
+        if (utype[i] == 12 && unation[i] == PLAYER && ux[i] == stop_x && uy[i] == stop_y)
+            for (h = 0; h < nhold; h++)
+                if (hold_ship[h] == i)
+                    return h;
+    return NONE;
+}
+
+uint8_t brave_at(uint8_t i, uint8_t x, uint8_t y) __banked      /* brave i would step there: 1 when he has stopped a wagon train, and asks for what is in it */
+{
+    static uint8_t v, t, h, mood;
+    static int16_t anger;
+
+    if (plea)
+        return 0;
+    stop_x = x;
+    stop_y = y;
+    h = wagon_at();
+    if (h == NONE)
+        return 0;
+    v = uspec[i];
+    t = wtribe[v];
+    mood = d_get16(t_anger + t);
+    if (!(d_get(t_met + t) & 1) || mood >= 75)
+        return 0;
+    anger = d_get16(v_anger + v);
+    if (anger >= 128) {
+        if (anger - 128 > range(1, 128))
+            return 0;
+    } else {
+        if (mood > 25)
+            anger += (mood - 25) * 4;
+        if (anger <= range(1, 328))
+            return 0;
+    }
+    plea = WANT_WAGON;
+    p_village = v;
+    p_good = hold_good[h];
+    p_sum = hold_tons[h];
+    umoves[i] = 0;
+    return 1;
+}
+
+static void wagon_robbed(void)                          /* PORT: by the price in Europe, at least a little */
+{
+    static uint8_t h;
+
+    p_delta = -1;
+    h = wagon_at();
+    if (h == NONE || hold_good[h] != p_good)
+        return;
+    p_delta = -1 - (int8_t)((uint16_t)bid(p_good) * hold_tons[h] / 25);
+    drop_hold(h);
 }
 
 /* ---- the answers ---- */
@@ -288,6 +349,11 @@ uint8_t plea_key(uint16_t keys) __banked                         /* 1: a mission
                 if (was == WANT_GOLD)
                     gold -= p_sum;
             }
+        } else if (was == WANT_WAGON) {
+            if (pick)
+                p_delta = DEFIED;
+            else
+                wagon_robbed();
         } else if (was == BEG_FOOD) {
             p_delta = pick ? -6 : DIFFICULTY + 1;
             p_good = 0;
@@ -302,8 +368,8 @@ uint8_t plea_key(uint16_t keys) __banked                         /* 1: a mission
 }
 
 /* ---- the screens ---- */
-static const uint8_t plea_text[16] = {                  /* by plea: the Amiga's text; NONE: in draw_plea() */
-    NONE, NONE, T_INDIANWARPATH, T_INDIANWARPATH2, NONE, T_INDIANCITY, T_INDIANGOLD, T_INDIANBEGFOOD, T_INDIANCOMMENT, T_INDIANWAR, NONE, NONE, T_INDIANWARFARE, NONE, NONE, NONE
+static const uint8_t plea_text[17] = {                  /* by plea: the Amiga's text; NONE: in draw_plea() */
+    NONE, NONE, T_INDIANWARPATH, T_INDIANWARPATH2, NONE, T_INDIANCITY, T_INDIANGOLD, T_INDIANBEGFOOD, T_INDIANCOMMENT, T_INDIANWAR, NONE, NONE, T_INDIANWARFARE, NONE, NONE, NONE, T_INDIANWAGONS
 };
 
 static uint8_t beside(uint8_t i)                        /* a line to choose, beside the chief: each has room for two rows */
@@ -421,7 +487,7 @@ void draw_plea(void) __banked
         text = plea_text[plea];
         if (plea == FOR_GOLD)
             told_s[0] = people_of(p_foe);
-        else if (plea == WANT_GOODS) {
+        else if (plea == WANT_GOODS || plea == WANT_WAGON) {
             told_s[0] = told_s[1];
             told_s[1] = tribe;
             told_s[2] = good_name[p_good];

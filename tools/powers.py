@@ -51,13 +51,13 @@ class Powers:
     def powers_turn(self):
         p = self.turn % 6
         a, b = PAIRS[p]
-        if self.turn < self.until[p] or not self.close(a, b):
+        if self.turn < self.until[p] or p < 3 and self.secret(p + 1) or not self.close(a, b):
             return
         self.negotiate(p, a, b)
 
     def parley(self, b):
         """a scout of the player's has gone to one of their mayors (tools/envoys.py): the same, but that a peace that still holds is not talked about"""
-        if self.turn >= self.until[b - 1] or self.pact[b - 1] != PEACE: self.negotiate(b - 1, 0, b)
+        if not self.secret(b) and (self.turn >= self.until[b - 1] or self.pact[b - 1] != PEACE): self.negotiate(b - 1, 0, b)
 
     def negotiate(self, p, a, b):
         power, people, towns = [0] * 4, [0] * 4, [0] * 4
@@ -133,7 +133,7 @@ class Powers:
         if self.rebellion != 1 or self.next_father != 100 or self.turn & 7 != 4: return
         n = self.rnd() & 3
         cost = (3 + (n & 1) + (n >> 1)) * 200 * (self.hard + 1)
-        if self.gold >= cost: self.talk, self.them, self.reply, self.demand, self.matter['third'] = MERCS, 1, 0, cost, n
+        if self.gold >= cost: self.talk, self.them, self.reply, self.demand, self.matter['third'] = MERCS, self.hirer, 0, cost, n
 
     def wants_stuff(self):
         most = 39
