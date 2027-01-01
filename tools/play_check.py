@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(R=42, A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
-BANK = dict(refuse='Q', galleon='R', aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='R', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(refuse='Q', siege='R', galleon='R', aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='R', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'aboard', 'first', 'pipe', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'rank', 'mark', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'levy', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'refuse', 'galleon', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'aboard', 'first', 'pipe', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'rank', 'mark', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'levy', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'refuse', 'galleon', 'siege', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -1609,6 +1609,90 @@ def check_treasure(lib, seed, count=3000):
     return min(seen[k] for k in ('sold in Europe', 'nothing', 'the King offers', 'sold to agents', 'taken', 'refused')) > 20
 
 
+def check_siege(lib, seed, count=3000):
+    """a town with friends and enemies around it: who may leave it, by key, by the menu of professions and with gear in hand; and why not"""
+    b, seen = Both(lib, seed), Counter()
+    g, c, r, ec = b.g, b.c, b.rnd, game_ref.economy
+    k = next(k for k, x in enumerate(g.cols) if x[2] == 0 and g.land.coastal(*x[:2]))
+    x0, y0 = g.cols[k][:2]
+    sides = [(x, y) for dx, dy in game_ref.mv.DIRS for x, y in [(x0 + dx, y0 + dy)]]
+    n = 16
+    del g.units[n:], g.spec[n:], g.moves[n:], g.board[n:], g.flag[n:], g.work[n:], g.home[n:]
+    fields, rec = ('ux', 'uy', 'utype', 'unation'), b.arr('rec', ec.SIZE)
+    for t in range(count):
+        for a in (g.units, g.spec, g.moves, g.board, g.flag, g.work, g.home): del a[n:]
+        b.val('nu').value = n
+        g.cols[k][2] = b.arr('cnation', 64)[k] = 0
+        g.turn = b.val('turn', ctypes.c_uint16).value = r.randrange(1, 300)
+        g.rebellion = b.arr('cause', 7)[0] = 2 * (r.random() < .3)
+        g.fathers = (r.random() < .3) << cb.DRAKE
+        b.arr('father_bits', 4)[:] = list(g.fathers.to_bytes(4, 'little'))
+        for p in range(3):
+            g.pact[p] = b.arr('pact', 6)[p] = r.choice((0, 1, 2, 2))
+            g.until[p] = b.arr('pact_until', 6, ctypes.c_uint16)[p] = r.choice((0, g.turn + 1, revolution.SECRET))
+        g.holds[:] = []
+        b.val('nhold').value = 0
+        few = r.random() < .3
+        for i in range(n):
+            x, y = r.choice(sides + [(x0, y0)] * 2 + [(x0 + 2, y0), (255, 255)])
+            sea, home = g.land.is_water(x, y) if x < 58 else False, (x, y) == (x0, y0)
+            who = 0 if home else 7 if x > 57 or few and r.random() < .7 else r.choice((0, 0, 1, 1, 2, 3, 4, 5))
+            if who in (0, 7) or x > 57: pass
+            elif any(u[:2] == [x, y] and u[3] != who for u in g.units[:i]): who = next(u[3] for u in g.units[:i] if u[:2] == [x, y])
+            kind = r.choice((13, 14, 15, 16, 17, 18) if sea or home and r.random() < .3 else (0, 1, 1, 2, 3, 4, 5, 6, 8, 10, 11, 11, 12) if who != 4 else (19, 20, 21, 22))
+            g.units[i][:], g.spec[i], g.board[i], g.flag[i], g.work[i] = [x, y, kind, who], r.choice((21, 21, 28, 3)), 0, r.choice((0, 0, cb.HURT)) if kind == 11 else 0, 0
+        for i, u in enumerate(g.units):                             # some are aboard, in the port and at sea
+            if u[0] < 58 and g.land.is_water(*u[:2]) and not g.is_ship(i): u[:] = [255, 255, 0, 7]
+            s = next((s for s, v in enumerate(g.units) if g.is_ship(s) and v[3] == u[3] < 4), None) if r.random() < .3 and not g.is_ship(i) and u[2] < 12 else None
+            if s is not None: u[:2], g.board[i] = g.units[s][:2], s + 1
+        for i, u in enumerate(g.units):
+            for name, v in zip(fields, u): b.arr(name, 160)[i] = v
+            b.arr('uspec', 160)[i], b.arr('uboard', 160)[i], b.arr('uflag', 160)[i], b.arr('uwork', 160)[i] = g.spec[i], g.board[i], g.flag[i], 0
+        q = g.recs[k]
+        pop = q[ec.R_POP] = g.cols[k][3] = b.arr('cpop', 64)[k] = r.choice((1, 2, 3, 3, 4, 6))
+        q[0] = q[0] & ~7 | r.choice((0, 1))
+        q[ec.R_FIELD:ec.R_FIELD + 8] = bytes([ec.NOBODY] * 8)
+        for i in range(32): q[ec.R_FOLK + 2 * i:ec.R_FOLK + 2 * i + 2] = bytes((ec.IDLE, r.choice((21, 28, 3)))) if i < pop else bytes(2)
+        for good in (ec.MUSKETS, ec.HORSES, ec.TOOLS): ec.put16(q, ec.R_GOODS + 2 * good, r.choice((0, 50, 100, 200)))
+        rec[:] = list(q)
+        g.open = b.val('open_col').value = b.val('rec_col').value = k
+        c.save_colony()
+        g.csel = b.val('csel').value = r.randrange(pop)
+        g.sure = b.val('sure').value = r.choice((0, 0, 2))
+        b.val('refused').value = 0
+        town = g.colony(k)
+        for armed in (0, 1):
+            if (got := c.must_stay(armed) & 255) != (want := g.must_stay(town, armed)): return print(f'siege, case {t}: C {got}, reference {want}, armed {armed}: units {g.units}, {g.pact}, {g.until}')
+        why, what = g.must_stay(town), r.choice(('o', 'equip', 'leave'))
+        seen[('may leave', 'the last', 'the stockade', 'a siege')[why]] += 1
+        was = len(g.outside(k))
+        if what == 'o': g.more_key('o'); c.town_key(2)
+        elif what == 'equip':
+            good, who = r.choice((ec.MUSKETS, ec.HORSES, ec.TOOLS)), g.csel
+            g.by_hand('equip', who, good); c.equip(who, good)
+        else:
+            kind = r.randrange(2) if ec.u16(q, ec.R_GOODS + 2 * ec.MUSKETS) >= 50 else 0
+            if pop == 1: continue                                   # (the menu does not offer it)
+            g.sure = b.val('sure').value = 0
+            old = [tuple(u) for u in g.units]
+            g.by_hand('leave', g.csel, kind)
+            i = next((i for i, u in enumerate(g.units) if i >= len(old) or tuple(u) != old[i]), None)
+            if kind and i is not None: g.by_hand('take', i, ec.MUSKETS)
+            b.val('outsider').value = 255
+            c.go_out_as((0, 2)[kind])
+            if why == 3: seen['a soldier leaves a siege' if i is not None else 'refused in a siege'] += 1
+            if b.val('refused').value != (g.must_stay(town, kind == 1) if i is None else 0): return print(f'siege, case {t}: refused is {b.val("refused").value}')
+        seen[what] += 1
+        m = len(g.units)
+        mine = [[b.arr(name, 160)[i] for name in fields] for i in range(m)], list(b.arr('uspec', 160)[:m]), list(rec) if g.open is not None else 0, b.val('sure').value, b.val('open_col').value, b.val('csel').value
+        want = [list(u) for u in g.units], g.spec, list(g.recs[k]) if g.open is not None else 0, g.sure, 255 if g.open is None else k, g.csel
+        bad = [(x, y) for x, y in zip(mine, want) if x != y]
+        if bad: return print(f'siege, case {t}, {what}, {why}: the C has\n  {bad[0][0]}\nnot\n  {bad[0][1]}')
+        if g.open is None: g.cols[k][0], g.cols[k][1] = b.arr('cx', 64)[k], b.arr('cy', 64)[k] = x0, y0
+    print(f'siege: {count} cases, ' + ', '.join(f'{k} {v}' for k, v in sorted(seen.items())))
+    return min(seen[x] for x in ('may leave', 'the last', 'the stockade', 'a siege', 'a soldier leaves a siege', 'refused in a siege')) > 10
+
+
 def check_sight(lib, seed, count=300):
     """units and towns strewn over the map: what is in the player's sight, what the status line says is under the cursor, and whether Enter opens the town there"""
     b, seen = Both(lib, seed), Counter()
@@ -2855,6 +2939,10 @@ def main(games=12, nkeys=2500, first=1):
         if not check_treasure(copy, first):
             return 1
         if not check_forts(copy, first):
+            return 1
+        copy = Path(tmp) / 'siege.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_siege(copy, first):
             return 1
         copy = Path(tmp) / 'mayors.so'
         copy.write_bytes(lib.read_bytes())

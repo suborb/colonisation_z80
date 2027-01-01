@@ -8,6 +8,7 @@
 #include "atlas.h"
 #include "plat.h"
 #include "leaf.h"
+#include "texts.h"
 
 #define BUTTONS_TOP 3                                               /* rows: the three buttons */
 #define BUTTONS_END 9
@@ -252,8 +253,7 @@ void draw_europe(void) __banked                         /* all of it, or (town_k
             para_add(", ");
             para_add(job_name[uspec[outsider]]);
         }
-        para_add(uflag[outsider] & FORT ? ": stays" : ": boards the next ship");
-        para_add(".  Click: more");
+        tell_part(T_OURPOWERS, uflag[outsider] & FORT ? 14 : 15);
     }
     para_end();
 
@@ -284,7 +284,8 @@ void draw_europe(void) __banked                         /* all of it, or (town_k
     }
     cost = shop_price(entry);                                       /* the one who came last: Enter, for another */
     para(10);
-    para_add("Press Enter for: ");
+    tell_part(T_OURPOWERS, 16);
+    para_add(" ");
     para_add(entry >= 3 && entry < 3 + BUY_LINES ? unit_name[spot] : spot == 28 ? "Colonist" : job_name[spot]);
     para_add(", ");
     para_num(cost);

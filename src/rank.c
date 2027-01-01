@@ -1,9 +1,9 @@
-/* What a proven soldier or scout is called.  In code bank R on the Next (bank 42), in bank 33 on the Aquarius+: where there is room. */
+/* What a proven soldier or scout is called.  In code bank R on the Next (bank 42), in bank 40 on the Aquarius+: where there is room. */
 #include "game.h"
 
 #ifdef AQPLUS
-#pragma codeseg BANK_33
-#pragma constseg BANK_33
+#pragma codeseg BANK_40
+#pragma constseg BANK_40
 #else
 #pragma codeseg BANK_42
 #pragma constseg BANK_42

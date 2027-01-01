@@ -44,8 +44,11 @@ static uint8_t dist(uint8_t x, uint8_t y)               /* from the pioneer's sq
 
 static uint8_t row_at(uint16_t at)                      /* the rows of work_turns */
 {
-    uint8_t k = terrain_map[at] & 31, f = terrain_map[at] >> 5;
+    static uint8_t k, f;
 
+    k = terrain_map[at];
+    f = k >> 5;
+    k &= 31;
     if (k >= 24)
         return k == 24 ? 16 : k == 25 ? 17 : 18;
     return f == 5 ? 19 : f == 1 || f == 3 ? 20 : k & 15;
@@ -426,7 +429,9 @@ uint8_t equip(uint8_t i, uint8_t good) __banked
 
     sure = 0;
     to = with_good(0, good);
-    if (to == NONE || rec[R_POP] <= (has_building(0) ? 3 : 1) || stock(good) < (to == PIONEER ? 100 : 50))
+    if (to == NONE || stock(good) < (to == PIONEER ? 100 : 50))
+        return 0;
+    if (held_back(to == SOLDIER))
         return 0;
     u = new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * i]);
     if (!u)

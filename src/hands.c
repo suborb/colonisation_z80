@@ -148,14 +148,28 @@ void move_cursor(uint8_t d) __banked
         vy++;
 }
 
+static uint8_t walk_out(void)                           /* the chosen colonist: his unit's number + 1, or 0 */
+{
+    static uint8_t u;
+
+    u = new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel]);
+    if (u) {
+        remove_colonist(csel);
+        if (csel >= rec[R_POP])
+            csel = 0;
+    }
+    return u;
+}
+
 void town_key(uint8_t keys) __banked                     /* O and P on the colony screen */
 {
-    static uint8_t was, i;
+    static uint8_t was, i, why;
 
     if (keys & KEY_OUT) {
         was = sure;
         sure = 0;
-        if (rec[R_POP] == 1 && !has_building(0)) {      /* the last colonist: is the town abandoned? */
+        why = must_stay(0);
+        if (why == 1) {      /* the last colonist: is the town abandoned? */
             if (was != 2) {
                 sure = 2;
                 return;
@@ -170,11 +184,8 @@ void town_key(uint8_t keys) __banked                     /* O and P on the colon
             cy[open_col] = 254;
             cnation[open_col] = DEAD;
             open_col = 255;
-        } else if (rec[R_POP] > (has_building(0) ? 3 : 1) && new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel])) {
-            remove_colonist(csel);
-            if (csel >= rec[R_POP])
-                csel = 0;
-        }
+        } else if (!why)
+            walk_out();
     } else if (sure == 1) {
         clear_trade(csel);
         sure = 0;
@@ -191,12 +202,11 @@ void go_out_as(uint8_t what) __banked
 
     what = trade_type[what];
     if (outsider >= A_GOODS_LINE) {                                               /* first out of the gate */
-        u = new_unit(0, cx[open_col], cy[open_col], rec[R_FOLK + 1 + 2 * csel]);
+        if (held_back(what == 1 || what == 4))
+            return;
+        u = walk_out();
         if (!u)
             return;
-        remove_colonist(csel);
-        if (csel >= rec[R_POP])
-            csel = 0;
         save_colony();
         outsider = u - 1;
     } else if (utype[outsider] != what)

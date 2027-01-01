@@ -286,16 +286,31 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         """is there one anywhere, among any of the four powers' people?"""
         return any(u[3] < 4 and u[2] <= 5 and self.spec[i] == job for i, u in enumerate(self.units)) or any(r[economy.R_FOLK + 1 + 2 * i] == job for r in self.recs for i in range(r[economy.R_POP]))
 
+    def besieged(self, c):
+        """AMIGA (hunk 95 +$0): is the enemy stronger than we are, in the town and on the eight squares around it?  The defence strengths (hunk 88 +$44) of all who stand there are added up; a ship
+        counts at sea, anybody else on land.  The enemy are the King's men and the powers without a treaty; the natives do not count"""
+        ours = theirs = 0
+        for i, u in enumerate(self.units):
+            if u[0] >= mv.W or max(abs(u[0] - c.x), abs(u[1] - c.y)) > 1 or self.is_ship(i) != self.land.is_water(u[0], u[1]): continue
+            if u[3] == PLAYER: ours += self.strength(i, combat.DEF)
+            elif u[3] == KING or u[3] < 4 and not (self.pact_with(u[3]) == powers.PEACE or self.secret(u[3])): theirs += self.strength(i, combat.DEF)
+        return theirs > ours
+
+    def must_stay(self, c, armed=False):
+        """why nobody may leave the town: 0 he may, 1 he is the last, 2 the stockade, 3 a siege.  AMIGA (hunk 95 +$12C, @SIEGE): in a siege only soldiers and dragoons may"""
+        return 2 if c.level(0) and c.pop() <= 3 else 3 if not armed and self.besieged(c) else int(c.pop() == 1)
+
     def more_key(self, k):
         """PORT: on the colony screen 'o' sends the chosen colonist out of the town (as dragging him out does), 'p' twice makes him forget his trade"""
         if self.open is None or self.claim or self.cols[self.open][2] != PLAYER or self.turn > self.last_turn: return
         c = self.colony(self.open)
         if k == 'o':
             was, self.sure = self.sure, 0
-            if c.pop() == 1 and not c.level(0):
+            why = self.must_stay(c)
+            if why == 1:
                 if was != 2: self.sure = 2
                 elif not any(u[3] == PLAYER and u[:2] == [c.x, c.y] and self.is_ship(i) for i, u in enumerate(self.units)): self.abandon(c)
-            elif c.may_leave() and self.new_unit(0, c.x, c.y, c.spec(self.csel)):
+            elif not why and self.new_unit(0, c.x, c.y, c.spec(self.csel)):
                 c.remove(self.csel)
                 self.cols[self.open][3] = c.pop()
                 if self.csel >= c.pop(): self.csel = 0

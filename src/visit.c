@@ -206,7 +206,11 @@ void draw_converts(uint8_t k, uint8_t tribe) __banked
     para_text(23, go_hint);
 }
 
+#ifdef AQPLUS
+#pragma codeseg BANK_6                           /* (where there is room) */
+#endif
 void says_boarding(void) __banked                       /* in the town's header, of one who is to go aboard */
 {
     tell_part(T_OURWAR, cur_ship != 255 && !free_holds(cur_ship) ? 18 : 19);
 }
+#pragma codeseg BANK_36

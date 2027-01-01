@@ -172,9 +172,17 @@ static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t fort)
     return bonus;
 }
 
+int16_t guard_of(uint8_t i) __banked                     /* (src/siege.c) */
+{
+    noting = 0;
+    return strength(i, defence_of);
+}
+
 static int16_t defence(uint8_t i)
 {
-    int16_t s = strength(i, defence_of);
+    static int16_t s;
+
+    s = strength(i, defence_of);
 
     return (cover(ux[i], uy[i], unation[i] == NATIVE, uflag[i] & FORT && !is_ship(utype[i])) + 4) * s >> 2;
 }
@@ -530,7 +538,9 @@ static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit 
 
 static uint8_t ship_speed(uint8_t i)
 {
-    int16_t n = full_moves(i) + 3;
+    static int16_t n;
+
+    n = full_moves(i) + 3;
 
     if (utype[i] == PRIVATEER)
         n += n;
@@ -556,8 +566,11 @@ static uint8_t foreign_at(uint8_t x, uint8_t y)         /* one of the other thre
 
 uint8_t can_attack(uint8_t i, uint8_t d) __banked                /* does a step that way mean a fight?  (a scout goes into a village to talk) */
 {
-    uint8_t x = ux[i] + DX[d], y = uy[i] + DY[d], ship = is_ship(utype[i]);
+    static uint8_t x, y, ship;
 
+    x = ux[i] + DX[d];
+    y = uy[i] + DY[d];
+    ship = is_ship(utype[i]);
     if (!attack_of[utype[i]] || !umoves[i] || uboard[i] || x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || !blocked_for(unation[i], x, y))
         return 0;
     if (rebellion && foreign_at(x, y))

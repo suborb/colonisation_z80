@@ -693,7 +693,7 @@ void redraw(void)
 
 /* ---- the town's gate and its port: what the screen says and does about who goes aboard (in the main code: the banks are full) ---- */
 static uint8_t was_open = 255;
-uint8_t refused;                        /* why the chosen colonist cannot leave: 1 a ship is in port and he is the last, 2 the stockade */
+uint8_t refused;                        /* why the chosen colonist cannot leave: 1 a ship is in port and he is the last, 2 the stockade, 3 a siege */
 
 uint8_t orders_of(uint8_t f)            /* the letter on the flag, as on the Amiga: 1 + its number, or 0 (a trade route is a G too) */
 {
@@ -763,20 +763,18 @@ void send_out(uint8_t aboard)           /* the chosen colonist leaves the town, 
 {
     static uint8_t i;
 
-    refused = 0;
-    if (rec[R_POP] > (has_building(0) ? 3 : 1)) {
-        if (aboard) {
-            outsider = 255;
-            go_out_as(0);
-            if (outsider != 255)
-                board_next(outsider, 1);
-        }
-    } else if (has_building(0))
-        refused = 2;
-    else
+    refused = must_stay(0);
+    if (refused == 1) {
+        refused = 0;
         for (i = 0; i < nu; i++)
             if (unation[i] == PLAYER && is_ship(utype[i]) && ux[i] == cx[open_col] && uy[i] == cy[open_col])
                 refused = 1;
+    } else if (!refused && aboard) {
+        outsider = 255;
+        go_out_as(0);
+        if (outsider != 255)
+            board_next(outsider, 1);
+    }
     if (refused | aboard)
         redraw_town();
     else

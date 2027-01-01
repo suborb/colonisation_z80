@@ -59,7 +59,9 @@ class Player(play_check.Both):
         g = self.g
         c = g.colony(g.open)
         x, y = g.cols[g.open][:2]
-        if c.may_leave() if aboard else c.pop() > 1 and c.may_leave() or c.pop() == 1 and not c.level(0) and not any(tuple(u[:2]) == (x, y) and u[3] == 0 and 13 <= u[2] <= 18 for u in g.units):
+        why = g.must_stay(c)
+        if why == 3: self.seen['a siege'] += 1
+        if not why or not aboard and why == 1 and not any(tuple(u[:2]) == (x, y) and u[3] == 0 and 13 <= u[2] <= 18 for u in g.units):
             n = len(g.outside(g.open))
             g.key('o')
             if aboard and len(g.outside(g.open)) > n:
@@ -313,7 +315,7 @@ class Player(play_check.Both):
             kind = (0, 2, 1, 5, 4, 3)[choice - 19]
             if out is None:
                 was = [tuple(u) for u in g.units]
-                self.ref('o')
+                g.by_hand('leave', i, kind)
                 out = next((n for n, u in enumerate(g.units) if n >= len(was) or tuple(u) != was[n]), None)
             elif g.units[out][2] != kind: g.by_hand('back', out)
             else: return

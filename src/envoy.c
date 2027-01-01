@@ -296,8 +296,6 @@ uint8_t envoy_key(uint16_t keys) __banked                        /* returns what
 }
 
 /* ---- the screens ---- */
-static const char *const pact_name[3] = { "strangers", "peace", "war" };
-static const char *const row_name[8] = { "Towns", "People", "Average", "Military", "Naval", "Merchant", "Rebels", "Tories" };
 static const uint8_t pair_a[6] = { 0, 0, 0, 1, 1, 2 }, pair_b[6] = { 1, 2, 3, 2, 3, 3 };
 
 void count_powers(void)                                 /* the report's figures */
@@ -343,7 +341,7 @@ static void draw_report(void)
 {
     static uint8_t i, n, row;
 
-    para_text(0, "Foreign Affairs");
+    tell(0, T_OURPOWERS);                               /* (its other parts: strangers, peace, war, and the eight rows) */
     speaker(TROOPER);
     for (i = 0; i < 6; i++) {
         para(3 + i);
@@ -351,7 +349,7 @@ static void draw_report(void)
         para_to(12);
         para_add(nation_name[pair_b[i]]);
         para_to(26);
-        para_add(pact_name[i < 3 && secret(i + 1) ? PEACE : pact[i]]);
+        tell_part(T_OURPOWERS, 1 + (i < 3 && secret(i + 1) ? PEACE : pact[i]));
         para_end();
     }
     row = 15;
@@ -370,7 +368,7 @@ static void draw_report(void)
     para_end();
     for (; i < 8; i++) {
         para(row++);
-        para_add(row_name[i]);
+        tell_part(T_OURPOWERS, 4 + i);
         for (n = 0; n < 4; n++) {
             if (i > 5 && FREED >> n & 1)                /* (a free power has neither) */
                 continue;
@@ -428,13 +426,14 @@ void draw_envoy(void) __banked
         para_width = 62;
         own_choice(12, 0, people_of(other(0)));
         own_choice(14, 1, people_of(other(1)));
-        own_choice(16, 2, "A native tribe");
-        own_choice(18, 3, "Never mind.");
+        tell_line(16, T_OURPOWERS, 12, under(2));
+        tell_line(18, T_OURPOWERS, 13, under(3));
     } else if (envoy == TRIBE) {
         says(3, 16);
         para_width = 62;
-        for (i = 0; i <= e_n; i++)
-            own_choice(12 + i, i, i == e_n ? "Never mind." : tribe_word[e_list[i]]);
+        for (i = 0; i < e_n; i++)
+            own_choice(12 + i, i, tribe_word[e_list[i]]);
+        tell_line(12 + e_n, T_OURPOWERS, 13, under(e_n));
     } else if (envoy == PRICE || envoy == COST) {
         if (envoy == PRICE)
             told_s[0] = enemy;

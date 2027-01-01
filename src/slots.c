@@ -29,7 +29,7 @@ void draw_disk(void) __banked
     if (disk == MESSAGE) {
         para(4);
         told_n[0] = file_error;
-        tell_part(T_OURWAR, 25 + disk_said);
+        tell_part(T_OURWAR, 26 + disk_said);
         para_end();
         if (disk_said != BROKEN)
             para_text(23, go_hint);

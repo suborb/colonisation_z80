@@ -594,9 +594,14 @@ class Combat:
         elif what == 'empty':
             _, g, n = self.holds.pop(who)
             ec.put16(r, ec.R_GOODS + 2 * g, c.stock(g) + n)
+        elif what == 'leave':                                   # (the menu of professions: as unit type `good`)
+            if self.must_stay(c, good in (SOLDIER, DRAGOON)) or not self.new_unit(0, c.x, c.y, c.spec(who)): return
+            c.remove(who)
+            self.cols[self.open][3] = c.pop()
+            if self.csel >= c.pop(): self.csel = 0
         elif what == 'equip':
             to = self.with_good(0, good)
-            if to is None or not c.may_leave() or c.stock(good) < max(ec.KIT[to]): return
+            if to is None or self.must_stay(c, to == SOLDIER) or c.stock(good) < max(ec.KIT[to]): return
             u = self.new_unit(0, c.x, c.y, c.spec(who))
             if not u: return
             c.remove(who)

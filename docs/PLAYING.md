@@ -168,6 +168,9 @@ warehouse to hand in their equipment, or to a workplace to have them join the to
 Drag someone to the right of the line to send them out of the town. Drag them onto a ship and
 they'll leave with it. Once you've built a stockade, at least three people have to stay.
 
+If enemy units in and around a town are stronger than yours, the town is under siege. Until you've
+driven them off, people can only leave it as soldiers or dragoons.
+
 If you send out the last person, you abandon the town. The game makes you do it twice to be sure,
 and won't allow it while a ship is in port.
 

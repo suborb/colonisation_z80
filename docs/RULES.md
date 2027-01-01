@@ -338,6 +338,8 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE (@ORDERS) only names pillage, and the manual does not mention it. PORT, all of it: whoever can attack, ashore and outside a town, destroys the plowed field on his square, or else the road; it ends his turn; not beside
   a town of a power we have peace with. The others do not pillage.
 - TABLE (@ABANDON, @ABANDON2): a town whose last colonist leaves is gone, with all it has. MANUAL: from 1600 on the game ends when you have none. PORT: O twice; not with a ship in port; not with a stockade (it needs three).
+- AMIGA (hunk 95 +$12C, @SIEGE): in a town under siege nobody may leave his work except as a soldier or a dragoon. A town is under siege when the enemy is the stronger in the town and on the eight squares around it: the
+  defence strengths of all units there are added up as in a fight (hunk 88 +$44), ships only at sea. The enemy are the powers without a treaty with us, and the King's men; the natives do not count. src/siege.c, and besieged() in tools/game_ref.py.
 - MANUAL: G with a ship lists the ports she can go to, and home in Europe. PORT: nobody aboard is asked for orders unless there is land beside the ship.
 - Going to a foreign town or a village by order is "go to a place", with the place chosen on the map.
 

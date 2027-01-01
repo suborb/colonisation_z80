@@ -941,6 +941,10 @@ void board_next(uint8_t i, uint8_t on);
 void send_out(uint8_t aboard);
 extern uint8_t refused;
 void says_refused(void) __banked;
+uint8_t must_stay(uint8_t armed) __banked;   /* may the chosen colonist leave the open town? */
+uint8_t held_back(uint8_t armed) __banked;
+uint8_t besieged(void) __banked;
+int16_t guard_of(uint8_t i) __banked;
 void says_boarding(void) __banked;
 uint8_t left_town(void);
 uint8_t order_now(uint8_t what) __banked;         /* orders.c,: the menu of orders with this chosen; 0 when it is not on it */

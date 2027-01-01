@@ -4,6 +4,7 @@
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
 #include "game.h"
+#include "texts.h"
 #include "art_ids.h"
 #include "atlas.h"
 
@@ -455,7 +456,7 @@ void draw_colony(uint8_t k) __banked
         if (uflag[i] & SENTRY)
             says_boarding();
         else if (!utype[i])
-            para_add(": bring muskets, horses or tools");
+            tell_part(T_OURPOWERS, 17);
     } else if (mine && outsider == A_GOODS_LINE) {                  /* what becomes of the chosen good */
         net = cs_net[cur_good];
         para_add(good_name[cur_good]);

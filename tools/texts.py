@@ -100,7 +100,12 @@ TEXTS = {                                                       # name: what is 
         'This colonist forgets the trade?  Once more: yes\n'
         'The last colonist cannot leave while a ship is in port\n'
         'With a stockade three colonists must stay in the town\n'
+        'Under siege: only soldiers and dragoons may leave\n'
         'The game is saved.\nThe card cannot be written.\nNothing is saved there.\nThat saved game is damaged.\nThe card failed: start again.  (Error %NUMBER0)',
+    # the headings of the foreign affairs report, src/envoy.c
+    'OURPOWERS': 'Foreign Affairs\n\nstrangers\npeace\nwar\nTowns\nPeople\nAverage\nMilitary\nNaval\nMerchant\nRebels\nTories\nA native tribe\nNever mind.\n'
+        # (and for src/port.c and src/colony.c)
+        ': stays.  Click: more\n: boards the next ship.  Click: more\nPress Enter for:\n: bring muskets, horses or tools',
 }
 
 
