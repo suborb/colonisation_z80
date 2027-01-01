@@ -3,9 +3,15 @@
 #include "game.h"
 #include "saves.h"
 
+#ifdef AQPLUS
+#pragma codeseg BANK_33
+#pragma constseg BANK_33
+#pragma bssseg BANK_33
+#else
 #pragma codeseg BANK_12
 #pragma constseg BANK_12
 #pragma bssseg BANK_12
+#endif
 
 void old_game(uint8_t version) __banked
 {

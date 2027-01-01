@@ -98,7 +98,7 @@ class Start:
             self.make_world(self.world_kind)
             for n, v in enumerate(self.village): self.add_brave(n)
         self.gold = GOLD[hard]
-        self.force = [n * (hard + 2) // 4 for n in revolution.FORCE0]
+        self.force = [15 + 8 * hard, 5 + 5 * hard, 2 + 6 * hard, 2 + 3 * hard]
         y = ROWS * (2 + (self.rnd() & 1) if self.world_kind else 1 + (self.rnd() & 3))
         x = mv.W - 2
         while self.land.t[y * mv.W + x - 1] & 31 == 26: x -= 1

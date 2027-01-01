@@ -11,9 +11,15 @@ uint8_t hunts(uint8_t i, uint8_t j)                     /* would warship i attac
     return pact_of(unation[i], unation[j]) == WAR || (utype[i] == PRIVATEER && unation[i] != unation[j] && unation[i] < 4 && unation[j] < 4);
 }
 
-#pragma codeseg BANK_12
-#pragma constseg BANK_12
-#pragma bssseg BANK_12
+#ifdef AQPLUS
+#pragma codeseg BANK_41
+#pragma constseg BANK_41
+#pragma bssseg BANK_41
+#else
+#pragma codeseg BANK_33
+#pragma constseg BANK_33
+#pragma bssseg BANK_33
+#endif
 
 static uint8_t off_by(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
 

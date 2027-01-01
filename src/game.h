@@ -66,6 +66,7 @@ extern uint8_t wx[MAXV], wy[MAXV];
 
 uint8_t coastal(uint8_t x, uint8_t y);
 uint8_t colony_at(uint8_t x, uint8_t y);
+uint8_t settled(uint8_t x, uint8_t y);
 uint8_t rnd(void);
 uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec);              /* a new unit of the player's: 0 if there is no room for one */
 
@@ -465,6 +466,15 @@ extern uint8_t aid[AID];                 /* saved as it is: */
 #define SECRET 1                         /* pact_until: at war with us, and we do not know it yet */
 void find_allies(void) __banked;
 void help_lands(void) __banked;
+extern uint8_t the_guard;                /* of target(): how many of the King's men the port is worth (revolution.c) */
+uint8_t target(void) __banked;           /* target.c */
+uint8_t beach(uint8_t x, uint8_t y) __banked;   /* shore.c, as the next two */
+uint8_t lands_on(uint8_t k, uint8_t x, uint8_t y) __banked;
+uint8_t occupants(uint8_t x, uint8_t y) __banked;
+uint8_t sea_side(uint8_t k) __banked;    /* army.c */
+void seize(uint8_t x, uint8_t y) __banked;      /* seize.c */
+int16_t tories(uint8_t k) __banked;      /* tories.c */
+void uprising(void) __banked;            /* rise.c */
 uint8_t secret(uint8_t n) __banked;
 void piracy(uint8_t n) __banked;
 void betrayed(uint8_t i, uint8_t kind) __banked;
@@ -485,7 +495,7 @@ extern uint8_t cause[CAUSE];             /* saved as it is: */
 uint8_t ended(void);                     /* is the game over? */
 void para_date(uint16_t t);              /* the year of turn t, with the season from 1600 on */
 void tidings(void) __banked;             /* tales.c: as a turn ends, what the calendar brings */
-#define levy cause[2]                    /* the King's ground forces when the war began */
+#define levy cause[2]                    /* 1 the war has begun, more: the King has held a town of ours */
 #define force (cause + 3)                /* what he can still send: regulars, cavalry, artillery, men-o-war */
 #define FORCE_0 31
 #define FORCE_1 15
@@ -518,7 +528,7 @@ void draw_score(void) __banked;
 #define EV_EVADED 30                     /* the player's ship of type ev_arg slipped away from a warship */
 #define EV_TORIES 31                     /* loyalists take up arms near the town */
 #define EV_MUSTERED 32                   /* ev_arg of the town's men have joined the Continental Army */
-#define EV_REINFORCED 33                 /* the King's army has one more unit of type ev_arg */
+#define EV_SEIZED 33                     /* the King's men have landed where a unit of ours of type ev_arg was */
 #define EV_DEPLETED 34                   /* a mine near the town is worked out */
 #define EV_FAITH 35                      /* a convert has gone back to his tribe */
 #define EV_RIVAL_WAR 36                  /* the powers ev_arg >> 2 and ev_arg & 3 are at war, */

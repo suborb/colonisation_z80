@@ -229,20 +229,27 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - TABLE (the game's messages): half the people must be for it; it ends the turn; whoever is at sea or in Europe is seized; no Europe, new towns or attacks on foreign towns during the war; a tribe may side with the King (below); veterans
   become the Continental Army; bells bring another power's help; the land helps our attacks on the King's men outside towns; what wins and what loses the war.
 - SAVE: the King's army, four words at 0x6A of the file (regulars, cavalry, men-o-war, artillery): 31, 15, 8 and 14 at this difficulty in a new game. tools/mkdata.py refuses a save with another army.
-- PORT, the original's figures are not known: waves of 6, every second turn, within 2 squares of a port taken at random; odds of 1 to 2 or better make them attack (tools/combat.py rival_turn), and
-  they march on any town; surrender below half; anger of 50 for a tribe to side with the King; the fall of 1849 as the end (@SOONRETIRING1).
+- AMIGA (hunk 54 +$2B68): that army by level, from 0 to 4: 15 regulars and 8 more for each level, 5 cavalry and 5 more, 2 guns and 6 more, 2 men-o-war and 3 more. It does not grow once the war has begun: no part of the
+  program shows @KINGMOBILIZE (the PC version's cannot either).
+- AMIGA (hunk 70 +$A72, +$69A): each turn that the King has a man-o-war at home he lands 3 to 6 men at one of our first ten ports. He goes where many people and many Tories are and few fighting men; the town's muskets, units and
+  fort say how many men it takes, and he passes over a town he has too few for. The ship takes the square of the sea with the most land to step on, and whoever is there; the men take empty squares beside the town, or else those
+  with the fewest people, who are lost (@SEIZURESEA, @SEIZURELAND). When no ship is at home one goes back for more. PORT: that takes until the next turn that 4 divides, and he builds one if he has none left; cavalry and guns do not come alone; nobody comes when the table of units is full.
+- AMIGA (hunk 70 +$740, @TORYUPRISING): a turn when nothing can land, loyalists take up arms round the town with the most Tories and the least guard, once in each town: twice its Tories and a few more by level, less its defenders.
+- AMIGA (hunk 79 +$5FA): he gives up when he holds no town, has fewer than 4 to send (all his cavalry count as one, and so do his guns), and has none here, or fewer than 8 if he has ever held a town of ours. He wins with nine
+  tenths of the people, or with all our ports.
+- PORT: odds of 1 to 2 or better make his men attack (tools/combat.py rival_turn), and they march on any town; anger of 50 for a tribe to side with the King; the fall of 1849 as the end (@SOONRETIRING1).
 - AMIGA (hunk 70 +$17CA, +$16BE, +$1230; hunk 49 +$A48): the powers are compared as we declare: 3 for a ship, 2 for a town, 1 for each of their people. The weakest is out of it, the strongest hires out mercenaries, and the one between
   joins us (@INTERVENTION) after 2000 liberty bells and 1500 more for each level of difficulty. How much it sends depends on its people, soldiers, frigates and privateers and on the level: each turn a man-o-war brings at most 2
-  cavalry, 2 guns and for the rest infantry (@INTERVENE), to a town of ours taken at random, the bigger the likelier, if it is by the sea.
+  cavalry, 2 guns and for the rest infantry (@INTERVENE), to a port of ours taken at random, the bigger the likelier.
 - PORT: the other powers' units go home and their towns stand still, to make room in the table of units.
-- Simulated wars from turn 160, 6 towns near each other with 1 to 5 veterans, guns and dragoons each: who attacks what lands won 67 of 288 (51 of 96 before the rules below were added), who sat still lost all 24.
-- MANUAL: on the first turn each town where at least half are for us musters veterans into the Continental Army, more where more are for us (PORT: of its people, (percent - 40) / 60, at least one): first soldiers in
+- MANUAL: on the first turn each town where at least half are for us musters veterans into the Continental Army, more where more are for us (AMIGA, hunk 70 +$1CB8: of its people, (percent - 50) / 50, at most half, at least one): first soldiers in
   the town, then veterans at work, who take 50 muskets each (TABLE: @CANTMOBILIZE; src/rally.c).
 - MANUAL: in the war the King's troops attack towns with 50% more, ours too once help has come, and the attacker of a town has as many per cent more as people there are on his side.
 - AMIGA (hunk 70 +$1B34, @KINGBUY; src/army.c): before the war the King puts 10 gold aside each turn and 8 more for each level of difficulty; twice that from 1600, and twice again from 1700 and from 1750. With 1800 he
   adds the unit his army lacks most (a third as many cavalry as regulars, a quarter as many guns, a man-o-war for every ten), and it is told.
-- TABLE: Parliament votes more troops (@KINGMOBILIZE; PORT: one unit every 8 turns); loyalists take up arms (@TORYUPRISING; PORT: one man, one turn in four, near a town taken at random, if most there are Tories).
-- MANUAL: men-o-war attack ships and blockade ports (PORT: up to four stay for it); smugglers pay custom houses half; the power that may join us offers mercenaries (PORT: every 8 turns, if there is the gold).
+- MANUAL: men-o-war attack ships and blockade ports; smugglers pay custom houses half.
+- AMIGA (hunk 70 +$1F18): in the war, one turn in three when no help is still to come, the strongest power offers 2 to 4 infantry and a cavalry or a gun, if there is the gold: (600 to 1200, and 200 for each level) for each unit
+  and one more. PORT: they come to our biggest town at once.
 
 ## Implemented: tools/score.py = src/score.c (the Colonization score)
 - MANUAL (the 1994 manual, "Scoring"): the points for citizens, fathers, gold, rebels, burned villages and bells after foreign intervention; the score doubled for independence before any other power's, half as much again after one, a quarter after two. TABLE (@SCORE, @EXPLOITS): what is named after you.
@@ -296,8 +303,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - MANUAL: a ship with a soldier and a pioneer to begin with; any colonist but a convert founds a town.
 - AMIGA (hunks 52, 54): the ship starts at the west side of the sea lane in row 14, 28, 42 or 56, drawn by lot; in a new world in row 28 or 42. The French pioneer is a hardy one. The Spanish soldiers are veterans, and so
   are anybody's as Discoverer or Explorer.
-- PORT: 1000 gold for a Discoverer and 300 for an Explorer, the size of the King's army by
-  level, the names of the towns (from the Amiga saves, by nation) and their order.
+- PORT: 1000 gold for a Discoverer and 300 for an Explorer, the names of the towns (from the Amiga saves, by nation) and their order.
 - PORT: the others' first ship is free, and so are settlers while a power has fewer towns than one for every 16 turns gone by, up to 8 (13 to 15 towns between them at turn 195 in our trials).
 
 ## Implemented: tools/orders.py = src/orders.c (go to, sentry, trade routes)

@@ -124,15 +124,13 @@ class Powers:
             if v['x'] != 255 and foe and foe & 3 == b and not self.mad >> v['tribe'] & 1:
                 self.talk, self.matter['village'] = HEATHENS, n
                 return
-        if self.gold >= 5000 and self.rnd() & 1:
-            self.talk, self.matter['third'] = MERCS, self.rnd() & 3
-            self.demand = (3 + (self.matter['third'] & 1) + (self.matter['third'] >> 1)) * 200 * (self.hard + 1)
 
     def hirelings(self):
-        """MANUAL: in the war, the power that may join us offers mercenaries.  PORT: every 8 turns, if we could pay"""
-        if self.rebellion != 1 or self.next_father != 100 or self.turn & 7 != 4: return
-        n = self.rnd() & 3
-        cost = (3 + (n & 1) + (n >> 1)) * 200 * (self.hard + 1)
+        """AMIGA (hunk 70 +$1F18): in the war, one turn in three when no help is on its way, the strongest power offers 2 to 4 infantry and one cavalry or gun, if we could pay (third: the infantry - 2, and 8 for a gun)"""
+        if self.rebellion != 1 or self.next_father != 100 and self.aid[3] or self.range(0, 2): return
+        n = self.range(0, (4 - self.hard) // 2)
+        cost = (200 * self.hard + 600 + 100 * self.range(0, 6)) * (n + 4)
+        n += 8 * self.range(0, 1)
         if self.gold >= cost: self.talk, self.them, self.reply, self.demand, self.matter['third'] = MERCS, self.hirer, 0, cost, n
 
     def wants_stuff(self):
@@ -182,6 +180,6 @@ class Powers:
             self.purse[them] -= self.demand
         elif self.talk == MERCS:
             mine = [k for k, c in enumerate(self.cols) if c[2] == 0]
-            k = max(mine, key=lambda k: self.cols[k][3])
-            for kind in [combat.SOLDIER, combat.DRAGOON, combat.ARTILLERY] + [combat.SOLDIER] * (m['third'] & 1) + [combat.DRAGOON] * (m['third'] >> 1):
+            k = max(mine, key=lambda k: self.cols[k][3])        # (PORT: the original draws a port by lot, and shows their ship)
+            for kind in [combat.ARTILLERY if m['third'] & 8 else combat.CONT_CAVALRY] + [combat.CONT_ARMY] * ((m['third'] & 7) + 2):
                 self.new_unit(kind, *self.cols[k][:2], combat.VETERAN)

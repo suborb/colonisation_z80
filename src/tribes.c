@@ -16,6 +16,8 @@ extern int16_t t_anger[], v_anger[], t_muskets[], t_herds[], t_horses[];
 #pragma codeseg BANK_12
 #pragma constseg BANK_12
 #pragma bssseg BANK_12
+#define SOME
+#define USES_TRIBE_LEVEL
 #include "combat_tab.h"
 #include "tribe_text.h"
 #include "texts.h"

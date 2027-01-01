@@ -5,13 +5,13 @@
     towns on the first turn and others when they win (MOBILIZE, CONTINENTAL); enough liberty bells bring help from another power (CONSIDER, INTERVENTION); our troops have the land's help when they attack the King's outside a
     town (AMBUSHHINT); the war is won when the King holds no town and has lost most of his ground forces (HOWTOWIN), lost when he holds every port or nine tenths of the people (LOSING1, LOSING3).
   * MANUAL ("Continental Army Muster"): only where most are for us, and more the more they are.  TABLE (CANTMOBILIZE): a man taken from his work needs 50 muskets.  PORT: how many: of the people, (percent - 40) / 60.
-  * TABLE (KINGMOBILIZE, TORYUPRISING): the King's army grows in the war too, and loyalists take up arms.  PORT: by one every 8 turns; and one man one turn in four, near a town where most are against us.
-  * MANUAL ("Blockading Harbors"): his men-o-war attack our ships (tools/combat.py sea_turn).  PORT: up to PATROL stay for that.
-  * SAVE: the King's army at the start of a game, by difficulty: here 31 regulars, 15 cavalry, 14 guns and 8 men-o-war (0x6A in the file).
-  * PORT, the original's figures are not known: every second turn of the war up to 6 of his units land within 2 squares of one of the player's ports, taken at random, as
-    long as a man-o-war is left to bring them.  He gives up when less than half of his ground forces are left.  They march and attack as the rivals' soldiers do
-    (tools/combat.py rival_turn), but on any town.  The other powers
-    stay out of it: their units go home and their towns stand still, which also makes room for the King's in the table of units.  there are no more fathers.  The war must be won in 50 turns after the game's last ordinary one.
+  * MANUAL ("Blockading Harbors"): his men-o-war attack our ships (tools/combat.py sea_turn).
+  * AMIGA (hunk 54 +$2B68; the save agrees): his army at the start of a game, by the level: 15 regulars and 8 more for each, 5 cavalry and 5, 2 guns and 6, 2 men-o-war and 3.
+  * AMIGA (hunk 70): where and how he lands (target, expedition), the loyalists (uprising), who joins the Continental Army (mobilise).  His army does not grow in the war: the message that it does (KINGMOBILIZE) is never
+    told.  When his ships are all here one goes back for more men; PORT: that takes until the next turn that 4 divides, and if he has none left he builds one (the program was meant to, but never comes to it).
+  * AMIGA (hunk 79 +$5FA): he gives up when he holds no town, has fewer than 4 units to send (his cavalry counts for one, and so do his guns) and none here, or fewer than 8 if he has held a town; loyalists do not count.
+    PORT: his men march and attack as the rivals' soldiers do (tools/combat.py rival_turn), but on any town.  The other powers
+    stay out of it: their units go home and their towns stand still, which also makes room for the King's in the table of units.  There are no more fathers.  The war must be won in 50 turns after the game's last ordinary one.
   * AMIGA: who joins us (find_allies, help_lands) and sneak attacks (piracy, plot, betrayed).  PORT: that our own fort does not fire on those who have secretly dropped the treaty, nor theirs on us, and that they do not come to talk.
 """
 import combat, economy as ec, europe, movement as mv, powers
@@ -22,22 +22,21 @@ REGULAR, CONT_CAVALRY, CAVALRY, CONT_ARMY, MAN_O_WAR = 6, 7, 8, 9, 18
 TORIES = 32                                     # a village's flags: its tribe is with the King
 FORCE = [REGULAR, CAVALRY, combat.ARTILLERY, MAN_O_WAR]
 FORCE0 = [31, 15, 14, 8]
-WAVE = [0, 1, 0, 2, 0, 1]                       # what lands: which of FORCE, or the next of which some are left
 HELP = 100                                      # next_father, while another power considers it
 SECRET = 1                                      # self.until: at war with us, and we do not know it yet
 MAJORITY = 50
 PEACE_ENDS, WAR_ENDS = 508, 608                 # the last turn: the falls of 1799 and 1849 (@SOONRETIRING0, @SOONRETIRING1)
 NOT_YET, WAR, WON, LOST = range(4)              # self.rebellion
 ROOM = 152
-PATROL = 4                                      # so many men-o-war stay in American waters
-MILITIA = 50                                    # Tories rise where fewer are for us
+DEAD = 7                                        # game_ref.DEAD
+RISEN = 8                                       # economy.R_STATUS: loyalists have taken up arms there
 
 
 class Revolution:
     def revolution_start(self):
         self.aid, self.hirer, self.ally, self.plots = [0] * 4, 0, 0, 0     # what the ally can still send: foot, horse, guns, ships
         self.arms = 0                                   # the King's money for them
-        self.rebellion, self.going, self.levy, self.force = NOT_YET, 1, 0, list(FORCE0)
+        self.rebellion, self.going, self.levy, self.force = NOT_YET, 1, 0, list(FORCE0)      # (levy: has the war begun, 1, and has he held a town of ours, more)
         self.declaring = self.liberty_or_death = 0      # the question, and the answer
 
     @property
@@ -99,13 +98,8 @@ class Revolution:
         """before the King's ships, in the war: who takes up arms (src/rally.c)"""
         if not self.rebellion: return
         if not self.levy:                               # the first turn
-            self.levy = sum(self.force[:3])
+            self.levy = 1
             self.mobilise()
-        if self.turn & 7 == 0:                          # KINGMOBILIZE
-            n = self.turn >> 3 & 3
-            self.force[n] += 1
-            self.events.append((None, 'reinforced', FORCE[n]))
-        self.uprising()
 
     def mobilise(self):
         """the Continental Army: in towns with a rebel majority veterans join, more where more are for us; first the soldiers there, then townsmen who are veterans, for 50 muskets each"""
@@ -113,7 +107,7 @@ class Revolution:
             if c[2] != 0: continue
             town = self.colony(k)
             if town.sons() < MAJORITY: continue
-            most = left = max(1, c[3] * (town.sons() - 40) // 60)
+            most = left = max(1, min(c[3] // 2, c[3] * (town.sons() - 50) // 50))
             for i, u in enumerate(self.units):
                 if left and u[3] == 0 and u[:2] == c[:2] and self.harden(i): left -= 1
             i = 0
@@ -128,16 +122,34 @@ class Revolution:
                 left -= 1
             if most > left: self.events.append((k, 'mustered', most - left))
 
+    def beach(self, x, y):
+        """is it land, outside every town and village?"""
+        return 1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2 and not self.land.is_water(x, y) and self.town_at(x, y) is None and self.village_at(x, y) is None
+
     def uprising(self):
-        """TORYUPRISING, one turn in four, near a town taken at random where most are against us: one man"""
-        k = self.rnd() % len(self.cols)
-        if self.rnd() & 3 or self.cols[k][2] != 0 or self.slot() >= ROOM or self.colony(k).sons() >= MILITIA: return
-        for dx, dy in mv.DIRS:
-            x, y = self.cols[k][0] + dx, self.cols[k][1] + dy
-            if 1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2 and not self.land.is_water(x, y) and not self.blocked_for(KING, x, y):
-                self.come(combat.SOLDIER, x, y)
-                self.events.append((k, 'tories', 0))
-                return
+        """AMIGA (hunk 70 +$740, @TORYUPRISING), a turn when the King has no ship or no men to send: once in each town, first where the Tories are most and the guard is least"""
+        if not self.range(0, self.hard + 1) or self.slot() >= ROOM: return
+        most, at = 0, None
+        for k, c in enumerate(self.cols):
+            if c[2] != 0: continue
+            town = self.colony(k)
+            if town.r[ec.R_STATUS] & RISEN: continue
+            n = (100 - town.sons()) * 2 * town.pop() // 100 + self.hard + 1 - sum(combat.DEF[u[2]] for u in self.units if u[:2] == c[:2] and u[3] == 0)
+            if n <= most: continue
+            round_it = [(c[0] + dx, c[1] + dy) for dx, dy in mv.DIRS if self.beach(c[0] + dx, c[1] + dy)]
+            if any(u[3] == KING and tuple(u[:2]) in round_it for u in self.units) or all(self.blocked_for(KING, *s) for s in round_it): continue
+            most, at = n, k
+        if at is None: return
+        self.recs[at][ec.R_STATUS] |= RISEN
+        x, y = self.cols[at][:2]
+        while most and self.slot() < ROOM:
+            for dx, dy in mv.DIRS:
+                if most and self.slot() < ROOM and self.beach(x + dx, y + dy) and not self.blocked_for(KING, x + dx, y + dy):
+                    i = self.come(combat.SOLDIER, x + dx, y + dy)
+                    if most & 1 and self.range(0, self.hard + 1): self.spec[i] = combat.VETERAN
+                    if most % 3 == 0 and self.range(0, self.hard + 1): self.units[i][2] = combat.DRAGOON
+                    most -= 1
+        self.events.append((at, 'tories', 0))
 
     def harden(self, i):
         """a veteran joins the Continental Army: True if he was one"""
@@ -154,44 +166,92 @@ class Revolution:
             self.joined = 255
             self.box()
         self.help_lands()
-        here = 0                                        # men-o-war go back: those that are not needed here, and one when all are here and there are more men to bring
-        for i, u in enumerate(self.units):
-            if u[3] == KING and u[2] == MAN_O_WAR:
-                here += 1
-                if here > PATROL or not self.force[3] and any(self.force[:3]):
-                    self.lose_unit(i)
-                    self.force[3] += 1
-        if self.turn & 1 and self.force[3] and sum(self.force[:3]):
-            k = self.rnd() % len(self.cols)
-            for _ in self.cols:
-                if self.cols[k][2] == 0 and self.land.coastal(*self.cols[k][:2]) and self.invade(k):
-                    break
-                k = (k + 1) % len(self.cols)
+        if self.force[0]:
+            if not self.force[3] and self.turn & 3 == 0:
+                i = next((i for i, u in enumerate(self.units) if u[3] == KING and u[2] == MAN_O_WAR), None)
+                if i is not None: self.lose_unit(i)
+                self.force[3] = 1
+            if self.force[3]: return self.expedition()
+        self.uprising()
 
-    def invade(self, k):
-        """a wave near town k: False when there is no place for it"""
-        tx, ty = self.cols[k][:2]
-        at, landed, tries = self.rnd() % 25, 0, 0
-        while landed < 6 and tries < 25 and any(self.force[:3]) and self.slot() < ROOM:
-            at, tries = (at + 1) % 25, tries + 1
-            x, y = tx - 2 + at % 5, ty - 2 + at // 5
-            if not (1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2) or self.land.is_water(x, y) or not self.land.coastal(x, y) or self.blocked_for(KING, x, y):
-                continue
-            kind = WAVE[landed]
-            while not self.force[kind]: kind = (kind + 1) % 3
-            self.force[kind] -= 1
-            self.come(FORCE[kind], x, y)
-            landed, tries = landed + 1, 0
-        if not landed:
-            return False
-        for dx, dy in mv.DIRS:
-            x, y = tx + dx, ty + dy
-            if self.slot() < 160 and self.land.bit(self.land.ocean, x, y) and not self.blocked_for(KING, x, y):
-                self.force[3] -= 1
-                self.fort_fire(self.come(MAN_O_WAR, x, y))
-                break
-        self.events.append((k, 'invasion', 0))
-        return True
+    def guard(self, k):
+        """AMIGA (hunk 70 +$69A): how many of his men town k is worth: for its muskets, who stands there and its fort, less those he has beside it"""
+        town, c = self.colony(k), self.cols[k]
+        n = (town.stock(ec.MUSKETS) + 50) // 100 + 1
+        n += sum(self.strength(i, combat.DEF) // 16 for i, u in enumerate(self.units) if u[:2] == c[:2] and u[3] == 0 and not self.is_ship(i))
+        n = [n, n, n * 3 // 2, 2 * n][self.forts(k)]
+        n -= sum(u[3] == KING and u[2] != MAN_O_WAR and max(abs(u[0] - c[0]), abs(u[1] - c[1])) == 1 for u in self.units)
+        return min(255, max(0, n))
+
+    def target(self):
+        """AMIGA (hunk 70 +$A72): (the port he goes for, its guard), or None: where the Tories are most and the fighting men fewest, if he has enough for it; else if he has enough for a ship's six; else the first"""
+        ports = []
+        for k in self.ports()[:10]:
+            c, sons = self.cols[k], self.colony(k).sons()
+            men = sum(u[:2] == c[:2] and u[3] == 0 and combat.DEF[u[2]] > 1 and not self.is_ship(i) for i, u in enumerate(self.units))
+            ports.append((max((125 - sons) * c[3] - 75 * men, 100 - sons), k))
+        ports = [(k, self.guard(k)) for _, k in sorted(ports, reverse=True)]
+        foot, horse, guns = self.force[:3]
+        for some in (False, True):
+            for k, guard in ports:
+                need = max(1, guard)
+                most = 1 if foot >= horse + guns else max(1, need >> 3)
+                if foot + min(horse, most) + min(guns, most) >= (min(need, 6) if some else need): return k, guard
+        return ports[0] if ports else None
+
+    def expedition(self):
+        """AMIGA (hunk 70 +$A72): each turn that he has a ship: she takes the square of the sea beside the port with the most land to step on, and whoever is there (one where a man-o-war of ours or our friends' lies only if need be); 3 to 6 men land from her, beside the port, on empty squares
+        first, and if there are none on those with the fewest of ours or the natives', who are lost.  PORT: the land is that beside both, not all there is round her; cavalry and guns do not come without infantry, and no more than there is room for"""
+        few, goal, best, sea = sum(self.force) < 5, self.target(), 0, None
+        if goal:
+            (tx, ty), guard = self.cols[goal[0]][:2], goal[1]
+            near = lambda x, y: [(x + dx, y + dy) for dx, dy in mv.DIRS if self.beach(x + dx, y + dy) and max(abs(x + dx - tx), abs(y + dy - ty)) < 2]
+            for dx, dy in mv.DIRS:
+                x, y = tx + dx, ty + dy
+                if not self.land.bit(self.land.ocean, x, y): continue
+                n = len(near(x, y))
+                if n and any(u[:2] == [x, y] and u[2] == MAN_O_WAR and u[3] != KING for u in self.units): n = 1
+                if n > best: best, sea = n, (x, y)
+        if sea is None:
+            if few: self.force = [0] * 4                # (they stay at home)
+            return
+        most = max(1, guard >> 3)
+        if self.force[0] > 1: most = min(most, 2)
+        if self.force[0] >= self.force[1] + self.force[2]: most = 1
+        left, came, taking, least = max(3, min(6, guard)), [0, 0, 0], False, 99
+        had = self.force[:3]
+        while left:
+            placed = seen = False
+            for x, y in near(*sea):
+                if not left or self.slot() >= ROOM: continue
+                there, kind = [u[3] for u in self.units if u[:2] == [x, y] and u[3] != DEAD], 0
+                if KING in there:
+                    kind = next((n for n in (1, 2) if came[n] < most and self.force[n]), 0)
+                    came[kind] += 1
+                elif not taking:
+                    if len(there) < least: least, seen = len(there), True
+                    continue
+                elif len(there) > least: continue
+                if not self.force[kind]: continue
+                self.seize(x, y)
+                self.come(FORCE[kind], x, y)
+                self.force[kind] -= 1
+                left, placed = left - 1, True
+            if placed: taking, least = False, 99
+            elif taking or not seen: break
+            else: taking = True
+        if had == self.force[:3]: return                # (PORT: no room for more units)
+        self.seize(*sea)
+        self.force[3] -= 1
+        self.fort_fire(self.come(MAN_O_WAR, *sea))
+        self.events.append((goal[0], 'invasion', 0))
+
+    def seize(self, x, y):
+        """AMIGA (hunk 70 +$56A, @SEIZURESEA, @SEIZURELAND): whoever is on a square he lands on is lost"""
+        for i, u in enumerate(self.units):
+            if u[:2] == [x, y] and u[3] not in (KING, DEAD):
+                if u[3] == 0: self.events.append((None, 'seized', u[2]))
+                self.lose_unit(i)
 
     def come(self, kind, x, y):
         i = self.new_unit(kind, x, y) - 1
@@ -216,16 +276,16 @@ class Revolution:
         self.ally, self.aid = n, [min(6 * ships - guns - horse, (folk(n) // 10 + h + 5) // 2), horse, guns, ships]
 
     def help_lands(self):
-        """AMIGA (hunk 70 +$1230): each turn a man-o-war brings at most 2 cavalry, 2 guns and for the rest infantry, to one of our towns, the bigger the likelier; not if that is not by the sea, or the way is barred"""
+        """AMIGA (hunk 70 +$1230): each turn a man-o-war brings at most 2 cavalry, 2 guns and for the rest infantry, to one of our ports, the bigger the likelier; not if the way is barred"""
         if self.next_father == HELP or not self.aid[3] or self.slot() > 152: return
-        people = sum(c[3] for c in self.cols if c[2] == 0)
-        if not people: return
+        ports = self.ports()
+        if not ports: return
         n = self.rnd() << 8
-        n = (n | self.rnd()) % people
-        for k, c in enumerate(self.cols):
-            if c[2] == 0:
-                if n < c[3]: break
-                n -= c[3]
+        n = (n | self.rnd()) % sum(self.cols[k][3] for k in ports)
+        for k in ports:
+            c = self.cols[k]
+            if n < c[3]: break
+            n -= c[3]
         sea = [(c[0] + dx, c[1] + dy) for dx, dy in mv.DIRS if self.land.bit(self.land.ocean, c[0] + dx, c[1] + dy) and not self.blocked_for(0, c[0] + dx, c[1] + dy)]
         if not sea: return
         horse, guns = min(2, self.aid[1]), min(2, self.aid[2])
@@ -259,10 +319,10 @@ class Revolution:
         if self.rebellion != WAR:
             return
         ours, his = (sum(c[3] for c in self.cols if c[2] == n) for n in (0, KING))
-        left = sum(u[3] == KING and u[2] != MAN_O_WAR for u in self.units)
-        if self.force[3] or any(u[3] == KING and u[2] == MAN_O_WAR for u in self.units): left += sum(self.force[:3])
-        if not self.ports() or his >= 9 * ours or self.turn >= WAR_ENDS:
+        if his: self.levy = 2
+        here = sum(u[3] == KING and u[2] in FORCE[:3] for u in self.units)
+        if not self.ports() or his >= 9 * ours + 8 or self.turn >= WAR_ENDS:
             self.rebellion, self.going = LOST, 0
-        elif not his and 2 * left < self.levy:
+        elif not his and here < (8 if self.levy > 1 else 1) and self.force[0] + (self.force[1] > 0) + (self.force[2] > 0) < 4:
             self.rebellion, self.going = WON, 0
             self.names += 1                             # (a picture)

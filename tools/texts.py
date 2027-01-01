@@ -17,7 +17,7 @@ TEXTS = {                                                       # name: what is 
     'SUCCESSION': [], 'OTHERMIGHT': [], 'OTHERLESS': [],
     'OTHERGRANTED': [('%STRING2 elected first President of the new republic.  %STRING3', 'The new republic')],      # (no names for the other powers' leaders)
     'PROVOKE': [], 'TRIBUTE': [], 'PIRACY': [], 'SIEGES': [], 'HEATHEN': [], 'APOSTATES': [], 'WANTSTUFF': [], 'GIVECASH': [],
-    'MERCENARIES': [('(%STRING1)', '(%NUMBER1 units: veterans, dragoons and a gun)')],
+    'MERCENARIES': [('(%STRING1)', '(%NUMBER1 units)')],
     'SCOUTCOLONY': [], 'LOSTOURSCOUTS': [], 'OLDPEACEMANLY': [], 'MAYBEWITHDRAW': [], 'SMITEINDIANS': [], 'SMITEEUROPE': [],
     'OLDPEACEMEEK': [('wise leader %STRING2 %STRING3', 'wise leader')],
     'WITHDRAW': [], 'NOTWITHDRAW': [], 'NOTHINGWITHDRAW': [], 'THREATS': [], 'GIFTS': [], 'ALREADYSMITE': [], 'NOCONTACT': [], 'UNFORTUNATE': [], 'MERCENARY': [], 'RID': [],

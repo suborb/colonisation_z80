@@ -67,8 +67,11 @@ void discover(void) __banked                     /* a new game: the natives are 
         plat_poke(REGION_PAGE, BOUGHT_AT + off, rec, x);
     }
     gold = gold_of[DIFFICULTY];
-    for (i = 0; i < 4; i++)
-        force[i] = force[i] * (DIFFICULTY + 2) >> 2;
+    i = DIFFICULTY;                                     /* the King's army */
+    force[0] = 15 + 8 * i;
+    force[1] = 5 + 5 * i;
+    force[2] = 2 + 6 * i;
+    force[3] = 2 + 3 * i;
     y = 1 + (rnd() & 3);                                /* one of four rows; in a new world one of the middle two */
     if (world_kind[0])
         y = 2 + (y - 1 & 1);

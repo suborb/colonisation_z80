@@ -4,7 +4,7 @@
 #include "game.h"
 #include "texts.h"
 
-uint8_t cause[CAUSE], aid[AID], declaring;
+uint8_t cause[CAUSE], aid[AID], declaring, the_guard;
 
 void cause_start(void)                                  /* also for a saved game from before there was a war */
 {
@@ -24,7 +24,6 @@ void cause_start(void)                                  /* also for a saved game
 #include "war_tab.h"
 
 #define MAN_O_WAR 18
-#define PATROL 4                        /* so many men-o-war stay here */
 #define NONE 255
 
 uint8_t w_pick;
@@ -41,8 +40,6 @@ static uint8_t biggest_port(void)                       /* the first of equals; 
             best = k;
     return best;
 }
-
-static uint8_t to_land(void) { return force[0] + force[1] + force[2]; }
 
 uint8_t ready(void) __banked { return !rebellion && rebels >= MAJORITY && biggest_port() != NONE; }
 
@@ -92,15 +89,6 @@ void ask_liberty(void) __banked
 }
 
 /* ---- a turn of the war ---- */
-static void word_of(uint8_t kind, uint8_t k)
-{
-    ev_count++;
-    if (kind > ev_kind) {
-        ev_kind = kind;
-        ev_col = k;
-    }
-}
-
 static uint8_t arrive(uint8_t kind, uint8_t x, uint8_t y)
 {
     static uint8_t i;
@@ -111,46 +99,88 @@ static uint8_t arrive(uint8_t kind, uint8_t x, uint8_t y)
     return i;
 }
 
-static uint8_t invade(uint8_t k)                        /* a wave near town k: 0 when there is no place for it */
-{
-    static uint8_t at, landed, tries, x, y, kind;
+static uint8_t left, many, least, taking;         /* of a landing */
 
-    at = rnd() % 25;
-    landed = 0;
-    for (tries = 0; landed < 6 && tries < 25 && to_land() && free_slot() < WAR_ROOM; tries++) {
-        if (++at == 25)
-            at = 0;
-        x = cx[k] - 2 + at % 5;
-        y = cy[k] - 2 + at / 5;
-        if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || is_water_sq(terrain_map[(uint16_t)y * MAP_W + x]) || !coastal(x, y) || blocked_for(KING, x, y))
-            continue;
-        kind = war_wave[landed];
-        while (!force[kind])
-            if (++kind == 3)
-                kind = 0;
-        force[kind]--;
-        arrive(war_force[kind], x, y);
-        landed++;
-        tries = 255;                                    /* (0 again, when the loop has counted it) */
+static void expedition(void)                            /* a ship lands 3 to 6 men at the port he picks */
+{
+    static uint8_t k, d, n, x, y, sx, sy, guard, kind, horse, guns, placed, landed, seen;
+
+    k = target();
+    d = k == NONE ? 8 : sea_side(k);
+    if (d == 8) {                                       /* (they stay at home) */
+        if (force[0] + force[1] + force[2] + force[3] < 5)
+            force[0] = force[1] = force[2] = force[3] = 0;
+        return;
     }
-    if (!landed)
-        return 0;
-    for (at = 0; at < 8 && free_slot() < MAXU; at++) {
-        x = cx[k] + DX[at];
-        y = cy[k] + DY[at];
-        if (bit(ocean_bits, (uint16_t)y * MAP_W + x) && !blocked_for(KING, x, y)) {
-            force[3]--;
-            fort_fire(arrive(MAN_O_WAR, x, y));
-            break;
+    guard = the_guard;
+    sx = cx[k] + DX[d];
+    sy = cy[k] + DY[d];
+    many = guard >> 3;
+    if (!many)
+        many = 1;
+    if (force[0] > 1 && many > 2)
+        many = 2;
+    if (force[0] >= force[1] + force[2])
+        many = 1;
+    left = guard > 6 ? 6 : guard < 3 ? 3 : guard;
+    horse = guns = taking = landed = 0;
+    least = 99;
+    while (left) {
+        placed = seen = 0;
+        for (d = 0; d < 8 && left && free_slot() < WAR_ROOM; d++) {
+            x = sx + DX[d];
+            y = sy + DY[d];
+            if (!lands_on(k, x, y))
+                continue;
+            kind = 0;
+            n = occupants(x, y);
+            if (n == 255) {
+                if (horse < many && force[1]) {
+                    kind = 1;
+                    horse++;
+                } else if (guns < many && force[2]) {
+                    kind = 2;
+                    guns++;
+                }
+            } else if (!taking) {
+                if (n < least) {
+                    least = n;
+                    seen = 1;
+                }
+                continue;
+            } else if (n > least)
+                continue;
+            if (!force[kind])
+                continue;
+            seize(x, y);
+            arrive(war_force[kind], x, y);
+            force[kind]--;
+            left--;
+            placed = landed = 1;
         }
+        if (placed) {
+            taking = 0;
+            least = 99;
+        } else if (taking || !seen)
+            break;
+        else
+            taking = 1;
     }
-    word_of(EV_INVASION, k);
-    return 1;
+    if (!landed)                                        /* no room for more units */
+        return;
+    seize(sx, sy);
+    force[3]--;
+    fort_fire(arrive(MAN_O_WAR, sx, sy));
+    ev_count++;
+    if (EV_INVASION > ev_kind) {
+        ev_kind = EV_INVASION;
+        ev_col = k;
+    }
 }
 
 void revolution_turn(void) __banked                              /* after the rivals' ships */
 {
-    static uint8_t i, k, here;
+    static uint8_t i;
 
     if (!rebellion)                                     /* (his army before the war: army.c) */
         return;
@@ -159,38 +189,43 @@ void revolution_turn(void) __banked                              /* after the ri
         tell_tale(TALE_JOINS, ALLY, biggest_port());
     }
     help_lands();
-    here = 0;                                           /* men-o-war go back: those not needed here, and one when all are here and there are more men to bring */
-    for (i = 0; i < nu; i++)
-        if (unation[i] == KING && utype[i] == MAN_O_WAR && (++here > PATROL || (!force[3] && to_land()))) {
-            lose_unit(i);
-            force[3]++;
+    if (force[0]) {
+        if (!force[3] && !(TICK & 3)) {                 /* a ship goes back for more men; if he has none left he builds one */
+            for (i = 0; i < nu; i++)
+                if (unation[i] == KING && utype[i] == MAN_O_WAR) {
+                    lose_unit(i);
+                    break;
+                }
+            force[3] = 1;
         }
-    if (TICK & 1 && force[3] && to_land()) {
-        k = rnd() % nc;
-        for (i = 0; i < nc; i++) {
-            if (port(k) && invade(k))
-                break;
-            if (++k == nc)
-                k = 0;
+        if (force[3]) {
+            expedition();
+            return;
         }
     }
+    uprising();
 }
 
 static uint8_t count_king(uint8_t ships)
 {
-    static uint8_t i, n;
+    static uint8_t i, k, n;
 
     n = 0;
     for (i = 0; i < nu; i++)
-        if (unation[i] == KING && (utype[i] == MAN_O_WAR) == ships)
-            n++;
+        if (unation[i] == KING) {
+            k = utype[i];
+            if (k == MAN_O_WAR)
+                n += ships;
+            else if (!ships && (k == war_force[0] || k == war_force[1] || k == war_force[2]))    /* (not the loyalists) */
+                n++;
+        }
     return n;
 }
 
 void tide(void) __banked                                         /* how the war stands, when everybody has moved */
 {
     static uint8_t k;
-    static uint16_t ours, his, left;
+    static uint16_t ours, his;
 
     if (rebellion != AT_WAR)
         return;
@@ -200,12 +235,11 @@ void tide(void) __banked                                         /* how the war 
             ours += cpop[k];
         else if (cnation[k] == KING)
             his += cpop[k];
-    left = count_king(0);
-    if (force[3] || count_king(1))
-        left += to_land();
-    if (biggest_port() == NONE || his >= 9 * ours || turn >= WAR_ENDS)
+    if (his)
+        levy = 2;
+    if (biggest_port() == NONE || his >= 9 * ours + 8 || turn >= WAR_ENDS)
         rebellion = DEFEAT;
-    else if (!his && 2 * left < levy)
+    else if (!his && count_king(0) < (levy > 1 ? 8 : 1) && force[0] + (force[1] != 0) + (force[2] != 0) < 4)
         rebellion = VICTORY;
     else
         return;
@@ -254,24 +288,24 @@ void draw_war(void) __banked                                     /* in its place
     speaker(TROOPER);
     line = 3;
     para(line);
-    piece("The King's army: ", count_king(0), " units in America, ");
-    piece("", to_land(), " still to come, and ");
+    piece("The King's army: ", count_king(0), " units here, ");
+    piece("", force[0] + force[1] + force[2], " still to come, and ");
     piece("", force[3] + count_king(1), " men-o-war.");
     next();
-    piece("He gives up when he holds no town and fewer than ", (levy + 1) >> 1, " of his units are left.");
+    piece("He gives up with no town, under ", levy > 1 ? 8 : 1, " units here and under 4 to send.");
     next();
-    piece("We lose if he takes all our ports, or nine tenths of our people, or if there is no end to the war by ", 1850, ".");
+    piece("We lose if he takes all our ports, or nine tenths of our people, or if the war goes on until ", 1850, ".");
     next();
     if (next_father == HELP) {
         para_add(nation_name[ALLY]);
-        piece(" may join us, for more liberty bells: ", liberty, " so far");
+        piece(" may join us, for more liberty bells: ", liberty, "");
         piece(" of ", freedom, ".");
     } else {
         para_add(nation_name[ALLY]);
-        piece(" is on our side, with ", AID_SHIPS, " more ships to come.");
+        piece(" is on our side: ", AID_SHIPS, " more ships to come.");
     }
     next();
-    para_add("Ships cannot sail to Europe.  Custom houses sell to smugglers.");
+    para_add("No ship sails to Europe.  Custom houses sell to smugglers.");
     para_end();
 }
 

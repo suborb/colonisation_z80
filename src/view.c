@@ -1,7 +1,7 @@
 /* The map view: terrain with its forests, hills, mountains and rivers, and what stands on it.  All of it, with its variables, is in code bank C (bank 23).  The pictures are the atlas of tools/terrain.py, whose numbers atlas.h (made by tools/mkdata.py) gives. */
 #include "game.h"
 
-static uint8_t settled(uint8_t x, uint8_t y)            /* a town or village: in the main code, where there is more room */
+uint8_t settled(uint8_t x, uint8_t y)            /* a town or village: in the main code, where there is more room */
 {
     uint8_t i;
 

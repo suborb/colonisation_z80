@@ -4,7 +4,6 @@
 #pragma constseg BANK_25
 #pragma bssseg BANK_25
 #include "game.h"
-#include "rally_tab.h"
 
 #define SOLDIER 1
 #define DRAGOON 4
@@ -29,7 +28,9 @@ static void mobilise(uint8_t k)                         /* the Continental Army:
     n = rebels_in(k);
     if (n < MAJORITY)
         return;
-    left = (uint16_t)cpop[k] * (uint8_t)(n - 40) / 60;
+    left = (uint16_t)cpop[k] * (uint8_t)(n - 50) / 50;
+    if (left > cpop[k] >> 1)
+        left = cpop[k] >> 1;
     if (!left)
         left = 1;
     n = left;
@@ -54,26 +55,6 @@ static void mobilise(uint8_t k)                         /* the Continental Army:
         tell_of(EV_MUSTERED, k, n - left);
 }
 
-static void uprising(void)                              /* loyalists, near a town where most are against us */
-{
-    static uint8_t k, d, x, y, i;
-
-    k = rnd() % nc;
-    if (rnd() & 3 || cnation[k] != PLAYER || free_slot() >= WAR_ROOM || rebels_in(k) >= MILITIA)
-        return;
-    for (d = 0; d < 8; d++) {
-        x = cx[k] + DX[d];
-        y = cy[k] + DY[d];
-        if (x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || is_water_sq(terrain_map[(uint16_t)y * MAP_W + x]) || blocked_for(KING, x, y))
-            continue;
-        i = new_unit(SOLDIER, x, y, NO_SPECIALTY) - 1;
-        unation[i] = KING;
-        umoves[i] = 0;
-        tell_of(EV_TORIES, k, 0);
-        return;
-    }
-}
-
 void rally(void) __banked                                        /* before the King's ships */
 {
     static uint8_t k;
@@ -81,17 +62,11 @@ void rally(void) __banked                                        /* before the K
     if (!rebellion)
         return;
     if (!levy) {                                        /* the first turn */
-        levy = force[0] + force[1] + force[2];
+        levy = 1;
         for (k = 0; k < nc; k++)
             if (cnation[k] == PLAYER)
                 mobilise(k);
     }
-    if (!(TICK & 7)) {                                  /* Parliament votes more */
-        k = (TICK >> 3) & 3;
-        force[k]++;
-        tell_of(EV_REINFORCED, 255, rally_force[k]);
-    }
-    uprising();
 }
 
 /* ---- for congress.c, whose bank is full ---- */

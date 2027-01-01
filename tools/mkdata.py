@@ -289,8 +289,8 @@ def make_combat_h(out, d, info):
     (out / 'combat_tab.h').write_text(
         '/* made by tools/mkdata.py from tools/combat.py: do not edit */\n'
         f'#define COVER_MOUNTAINS {combat.TERRAIN[economy.MOUNTAINS]}\n#define COVER_HILLS {combat.TERRAIN[economy.HILLS]}\n'
-        + tab('tribe_level', natives.LEVEL) + tab('cover_tab', cover)
-        + tab('attack_of', combat.ATT) + tab('defence_of', combat.DEF) + tab('guns_of', combat.GUNS) + tab('hull_of', combat.HULL) + tab('hold_count', europe.HOLDS))
+        + ''.join(f'#if !defined(SOME) || defined(USES_{n.upper()})             /* (an unused table takes room) */\n{tab(n, v)}#endif\n' for n, v in (
+            ('tribe_level', natives.LEVEL), ('cover_tab', cover), ('attack_of', combat.ATT), ('defence_of', combat.DEF), ('guns_of', combat.GUNS), ('hull_of', combat.HULL), ('hold_count', europe.HOLDS))))
     (out / 'raid_tab.h').write_text('/* made by tools/mkdata.py from tools/combat.py */\n'
         + tab('building_base', combat.BASE) + tab('raiders_burn', [int(b not in combat.SAFE and combat.BASE[b] != 9) for b in range(42)]))
 
@@ -413,9 +413,11 @@ def make_war_h(out, d):
     assert [regulars, cavalry, guns, ships] == r.FORCE0, 'the army in src/game.h and tools/revolution.py is not the one of this save'
     row = lambda v: ', '.join(map(str, v))
     (out / 'war_tab.h').write_text('/* made by tools/mkdata.py from tools/revolution.py */\n'
-        f'static const uint8_t war_force[] = {{ {row(r.FORCE)} }}, war_wave[] = {{ {row(r.WAVE)} }};\n')
+        f'static const uint8_t war_force[] = {{ {row(r.FORCE)} }};\n')
     (out / 'rally_tab.h').write_text('/* made by tools/mkdata.py from tools/revolution.py */\n'
-        f'static const uint8_t rally_force[] = {{ {row(r.FORCE)} }};\n#define MILITIA {r.MILITIA}\n')
+        f'static const uint8_t rally_force[] = {{ {row(r.FORCE)} }};\n')
+    (out / 'siege_tab.h').write_text('/* made by tools/mkdata.py from tools/combat.py */\n'
+        f'static const uint8_t siege_def[] = {{ {row(combat.DEF)} }};\n#define SOLDIER 1\n#define DRAGOON 4\n#define ARTILLERY 11\n#define MAN_O_WAR 18\n#define VETERAN 21\n')
 
 
 def make_score_h(out):

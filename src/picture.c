@@ -1,6 +1,11 @@
 /* Which of the atlas's pictures a unit has.  In code bank A (bank 25). */
+#ifdef AQPLUS
+#pragma codeseg BANK_33
+#pragma constseg BANK_33
+#else
 #pragma codeseg BANK_25
 #pragma constseg BANK_25
+#endif
 #include "game.h"
 #include "atlas.h"
 

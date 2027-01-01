@@ -8,6 +8,10 @@ uint8_t envoy, e_unit, e_town, e_dir;
 #pragma codeseg BANK_36
 #pragma constseg BANK_36
 #pragma bssseg BANK_36
+#define SOME
+#define USES_TRIBE_LEVEL
+#define USES_ATTACK_OF
+#define USES_HOLD_COUNT
 #include "combat_tab.h"
 #include "tribes.h"
 #include "tribe_text.h"

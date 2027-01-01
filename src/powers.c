@@ -40,12 +40,14 @@ void pay_in(uint8_t n, uint16_t money)                  /* to a rival's purse */
 #pragma codeseg BANK_37
 #pragma constseg BANK_37
 #pragma bssseg BANK_37
+#define SOME
+#define USES_ATTACK_OF
 #include "combat_tab.h"
 #include "tribe_text.h"
 #include "tribes.h"
 
-#define SOLDIER 1
-#define DRAGOON 4
+#define CONT_ARMY 9
+#define CONT_CAVALRY 7
 #define ARTILLERY 11
 #define PRIVATEER 16
 #define VETERAN 21
@@ -140,8 +142,10 @@ static uint8_t grievance(uint8_t b)
 
 static void hirelings(void)                             /* which, and what they cost */
 {
-    t_third = rnd() & 3;
-    t_gold = 200 * (DIFFICULTY + 1) * (3 + (t_third & 1) + (t_third >> 1));
+    t_third = range(0, (4 - DIFFICULTY) >> 1);          /* (the infantry, less 2; and 8 for a gun, else cavalry) */
+    t_gold = (200 * DIFFICULTY + 600 + 100 * (uint16_t)range(0, 6)) * (t_third + 4);
+    if (range(0, 1))
+        t_third |= 8;
 }
 
 static void friendly(uint8_t b)
@@ -158,10 +162,6 @@ static void friendly(uint8_t b)
             t_village = v;
             return;
         }
-    }
-    if (gold >= 5000 && rnd() & 1) {
-        talk = MERCS;
-        hirelings();
     }
 }
 
@@ -269,7 +269,7 @@ void powers_turn(void) __banked
     uint8_t p = turn % 6;
 
     if (rebellion) {                                    /* a power that stays out of the war offers mercenaries */
-        if (rebellion == 1 && next_father == HELP && (TICK & 7) == 4) {
+        if (rebellion == 1 && (next_father == HELP || !AID_SHIPS) && !range(0, 2)) {
             hirelings();
             if (gold >= t_gold) {
                 talk = MERCS;
@@ -299,13 +299,9 @@ static void hire(void)                                  /* they come to the bigg
             best = cpop[k];
             j = k;
         }
-    new_unit(SOLDIER, cx[j], cy[j], VETERAN);
-    new_unit(DRAGOON, cx[j], cy[j], VETERAN);
-    new_unit(ARTILLERY, cx[j], cy[j], VETERAN);
-    if (t_third & 1)
-        new_unit(SOLDIER, cx[j], cy[j], VETERAN);
-    if (t_third & 2)
-        new_unit(DRAGOON, cx[j], cy[j], VETERAN);
+    new_unit(t_third & 8 ? ARTILLERY : CONT_CAVALRY, cx[j], cy[j], VETERAN);
+    for (k = (t_third & 7) + 2; k; k--)
+        new_unit(CONT_ARMY, cx[j], cy[j], VETERAN);
 }
 
 static void settle(void)                                /* t_say: 0 yes, 1 no */
@@ -411,7 +407,7 @@ void draw_talk(void) __banked
             told_s[1] = good_name[t_good];
         } else if (talk == MERCS) {
             told_s[0] = country_of(t_them);
-            told_n[1] = 3 + (t_third & 1) + (t_third >> 1);
+            told_n[1] = (t_third & 7) + 3;
         }
         row = tell(3, text) + 1;
         if (talk == STUFF) {

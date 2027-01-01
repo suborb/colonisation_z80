@@ -4,6 +4,8 @@
 #pragma bssseg BANK_36
 #include "game.h"
 #include "rally_tab.h"
+#define SOME
+#define USES_ATTACK_OF
 #include "combat_tab.h"
 
 #define A_UNIT 1800
@@ -92,13 +94,15 @@ void find_allies(void) __banked                         /* as we declare: who ma
         AID_FOOT = cap;
 }
 
+static uint8_t port(uint8_t k) { return cnation[k] == PLAYER && coastal(cx[k], cy[k]); }
+
 static void land_some(uint8_t type, uint8_t n, uint8_t k)
 {
     while (n--)
         new_unit(type, cx[k], cy[k], NO_SPECIALTY);
 }
 
-void help_lands(void) __banked                          /* each turn once they have joined, as long as they have ships: a man-o-war and up to six units, at one of our towns, the bigger the likelier */
+void help_lands(void) __banked                          /* each turn once they have joined, as long as they have ships: a man-o-war and up to six units, at one of our ports, the bigger the likelier */
 {
     static uint8_t k, d, x, y, horse, guns, foot;
     static uint16_t n;
@@ -107,14 +111,14 @@ void help_lands(void) __banked                          /* each turn once they h
         return;
     n = 0;
     for (k = 0; k < nc; k++)
-        if (cnation[k] == PLAYER)
+        if (port(k))
             n += cpop[k];
     if (!n)
         return;
     horse = rnd();
     n = ((uint16_t)horse << 8 | rnd()) % n;
-    for (k = 0; cnation[k] != PLAYER || n >= cpop[k]; k++)
-        if (cnation[k] == PLAYER)
+    for (k = 0; !port(k) || n >= cpop[k]; k++)
+        if (port(k))
             n -= cpop[k];
     for (d = 0; d < 8; d++) {
         x = cx[k] + DX[d];
@@ -122,7 +126,7 @@ void help_lands(void) __banked                          /* each turn once they h
         if (bit(ocean_bits, (uint16_t)y * MAP_W + x) && !blocked_for(PLAYER, x, y))
             break;
     }
-    if (d == 8)                                         /* not by the sea, or no way in: another turn */
+    if (d == 8)                                         /* no way in: another turn */
         return;
     AID_SHIPS--;
     horse = AID_HORSE < 2 ? AID_HORSE : 2;
@@ -209,4 +213,30 @@ void kings_army(void) __banked                          /* what he puts aside ea
         return;
     force[k]++;
     tell_tale(TALE_ARMY, rally_force[k], 255);
+}
+
+uint8_t sea_side(uint8_t k) __banked                    /* the square of the sea beside town k with the most land to step on: 0 to 7, or 8 */
+{
+    static uint8_t d, e, n, x, y, best, at;
+    uint8_t there;
+
+    at = 8;
+    best = 0;
+    for (d = 0; d < 8; d++) {
+        x = cx[k] + DX[d];
+        y = cy[k] + DY[d];
+        if (!bit(ocean_bits, (uint16_t)y * MAP_W + x))
+            continue;
+        n = 0;
+        for (e = 0; e < 8; e++)
+            n += lands_on(k, x + DX[e], y + DY[e]);
+        there = occupants(x, y);
+        if (n && there > 127 && there != 255)
+            n = 1;
+        if (n > best) {
+            best = n;
+            at = d;
+        }
+    }
+    return at;
 }
