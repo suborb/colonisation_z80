@@ -295,7 +295,7 @@ void compute_colony(void)
     for (i = 0; i < 16; i++)
         used[i] = shrt[i] = 0;
 
-    /* the town's own square works itself: food, and the best of the other goods except lumber */
+    /* the town's own square works itself: food, and the best of the other goods except lumber; more of both at the easy levels */
     town = (rec[R_STATUS] & 1) + ((rec[R_STATUS] >> 1) & 1);
     if (row == ROW_ARCTIC)
         n = 0;
@@ -305,6 +305,8 @@ void compute_colony(void)
         n = row >= 8 ? 2 : 3;
     if (res == RES_OASIS || res == RES_WHEAT || res == RES_GAME)
         n += 2;
+    if (DIFFICULTY < 2)
+        n += 2 - DIFFICULTY;
     prod[G_FOOD] = cs_farm = n + town + bit(plow_bits, at);
     for (i = 1; i < 8; i++) {
         if (i == G_LUMBER)
@@ -317,6 +319,8 @@ void compute_colony(void)
             kind = i;
         }
     }
+    if (best && !DIFFICULTY)
+        best++;
     if (best)
         prod[kind] = best += ((v >> 6) & 1) + ((v >> 6) == 3) + town;
     cs_crop = best;

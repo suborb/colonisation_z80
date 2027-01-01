@@ -232,12 +232,13 @@ class Colony:
         """WINDOWS: self.prod (19 goods made, as if no raw material ran short), self.used and self.short (raw material wanted but not there)"""
         p, used, short = [0] * 19, [0] * 16, [0] * 16
         self.prod, self.used, self.short = p, used, short
-        # the town's own square works itself: food, and the best of the other goods except lumber
+        # the town's own square works itself: food, and the best of the other goods except lumber; more of both at the easy levels
+        # (AMIGA, hunk 84 +$1F98: 2 food and 1 of the other at Discoverer, 1 food at Explorer, for every power's towns)
         v, res = self.land.at(self.x, self.y), self.land.resource(self.x, self.y)
         row, st = terrain_row(v), self.r[R_STATUS]
         town = (st & 1) + (st >> 1 & 1)
         food = 0 if row == ARCTIC else 1 if row in (1, 9) else 2 if row in (MOUNTAINS, HILLS) or 8 <= row < 16 else 3
-        p[FOOD] = food + (2 if res in (_t.RES_OASIS, _t.RES_WHEAT, _t.RES_GAME) else 0) + town + self.land.bit(self.land.plow, self.x, self.y)
+        p[FOOD] = food + (2 if res in (_t.RES_OASIS, _t.RES_WHEAT, _t.RES_GAME) else 0) + max(0, 2 - self.hard) + town + self.land.bit(self.land.plow, self.x, self.y)
         best, kind = 0, 0
         for g in range(1, 8):
             if g == LUMBER:
@@ -247,7 +248,7 @@ class Colony:
             if n > best:
                 best, kind = n, g
         if best:
-            best += (v >> 6 & 1) + (v >> 6 == 3) + town
+            best += (v >> 6 & 1) + (v >> 6 == 3) + (self.hard == 0) + town
             p[kind] += best
         self.square = [(n, g) for n, g in ((p[FOOD], FOOD), (best, kind)) if n]     # (for the town's screen)
         for i in range(self.pop()):

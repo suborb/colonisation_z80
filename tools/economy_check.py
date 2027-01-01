@@ -125,6 +125,7 @@ def main(count, seed):
             fathers, tax = rnd.randrange(1 << 25) if rnd.random() < .6 else 0, rnd.randrange(76)
             ctypes.c_uint32.in_dll(c, 'fathers').value, val('tax').value = fathers, tax
             col = ec.Colony(land, x, y, r, human, fathers, tax) if human else rivals.Town(land, x, y, r, False)
+            col.hard = arr('setup', 2)[0] = rnd.randrange(5)
             cx[0], cy[0], cn[0] = x, y, 0 if human else 1
             val('nc').value, val('nv').value, val('nmade').value = 1, 0, 0
             page[0:128] = r

@@ -168,6 +168,7 @@ Rules (tools/game_ref.py is the reference; src/game.c the game):
 - Founding fathers: your towns' liberty bells add up in the Congress. When there is nobody to work towards, you are asked to choose among up to five. When
   there are enough bells he joins, and you choose the next, who costs more. With William Brewster you also choose who emigrates, on the same screen.
 - A custom house (needs Peter Stuyvesant) sells the marked goods by itself when the town has 100 tons, and keeps 50; no ship is needed.
+- A town works the square it stands on by itself: food, and the best of its other goods except lumber. It gives more at the easy levels: 2 food and 1 of the other good as a Discoverer, 1 food as an Explorer.
 - Natives: step into a village (also straight from a ship beside it) and its screen opens. The visit ends the unit's turn, and he stays outside.
   A colonist or pioneer without a trade learns one (each village teaches once, a capital always); a scout speaks with the chief, who may give gold, or kill him if his tribe is angry; a missionary
   founds a mission and stays; a ship or wagon trades: take their price, ask for more (they lose patience), or give it as a gift, and then buy from them. Ships are only received by tribes you
