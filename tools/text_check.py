@@ -118,6 +118,7 @@ def check_hints(c, draw, cu, val, put):
     tales = re.search(r'enum \{ (TALE_SEASONED.*?)\};', re.sub(r'/\*.*?\*/', '', head, flags=re.S), re.S)[1].replace(',', ' ').split()
     wanted = {'SEASONED': 'Seasoned', 'FOOD': 'share our bounty', 'GIFT': 'pleased to see', 'WAGONS': 'not allowed', 'ARMY': 'military spending', 'SNEAK': 'treacherous', 'CONSIDER': 'intervention', 'JOINS': 'War of', 'LANDS': 'Intervention Force', 'INVASION': 'Expeditionary Force lands near ', 'UPRISING': 'Parliament arms Tory Militia', 'PORTS': 'commerce will be choked', 'TOWNS': 'remaining colonies', 'PEOPLE': 'ever controls 90%', 'GRUDGE': 'War Council', 'SURPRISE': 'surprise raid', 'NO_TOOLS': 'reverted', 'REFIT': 'repairs in', 'EXTINCT': 'wiped out', 'KING': 'LOWER', 'REBELS': 'rising', 'TORIES': 'once again', 'FLEET': 'booty', 'CARGO': 'captured by', **SITES}
     for kind, name in enumerate(tales):
+        if name in ('TALE_WAR', 'TALE_CONSIDER'): continue
         for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((85, 255), (2, 255)) if name in ('TALE_PORTS', 'TALE_TOWNS', 'TALE_PEOPLE') else ((6, 255), (8, 255), (11, 255), (18, 255)) if name == 'TALE_ARMY' else ((21, 1), (240, 2), (40, 3)) if name == 'TALE_FLEET' else ((100, 0x4D), (20, 0x37)) if name == 'TALE_CARGO' else ((1, 255), (2, 255), (3, ours[0])) if name in ('TALE_SNEAK', 'TALE_CONSIDER') else ((1, ours[0]), (2, ours[0]), (3, ours[0]), (3, 255)) if name == 'TALE_JOINS' else ((1, ours[0]), (3, ours[0])) if name == 'TALE_LANDS' else ((3, ours[0]), (7, ours[0])):
             if name == 'TALE_REFIT' and arg > 18: continue
             c.hint_forget(); val('options').value = 16; c.tell_tale(kind, arg, town); assert bool(c.tale_due()) == (kind >= tales.index('TALE_SNEAK')); c.hint_forget()
@@ -126,6 +127,14 @@ def check_hints(c, draw, cu, val, put):
             shown = ' '.join(l.decode('latin1').replace('\0', ' ') for l in [bytes(small_now(c))]); assert wanted[name[5:]] in ' '.join(shown.split()), (name, shown)
             assert c.hint_does(13, 255) == 2 and not c.tale_due()
             put(hint=0)
+    war, words = tales.index('TALE_WAR'), ('calls for volunteers', 'ambush bonus', 'recapture all of our colonies', 'Caravel captured at sea', 'Soldiers captured by the Royal Army')
+    for arg, what in enumerate(words):
+        c.hint_forget(); c.tell_tale(war, min(arg, 3), 255 if arg < 3 else 13 if arg < 4 else 1); assert c.hint_due() == 8
+        put(hint=8); draw(f'war {arg}', c.draw_hint, 24)
+        shown = ' '.join(bytes(small_now(c)).decode('latin1').replace('\0', ' ').split()); assert what in shown, (arg, shown)
+        c.hint_does(13, 255); assert bool(c.tale_due()) == (not arg); put(hint=0)
+    c.hint_forget(); c.tell_tale(tales.index('TALE_CONSIDER'), 1, 255); assert c.tale_due() == 2; put(hint=8)       # (the war has begun, and how to fight it; who may help)
+    c.hint_does(13, 255); assert c.tale_due() == 2; c.hint_does(13, 255); assert c.tale_due() == 1; c.hint_forget(); put(hint=0)
     for lost in (0, 1): draw(f'wagon {lost}', lambda: c.wagon_words(lost, 3), 24)
     # every ten per cent of rebels
     c.hint_forget(); put(rebels=8); c.tale_due(); told = []

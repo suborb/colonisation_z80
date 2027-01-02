@@ -1709,7 +1709,7 @@ def main(keys):
     asked = (num('tax_rise', 1)[0], num('party_good', 1)[0], num('party_col', 1)[0])
     if (asked if asked[0] else None) != ref.asked:
         bad.append(f'the King asks: game {asked}, reference {ref.asked}')
-    if mem(sym['_ev_count'])[0] != len([e for e in getattr(ref, 'events', []) if e[1] not in ('invasion', 'tories')]):        # (those are told in a box)
+    if mem(sym['_ev_count'])[0] != len([e for e in getattr(ref, 'events', []) if e[1] not in ('invasion', 'tories', 'seized')]):        # (those are told in a box)
         bad.append(f"events: game {mem(sym['_ev_count'])[0]}, reference {ref.events}")
     for i, u in enumerate(ref.units[:nu_game]):
         g = (ux[i], uy[i], mp[i], bd[i])

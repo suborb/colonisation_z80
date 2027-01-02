@@ -433,6 +433,9 @@ class Combat:
             r = self.recs[k]
             self.plunder(k, 0)
             self.cols[k][2] = 0
+            if self.rebellion and not self.cuts & 0x2000:       # AMIGA (hunk 86 +$3130, @HOWTOWIN): the first one in the war (TOLD_TO_WIN in src/game.h)
+                self.cuts |= 0x2000
+                self.box()
             ec.put16(r, ec.R_BELLS, ec.u16(r, ec.R_BELLS) * 2 // 3)
             return
         capital, mission = v['flags'] & na.CAPITAL, v['mission']

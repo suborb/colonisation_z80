@@ -3,7 +3,8 @@
    +$2328, @LOOTFOREIGN hunk 83 +$47BA, @CARGOCAPTURE hunk 86 +$85A, the places for towns hunk 15 +$17F4.
    @WARN1, @WARN2 and @WARN3 hunk 79 +$5FA (army.c warn()),
    @INDIANGIVEFOOD, @INDIANGIVESTUFF hunk 94 from +$ABE, @NOMOREWAGONS hunk 93 +$1F8, @KINGBUY hunk 70 +$1B34, @SNEAK hunk 47 +$538, @CONSIDER hunk 49 +$B54, @INTERVENTION and @INTERVENE
-   hunk 70 +$16BE and +$1230, @INDIANGRUDGE hunk 89 +$1AE8, @INDIANSURPRISE before a brave attacks (hunk 89), @INVASION and @TORYUPRISING hunk 70 +$F40 and +$A5C.  In code bank Q (bank 12). */
+   hunk 70 +$16BE and +$1230, @INDIANGRUDGE hunk 89 +$1AE8, @INDIANSURPRISE before a brave attacks (hunk 89), @INVASION and @TORYUPRISING hunk 70 +$F40 and +$A5C;
+   TALE_WAR: @INDEPENDENCE, @SEIZURESEA (for +$234's @SEIZURE too) and @SEIZURELAND hunk 70 +$1AA8, +$63C and +$648, @AMBUSHHINT hunk 49 +$BA2, @HOWTOWIN hunk 86 +$3144.  In code bank Q (bank 12). */
 #pragma codeseg BANK_12
 #pragma constseg BANK_12
 #pragma bssseg BANK_12
@@ -19,9 +20,13 @@
 #define UNTOLD 255
 #define KIND 31                         /* t_kind: and for TALE_CARGO which ship has it, from bit 5 on */
 
-static uint8_t n_tales, t_kind[MOST], t_arg[MOST], t_town[MOST], t_good[MOST];           /* (t_good: for gifts, and whose: the good, and the tribe in the upper half) */
+static uint8_t n_tales, t_kind[4 * MOST];           /* (t_good: for gifts, and whose: the good, and the tribe in the upper half) */
 static uint8_t tens;                    /* how many tens of percent for independence he has been told of */
 static uint8_t t_pick;                  /* a question: 0 no, 1 yes */
+
+#define t_arg (t_kind + MOST)            /* (one after another, so that they move together) */
+#define t_town (t_kind + 2 * MOST)
+#define t_good (t_kind + 3 * MOST)
 
 /* ---- the list ---- */
 void tales_forget(void) __banked
@@ -34,16 +39,13 @@ void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked
 {
     static uint8_t i, first;
 
+    if (kind == TALE_CONSIDER)                          /* (the war has just begun) */
+        tell_tale(TALE_WAR, WAR_BEGINS, NONE);
     if ((kind < TALE_SNEAK && options & NO_REPORTS) || n_tales >= MOST)
         return;
     first = kind == TALE_SNEAK || kind == TALE_SURPRISE;        /* (the first to be told) */
     if (first)
-        for (i = n_tales; i; i--) {
-            t_kind[i] = t_kind[i - 1];
-            t_arg[i] = t_arg[i - 1];
-            t_town[i] = t_town[i - 1];
-            t_good[i] = t_good[i - 1];
-        }
+        memmove(t_kind + 1, t_kind, 4 * MOST - 1);
     i = first ? 0 : n_tales;
     n_tales++;
     t_kind[i] = kind;
@@ -97,11 +99,12 @@ uint8_t tale_due(void) __banked
 
 static void told(void)                                  /* the first of them has been read */
 {
+    if (t_kind[0] == TALE_WAR && !t_arg[0]) {          /* (WAR_BEGINS) */
+        t_arg[0] = WAR_AMBUSH;                          /* (and then how to fight it) */
+        return;
+    }
     n_tales--;                                          /* (the others move up) */
-    memcpy(t_kind, t_kind + 1, MOST - 1);
-    memcpy(t_arg, t_arg + 1, MOST - 1);
-    memcpy(t_town, t_town + 1, MOST - 1);
-    memcpy(t_good, t_good + 1, MOST - 1);
+    memcpy(t_kind, t_kind + 1, 4 * MOST - 1);
 }
 
 uint8_t tale_does(uint8_t key, uint8_t row) __banked
@@ -149,7 +152,7 @@ void draw_tale(void) __banked
     else if (kind == TALE_GRUDGE || kind == TALE_SURPRISE)
         speaker(arg << 1 | 1);
     else if (kind != TALE_KING)
-        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_LANDS && kind <= TALE_UPRISING ? TROOPER : SCOUT_MAN);
+        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_LANDS && kind <= TALE_WAR ? TROOPER : SCOUT_MAN);
     told_s[0] = country_of(PLAYER);
     told_s[1] = home_port;
     told_s[2] = beaten[HIS_FOE];
@@ -182,22 +185,25 @@ void draw_tale(void) __banked
         told_s[0] = nation_name[arg];
         told_s[1] = country_of(PLAYER);
         told_s[2] = general[home_of(arg)];
-    } else if (kind == TALE_LANDS) {
+    } else if (kind == TALE_LANDS || kind == TALE_WAGONS || kind == TALE_NEAR) {
         told_s[0] = town;
-        told_s[1] = people_of(arg);
-    } else if (kind == TALE_WAGONS) {
-        told_s[0] = town;
-        told_n[0] = towns_of(PLAYER);
+        if (kind == TALE_LANDS)
+            told_s[1] = people_of(arg);
+        else
+            told_n[0] = towns_of(PLAYER);
     } else if (kind == TALE_REFIT || kind == TALE_ARMY)
         told_s[0] = unit_name[arg];
     else if (kind == TALE_EXTINCT || kind == TALE_GRUDGE || kind == TALE_SURPRISE) {
         told_s[0] = told_s[2] = tribe_word[arg];
         if (kind == TALE_GRUDGE)
-            told_s[1] = tribe_word[arg];
+            told_s[1] = told_s[0];
     }
-    else if (kind == TALE_NEAR)
-        told_s[0] = town;
-    k = T_WELLSEASONED + kind;
+    else if (kind == TALE_WAR)
+        told_s[0] = unit_name[k];
+    if (kind == TALE_WAR && arg)
+        k = T_AMBUSHHINT - 1 + arg + (k < 13);          /* (the last: at sea, or on land; the others have no town: 255) */
+    else
+        k = T_WELLSEASONED + kind;
     if (kind == TALE_REBELS && arg >= 50)
         k = T_REBELUP50;
     row = tell(3, k);

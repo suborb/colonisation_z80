@@ -60,12 +60,14 @@ class Revolution:
         self.tax = self.boycott = self.liberty = 0
         self.next_father = HELP
         self.find_allies()
-        self.box()
+        for _ in range(3): self.box()                   # (it has begun; how to fight it; who may help)
         for n in range(3):                              # (the pairs of powers with the player: tools/powers.py)
             self.pact[n], self.until[n] = powers.PEACE, powers.NEVER
         for i, u in enumerate(self.units):
             if 0 < u[3] < 4: self.lose_unit(i)
-            elif u[3] == 0 and u[0] >= 240: self.lose_unit(i)
+            elif u[3] == 0 and u[0] >= 240:             # AMIGA (hunk 70 +$1CC, @SEIZURE): the King's navy takes the ships at sea
+                if self.is_ship(i): self.box()
+                self.lose_unit(i)
 
     def grudges(self):
         """AMIGA (hunk 89 +$1AE8), each turn of the war: a tribe of 25 or more may side with the King, once.  He gives it muskets and horses, and it burns our missions.  PORT: muskets for each village or what it has,
@@ -252,7 +254,9 @@ class Revolution:
         """AMIGA (hunk 70 +$56A, @SEIZURESEA, @SEIZURELAND): whoever is on a square he lands on is lost"""
         for i, u in enumerate(self.units):
             if u[:2] == [x, y] and u[3] not in (KING, DEAD):
-                if u[3] == 0: self.events.append((None, 'seized', u[2]))
+                if u[3] == 0 and not self.board[i]:
+                    self.events.append((None, 'seized', u[2]))
+                    self.box()
                 self.lose_unit(i)
 
     def come(self, kind, x, y):

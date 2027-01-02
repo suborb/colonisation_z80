@@ -50,7 +50,7 @@ BANK_NUMBER = dict(R=42, A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J
 BANK = dict(refuse='Q', siege='R', block='R', might='R', galleon='R', aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='R', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
-def news_lines(g): return [e for e in g.events if e[1] not in ('invasion', 'tories')]          # (those two are told in a box)
+def news_lines(g): return [e for e in g.events if e[1] not in ('invasion', 'tories', 'seized')]          # (those two are told in a box)
 
 
 def check_asm(syms):
@@ -2556,7 +2556,7 @@ def check_war(lib, seed, count=700):
     """warships, the towns' men who take up arms, storms of towns and the hire of mercenaries, on random states"""
     b, R, seen = Both(lib, seed), revolution, Counter()
     g, r, u16 = b.g, b.rnd, ctypes.c_uint16
-    news = dict(slowed=29, evaded=30, mustered=32, seized=33, shiphit=16, lost=21, beaten=15)
+    news = dict(slowed=29, evaded=30, mustered=32, shiphit=16, lost=21, beaten=15)
     page, val, arr = b.arr('page', 8192), b.val, b.arr
     ocean = [(x, y) for y in range(2, 70) for x in range(2, 56) if g.land.bit(g.land.ocean, x, y)]
 
@@ -2694,7 +2694,7 @@ def check_war(lib, seed, count=700):
             joins = g.joined == R.HELP
             g.revolution_turn(); b.c.revolution_turn()
             landed = g.aid[3] != had
-            want = joins + landed + any(e[1] in ('invasion', 'tories') for e in g.events)
+            want = min(8, joins + landed + sum(e[1] in ('invasion', 'tories', 'seized') for e in g.events))
             if b.c.tale_due() & 255 != want:
                 print(f'war {seed}, state {n}: C tells {b.c.tale_due() & 255} tales, the reference {want}: {g.events}')
                 return False

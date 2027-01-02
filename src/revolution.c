@@ -46,7 +46,7 @@ uint8_t ready(void) __banked { return !rebellion && rebels >= MAJORITY && bigges
 /* ---- the declaration ---- */
 static void declare(void)
 {
-    static uint8_t i;
+    static uint8_t i, k;
 
     rebellion = AT_WAR;
     levy = 0;                                           /* (rally.c sets it on the first turn) */
@@ -60,11 +60,13 @@ static void declare(void)
         pact[i] = PEACE;
         pact_until[i] = NEVER;
     }
-    for (i = 0; i < nu; i++)
-        if (unation[i] && unation[i] < 4)               /* the other powers' people go home: they stay out of it */
-            lose_unit(i);
-        else if (unation[i] == PLAYER && ux[i] >= OFF_MAP)
-            lose_unit(i);
+    for (i = 0; i < nu; i++) {
+        k = unation[i];                                 /* the other powers' people go home: they stay out of it; and the King's navy takes our ships at sea */
+        if (!k)
+            k = ux[i] < OFF_MAP ? NATIVE : 1;
+        if (k < 4)
+            seize(ux[i], uy[i]);
+    }
 }
 
 uint8_t declare_key(uint16_t keys) __banked                      /* 1: it is war, and the turn ends */

@@ -493,6 +493,7 @@ uint8_t occupants(uint8_t x, uint8_t y) __banked;
 uint8_t sea_side(uint8_t k) __banked;    /* haven.c */
 uint8_t landings(uint8_t k, uint8_t x, uint8_t y) __banked;
 void seize(uint8_t x, uint8_t y) __banked;      /* seize.c */
+void seized(uint8_t i) __banked;        /* world.c */
 int16_t tories(uint8_t k) __banked;      /* tories.c */
 void uprising(void) __banked;            /* rise.c */
 uint8_t secret(uint8_t n) __banked;
@@ -546,7 +547,6 @@ void draw_score(void) __banked;
 #define EV_SLOWED 29                     /* a warship of type ev_arg has slowed the player's ship */
 #define EV_EVADED 30                     /* the player's ship of type ev_arg slipped away from a warship */
 #define EV_MUSTERED 32                   /* ev_arg of the town's men have joined the Continental Army */
-#define EV_SEIZED 33                     /* the King's men have landed where a unit of ours of type ev_arg was */
 #define EV_DEPLETED 34                   /* a mine near the town is worked out */
 #define EV_FAITH 35                      /* a convert has gone back to his tribe */
 #define EV_RIVAL_WAR 36                  /* the powers ev_arg >> 2 and ev_arg & 3 are at war, */
@@ -559,6 +559,7 @@ uint8_t fort_fire(uint8_t i) __banked;            /* combat.c */
 
 /* ---- woodcut.c (code bank L): a picture the first time ... ---- */
 enum { CUT_LAND, CUT_TOWN, CUT_NATIVES, CUT_AZTEC, CUT_INCA, CUT_PACIFIC, CUT_VILLAGE, CUT_FOUNTAIN, CUT_CARGO, CUT_POWERS, CUT_RAID, CUT_FIRE, CUT_FREEDOM };
+#define TOLD_TO_WIN 0x2000              /* in cuts_seen: how the war is won has been told */
 extern uint16_t cuts_seen, cuts_due;    /* bits; ui.c shows those that are due */
 void sights(uint8_t x, uint8_t y, uint8_t ship) __banked;          /* woodcut.c */
 void cut(uint8_t n) __banked;
@@ -630,10 +631,11 @@ void draw_tutor(void) __banked;
 void tell_gift(uint8_t good, uint8_t tons, uint8_t town, uint8_t tribe) __banked;
 uint8_t enough_wagons(void) __banked;
 enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES, TALE_FLEET, TALE_CARGO, TALE_FOOD, TALE_GIFT, TALE_WAGONS, TALE_ARMY, TALE_SURPRISE,      /* reports; */
-       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE, TALE_PORTS, TALE_TOWNS, TALE_PEOPLE, TALE_INVASION, TALE_UPRISING,    /* war; */
+       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE, TALE_PORTS, TALE_TOWNS, TALE_PEOPLE, TALE_INVASION, TALE_UPRISING, TALE_WAR,    /* war; */
        TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;
+enum { WAR_BEGINS, WAR_AMBUSH, WAR_TO_WIN, WAR_SEIZED };      /* TALE_WAR's arg (and for the last whom: his type instead of the town) */
 void tales_forget(void) __banked;
 uint8_t prices_due(uint8_t fresh) __banked;
 void draw_prices(void) __banked;

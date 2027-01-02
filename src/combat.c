@@ -684,6 +684,10 @@ static void attack(uint8_t i, uint8_t x, uint8_t y)
         ux[i] = x;
         uy[i] = y;
         take_town(i);
+        if (rebellion && !(cuts_seen & TOLD_TO_WIN)) {
+            cuts_seen |= TOLD_TO_WIN;
+            tell_tale(TALE_WAR, WAR_TO_WIN, NONE);
+        }
         return;
     }
     mission = e_get(v_mission + n);

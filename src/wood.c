@@ -8,6 +8,7 @@
 #include "game.h"
 #include "art_ids.h"
 #include "atlas.h"
+#include "combat.h"
 
 uint8_t wooden, picking, small_letters, boxed, box_bare, box_up, box_x, box_y, box_rows;
 
@@ -173,12 +174,13 @@ uint8_t box_again(void) __banked
     if (boxed) {
         boxed = 0;                                                  /* (until box() is called again) */
         n = box_rows = box_height();
-        if (n > BOX_MOST && little < TIGHT) {
-            little++;
-            return 1;
-        }
-        if (n > BOX_MOST)
+        if (n > BOX_MOST) {
+            if (little < TIGHT) {
+                little++;
+                return 1;
+            }
             n = BOX_MOST;
+        }
     }
     unseen = 0;
     quiet = was_quiet;
@@ -187,14 +189,18 @@ uint8_t box_again(void) __banked
         return 0;
     if (box_up == TOWN_UP)
         over_town = 1;
-    else if (!box_up)
+    else if (!box_up) {
         over_town = 0;
+        box_bare = 1;
+    } else if (fight == RESULT)                                       /* (nor the map, between an attack and how it went: whoever has lost is there until that has been read) */
+        over_town = 1;
     if (box_up == A_BOX_UP && over_town && n < high)                /* (the town is not drawn again under it) */
         n = high;
-    if (!box_up || (box_up == A_BOX_UP && !over_town && (n != high || little != was_little)))
-        box_bare = 1;
-    if (n != high || little != was_little)
+    if (n != high || little != was_little) {
         picking = 0;
+        if (box_up == A_BOX_UP && !over_town)
+            box_bare = 1;
+    }
     was_little = little;
     high = n;
     top = (BOX_MOST - n) >> 1;

@@ -116,7 +116,7 @@ def settle(s, sons, soldiers, guns):
         for i in range(soldiers): s.unit(cb.DRAGOON if i & 1 else cb.SOLDIER, x, y, cb.VETERAN, flag=0 if i & 1 else cb.FORT)
         for _ in range(guns): s.unit(cb.ARTILLERY, x, y, flag=cb.FORT)
     g.gold, g.tax, g.rebels = 5000, 30, sons
-    g.cuts = 0xFFFF & ~(1 << woodcuts.FREEDOM)      # (no pictures of first meetings)
+    g.cuts = 0x1FFF & ~(1 << woodcuts.FREEDOM)      # (no pictures of first meetings)
     g.cur = list(g.cols[13][:2])
 
 
