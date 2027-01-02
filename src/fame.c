@@ -44,14 +44,12 @@ static void ask(void)
 
     box();
     if (what == N_LEADER) {
-        para(1);
-        para_add("What is your name, Your Excellency?");
-        row = para_end();
+        row = our_line(1, 22);
     } else
         row = tell(1, what == N_LAND ? T_LANDHO : open_col == 255 ? T_COLONY : T_RENAMECOLONY);
     small_line(row + 1, name_line, GOLD);
     small_end();
-    para_text(23, "Type a name, then press Enter");
+    our_line(23, 23);
 }
 
 static void show_name(void)
@@ -202,7 +200,7 @@ static void draw_hall(void)
     static uint8_t i, row, y;
 
     planks();
-    para_text(0, "COLONIZATION HALL OF FAME");
+    our_line(0, 24);
     p = hall;
     row = 3;
     for (i = 0; i < FAMOUS; i++) {
@@ -229,7 +227,7 @@ static void draw_hall(void)
         row += 4;
     }
     if (!hall[0])
-        para_text(5, "Nobody has won fame in the New World yet.");
+        our_line(5, 25);
     para_text(23, go_hint);
 }
 

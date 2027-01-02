@@ -3,6 +3,7 @@
 #pragma constseg BANK_41
 #pragma bssseg BANK_41
 #include "game.h"
+#include "texts.h"
 
 #define ALWAYS 8
 static const uint8_t option_of[] = { 6, 6, 7, 7, 7, 7, 4, 4, ALWAYS, 1, 2, 5 };       /* the bit of town_off for EV_SONS_UP and on */
@@ -51,17 +52,17 @@ void town_words(uint8_t much) __banked                              /* of ev_kin
     else if (ev_kind == EV_MAJORITY)
         of_liberty("a majority of rebels (", "%), +1 production");
     else if (ev_kind == EV_ALL_REBELS)
-        para_add("all are rebels, +2 production");
+        tell_part(T_OURPOWERS, 30);
     else if (ev_kind == EV_NOT_ALL)
         of_liberty("rebels down to ", "%, only +1 production");
     else if (ev_kind == EV_NO_MAJORITY)
         of_liberty("rebels down to ", "%, no bonus now");
     else if (ev_kind == EV_INEFFICIENT)
-        para_add("inefficient government, -1 production");
+        tell_part(T_OURPOWERS, 29);
     else if (ev_kind == EV_EFFICIENT)
-        para_add("efficient government again");
+        tell_part(T_OURPOWERS, 31);
     else if (ev_kind == EV_NO_FOOD)
-        para_add("food stores are depleted!");
+        tell_part(T_OURPOWERS, 32);
     else if (ev_kind == EV_LOW_FOOD) {
         para_add("only ");
         para_num(much);

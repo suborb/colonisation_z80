@@ -105,7 +105,14 @@ TEXTS = {                                                       # name: what is 
     # the headings of the foreign affairs report, src/envoy.c
     'OURPOWERS': 'Foreign Affairs\n\nstrangers\npeace\nwar\nTowns\nPeople\nAverage\nMilitary\nNaval\nMerchant\nRebels\nTories\nA native tribe\nNever mind.\n'
         # (and for src/port.c and src/colony.c)
-        ': stays.  Click: more\n: boards the next ship.  Click: more\nPress Enter for:\n: bring muskets, horses or tools',
+        ': stays.  Click: more\n: boards the next ship.  Click: more\nPress Enter for:\n: bring muskets, horses or tools\n'
+        # (and for src/tribes.c, src/slots.c, src/fame.c, src/score.c, src/tax.c, src/notice.c and src/world.c)
+        '%STRING0 braves go on the warpath against the %STRING1!\nWhat shall your missionary do?\nSpies report: soldiers of %STRING0 burn one of the %STRING1 villages.\n'
+        'S:save  B:score  G:powers  Esc:back\n'
+        'What is your name, Your Excellency?\nType a name, then press Enter\nCOLONIZATION HALL OF FAME\nNobody has won fame in the New World yet.\n'
+        'In memory of your deeds, the citizens give your name to %STRING0:\nPress Enter for the hall of fame\n'
+        'If you hold it, up to 100 tons go into the sea at %STRING0, the tax stays as it was, and Europe trades no more %STRING1 until the boycott is lifted.\n'
+        'inefficient government, -1 production\nall are rebels, +2 production\nefficient government again\nfood stores are depleted!\nThe King\'s tax is now\nSave and load\nWord from the %STRING0\n(They want %NUMBER1 gold.)\nIncite Indians',
 }
 
 

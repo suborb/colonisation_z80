@@ -4,9 +4,9 @@
 #include "saves.h"
 
 #ifdef AQPLUS
-#pragma codeseg BANK_33
-#pragma constseg BANK_33
-#pragma bssseg BANK_33
+#pragma codeseg BANK_41
+#pragma constseg BANK_41
+#pragma bssseg BANK_41
 #else
 #pragma codeseg BANK_12
 #pragma constseg BANK_12

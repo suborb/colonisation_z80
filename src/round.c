@@ -39,7 +39,7 @@ void end_turn(void) __banked
     rally();
     revolution_turn();
     ai_turn();
-    braves_near();
+    braves_near();                                  /* (and hold_land(): there is no room here) */
     natives_ask();
     tide();
     warn();

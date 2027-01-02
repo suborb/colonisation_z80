@@ -200,7 +200,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         while i + 1 < len(self.units):                  # (there may be more of them on the way: treasure)
             i += 1
             u = self.units[i]
-            if u[3] in (PLAYER, DEAD) or self.board[i] or self.flag[i] & combat.FORT:
+            if u[3] in (PLAYER, DEAD) or self.board[i] or self.flag[i] & combat.DUG_IN == combat.FORT:
                 continue
             if (self.brave_turn(i) if u[3] == NATIVE else self.rival_turn(i)):
                 continue
@@ -245,6 +245,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.rally()
         self.revolution_turn()
         self.ai_turn()
+        self.hold_land()
         self.braves_near()
         self.natives_ask()
         self.tide()
@@ -360,7 +361,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
             if not (1 <= x <= mv.W - 2 and 1 <= y <= mv.H - 2) or any((c[0], c[1]) == (x, y) for c in self.cols) or any((w[0], w[1]) == (x, y) for w in self.vils):
                 return False
             return not any(self.recs[j][economy.R_FIELD + e] != economy.NOBODY and (c[0] + mv.DIRS[e][0], c[1] + mv.DIRS[e][1]) == (x, y)
-                           for j, c in enumerate(self.cols) if j != k for e in range(8))
+                           for j, c in enumerate(self.cols) if j != k for e in range(8)) and not any(u[:2] == [x, y] and u[3] != self.cols[k][2] and self.keeps_land(i) for i, u in enumerate(self.units))
         return ok
 
     def remove_unit(self, i):
@@ -396,11 +397,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.name_town(k)
         self.recs.append(economy.new_record(self.land.coastal(x, y)))
         self.world.colonies.add((x, y))
-        for j in range(k):                                  # whoever worked this square for another colony finds something else to do
-            for d, (dx, dy) in enumerate(mv.DIRS):
-                who = self.recs[j][economy.R_FIELD + d]
-                if who != economy.NOBODY and (self.cols[j][0] + dx, self.cols[j][1] + dy) == (x, y):
-                    self.colony(j).place(who, self.free(j))
+        self.clear_square(x, y)                             # whoever worked this square for another colony finds something else to do
         self.colony(k).join(who_founds, self.free(k))
 
     def can_join(self, i):

@@ -27,6 +27,7 @@ GUNS, HULL = [u['col9'] for u in _U], [u['col10'] for u in _U]                  
 TERRAIN = [r[2] for r in ec.RULES['UNFORESTED'] + ec.RULES['FORESTED'] + ec.RULES['OTHER']]        # TABLE: by ec.terrain_row
 VETERAN, JESUIT, FREE = 21, 24, 28
 FORT, HURT = 1, 2                                               # flag: dug in; a damaged gun
+DUG_IN = FORT | 16                                              # beside a town, for now (a garrison has FORT alone)
 LACKS_BRAVE = 1                                                 # a village's flag (natives.py has the others)
 MARCH = 12
 HUNT = 6                                                        # how far a warship sees a ship to chase
@@ -645,10 +646,37 @@ class Combat:
             self.moves[i] = self.full_moves(i)
 
     # --- the other powers' soldiers
+    def keeps_land(self, i):
+        """AMIGA (hunk 84 +$248E): a unit that fights, of a European power or the King's, that is dug in on land keeps every other nation from working its square, at war or not; so does a pioneer of the player's"""
+        u = self.units[i]
+        return bool(self.flag[i] & FORT) and u[3] < 6 and u[3] != 4 and not self.is_ship(i) and (DEF[u[2]] > 1 or u[2] == 2 and u[3] == 0)
+
+    def blockade(self, i):
+        """AMIGA (hunk 83 +$5A6A): a soldier who has nothing better to do, alone on his square beside another nation's town, stays there and digs in; he thinks again each turn"""
+        u = self.units[i]
+        if self.town_at(*u[:2]) is not None or any(w[:2] == u[:2] for j, w in enumerate(self.units) if j != i): return False
+        if not any(c[2] not in (7, u[3]) and max(abs(c[0] - u[0]), abs(c[1] - u[1])) < 2 for c in self.cols): return False
+        self.flag[i] |= DUG_IN
+        return True
+
+    def hold_land(self):
+        """whoever works where an enemy has dug in finds something else to do"""
+        for i, u in enumerate(self.units):
+            if self.keeps_land(i) and u[0] < mv.W: self.clear_square(*u[:2])
+
+    def clear_square(self, x, y):
+        """in the towns beside (x, y), whoever is where he may no longer be finds something else to do"""
+        for k, c in enumerate(self.cols):
+            if max(abs(c[0] - x), abs(c[1] - y)) != 1: continue
+            for d in range(8):
+                who = self.recs[k][ec.R_FIELD + d]
+                if who != ec.NOBODY and not self.free(k)(d): self.colony(k).place(who, self.free(k))
+
     def rival_turn(self, i):
         """PORT: a soldier or gun of a power at war: True when that decided his turn.  He attacks beside him when the odds are not worse than 1 to 2, or marches on the nearest town of an enemy within MARCH of
         his home; in peace he goes home"""
         u, home, me = self.units[i], self.home[i], self.units[i][3]
+        self.flag[i] &= ~DUG_IN
         if WAGON <= u[2] < PRIVATEER and self.spec[i] not in (100, 101): return self.ply(i)          # (nor on an errand: tools/voyages.py)
         if self.is_ship(i): return self.sea_turn(i)
         if u[2] == TREASURE:                            # AMIGA, hunk 83: it makes for their nearest town, and there the whole of it is theirs (the spies report it).  PORT: beside the town is near enough
@@ -682,8 +710,10 @@ class Combat:
                     n = max(abs(c[0] - u[0]), abs(c[1] - u[1]))
                     if goal is None or n < best:
                         best, goal = n, (c[0], c[1])
+        stay = goal is None or best < 2
         if goal is None and max(abs(u[0] - home[0]), abs(u[1] - home[1])) > 4:
-            goal = home
+            goal, stay = home, False
+        if stay and self.blockade(i): return True
         if goal is None:
             return False
         self.march(i, goal)

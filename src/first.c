@@ -56,6 +56,7 @@ void braves_near(void) __banked                         /* the braves have moved
 {
     static uint8_t i;
 
+    hold_land();                                        /* (everybody has moved: src/block.c) */
     for (i = 0; i < nc && !plea; i++)
         if (cnation[i] == PLAYER) {
             p_unit = cx[i];

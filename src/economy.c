@@ -500,7 +500,7 @@ static uint8_t square_free(uint8_t d)
             if (field[e] != NOBODY && (uint8_t)(cx[i] + dirx[e]) == x && (uint8_t)(cy[i] + diry[e]) == y)
                 return 0;
     }
-    return 1;
+    return !holder(x, y, cnation[rec_col]);
 }
 
 /* colonist i takes the free square with the most food, else a seat in the town hall, else idles */
@@ -563,8 +563,8 @@ void remove_colonist(uint8_t i) __banked
     put16(R_BELLS_CAP, cap > 100 ? cap - 100 : 0);
 }
 
-/* (x, y) can no longer be worked: whoever did, for any colony, finds something else to do */
-static void clear_square(uint8_t x, uint8_t y)
+/* (x, y) has been taken: in the towns beside it, whoever is where he may no longer be finds something else to do */
+void clear_square(uint8_t x, uint8_t y) __banked
 {
     uint8_t k, d, i;
 
@@ -574,10 +574,9 @@ static void clear_square(uint8_t x, uint8_t y)
         load_colony(k);
         for (d = 0; d < 8; d++) {
             i = rec[R_FIELD + d];
-            if (i != NOBODY && (uint8_t)(cx[k] + dirx[d]) == x && (uint8_t)(cy[k] + diry[d]) == y) {
+            if (i != NOBODY && !square_free(d)) {
                 place(i);
                 save_colony();
-                break;
             }
         }
     }

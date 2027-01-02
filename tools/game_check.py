@@ -19,7 +19,7 @@ SAVE = ROOT / 'poc/amiga/Colonization/Exe/Colony04.sav'
 DEFAULT_KEYS = ['space', 'a', 'a', 'a', 'a', 'a', 't', 'space', 'w', 'w', 'd', 'd', 't', 'space', 'x', 'z', 'c', 'space', 'e', 'e', 'e', 't',
                 'space', 'a', 'a', 'z', 'z', 'z', 't', 'space', 'q', 'q', 'a', 'a', 'a', 'a']
 RAM_BASE = 0x40000             # where the Next's RAM starts in the snapshot's ram.bin
-GAP = 80                       # frames between key presses: the end of a turn takes about 25, later more, and a key pressed meanwhile is lost
+GAP = 110                      # frames between key presses: the end of a turn takes 40 to 60, late in a game up to 100 with what is told, and a key pressed meanwhile is lost
 
 
 def symbols():
@@ -196,7 +196,7 @@ def buy_session():
         for k in ks:
             g.key(k)
             keys.append(k)
-            assert len(keys) < 600 and g.turn < 260, 'the session is stuck'
+            assert len(keys) < 600 and g.turn < 300, 'the session is stuck'
             while g.asked or g.choosing or g.talk or g.claim or g.rumor or g.sailing or g.plea:
                 g.key('b')
                 keys.append('b')
@@ -507,7 +507,7 @@ def cargo_session():
     return keys
 
 
-def king_session(turns=240):
+def king_session(turns=270):
     """The keys of a quiet game, long enough for one of the King's wars, and the news of who may soon be free and who is"""
     g, keys, seen, tribes = new_game(), [], [], 0
     while g.turn < turns and not {11, 14, 16} <= {s[1] for s in seen}:
@@ -641,9 +641,12 @@ def pioneers_session(most=330, minuit=True):
             press('space')
 
     def go(i, goal, ok):
+        waits = 0
         while tuple(g.units[i][:2]) != goal:
             choose(i)
             d = step(tuple(g.units[i][:2]), goal, ok)
+            waits += d is None
+            if waits > 8: raise TimeoutError            # (a soldier has dug in there)
             press('t' if d is None else name[d])        # (somebody is in the way: wait)
     land = lambda x, y: not g.land.is_water(x, y)
     go(ship, town, lambda x, y: g.world.can_enter(13, x, y))
@@ -654,14 +657,18 @@ def pioneers_session(most=330, minuit=True):
         while not any(g.claimed(*s) for s in round_it) and g.turn < 40:
             press('t')
         round_it.sort(key=lambda s: g.claimed(*s) is None)
-    todo = [(s, k) for s in round_it[:2] for k in ('ggb' if 8 <= row(*s) < 16 else 'gb')]
+    given_up, todo = set(), [(s, k) for s in round_it for k in ('ggb' if 8 <= row(*s) < 16 else 'gb')]
     for s, k in todo:
-        if g.units[man][2] != pioneers.PIONEER or len(keys) > most:
+        if s in given_up: continue
+        if g.units[man][2] != pioneers.PIONEER or len(keys) > most or s not in [q for q in round_it if q not in given_up][:2]:
             break
         try:
             go(man, s, land)
             choose(man)
         except LookupError: break
+        except TimeoutError:
+            given_up.add(s)
+            continue
         press(k)
         while g.flag[man]:
             press('t')
@@ -964,7 +971,7 @@ def merchants_session():
 
 def land_session():
     """The keys of quarrels over the natives' land: a trading game without Peter Minuit, for the gold; then a field that is left, paid for and taken (a pioneer's quarrels: pioneers_session without Minuit)"""
-    keys = europe_session(5, minuit=False, idle=2)               # (two turns later: else the port is taken)
+    keys = europe_session(4, minuit=False, idle=1)               # (so that there is the gold to pay for one field)
     g, said = new_game(), []
     mv, name = game_ref.mv, {v: n for n, v in game_ref.KEY_DIR.items()}
     for k in keys:

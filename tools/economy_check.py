@@ -30,6 +30,7 @@ void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(de
 void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memcpy(page + off, src, len); }
 uint8_t colony_at(uint8_t x, uint8_t y) { for (int i = 0; i < nc; i++) if (cx[i] == x && cy[i] == y) return i; return 255; }
 uint8_t coastal(uint8_t x, uint8_t y) { for (int d = 0; d < 8; d++) { int at = (y + diry[d]) * MAP_W + x + dirx[d]; if (ocean_bits[at >> 3] >> (at & 7) & 1) return 1; } return 0; }
+uint8_t holder(uint8_t x, uint8_t y, uint8_t nation) { return 0; }
 uint8_t enough_wagons(void) { return 0; }
 uint8_t new_unit(uint8_t t, uint8_t x, uint8_t y, uint8_t spec) { if (!room) return 0; room--; made[nmade++] = t; return 1; }
 uint8_t claimed(uint8_t x, uint8_t y) { return 0; } uint8_t object(uint8_t kind, uint8_t x, uint8_t y, uint8_t d) { return 0; }

@@ -289,24 +289,18 @@ void draw_claim(void) __banked
     t = wtribe[c_village];
     text = protest[claim - 1];
     box();
-    para(0);
-    para_add("Word from the ");
-    para_add(tribes[t]);
-    para_end();
-    speaker(2 * t + ((uint8_t)d_get16(t_anger + t) >= 50));
     told_s[0] = tribes[t];
+    our_line(0, 35);
+    speaker(2 * t + ((uint8_t)d_get16(t_anger + t) >= 50));
     told_n[1] = c_price;
     row = tell(3, text) + 1;
     purse_note(row);
     for (i = 0; i < 3; i++) {
         paper = c_say == i ? GOLD : BG_HEAD;
         row = 16 + 2 * i;
-        if (i == C_PAY && gold < c_price) {
-            small_line(row, "(They want ", paper);
-            para_num(c_price);
-            para_add(" gold.)");
-            small_end();
-        } else
+        if (i == C_PAY && gold < c_price)
+            tell_line(row, T_OURPOWERS, 36, paper);
+        else
             tell_line(row, text, i + 1, paper);
     }
     para_text(23, choose_hint);

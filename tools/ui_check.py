@@ -719,7 +719,7 @@ def menus(p):
 def woodcut(p):
     """one or two come up over whatever there is; a key or a click takes each away, and nothing else happens"""
     g, r = p.g, p.rnd
-    which = r.sample(range(13), r.randint(1, 2))
+    which = r.sample(range(1 if g.sure else 0, 13), r.randint(1, 2))     # (the first, the land, asks for a name: never over a question in a town)
     due = p.val('cuts_due', ctypes.c_uint16)
     p.val('cuts_seen', ctypes.c_uint16).value &= ~sum(1 << n for n in which)
     for n in which: p.c.cut(n)

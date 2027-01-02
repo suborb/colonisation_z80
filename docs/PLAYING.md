@@ -171,6 +171,10 @@ they'll leave with it. Once you've built a stockade, at least three people have 
 If enemy units in and around a town are stronger than yours, the town is under siege. Until you've
 driven them off, people can only leave it as soldiers or dragoons.
 
+A fortified enemy soldier or gun next to a town also stops you from using the square it's on, even in
+peacetime. You'll see the unit on the town's map, and anyone who worked there is moved to another job.
+Your own fortified soldiers do the same to other powers' towns.
+
 If you send out the last person, you abandon the town. The game makes you do it twice to be sure,
 and won't allow it while a ship is in port.
 

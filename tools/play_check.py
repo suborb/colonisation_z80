@@ -47,7 +47,7 @@ void plat_poke(uint8_t p, uint16_t off, const uint8_t *src, uint16_t len) { memc
 KEYS = dict(n=0x300, w=1, e=2, d=4, c=8, x=16, z=32, a=64, q=128, space=0x100, t=0x200, b=0x400, enter=0x800, s=0x1000, g=0x2000, l=0x4000, u=0x8000)
 
 BANK_NUMBER = dict(R=42, A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J=38, K=39, L=40, M=41, N=6, O=32, P=30, Q=12)
-BANK = dict(refuse='Q', siege='R', galleon='R', aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='R', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
+BANK = dict(refuse='Q', siege='R', block='R', might='R', galleon='R', aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='R', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
 def check_asm(syms):
@@ -109,7 +109,7 @@ def build(tmp):
     arrays = ''.join(f'uint8_t {n}[{len((DATA / f).read_bytes()) if n != 'regions' else 8192}] = {{{",".join(map(str, (DATA / f).read_bytes()))}}};\n' for n, f in INPUT.items())
     (tmp / 'stubs.c').write_text(STUBS + arrays)
     objs, syms = [], {}
-    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'aboard', 'first', 'pipe', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'rank', 'mark', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'levy', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'refuse', 'galleon', 'siege', 'hints', 'picture', 'news', 'ui')]:
+    for name, src in [('stubs', tmp / 'stubs.c')] + [(n, ROOT / f'src/{n}.c') for n in ('game', 'aboard', 'first', 'pipe', 'where', 'answer', 'steps', 'round', 'wood', 'menu', 'hands', 'portrait', 'woodcut', 'lane', 'treasure', 'cargo', 'braves', 'demand', 'worth', 'rank', 'mark', 'heresy', 'target', 'tories', 'rise', 'shore', 'seize', 'haven', 'port', 'dock', 'price', 'newland', 'economy', 'world', 'europe', 'congress', 'natives', 'visit', 'view', 'combat', 'raid', 'liberty', 'notice', 'tales', 'stand', 'tutor', 'anger', 'pioneer', 'colony', 'powers', 'disk', 'older', 'voyages', 'merchant', 'king', 'levy', 'tax', 'music', 'pedia', 'reports', 'cities', 'revolution', 'army', 'rally', 'warship', 'slide', 'signs', 'score', 'battle', 'envoy', 'tribes', 'orders', 'start', 'names', 'fame', 'amount', 'drag', 'slots', 'refuse', 'galleon', 'siege', 'block', 'might', 'hints', 'picture', 'news', 'ui')]:
         o = tmp / f'{name}.o'
         if name == 'natives':                               # (only its variables: its functions' names are too common)
             src = tmp / 'natives.c'
@@ -1693,6 +1693,52 @@ def check_siege(lib, seed, count=3000):
     return min(seen[x] for x in ('may leave', 'the last', 'the stockade', 'a siege', 'a soldier leaves a siege', 'refused in a siege')) > 10
 
 
+def check_block(lib, seed, count=1200):
+    """soldiers beside towns, dug in or not, of every power, at war and at peace: who stays there, which squares are kept from whom, and what the people do who worked them"""
+    b, seen = Both(lib, seed), Counter()
+    g, c, r, a = b.g, b.c, b.rnd, b.arr
+    for t in range(count):
+        for p in range(6): g.pact[p] = a('pact', 6)[p] = r.choice((1, 1, 2)) if p < 3 else r.choice((0, 1, 2))
+        g.fight = b.val('fight').value = g.plea = b.val('plea').value = g.talk = b.val('talk').value = 0
+        land = [i for i, u in enumerate(g.units) if not g.is_ship(i) and u[2] < 12 and u[3] not in (4, 7)]
+        for i in r.sample(land, min(12, len(land))):
+            k = r.choice([k for k, x in enumerate(g.cols) if x[2] == 0 or x[2] < 4 and r.random() < .4] or [0])
+            dx, dy = r.choice([d for n, d in enumerate(game_ref.mv.DIRS) if g.recs[k][ec.R_FIELD + n] != ec.NOBODY] * 3 + list(game_ref.mv.DIRS))
+            x, y = g.cols[k][0] + dx, g.cols[k][1] + dy
+            if g.land.is_water(x, y) or any(u[:2] == [x, y] for u in g.units) or g.village_at(x, y) is not None: continue
+            who = r.randrange(4)
+            flag = r.choice((0, 0, 1, 17)) if who else r.choice((0, 1, 1, 16))
+            b.put_unit(i, x, y, r.choice((0, 1, 1, 2, 4, 5, 11)), 28, who, 3 * game_ref.mv.UNIT_MOVES[1], flag)
+            g.home[i] = x, y
+            a('uhx', 160)[i], a('uhy', 160)[i] = x, y
+            if g.cols[k][2] == 0 and who and not g.recs[k][ec.R_FIELD:ec.R_FIELD + 8].count(0) > 1 and r.random() < .5:      # (his first man works there)
+                q = g.recs[k]
+                for d in range(8):
+                    if q[ec.R_FIELD + d] == 0: q[ec.R_FIELD + d] = ec.NOBODY
+                q[ec.R_FIELD + game_ref.mv.DIRS.index((dx, dy))], q[ec.R_FOLK] = 0, ec.FARMER
+                a('page', 8192)[k * ec.SIZE:(k + 1) * ec.SIZE] = bytes(q)
+        for i in range(len(g.units)): g.moves[i] = a('umoves', 160)[i] = g.full_moves(i)
+        for k in r.sample(range(len(g.cols)), 6):
+            for d in range(8):
+                x, y = g.cols[k][0] + game_ref.mv.DIRS[d][0], g.cols[k][1] + game_ref.mv.DIRS[d][1]
+                n = next((i for i, u in enumerate(g.units) if u[:2] == [x, y] and u[3] != g.cols[k][2] and g.keeps_land(i)), None)
+                if (got := c.holder(x, y, g.cols[k][2]) & 255) != (0 if n is None else n + 1): return print(f'blocked land, case {t}: {x},{y} is kept by {got}, not {n}')
+        worked = [bytes(q[ec.R_FIELD:ec.R_FIELD + 8]) for q in g.recs]
+        if t % 2:
+            g.ai_turn(); c.ai_turn()
+            seen['dug in beside a town'] += sum(f & 17 == 17 and u[3] in (1, 2, 3) for u, f in zip(g.units, g.flag))
+            worked = [bytes(q[ec.R_FIELD:ec.R_FIELD + 8]) for q in g.recs]
+        g.hold_land(); c.hold_land()
+        now = [bytes(q[ec.R_FIELD:ec.R_FIELD + 8]) for q in g.recs]
+        for k, (x, y) in enumerate(zip(worked, now)):
+            if x != y: seen[f'moved in a town of {"ours" if g.cols[k][2] == 0 else "theirs"}'] += 1
+        if list(a('uflag', 160)[:len(g.units)]) != g.flag: return print(f'blocked land, case {t}: the flags: C {list(a("uflag", 160)[:len(g.units)])}, reference {g.flag}')
+        if b.differs(f'blocked land, case {t}'): return False
+        g.events = []; b.val('ev_kind').value = b.val('ev_count').value = 0
+    print(f'blocked land: {count} cases, ' + ', '.join(f'{k} {v}' for k, v in sorted(seen.items())))
+    return len(seen) == 3 and min(seen.values()) > 10
+
+
 def check_sight(lib, seed, count=300):
     """units and towns strewn over the map: what is in the player's sight, what the status line says is under the cursor, and whether Enter opens the town there"""
     b, seen = Both(lib, seed), Counter()
@@ -2943,6 +2989,10 @@ def main(games=12, nkeys=2500, first=1):
         copy = Path(tmp) / 'siege.so'
         copy.write_bytes(lib.read_bytes())
         if not check_siege(copy, first):
+            return 1
+        copy = Path(tmp) / 'block.so'
+        copy.write_bytes(lib.read_bytes())
+        if not check_block(copy, first):
             return 1
         copy = Path(tmp) / 'mayors.so'
         copy.write_bytes(lib.read_bytes())

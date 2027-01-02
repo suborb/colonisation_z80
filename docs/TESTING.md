@@ -26,4 +26,6 @@ merchants, missions, moves, natives, orders, pioneers, powers, revolution, schoo
 
 `tools/aq_check.py` tests the Aquarius+ version in its own emulator.
 
+`endings/` has saved games from just before the ways the game can end; `tools/make_endings.py endings` makes them.
+
 The random numbers always start the same way, so the same keys give the same game.

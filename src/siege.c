@@ -34,7 +34,7 @@ uint8_t besieged(void) __banked                         /* is the enemy stronger
         n = unation[i];
         if (n != PLAYER && n != KING && (n > 3 || treaty(n)))
             continue;
-        s = guard_of(i);
+        s = force_of(i, 1);
         sum += n == PLAYER ? -s : s;
     }
     return sum > 0;

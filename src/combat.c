@@ -172,10 +172,10 @@ static uint8_t cover(uint8_t x, uint8_t y, uint8_t native, uint8_t fort)
     return bonus;
 }
 
-int16_t guard_of(uint8_t i) __banked                     /* (src/siege.c) */
+int16_t force_of(uint8_t i, uint8_t guard) __banked      /* as he attacks (src/might.c), or defends himself (src/siege.c) */
 {
     noting = 0;
-    return strength(i, defence_of);
+    return strength(i, guard ? defence_of : attack_of);
 }
 
 static int16_t defence(uint8_t i)
@@ -538,9 +538,7 @@ static uint8_t casualty(uint8_t i, uint8_t by, uint8_t spent)           /* unit 
 
 static uint8_t ship_speed(uint8_t i)
 {
-    static int16_t n;
-
-    n = full_moves(i) + 3;
+    int16_t n = full_moves(i) + 3;
 
     if (utype[i] == PRIVATEER)
         n += n;
@@ -566,11 +564,8 @@ static uint8_t foreign_at(uint8_t x, uint8_t y)         /* one of the other thre
 
 uint8_t can_attack(uint8_t i, uint8_t d) __banked                /* does a step that way mean a fight?  (a scout goes into a village to talk) */
 {
-    static uint8_t x, y, ship;
+    uint8_t x = ux[i] + DX[d], y = uy[i] + DY[d], ship = is_ship(utype[i]);
 
-    x = ux[i] + DX[d];
-    y = uy[i] + DY[d];
-    ship = is_ship(utype[i]);
     if (!attack_of[utype[i]] || !umoves[i] || uboard[i] || x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || !blocked_for(unation[i], x, y))
         return 0;
     if (rebellion && foreign_at(x, y))
@@ -911,33 +906,6 @@ int16_t brave_odds(uint8_t i, uint8_t x, uint8_t y) __banked
     return n >= 0 ? n + 30 : n + n;
 }
 
-uint16_t might_of(uint8_t side, uint8_t land) __banked
-{
-    static uint8_t i, s;
-    static uint16_t every, there;
-    uint8_t b;
-
-    noting = 0;
-    every = there = 0;
-    for (i = 0; i < nu; i++) {
-        if (unation[i] != (side == PLAYER ? PLAYER : NATIVE) || (side != PLAYER && wtribe[uspec[i]] != side - NATIVE))
-            continue;
-        if (ux[i] >= MAP_W || is_ship(utype[i]) || !attack_of[utype[i]])
-            continue;
-        s = strength(i, attack_of);
-        every += s;
-        plat_peek(REGION_PAGE, (uint16_t)uy[i] * MAP_W + ux[i], &b, 1);
-        if (b == land && (side != PLAYER || colony_at(ux[i], uy[i]) == NONE))
-            there += s;
-    }
-    if (there > 255)
-        there = 255;
-    might_there = there;
-    if (side != PLAYER && every > 255)                  /* (not as ?: with that condition: 80cc then returns what happens to be in hl) */
-        every = 255;
-    return every;
-}
-
 /* ---- the other powers' soldiers ---- */
 static uint8_t foes[9];                                 /* the squares round a unit, row by row: has an enemy a town or a unit there? */
 
@@ -1089,8 +1057,9 @@ static uint8_t ply(uint8_t i)                           /* a wagon train or merc
 
 uint8_t rival_turn(uint8_t i) __banked                           /* a soldier or gun of a power at war attacks or marches, in peace he goes home: 1 when that decided his turn */
 {
-    static uint8_t me, n, d, x, y, k, start;
+    static uint8_t me, n, d, x, y, k, start, stay;
 
+    uflag[i] &= ~(FORT | SENTRY);                       /* (he may have been beside a town) */
     me = unation[i];
     if (utype[i] >= WAGON && utype[i] < PRIVATEER && uspec[i] != 100 && uspec[i] != 101)        /* (nor on an errand: voyages.c) */
         return ply(i);
@@ -1129,11 +1098,15 @@ uint8_t rival_turn(uint8_t i) __banked                           /* a soldier or
             if (pact_of(me, cnation[k]) == WAR && (me == KING || (gap(cx[k], uhx[i]) <= MARCH && gap(cy[k], uhy[i]) <= MARCH)))
                 towards(i, k);
     }
+    stay = !goal || least < 2;
     if (!goal && (gap(ux[i], uhx[i]) > 4 || gap(uy[i], uhy[i]) > 4)) {
         goal = 1;
         gx = uhx[i];
         gy = uhy[i];
+        stay = 0;
     }
+    if (stay && blockade(i))                            /* (nothing better to do: he keeps a town from its land) */
+        return 1;
     if (!goal)
         return 0;
     march(i);

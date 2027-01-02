@@ -18,14 +18,14 @@ static void slot_line(uint8_t row, const char *a, uint8_t slot, uint8_t paper)
     small_end();
 }
 
-void disk_hint(void) __banked { para_text(23, "S:save  B:score  G:powers  Esc:back"); }
+void disk_hint(void) __banked { our_line(23, 21); }
 
 void draw_disk(void) __banked
 {
     uint8_t i;
 
     planks();
-    para_text(0, "Save and load");
+    our_line(0, 34);
     if (disk == MESSAGE) {
         para(4);
         told_n[0] = file_error;

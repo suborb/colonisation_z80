@@ -8,7 +8,7 @@ uint16_t muster(uint8_t n) __banked;             /* and the other way round */
 extern uint8_t p_good, p_brave, p_worth, stop_x, stop_y;         /* what they want, who has come for it, how much it soothes them; where a wagon train is that they have stopped */
 extern uint16_t p_sum;
 extern uint8_t might_there;              /* might_of(): in that region (255 at most) */
-uint16_t might_of(uint8_t side, uint8_t land) __banked;          /* combat.c: the strength of all the player's units on land, or (NATIVE + t) of tribe t's: 255 at most */
+uint16_t might_of(uint8_t side, uint8_t land) __banked;          /* might.c: the strength of all the player's units on land, or (NATIVE + t) of tribe t's: 255 at most */
 int16_t brave_odds(uint8_t i, uint8_t x, uint8_t y) __banked;    /* how an attack would go */
 void brave_march(uint8_t i, uint8_t x, uint8_t y) __banked;
 void raid(uint8_t i, uint8_t x, uint8_t y) __banked;

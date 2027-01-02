@@ -532,7 +532,7 @@ void draw_colony(uint8_t k) __banked
                 add(cs_good[i]);
                 add(mine && i == csel);
             } else if (mine)
-                sum = claimed(cx[k] + DX[d], cy[k] + DY[d]);
+                sum = taken(cx[k] + DX[d], cy[k] + DY[d]);
         }
         if (same(d) && !(field && tx == 48 && ty < 64))             /* (the sky begins in those two) */
             continue;
@@ -545,8 +545,10 @@ void draw_colony(uint8_t k) __banked
             picture_at(tx + 8, ty + 8, PIC_TRADE + (p < 28 ? p : 19));
             if (mine && i == csel)
                 frame(tx, ty, GOLD);
-        } else if (sum & 1)
+        } else if (sum == 1)
             totem(tx + 8, ty + 4);                                  /* the natives' land */
+        else if (sum)
+            picture_at(tx + 4, ty + 4, PIC_UNIT(sum - 2));          /* an enemy keeps it */
     }
 
     /* the buildings, the highest of each chain standing on its row's baseline, with the colonists who work in them in front */

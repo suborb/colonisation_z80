@@ -1,6 +1,7 @@
 /* The world outside the player's hands: setting the game up from the scenario, the computer's units, and the status line under the map.  All of it is in the second code
    bank (bank 24). */
 #include "game.h"
+#include "texts.h"
 #pragma codeseg BANK_24
 #pragma constseg BANK_24
 
@@ -70,7 +71,7 @@ void ai_turn(void) __banked
     uint8_t i, n, d, ship, leash, nx, ny, dx, dy;
 
     for (i = 0; i < nu; i++) {
-        if (unation[i] == PLAYER || unation[i] == DEAD || uboard[i] || uflag[i] & FORT)
+        if (unation[i] == PLAYER || unation[i] == DEAD || uboard[i] || (uflag[i] & (FORT | SENTRY)) == FORT)     /* (with both he only blocks a town's land: src/block.c) */
             continue;
         if (brave_fights(i))
             continue;
@@ -122,7 +123,8 @@ void event_words(void) __banked
         para_add("Emigrant: ");
         para_add(ev_arg == NO_SPECIALTY ? "Colonist" : job_name[ev_arg]);
     } else if (ev_kind == EV_TAX) {
-        para_add("The King's tax is now ");
+        tell_part(T_OURPOWERS, 33);
+        para_add(" ");
         para_num(ev_arg);
         para_add("%");
     } else if (ev_kind == EV_PARTY) {

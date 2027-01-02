@@ -96,6 +96,7 @@ uint8_t para_end(void) __banked;                 /* and the row after it */
 extern const char *told_s[4];           /* what the Amiga's texts (T_..., texts.h) name, */
 extern uint16_t told_n[4];              /* and their numbers */
 uint8_t tell(uint8_t row, uint8_t id);  /* one of them as a paragraph; the row after it */
+uint8_t our_line(uint8_t row, uint8_t n) __banked;    /* one of our own lines (T_OURPOWERS) */
 void tell_part(uint8_t id, uint8_t n);  /* the text (n 0) or its answer n, between para() and para_end() */
 void tell_line(uint8_t row, uint8_t id, uint8_t n, uint8_t paper);      /* its answer n (from 1 on), a line to choose */
 void small_line(uint8_t row, const char *text, uint8_t paper);          /* a line to choose in words of our own; then more pieces, if any, */
@@ -944,7 +945,12 @@ void says_refused(void) __banked;
 uint8_t must_stay(uint8_t armed) __banked;   /* may the chosen colonist leave the open town? */
 uint8_t held_back(uint8_t armed) __banked;
 uint8_t besieged(void) __banked;
-int16_t guard_of(uint8_t i) __banked;
+uint8_t holder(uint8_t x, uint8_t y, uint8_t nation) __banked;  /* who keeps that nation's towns from working the square: his number + 1, or 0 */
+uint8_t blockade(uint8_t i) __banked;
+uint8_t taken(uint8_t x, uint8_t y) __banked;
+void hold_land(void) __banked;
+void clear_square(uint8_t x, uint8_t y) __banked;
+int16_t force_of(uint8_t i, uint8_t guard) __banked;
 void says_boarding(void) __banked;
 uint8_t left_town(void);
 uint8_t order_now(uint8_t what) __banked;         /* orders.c,: the menu of orders with this chosen; 0 when it is not on it */

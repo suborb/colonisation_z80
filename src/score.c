@@ -106,11 +106,8 @@ void draw_score(void) __banked
         while (*p++)
             ;
     }
-    para(15);
-    para_add("In memory of your deeds, the citizens give your name to ");
-    para_add(p);
-    para_add(":");
-    para_end();
+    told_s[0] = (const char *)p;
+    our_line(15, 26);
     while (*p++)
         ;
     get_leader();                                       /* (his surname: "Raleigh Ivy") */
@@ -122,5 +119,8 @@ void draw_score(void) __banked
         ;
     para_add(p);
     small_end();
-    para_text(23, ended() ? "Press Enter for the hall of fame" : go_hint);
+    if (ended())
+        our_line(23, 27);
+    else
+        para_text(23, go_hint);
 }

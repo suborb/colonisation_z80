@@ -391,12 +391,8 @@ static void choice(uint8_t i, const char *a, const char *b, const char *c)
 static void draw_answer(void)
 {
     if (p_say == WARPATH) {
-        para(3);
-        para_add(told_s[0]);
-        para_add(" braves go on the warpath against the ");
-        para_add(people_of(p_foe));
-        para_add("!");
-        para_end();
+        told_s[1] = people_of(p_foe);
+        our_line(3, 18);
     } else {
         told_s[0] = people_of(p_foe);
         tell(3, p_say == AT_IT ? T_ALREADYSMITE : p_say == TOO_FAR ? T_NOCONTACT : T_UNFORTUNATE);
@@ -449,12 +445,12 @@ void draw_plea(void) __banked
     told_s[1] = people_of(PLAYER);
     told_n[0] = p_sum;
     if (plea == MISSIONS) {
-        para_text(3, "What shall your missionary do?");
+        our_line(3, 19);
         if (m != NONE && m & 15)
             choice(0, "Denounce Heresy of ", people_of(m & 15), " Mission");
         else
             choice(0, "Establish Mission", "", "");
-        choice(1, "Incite Indians", "", "");
+        tell_line(beside(1), T_OURPOWERS, 37, under(1));
         choice(2, "Leave", "", "");
     } else if (plea == ANSWER) {
         if (p_say >= CONVERTED)
@@ -472,13 +468,9 @@ void draw_plea(void) __banked
             told_s[1] = name;
         tell(3, p_say == RAZED ? T_INDIANBURNCOLONY2 : T_RAIDWREAK);
     } else if (plea == SMOTE) {
-        para(3);
-        para_add("Spies report: soldiers of ");
-        para_add(country_of(p_who));
-        para_add(" burn one of the ");
-        para_add(tribe);
-        para_add(" villages.");
-        para_end();
+        told_s[0] = country_of(p_who);
+        told_s[1] = tribe;
+        our_line(3, 20);
     } else {
         text = plea_text[plea];
         if (plea == FOR_GOLD)

@@ -29,11 +29,7 @@ void draw_tax(void) __banked
     para_add(good_name[party_good]);
     para_add(" Party  (P)");
     small_end();
-    para(18);
-    para_add("If you hold it, up to 100 tons go into the sea at ");
-    para_add(name);
-    para_add(", the tax stays as it was, and Europe trades no more ");
-    para_add(good_name[party_good]);
-    para_add(" until the boycott is lifted.");
-    para_end();
+    told_s[0] = name;
+    told_s[1] = good_name[party_good];
+    our_line(18, 28);
 }
