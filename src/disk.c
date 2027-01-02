@@ -9,6 +9,16 @@
 uint8_t disk, disk_pick, disk_said;
 uint16_t slot_turn[SLOTS];
 static uint8_t head[DISK_HEAD];
+static uint16_t sum_a, sum_b;
+
+static void add_up(const uint8_t *p, uint16_t n)
+{
+    while (n--) {
+        sum_a += *p++;
+        sum_b += sum_a;
+    }
+}
+
 
 extern uint8_t v_flags[], v_size[], v_mission[], v_growth[], v_refused[], v_sold[], v_bought[], t_met[], t_count[];     /* natives.c, in bank D */
 extern int16_t v_anger[], t_muskets[], t_herds[], t_horses[], t_drift[], t_calm[], t_anger[];
@@ -50,21 +60,11 @@ static const struct block list[] = {
     { v_anger, 2 * MAXV, IN_D }, { t_muskets, 16, IN_D }, { t_herds, 16, IN_D }, { t_horses, 16, IN_D }, { t_drift, 256, IN_D }, { t_calm, 16, IN_D }, { t_anger, 16, IN_D }, { t_met, 8, IN_D }, { t_count, 8, IN_D },
     { terrain_map, MAP_W * MAP_H, IN_MAIN }, { resource_map, MAP_W * MAP_H / 2, IN_MAIN }, { road_bits, BITS, IN_MAIN }, { plow_bits, BITS, IN_MAIN },
     { 0, MAXC * REC_SIZE, IN_RECS }, { (void *)LAND_AT, LAND_LEN, IN_LAND },
-    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN }, { &tutored, 2, IN_MAIN }, { &rumours, 1, IN_MAIN }, { aid, AID, IN_MAIN }, { crown, 1, IN_MAIN },                      /* (since version 2, as the next one since version 3 one since 4 and so on, cuts_seen since 9, income since 10, the names since 11, options since 12, the turn's high byte since 13; since 19 crown's other bytes mean something else, and its first is there again: new ones go at the end, and an old game is read without them) */
+    { purse, 8, IN_MAIN }, { cause, CAUSE, IN_MAIN }, { &burned, 1, IN_MAIN }, { seen_bits, BITS, IN_MAIN }, { tribe_foe, 9, IN_MAIN }, { book, BOOK, IN_J }, { setup, SETUP, IN_MAIN }, { crown, 5, IN_MAIN }, { &cuts_seen, 2, IN_MAIN }, { income, 64, IN_MAIN }, { (void *)NAMES_AT, NAMES_LEN, IN_LAND }, { &options, 1, IN_MAIN }, { (uint8_t *)&turn + 1, 1, IN_MAIN }, { &town_off, 1, IN_MAIN }, { &tutored, 2, IN_MAIN }, { &rumours, 1, IN_MAIN }, { aid, AID, IN_MAIN },
 };
 #define NBLOCKS (sizeof(list) / sizeof(list[0]))
 #define VERSION (head[4] & 31)          /* (above it the turn's high byte) */
 #define CHUNK REC_SIZE                  /* pieces go by way of rec: no colony is open */
-
-static uint16_t sum_a, sum_b;
-
-static void add_up(const uint8_t *p, uint16_t n)
-{
-    while (n--) {
-        sum_a += *p++;
-        sum_b += sum_a;
-    }
-}
 
 #define SAVE 0
 #define CHECK 1                         /* read it all, change nothing */
@@ -72,22 +72,21 @@ static void add_up(const uint8_t *p, uint16_t n)
 
 static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when something is wrong */
 {
-    static uint8_t k, n, blocks;
+    static uint8_t k, n;
     static uint16_t off, left;
     static uint8_t *p;
     const struct block *b;
 
     sum_a = sum_b = 0;
     add_up(head, DISK_HEAD);
-    blocks = NBLOCKS - (SAVE_VERSION - VERSION);        /* (each version added one) */
-    for (k = 0; k < blocks; k++) {
+    for (k = 0; k < NBLOCKS; k++) {
         b = list + k;
         off = (uint16_t)b->at;
         p = b->at;
         for (left = b->len; left; left -= n) {
             n = left > CHUNK ? CHUNK : left;
             if (what == SAVE) {
-                if (b->where == IN_MAIN || b->where == IN_D || b->where == IN_J)
+                if (b->where != IN_RECS && b->where != IN_LAND)
                     if (b->where == IN_J)
                         j_copy(rec, p, n);
                     else
@@ -102,7 +101,7 @@ static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when 
                     return 0;
                 add_up(rec, n);
                 if (what == TAKE) {
-                    if (b->where == IN_MAIN || b->where == IN_D || b->where == IN_J)
+                    if (b->where != IN_RECS && b->where != IN_LAND)
                         if (b->where == IN_J)
                             j_copy(p, rec, n);
                         else
@@ -128,7 +127,7 @@ static uint8_t open_slot(uint8_t slot)                  /* to read, as far as th
 {
     if (!open_file(slot, 0))
         return 0;
-    if (plat_file_read(head, DISK_HEAD) && head[0] == 'C' && head[1] == 'O' && head[2] == 'L' && head[3] == 'N' && VERSION && VERSION <= SAVE_VERSION && head[6] == (SCENARIO_SIG & 255) && head[7] == SCENARIO_SIG >> 8)
+    if (plat_file_read(head, DISK_HEAD) && head[0] == 'C' && head[1] == 'O' && head[2] == 'L' && head[3] == 'N' && VERSION == SAVE_VERSION && head[6] == (SCENARIO_SIG & 255) && head[7] == SCENARIO_SIG >> 8)
         return 1;
     plat_file_close(0);
     return 0;
@@ -162,19 +161,8 @@ static uint8_t load_game(uint8_t slot)
     plat_file_close(0);
     if (!ok || !open_slot(slot))
         return DAMAGED_GAME;
-    old_game(VERSION);
     ok = pass(TAKE);
     plat_file_close(0);
-    if (VERSION < 14) {
-        for (head[0] = 0; head[0] < 6; head[0]++)
-            if (pact_until[head[0]] == 255)
-                pact_until[head[0]] = NEVER;
-    }
-    if (VERSION < 19)
-        crown[1] = crown[3] = crown[4] = 0;
-    if (VERSION < 8)                                    /* (its first towns are the scenario's) */
-        for (head[0] = 0; head[0] < nc0; head[0]++)
-            town_name[head[0]] = head[0];
     name_nations();
     title = 0;
     uncharted = 1;

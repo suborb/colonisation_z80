@@ -11,7 +11,7 @@
 #include "tribe_text.h"
 
 uint8_t uflag[MAXU];                    /* FORT, HURT, PLOWING, ROADWORK */
-uint8_t uwork[MAXU];
+uint8_t uwork[MAXU] = { 0 };            /* (above $8000 on the Next, as uhx: game.c) */
 uint8_t fight, f_unit, f_x, f_y, f_pick, f_who, f_end, f_fate, f_town, f_extra, f_kind, f_breaks, f_lines, f_foe, f_now;
 int16_t f_att, f_def;
 uint8_t f_facts, f_fact[FACTS], f_much[FACTS], f_base[2];

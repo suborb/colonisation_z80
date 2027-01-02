@@ -10,7 +10,12 @@
 static const uint8_t built_of[] = { 2, 3, 4, 6, 8 };    /* fourths: how many of the player's buildings count, by difficulty */
 extern uint8_t v_mission[];             /* natives.c, bank D: by d_get() */
 static int16_t c_worth[MAXC], c_force[25], c_near[6];
-static uint8_t c_half[MAXC], c_region[MAXC], c_owner[25], c_army[MAXU], c_narmy;
+static uint8_t c_half[MAXC], c_region[MAXC], c_owner[25], c_narmy;
+#ifdef AQPLUS
+extern uint8_t c_army[];                /* game.c */
+#else
+static uint8_t c_army[MAXU];
+#endif
 
 void colony_worths(void) __banked                         /* what the towns weigh, and which units are soldiers on land, for anger_by() */
 {

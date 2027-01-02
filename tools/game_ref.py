@@ -42,7 +42,7 @@ import start as beginning
 import land as native_land
 
 PLAYER = 0
-MAXU = 160
+MAXU = 200
 MAXC = 64
 PER_HAMMER = 10         # gold for a missing hammer, and 2 more a level of difficulty; twice that when there is none yet
 KING = revolution.KING # nation of the King's units in the War of Independence

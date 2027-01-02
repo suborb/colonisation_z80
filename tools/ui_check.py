@@ -37,7 +37,12 @@ class Player(play_check.Both):
 
     def frame(self):
         self.left()
+        waits = self.val('war_waits').value
         self.c.ui_frame()
+        if waits and not self.val('war_waits').value:   # independence was declared, and that has been read: the turn ends
+            self.g.war_waits = False
+            self.g.key('t')
+            self.seen['war'] += 1
         while self.c.tale_due() & 255:                  # (one would take a click: tools/text_check.py looks at them)
             self.c.tale_does(13, 255)
             self.val('hint').value = 0

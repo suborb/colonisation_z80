@@ -568,9 +568,13 @@ uint8_t can_attack(uint8_t i, uint8_t d) __banked                /* does a step 
 
     if (!attack_of[utype[i]] || !umoves[i] || uboard[i] || x < 1 || x > MAP_W - 2 || y < 1 || y > MAP_H - 2 || !blocked_for(unation[i], x, y))
         return 0;
-    if (rebellion && foreign_at(x, y))
+    if (water_at(x, y) != ship || (utype[i] == SCOUT && village_at(x, y) != NONE))
         return 0;
-    return water_at(x, y) == ship && !(utype[i] == SCOUT && village_at(x, y) != NONE);
+    if (rebellion && foreign_at(x, y)) {
+        not_at_war(i);
+        return 0;
+    }
+    return 1;
 }
 
 static uint8_t foe(void) { return o_who != NONE ? unation[o_who] : o_town != NONE ? cnation[o_town] : NATIVE; }        /* whom odds() was about */

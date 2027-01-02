@@ -27,7 +27,7 @@ SECRET = 1                                      # self.until: at war with us, an
 MAJORITY = 50
 PEACE_ENDS, WAR_ENDS = 508, 608                 # the last turn: the falls of 1799 and 1849 (@SOONRETIRING0, @SOONRETIRING1)
 NOT_YET, WAR, WON, LOST = range(4)              # self.rebellion
-ROOM = 152
+ROOM = 192
 DEAD = 7                                        # game_ref.DEAD
 RISEN = 8                                       # economy.R_STATUS: loyalists have taken up arms there
 
@@ -284,7 +284,7 @@ class Revolution:
 
     def help_lands(self):
         """AMIGA (hunk 70 +$1230): each turn a man-o-war brings at most 2 cavalry, 2 guns and for the rest infantry, to one of our ports, the bigger the likelier; not if the way is barred"""
-        if self.next_father == HELP or not self.aid[3] or self.slot() > 152: return
+        if self.next_father == HELP or not self.aid[3] or self.slot() > 192: return
         ports = self.ports()
         if not ports: return
         n = self.rnd() << 8

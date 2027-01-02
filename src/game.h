@@ -7,7 +7,7 @@
 
 #define MAP_W 58
 #define MAP_H 72
-#define MAXU 160
+#define MAXU 200
 #define MAXC 64
 #define MAXV 64
 #define PLAYER 0                         /* England */
@@ -295,6 +295,8 @@ void draw_where(void) __banked;                               /* the status line
 extern uint8_t vx, vy;                               /* the map square at the view's top left */
 void remove_unit(uint8_t i);
 uint8_t free_slot(void);
+uint8_t no_room(void);
+extern uint8_t units_full;                    /* there was no room for a unit: he is to be told */
 
 /* ---- combat.c (code bank E), battle.c (C).  The rules, with their sources, are in tools/combat.py. ---- */
 #define CORTES 10                        /* more fathers */
@@ -438,9 +440,8 @@ uint8_t orders_key(uint16_t keys) __banked;                       /* 1: the chos
 void draw_orders(void) __banked;
 void aim_here(void) __banked;
 uint8_t carry_on(void) __banked;
-void no_orders(void) __banked;
 void port_call(uint8_t ship) __banked;            /* europe.c: a ship on a trade route is in Europe */
-#define BOOK 412                         /* what is saved of it */
+#define BOOK (MAXU + 252)                         /* what is saved of it */
 extern uint8_t book[BOOK];               /* (in its bank) */
 
 extern uint8_t barter;                   /* the screen, 0 when there is none */
@@ -494,6 +495,7 @@ uint8_t sea_side(uint8_t k) __banked;    /* haven.c */
 uint8_t landings(uint8_t k, uint8_t x, uint8_t y) __banked;
 void seize(uint8_t x, uint8_t y) __banked;      /* seize.c */
 void seized(uint8_t i) __banked;        /* world.c */
+void not_at_war(uint8_t i) __banked;    /* levy.c */
 int16_t tories(uint8_t k) __banked;      /* tories.c */
 void uprising(void) __banked;            /* rise.c */
 uint8_t secret(uint8_t n) __banked;
@@ -525,7 +527,7 @@ void tidings(void) __banked;             /* tales.c: as a turn ends, what the ca
 #define HELP 100                         /* next_father, while another power considers helping us; joined, when it does */
 #define MAJORITY 50
 #define GRUDGE 50
-#define WAR_ROOM 152
+#define WAR_ROOM (MAXU - 8)
 extern uint8_t declaring;                /* the question is on the screen */
 extern uint8_t war_waits;                /* war has been declared, and the turn ends when he has read about it (src/ui.c) */
 void cause_start(void);                  /* (main code) */
@@ -625,6 +627,7 @@ extern uint8_t cut_short;               /* the good + 1 of which there was not g
 void tutor_note(uint8_t kind, uint8_t k, uint8_t arg) __banked;
 uint8_t tutor_news(void) __banked;      /* 1: there is one to tell, after what the turn brought; */
 uint8_t tutor_map(void) __banked;       /* for the chosen unit; */
+uint8_t here_due(uint8_t europe) __banked;      /* notice.c: the same, or that there is no room for more units */
 uint8_t tutor_here(uint8_t europe) __banked;    /* in the open town, or in Europe: TUTOR or 0 */
 void draw_tutor(void) __banked;
 /* tales.c: what is told in a box of its own, in the Amiga's words */
@@ -636,7 +639,7 @@ enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_R
        TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;
-enum { WAR_BEGINS, WAR_AMBUSH, WAR_TO_WIN, WAR_SEIZED };      /* TALE_WAR's arg (and for the last whom: his type instead of the town) */
+enum { WAR_BEGINS, WAR_AMBUSH, WAR_TO_WIN, WAR_SEIZED, WAR_NO_ATTACK = 5, WAR_NO_TOWNS, WAR_NO_MAYORS, WAR_FULL };      /* TALE_WAR's arg (and for the last whom: his type instead of the town) */
 void tales_forget(void) __banked;
 uint8_t prices_due(uint8_t fresh) __banked;
 void draw_prices(void) __banked;
@@ -685,9 +688,8 @@ void music_frame(uint8_t face, uint8_t cut) __banked;     /* once a frame; the f
 void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
-#define SAVE_VERSION 19                  /* raise it when the list in disk.c, or the size of anything in it, changes */
+#define SAVE_VERSION 20                  /* raise it when the list in disk.c, or the size of anything in it, changes */
 #define SLOTS 8
-void old_game(uint8_t version) __banked;                /* older.c */
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */
 #define MESSAGE 2
@@ -915,7 +917,6 @@ extern uint8_t uncharted;                /* a game has been loaded: chart() must
 void make_world(void) __banked;
 void chart(void) __banked;
 void name_tribes(void);
-void no_setup(void);                     /* what a saved game from before there was a choice does not say */
 uint8_t title_key(uint16_t keys) __banked;
 void draw_title(void) __banked;
 void discover(void) __banked;

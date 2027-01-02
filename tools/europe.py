@@ -152,7 +152,7 @@ class Europe:
 
     def shop_buy(self, n):
         kind, what, price = self.shop(n)
-        if price > self.gold or len(self.units) >= 160:
+        if price > self.gold or self.slot() >= 200:
             return
         self.gold -= price
         if kind == 'buy':
@@ -342,7 +342,7 @@ class Europe:
         people = sum(c[3] for c in self.cols if c[2] == 0)
         self.need = self.threshold(people, len(mine))
         self.crosses = max(0, self.crosses + (-2 * waiting if self.unrest and waiting else 2))
-        if self.crosses > self.need and len(self.units) < 160:
+        if self.crosses > self.need and self.slot() < 200:
             self.crosses = 0
             if self.has_father(20):                              # Brewster: the player chooses (tools/congress.py)
                 self.choosing |= 2

@@ -191,7 +191,7 @@ class Rivals:
         men = [i for i, u in enumerate(self.units) if u[:2] == self.cols[k][:2] and u[2] in (SOLDIER, DRAGOON)]
         guns = sum(u[:2] == self.cols[k][:2] and u[2] == GUN for u in self.units)
         keep, war = len(men) < min(3 + (self.purse[n] >> 12), pop >> 1), pop >= 5 and self.embattled(n)
-        if muskets >= 50 and (keep or war) and self.slot() < 160 - UNITS_LEFT:
+        if muskets >= 50 and (keep or war) and self.slot() < 200 - UNITS_LEFT:
             i = self.new_unit(SOLDIER, *self.cols[k][:2], t.spec(pop - 1)) - 1
             self.units[i][3], self.flag[i] = n, FORT if keep else 0
             t.remove(pop - 1)
@@ -200,7 +200,7 @@ class Rivals:
         ec.put16(t.r, ec.R_GOODS + 2 * ec.MUSKETS, muskets)
         if not ships: return
         cost = (1000 - 100 * self.hard) >> (1 if t.has(ARMORY) else 0)
-        if self.turn >= 40 and (not guns or war and guns < 2) and self.purse[n] >= cost and self.slot() < 160 - UNITS_LEFT:
+        if self.turn >= 40 and (not guns or war and guns < 2) and self.purse[n] >= cost and self.slot() < 200 - UNITS_LEFT:
             self.purse[n] -= cost
             i = self.new_unit(GUN, *self.cols[k][:2]) - 1
             self.units[i][3], self.flag[i] = n, 0 if guns else FORT

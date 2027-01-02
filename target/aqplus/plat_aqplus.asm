@@ -67,7 +67,13 @@ _plat_init:
         out     (P_BANK3),a
         ld      hl,chars
         ld      de,$C000
-        ld      bc,2048
+        ld      bc,1024
+        ldir
+        ld      h,d                     ; the other half is empty
+        ld      l,e
+        inc     de
+        ld      (hl),0
+        ld      bc,1023
         ldir
         ld      hl,palettes
         ld      bc,128 * 256

@@ -164,8 +164,10 @@ uint8_t answer_key(uint16_t keys) __banked           /* the keys that have just 
     }
     if (disk) {
         disk_key(keys);
-        if (uncharted)
+        if (uncharted) {
             chart();
+            mark_villages();
+        }
         uncharted = 0;
         if (disk)
             draw_disk();

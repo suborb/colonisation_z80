@@ -31,7 +31,7 @@ static uint8_t t_pick;                  /* a question: 0 no, 1 yes */
 /* ---- the list ---- */
 void tales_forget(void) __banked
 {
-    n_tales = 0;
+    n_tales = units_full = 0;
     tens = UNTOLD;
 }
 
@@ -96,6 +96,10 @@ uint8_t tale_due(void) __banked
     if (tens == UNTOLD)
         tens = rebels / 10;
     t_pick = 0;
+    if (units_full) {
+        units_full = 0;
+        tell_tale(TALE_WAR, WAR_FULL, NONE);
+    }
     return n_tales;
 }
 
@@ -260,20 +264,29 @@ void draw_prices(void) __banked
 }
 
 /* ---- a place for a town ---- */
+static uint8_t says(uint8_t kind)
+{
+    tell_tale(kind, 0, 0);
+    return 0;
+}
+
 uint8_t good_site(uint8_t from) __banked                /* the chosen unit is to found one here: 0 when something is said about it first.  from: the questions before that one have been answered */
 {
     static uint8_t i, d, x, y, v, n, wood;
     static uint16_t at;
 
     i = sel;
-    if (utype[i] > 5 || uspec[i] == CONVERT || rebellion || colony_at(ux[i], uy[i]) != 255)
+    if (utype[i] > 5 || uspec[i] == CONVERT || colony_at(ux[i], uy[i]) != 255)
         return 1;
+    if (rebellion) {
+        tell_tale(TALE_WAR, WAR_NO_TOWNS, NONE);
+        return 0;
+    }
     x = ux[i];
     y = uy[i];
     v = terrain_map[(uint16_t)y * MAP_W + x];
     if (uboard[i] || is_water_sq(v)) {
-        tell_tale(TALE_SEA, 0, 0);
-        return 0;
+        return says(TALE_SEA);
     }
     for (d = 0; d < 8; d++) {
         n = colony_at(x + DX[d], y + DY[d]);
@@ -283,14 +296,12 @@ uint8_t good_site(uint8_t from) __banked                /* the chosen unit is to
         }
     }
     if (v >> 5 == 5 || (v & 31) == 24) {
-        tell_tale(v >> 5 == 5 ? TALE_MOUNTAIN : TALE_ARCTIC, 0, 0);
-        return 0;
+        return says(v >> 5 == 5 ? TALE_MOUNTAIN : TALE_ARCTIC);
     }
     if (options & NO_HINTS)                             /* PORT */
         return 1;
     if (from <= TALE_NO_PORT && !coastal(x, y)) {
-        tell_tale(TALE_NO_PORT, 0, 0);
-        return 0;
+        return says(TALE_NO_PORT);
     }
     if (DIFFICULTY > 1)
         return 1;
@@ -319,12 +330,10 @@ uint8_t good_site(uint8_t from) __banked                /* the chosen unit is to
             n++;
     }
     if (from <= TALE_NO_SPACES && n < 4) {
-        tell_tale(TALE_NO_SPACES, 0, 0);
-        return 0;
+        return says(TALE_NO_SPACES);
     }
     if (from <= TALE_NO_WOOD && !wood) {
-        tell_tale(TALE_NO_WOOD, 0, 0);
-        return 0;
+        return says(TALE_NO_WOOD);
     }
     return 1;
 }

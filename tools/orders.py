@@ -28,7 +28,7 @@ LANE = 254                                      # flood(): the nearest square of
 
 class Orders:
     def orders_start(self):
-        self.order = [0] * 160
+        self.order = [0] * 200
         self.routes = [dict(kind=0, town=[0] * STOPS, out=[0] * STOPS, load=[0] * STOPS) for _ in range(NROUTES)]
         self.orders = 0
         self.aim = NONE

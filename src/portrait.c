@@ -2,12 +2,18 @@
    tools/portraits.py makes the pictures and tells where it is known from who speaks when. */
 #include "plat.h"
 #include "game.h"
+#ifndef AQPLUS
+#pragma codeseg BANK_42
+#pragma constseg BANK_42
+#endif
 #include "portraits.h"
 #include "atlas.h"
 #include "faces.h"
 
+#ifdef AQPLUS
 #pragma codeseg BANK_40
 #pragma constseg BANK_40
+#endif
 
 /* a founding father in the place of another, when only the choice has moved: a row at a time, each on its wood, so that he is not seen to go */
 #define FATHER_LEFT 144

@@ -374,7 +374,7 @@ static void shop_buy(uint8_t n)
     uint8_t what;
     uint16_t p = shop(n, &what);
 
-    if (p > gold || nu >= MAXU)
+    if (p > gold || no_room())
         return;
     gold -= p;
     if (n >= 3 && n < 3 + NBUY) {
@@ -790,7 +790,7 @@ void europe_turn(void) __banked
         crosses += 2;
     if (crosses < 0)
         crosses = 0;
-    if (crosses > need && nu < MAXU) {
+    if (crosses > need && !no_room()) {
         crosses = 0;
         if (has_father(BREWSTER)) {                     /* the player chooses, on the Congress screen */
             choosing |= CHOOSE_EMIGRANT;

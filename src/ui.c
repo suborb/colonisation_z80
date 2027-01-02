@@ -1369,7 +1369,7 @@ static void show_unit(void)
 
 static void wait_for_player(void)                                   /* the selected unit blinks, unless there is something to tell */
 {
-    hint = context == ON_MAP ? hint_due() : tutor_here(context == ON_EUROPE);
+    hint = context == ON_MAP ? hint_due() : here_due(context == ON_EUROPE);
     if (hint) {
         blinks = 0;
         redraw();

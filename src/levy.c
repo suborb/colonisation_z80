@@ -15,6 +15,7 @@
 #define DRAGOON 4
 #define GUN 11
 #define ARMORY 3
+#define SCOUT 5
 
 void arm(void) __banked                                 /* the open town: one of three has a garrison, and every 16 turns what its power can pay for */
 {
@@ -64,4 +65,9 @@ void arm(void) __banked                                 /* the open town: one of
         t = 10;
     if (men > 1 && foot != 255 && pays(5 * (price[G_HORSES] + 1) * t))
         utype[foot] = DRAGOON;
+}
+
+void not_at_war(uint8_t i) __banked                     /* for combat.c, whose bank is full: unit i would go into another power's town during the War of Independence */
+{
+    tell_tale(TALE_WAR, utype[i] == SCOUT ? WAR_NO_MAYORS : WAR_NO_ATTACK, 255);
 }

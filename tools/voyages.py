@@ -61,7 +61,7 @@ class Voyages:
 
     def send_warship(self, n):
         """every 4 turns a power with a town may get a warship.  PORT: she is there at once, on the sea lane nearest the town in danger, or else a port: one of the player's for a privateer or in a war with him, else its own"""
-        if self.is_free(n) or self.turn < 60 or self.slot() >= 160 - UNITS_LEFT or not any(c[2] == n for c in self.cols): return
+        if self.is_free(n) or self.turn < 60 or self.slot() >= 200 - UNITS_LEFT or not any(c[2] == n for c in self.cols): return
         what = self.wants_warship(n)
         if not what: return
         what, k = what
@@ -110,7 +110,7 @@ class Voyages:
         if self.is_free(n): return                      # (tools/king.py)
         towns = sum(c[2] == n for c in self.cols)
         first, free = not towns, towns < min(self.turn // EVERY + 1, CHARTER)
-        if first and self.turn >= FIRST or not free and self.purse[n] < FARE[SETTLERS] or self.slot() >= 160 - UNITS_LEFT or any(u[3] == n and self.spec[i] in (SETTLERS, TROOPS) and self.is_ship(i) for i, u in enumerate(self.units)):
+        if first and self.turn >= FIRST or not free and self.purse[n] < FARE[SETTLERS] or self.slot() >= 200 - UNITS_LEFT or any(u[3] == n and self.spec[i] in (SETTLERS, TROOPS) and self.is_ship(i) for i, u in enumerate(self.units)):
             return
         goal, errand = None, TROOPS
         if self.embattled(n):

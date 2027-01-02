@@ -56,7 +56,7 @@ class Stage(pc.Both):
         v('nu').value, v('turn').value, v('rng', ctypes.c_uint16).value = n, g.turn, g.rng
         a('setup', 66)[0], a('setup', 66)[1] = g.hard, g.realm
         for i, u in enumerate(g.units):
-            for name, x in zip(('ux', 'uy', 'utype', 'unation', 'uhx', 'uhy', 'uspec', 'umoves', 'uboard', 'uflag', 'uwork'), (*u, *g.home[i], g.spec[i], g.moves[i], g.board[i], g.flag[i], g.work[i])): a(name, 160)[i] = x
+            for name, x in zip(('ux', 'uy', 'utype', 'unation', 'uhx', 'uhy', 'uspec', 'umoves', 'uboard', 'uflag', 'uwork'), (*u, *g.home[i], g.spec[i], g.moves[i], g.board[i], g.flag[i], g.work[i])): a(name, 200)[i] = x
         for k, c in enumerate(g.cols): a('cnation', 64)[k], a('cpop', 64)[k] = c[2], c[3]
         a('seen_bits', 522)[:] = g.seen
         a('page', 8192)[:len(g.recs) * ec.SIZE] = b''.join(map(bytes, g.recs))

@@ -1686,11 +1686,11 @@ def main(keys):
                          ('herds', num('t_herds', 2, 8), [t['herds'] for t in ref.tribe])):
         if got != want:
             bad.append(f"units', tribes' or map's {n}: (which, game, reference) {[(i, a, b) for i, (a, b) in enumerate(zip(got, want)) if a != b][:8]}")
-    book = num('book', 1, 412)
+    book = num('book', 1, 452)
     given = [(i, book[i], x, y) for i, (f, x, y) in enumerate(zip(ref.flag, num('uhx', 1, len(ref.flag)), num('uhy', 1, len(ref.flag)))) if f & 32]
     if given != [(i, ref.order[i], *ref.home[i]) for i, f in enumerate(ref.flag) if f & 32]: bad.append(f'orders: game {given}, reference {[(i, ref.order[i], *ref.home[i]) for i, f in enumerate(ref.flag) if f & 32]}')
     for n, route in enumerate(ref.routes):
-        got = book[160 + n], book[172 + 4 * n:176 + 4 * n], *([book[220 + 2 * k] + 256 * book[221 + 2 * k] for k in range(h + 4 * n, h + 4 * n + 4)] for h in (0, 48))
+        got = book[200 + n], book[212 + 4 * n:216 + 4 * n], *([book[260 + 2 * k] + 256 * book[261 + 2 * k] for k in range(h + 4 * n, h + 4 * n + 4)] for h in (0, 48))
         if (route['kind'] or got[0]) and got != (route['kind'], route['town'], route['out'], route['load']): bad.append(f'route {n}: game {got}, reference {route}')
     if num('visit', 1)[0] != ref.visit:
         bad.append(f"visit: game {num('visit', 1)[0]}, reference {ref.visit}")

@@ -78,7 +78,7 @@ class Cities:
             if what == CIBOLA:
                 there = high or kind == 1
                 if good and not self.range(0, 2): there = True
-                if there and self.rumours & 56 < 8 * SEVEN and self.slot() < 160:
+                if there and self.rumours & 56 < 8 * SEVEN and self.slot() < 200:
                     self.rumours += 8
                     f['sum'] = 100 * (20 + 10 * level + self.range(1, 20))
                 else: what = VANISHED if roll <= 10 else SHRINES if roll < 25 else NOTHING
@@ -99,7 +99,7 @@ class Cities:
                     what = MOUNDS
                 elif people <= 4 and towns <= 2 or u[2] == PIONEER and people <= 8 and self.range(0, 1): what = NOTHING
             if what in (VANISHED, NOTHING) and good: continue
-            if what == SURVIVORS and self.slot() >= 160: what, f['sum'] = RUINS, self.dice(RUINS)
+            if what == SURVIVORS and self.slot() >= 200: what, f['sum'] = RUINS, self.dice(RUINS)
             return what
 
     def dig(self):
@@ -110,7 +110,7 @@ class Cities:
         f['angry'] = tribe != NOBODY and self.range(1, min(far, 26) + 5 << level) <= 3 and self.tribe[tribe]['met'] != 0
         if f['angry']: f['tribe'] = tribe
         if roll < 25: return EMPTY
-        if roll < 50 or roll < 65 and not f['angry'] or self.slot() >= 160:
+        if roll < 50 or roll < 65 and not f['angry'] or self.slot() >= 200:
             f['sum'] = self.dice(TRINKETS)
             return TRINKETS
         f['sum'] = 100 * (20 + 2 * (self.range(1, 8) + 2 * level))
@@ -147,7 +147,7 @@ class Cities:
         """one has been chosen: the next, while there is room"""
         if self.fountain:
             self.fountain -= 1
-            if self.slot() >= 160: self.fountain = 0
+            if self.slot() >= 200: self.fountain = 0
             if self.fountain: self.choosing, self.pick = 2, 0
 
 

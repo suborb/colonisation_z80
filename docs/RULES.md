@@ -260,6 +260,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - AMIGA: what the war tells in boxes. The Declaration (hunk 70 +$1AA8), how to ambush and who may help (hunk 49 +$BA2), each landing and each unit of ours it takes (hunk 70 +$F40, +$63C), a Tory uprising, and how the war
   is won, the first time we take a town in it (hunk 86 +$3130). PORT: the towns' men who join the Continental Army are told of as news, not in a box for each town; ships lost at sea when the war begins are "captured at sea" too.
   The boxes about the Declaration are read before the turn ends; who has landed (or attacked by surprise) is told before the turn's battles and questions.
+  During the war the game says why another power's town can't be attacked or visited by a scout, and why no town can be founded (@NOWARSDURINGREV, @NOMAYORSDURINGREV, @NOCOLONIESEITHER).
 - AMIGA (hunk 70 +$740, @TORYUPRISING): a turn when nothing can land, loyalists take up arms round the town with the most Tories and the least guard, once in each town: twice its Tories and a few more by level, less its defenders.
 - AMIGA (hunk 79 +$5FA): he gives up when he holds no town, has fewer than 4 to send (all his cavalry count as one, and so do his guns), and has none here, or fewer than 8 if he has ever held a town of ours. He wins with nine
   tenths of the people, or with all our ports.
@@ -283,11 +284,14 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
 - PORT: a convert counts 1; people outside towns count as those in them; never below 0; the rating (score x (difficulty + 1) / 12 per cent) and an honour for each 5 per cent.
 - Not in: more points for declaring early (the manual gives no figure).
 
+## How many units
+- AMIGA (hunk 27 +$7A6, @TOOMANYUNITS): 300 on the whole map, about 200 for one power; the computer stops 8 earlier.
+- PORT: 200 on the whole map (MAXU). The other powers leave the last 20 free, the King the last 8. Places of lost units are used again, except a brave's, which is kept for his village's next. When there is no room the player is told.
+
 ## Saved games: src/disk.c (tools/disk.py is the reference of its keys)
 - AMIGA (@GAMEOPTIONS, hunk 64): Autosave writes a file of its own at each turn. Not in: writing to the card stops the music.
   When the card cannot be written it says so and is switched off.
-- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; about 22 KB. Raise SAVE_VERSION in game.h when the list or a size in it changes. Version 2 added the rivals' gold at the end; version 3
-  the War of Independence. Version 4 the villages burned, 5 the squares seen (an older game shows the whole map), 6 the tribes' wars with other powers. Older games can still be loaded: the rivals start with no gold, the King with his first army.
+- Not the Amiga's format. A header ("COLN", version, turn, which map), every variable in the list in disk.c, a check sum; about 22 KB. Raise SAVE_VERSION in game.h when the list or a size in it changes. Games of other versions are not loaded; `tools/make_endings.py` makes those in `endings/` again.
 - A new variable that must last from turn to turn has to be added to that list: tools/play_check.py loads games into a fresh copy of the program and plays on, which shows most omissions.
 - `tools/game_check.py disk` does it on the emulated Next under the real NextZXOS, with a power cut, on a copy of the SD card image.
 
@@ -387,7 +391,6 @@ never mentions it, so it was probably dropped from the original, and the saves c
   ships from Europe.
 - AMIGA (hunk 70 +$260, @SUCCESSION): when you declare your independence, the weakest of the other powers cedes its towns, units and missions to the next one, which is the one that may join you; once in a game. PORT: not if it has
   no town.
-- In saved games of before version 9 nobody is free yet; in those of before version 19 you have not been told how many rebels anybody has.
 - @KINGMERCY, a lower tax when his frigate is lost, is in the game's files, but the Amiga's program never uses it.
 - Not in: an audience with the King (@KINGFUND, @KINGLOWER ...). The Amiga's program has the code for it (hunk 96 +$4AB6), but nothing calls it, and its first two texts (@AUDIENCE, @KINGGOAWAY) are not in the game's files, nor in the PC's.
 
@@ -410,8 +413,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - The title is OpenMenu.pik's ship; it and the victory picture (Win.pik) are at the end of the .nex, behind the sounds, 49152 bytes each, and read from there. The victory picture is not shown yet.
 
 ## Implemented: src/reports.c, src/pedia.c (the advisers' reports and the Colonizopedia; tools/pedia.py packs the texts; checked by tools/text_check.py and tools/ui_check.py)
-- The Amiga's program (hunk 82) has what each report shows, and its pictures are the game's own icons. SAVE: a power's block has at 0x7C the gold each good has brought (sales less the tax, less purchases): `income`,
-  kept since version 11 of the saved games; it is 0 in games saved before.
+- The Amiga's program (hunk 82) has what each report shows, and its pictures are the game's own icons. SAVE: a power's block has at 0x7C the gold each good has brought (sales less the tax, less purchases): `income`.
 - TABLE: the Colonizopedia's texts are the Amiga's (PEDIA files); the figures come from the tables the game plays by, so they are what happens in this port.
 - PORT: the twelve entries under Miscellaneous are our own words, as the Amiga's files have only their titles; who thinks of emigrating is in the Religious report; lists are read by pages.
 
@@ -421,7 +423,6 @@ never mentions it, so it was probably dropped from the original, and the saves c
   Youth is found; a ship reaches Europe with cargo; another power is met; a colony is raided; a colony burns; and at the declaration of independence. The file has one more (COLONY DESTROYED) that nothing shows.
 - SAVE: the word at 0x9A has a bit for each that has been seen. The settled America begins with four seen, as in its save.
 - SAVE: the Pacific is the water with no land to the west of it in its row, but for the edge of the map (1309 of 1309 squares in Colony00, 01 and 04, and no others). PORT: it is sighted from a square beside it.
-- Since version 10 of the saved games; in an older one those four count as seen.
 
 ## Implemented: src/music.c, target/zxn/player.asm (made by tools/music.py and tools/modules.py; checked by tools/music_check.py)
 - The Amiga's tunes are Col3.mod to Col32.mod, four voices of samples packed by The Player 4.1A; its own player, Snd.bin, says what the effects do. tools/modules.py reads and plays them.
@@ -446,7 +447,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - WINDOWS (@LANDHO, @COLONY, @RENAMECOLONY; NamesENG @LEADERNAME; HallFame.dat): the leader, the land and each new town get a name, with one offered; the leader's surname is in the honour of the final score.
 - WINDOWS (@RETIRE, LabelsENG): retiring; the hall of fame has five entries, by rating: the name, President (the war is won), General (it was declared) or Leader, nation, year, score, rating. After a won war there is a picture (Win.pik).
 - WINDOWS (@CARGOLOAD, @CARGOUNLOAD): L and U on the map.
-- PORT: names have at most 23 letters, a town's 15. They are saved since version 12 of the saved games. The game begins again by reading its own file once more, which is still open.
+- PORT: names have at most 23 letters, a town's 15. They are saved with the game. The game begins again by reading its own file once more, which is still open.
 - TABLE (the Amiga's program): a box of its own (src/tales.c) for a scout who is seasoned now (hunk 89 +$414E), a pioneer without tools (hunk 62 +$1E0), a repaired ship (hunk 79 +$2DA), a lower tax (hunk 96 +$6422), a tribe that is
   gone (hunk 89 +$27E), and rebels in all the colonies at every ten per cent, up or down (hunk 70 +$2328). PORT: whom the King has beaten comes from the turn.
 - TABLE (hunk 15 +$17F4): no town on mountains, at sea, or next to another town, anybody's; he is asked first where there is no ocean, and at the two lowest levels where fewer than 4 squares are of use (a prime resource counts as one more)
@@ -493,7 +494,7 @@ never mentions it, so it was probably dropped from the original, and the saves c
 - TABLE: two turns a year from 1600, Spring and Fall (@TIMECHANGE); he retires in 1800, or in 1850 when the War of Independence goes on (@SOONRETIRING0, @SOONRETIRING1, @RETIRING, @RETIRING2); without a town he
   is called home (@LOSENOCOLONIES).
 - PORT: the warnings come ten years before. Two figures that grew with the turns now stop: the others' towns lose at most half of what they sell, and the support for the other powers' independence rises by 100% at most.
-- PORT: the turn is two bytes since version 14 of the saved games. The games of older versions load, also those which would have ended at turn 200.
+- PORT: the turn is two bytes.
 
 ## How the map is drawn (tools/terrain.py square(), src/view.c)
 - TABLE (the Amiga's program, hunk 73): a square is its ground, the fringes of its neighbours' ground over its four edges (12 pictures for each kind of terrain, of which these four are used), then forest, plowing, hills or mountains, river, coast, what grows there, road, and who is there.

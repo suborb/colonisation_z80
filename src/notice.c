@@ -78,3 +78,12 @@ void town_words(uint8_t much) __banked                              /* of ev_kin
         para_add(" is ready");
     }
 }
+
+uint8_t here_due(uint8_t europe) __banked               /* asked once a frame in a town and in Europe */
+{
+    if (units_full && (europe || open_col != 255) && tale_due()) {
+        box_up = TOWN_UP;                               /* (the box stands over what is there) */
+        return TALE_BOX;
+    }
+    return tutor_here(europe);
+}

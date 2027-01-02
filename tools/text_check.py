@@ -127,9 +127,9 @@ def check_hints(c, draw, cu, val, put):
             shown = ' '.join(l.decode('latin1').replace('\0', ' ') for l in [bytes(small_now(c))]); assert wanted[name[5:]] in ' '.join(shown.split()), (name, shown)
             assert c.hint_does(13, 255) == 2 and not c.tale_due()
             put(hint=0)
-    war, words = tales.index('TALE_WAR'), ('calls for volunteers', 'ambush bonus', 'recapture all of our colonies', 'Caravel captured at sea', 'Soldiers captured by the Royal Army')
+    war, words = tales.index('TALE_WAR'), ('calls for volunteers', 'ambush bonus', 'recapture all of our colonies', 'Caravel captured at sea', 'Soldiers captured by the Royal Army', 'cannot be attacked during', 'cannot be founded during', 'cannot meet with mayors', 'maximum number of units')
     for arg, what in enumerate(words):
-        c.hint_forget(); c.tell_tale(war, min(arg, 3), 255 if arg < 3 else 13 if arg < 4 else 1); assert c.hint_due() == 8
+        c.hint_forget(); c.tell_tale(war, min(arg, 3) if arg < 5 else arg, 13 if arg == 3 else 1 if arg == 4 else 255); assert c.hint_due() == 8
         put(hint=8); draw(f'war {arg}', c.draw_hint, 24)
         shown = ' '.join(bytes(small_now(c)).decode('latin1').replace('\0', ' ').split()); assert what in shown, (arg, shown)
         c.hint_does(13, 255); assert bool(c.tale_due()) == (not arg); put(hint=0)
@@ -338,8 +338,8 @@ def main(show):
             if val('off_screen', ctypes.c_int).value: bad.append(f'{name}: off the screen')
             if re.match('congress (none|few|many)', name) and not (rows[2].startswith(' Next Continental') and rows[3].endswith('per turn)') and ('% rebels' not in name or rows[4].endswith('%'))): bad.append(f'{name}: {rows[2:6]}')
             bad.extend(f'{name}: row {r} begins with a space' for r in range(3, answers if answers < 24 else 0) if not boxed and rows[r][1:2] == ' ')
-        ship = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if 13 <= u <= 18)
-        man = next(i for i, u in enumerate((u8 * 160).in_dll(c, 'utype')) if u < 6)
+        ship = next(i for i, u in enumerate((u8 * 200).in_dll(c, 'utype')) if 13 <= u <= 18)
+        man = next(i for i, u in enumerate((u8 * 200).in_dll(c, 'utype')) if u < 6)
         them = next(k for k in range(val('nc').value) if 0 < (u8 * 64).in_dll(c, 'cnation')[k] < 4)
         put(gold=54321, tax=62, rebels=0)
         for rise, tax, crown in ((1, 62, 0xD1), (2, 62, 2), (4, 62, 0), (8, 62, 0), (10, 62, 0), (1, 75, 0)):
@@ -391,7 +391,7 @@ def main(show):
                         put(plea=n, p_say=say); draw(f'plea {name} {say}', c.draw_plea, {'MISSIONS': 16, 'WHOM_TO': 14}.get(name, 18))
         put(plea=0, f_unit=man, f_x=20, f_y=20, f_pick=1, f_att=12, f_def=8, f_lines=3, f_now=0)
         val('f_att', ctypes.c_int16).value, val('f_def', ctypes.c_int16).value = 12, 8
-        cu = lambda n: (u8 * 160).in_dll(c, n)
+        cu = lambda n: (u8 * 200).in_dll(c, n)
         ends, fates, towns = enum('src/combat.h', 'LOST'), enum('src/combat.h', 'GONE'), enum('src/combat.h', 'NO_TOWN')
         NAVAL, LAND = (17, 18), (4, 11)
         table = [(0, 50), (8, 100), (7, 50), (9, 50), (10 | 32, 4), (11 | 64, 33), (0 | 128, 50), (4 | 128, 200), (6 | 128, 50), (13 | 192, 75)]                    # (as long as the combat analysis can be)
@@ -531,11 +531,11 @@ def main(show):
         mine = [i for i in range(val('nu').value) if cu('unation')[i] == 0]
         for i in mine: put(sel=i); draw(f'map unit {cu("utype")[i]}', c.draw_where, 24)
         put(sel=255)
-        book = (u8 * 412).in_dll(c, 'book')
+        book = (u8 * 452).in_dll(c, 'book')
         for r in range(12):
-            book[160 + r] = r & 1
-            for s in range(4): book[172 + 4 * r + s] = 0 if r > 9 and s > 1 else longest + 1 if s < 3 else 100
-        for s in range(96): (u16 * 96).from_buffer(book, 220)[s] = 0xFFFF if s & 1 else 1 << s % 16
+            book[200 + r] = r & 1
+            for s in range(4): book[212 + 4 * r + s] = 0 if r > 9 and s > 1 else longest + 1 if s < 3 else 100
+        for s in range(96): (u16 * 96).from_buffer(book, 260)[s] = 0xFFFF if s & 1 else 1 << s % 16
         names = ('MENU', 'TOWNS', 'ROUTES', 'FIRST', 'EDIT', 'DEST', 'CARGO', 'DUMP', 'SURE')
         for n, screen in enumerate(names, 1):
             lists = {'MENU': range(10), 'TOWNS': (100, 0, 1, longest, 255), 'ROUTES': (*range(12), 100, 255), 'FIRST': range(4), 'DEST': (100, 0, longest, 255), 'DUMP': (0, 1, 2, 255), 'SURE': (0, 255)}.get(screen, (0,))

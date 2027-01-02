@@ -24,13 +24,6 @@ void name_nations(void)
     home_port = port_name[REALM];
 }
 
-void no_setup(void)
-{
-    DIFFICULTY = CONQUISTADOR;
-    REALM = ENGLAND;
-    memset(town_name, NO_NAME, MAXC);
-}
-
 #pragma codeseg BANK_39
 #pragma constseg BANK_39
 #pragma bssseg BANK_39

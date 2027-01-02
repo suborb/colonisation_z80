@@ -206,7 +206,7 @@ def gen():
     font = (ROOT / 'target/zxn/font_4x8.bin').read_bytes()             # four pixels wide: each twice as wide in 80 columns
     wide = lambda v: sum(3 << 2 * b for b in range(4) if v >> 4 + b & 1)
     chars = bytes(8 * 32) + bytes(wide(v) for v in font[:768])
-    (g / 'chars.bin').write_bytes(chars.ljust(2048, b'\0'))
+    (g / 'chars.bin').write_bytes(chars)
     (g / 'letters.h').write_text('/* made by tools/aqplus.py: the letters are the text layer\'s, all as wide */\nstatic const uint8_t letter_w[192] = { ' + ', '.join('0' if i % 96 == ord('{') - 32 else '4' for i in range(192)) + ' };\n')
 
 

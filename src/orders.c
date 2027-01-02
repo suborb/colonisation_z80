@@ -30,9 +30,9 @@ static uint8_t o_found;
 
 uint8_t book[BOOK];                     /* saved as it is: */
 #define order book                      /* what each unit with ROUTED has been told */
-#define r_kind (book + 160)
-#define r_town (book + 172)             /* 4 a route: town + 1, EUROPE, or 0 */
-#define r_goods ((uint16_t *)(book + 220))              /* 4 a route: what to unload; and 48 on, what to load */
+#define r_kind (book + MAXU)
+#define r_town (book + MAXU + 12)             /* 4 a route: town + 1, EUROPE, or 0 */
+#define r_goods ((uint16_t *)(book + MAXU + 60))              /* 4 a route: what to unload; and 48 on, what to load */
 
 /* ---- the way ---- */
 #define UNKNOWN 255
@@ -386,7 +386,12 @@ static void disband(uint8_t i)
 }
 
 /* ---- the screens ---- */
-uint8_t o_pick, o_edit, o_route, o_stop, o_what, o_n, o_list[MAXC + 2];
+uint8_t o_pick, o_edit, o_route, o_stop, o_what, o_n;
+#ifdef AQPLUS
+extern uint8_t o_list[];                /* game.c */
+#else
+uint8_t o_list[MAXC + 2];
+#endif
 #define THE_STOP (o_route * STOPS + o_stop)
 
 static void add(uint8_t what) { o_list[o_n++] = what; }
@@ -863,7 +868,6 @@ void draw_orders(void) __banked
 }
 
 /* ---- for disk.c: this bank's variables ---- */
-void no_orders(void) __banked { memset(book, 0, BOOK); }
 
 void j_copy(uint8_t *to, const uint8_t *from, uint8_t n) __banked
 {

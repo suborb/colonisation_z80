@@ -16,6 +16,10 @@ const uint8_t *art_size(uint8_t id) { return art_tab + 5 * id + 3; }            
 
 uint8_t nu, nc, nv;
 uint8_t nc0;                      /* how many colonies the scenario started with (the later ones are named by number) */
+#ifdef AQPLUS
+uint8_t c_army[MAXU], o_list[MAXC + 2]; /* of anger.c and orders.c, whose banks are full */
+#endif
+uint8_t units_full;
 uint8_t ux[MAXU], uy[MAXU], utype[MAXU], unation[MAXU], uspec[MAXU];
 uint8_t cx[MAXC], cy[MAXC], cnation[MAXC], cpop[MAXC];            /* the colonies; the rest of what they are is in their records (game.h) */
 uint8_t wx[MAXV], wy[MAXV];              /* the native villages */
@@ -32,7 +36,7 @@ uint8_t csel;                            /* the colonist selected there */
 uint8_t news;                     /* show what the last turn brought (ev_kind ...) until the next key */
 uint8_t umoves[MAXU];             /* movement points left, in thirds of a point */
 uint8_t uboard[MAXU];             /* 0, or 1 + the ship a land unit is aboard */
-uint8_t uhx[MAXU], uhy[MAXU];      /* where a unit started: the computer's land units wander near it */
+uint8_t uhx[MAXU] = { 0 }, uhy[MAXU] = { 0 };           /* where a unit started: the computer's land units wander near it (given values, so that on the Next they are above $8000, where there is room) */
 uint16_t rng = 0xACE1;                   /* 16 bit xorshift (7, 9, 8): the same generator in tools/game_ref.py, so a game can be replayed */
 
 uint8_t is_ship(uint8_t t) { return t >= 13 && t <= 18; }
@@ -256,12 +260,21 @@ uint8_t free_slot(void)                         /* where a new unit goes: the fi
     return i;
 }
 
+uint8_t no_room(void)                           /* for another unit of the player's: he is told (tale_due) */
+{
+    if (free_slot() < MAXU)
+        return 0;
+    units_full = 1;
+    return 1;
+}
+
 uint8_t new_unit(uint8_t type, uint8_t x, uint8_t y, uint8_t spec)              /* 0 when there is no room, else its number + 1 */
 {
-    uint8_t i = free_slot();
+    uint8_t i;
 
-    if (i >= MAXU)
+    if (no_room())
         return 0;
+    i = free_slot();
     ux[i] = uhx[i] = x;
     uy[i] = uhy[i] = y;
     utype[i] = type;
