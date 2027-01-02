@@ -2329,7 +2329,7 @@ pattern_of:                             ; hl = the address of tile hl's 32 bytes
         set     6,h
         ret
 
-; de = the entry of the square in its row or the two below that is most like the one in `pattern`, by 16 of its pixels: how many bits of their colours (colour8: tools/aqplus.py, steps()) are not the same
+; de = the entry of the square that is most like the one in `pattern`, left or right in the map's squares as it is, in its row and the seven below, by 16 of its pixels: how many bits of their colours (colour8: tools/aqplus.py, steps()) are not the same
 alike:
         ld      hl,pattern
         ld      de,wanted
@@ -2360,23 +2360,21 @@ al_page:
 al_on:  djnz    al_want
         ld      a,255
         ld      (al_best),a
-        ld      hl,(sh_square)          ; from the first square of its row (of row 21 at most) on
+        ld      hl,(sh_square)          ; from the first square of its row (of row 16 at most) on, each second
         ld      a,l
-        and     $E0
+        and     $E1
         ld      l,a
-        ld      a,(_panel_on)           ; (on the map in the seven below: more is alike there)
-        or      a
-        ld      de,21 * 32
-        ld      b,96
-        jr      z,al_rows
         ld      de,16 * 32
-        ld      b,0
-al_rows:
+        ld      b,128
         or      a
         sbc     hl,de
         add     hl,de
         jr      c,al_from
-        ex      de,hl
+        ld      h,d
+        ld      a,l
+        and     1
+        or      e
+        ld      l,a
 al_from:
 al_square:
         push    bc
@@ -2392,7 +2390,7 @@ al_square:
         ld      a,d
         and     1
         or      e
-        jr      z,al_not
+        jp      z,al_not
         push    de
         ld      a,d
         and     $30
@@ -2428,46 +2426,52 @@ al_flat2:
         ld      a,254
         jr      al_better
 al_any: ld      de,wanted
-        ld      bc,16 * 256
-al_pixel:
-        push    bc
+        exx
         ld      a,(al_colours)
         ld      c,a
+        ld      a,(al_best)
+        ld      d,a
+        ld      e,0                     ; the sum
+        exx
+al_half:
+        ld      b,8
+al_pixel:
         ld      a,(hl)
         and     15
+        inc     l
+        inc     l
+        exx
         or      c
-        inc     hl
-        inc     hl
-        push    hl
-        ld      hl,colour8
-        add     a,l
+        add     a,+(colour8 & 255)
         ld      l,a
-        jr      nc,al_page2
-        inc     h
-al_page2:
-        ld      a,(de)
-        inc     de
-        xor     (hl)
-        ld      hl,bits8
-        add     a,l
-        ld      l,a
-        jr      nc,al_page3
-        inc     h
-al_page3:
+        adc     a,+(colour8 / 256)
+        sub     l
+        ld      h,a
         ld      a,(hl)
-        pop     hl
-        pop     bc
-        add     a,c
-        ld      c,a
-        ld      a,(al_best)
-        cp      c
-        jr      c,al_worse              ; (already)
-        ld      a,b
-        cp      9
-        jr      nz,al_on2
+        exx
+        ex      de,hl
+        xor     (hl)
         inc     hl
-al_on2: djnz    al_pixel
-        ld      a,c
+        ex      de,hl
+        exx
+        add     a,+(bits8 & 255)
+        ld      l,a
+        adc     a,+(bits8 / 256)
+        sub     l
+        ld      h,a
+        ld      a,(hl)
+        add     a,e
+        ld      e,a
+        cp      d
+        exx
+        jr      nc,al_worse             ; (already)
+        djnz    al_pixel
+        bit     0,l                     ; (other columns in the lower half; no tile starts at an odd address)
+        inc     hl
+        jr      z,al_half
+        exx
+        ld      a,e
+        exx
 al_better:
         ld      (al_best),a
         pop     de
@@ -2477,6 +2481,7 @@ al_worse:
         pop     de
 al_not: pop     hl
         inc     hl
+        inc     hl                      ; (the map's squares are two wide: the left ones with the left, the right with the right)
         pop     bc
         dec     b
         jp      nz,al_square
