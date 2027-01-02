@@ -86,7 +86,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.rng = SEED
         self.turn = 1
         self.sel = 255
-        self.boxed, self.boxes = False, 0
+        self.boxed, self.boxes, self.firsts, self.war_waits = False, 0, 0, False
         self.events = []
         self.congress_start(start)                                                                      # tools/congress.py's state
         self.natives_start(start['natives'])                                                            # tools/natives.py's state
@@ -484,6 +484,7 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         pad = dict(w='8', e='9', d='6', c='3', x='2', z='1', a='4', q='7')
         u = self.units[self.sel] if self.sel != 255 else None
         town = lambda x, y: any(c[:2] == [x, y] and c[2] == PLAYER for c in self.cols)
+        if self.firsts: return 'ENTER' if k in ('b', 'enter', 'space') else dict(up_down).get(k)
         if self.title and not self.disk: return dict(up_down, b='ENTER', enter=esc).get(k)
         if self.turn > self.last_turn or self.scoring: return dict(b='ENTER', enter='ENTER').get(k)
         if self.asked: return dict(enter='ENTER', b='p').get(k)
@@ -516,13 +517,18 @@ class Game(europe.Europe, congress.Congress, natives.Natives, combat.Combat, pio
         self.carry_on()
         self.look()
 
-    def box(self):
-        """one of the boxes of the war is to be read (src/tales.c): only tools/game_check.py, whose keys they take, asks for them"""
-        if self.boxed: self.boxes += 1
+    def box(self, first=False):
+        """one of the boxes of the war is to be read (src/tales.c): only tools/game_check.py, whose keys they take, asks for them.  `first`: before any question"""
+        if self.boxed:
+            self.boxes += 1
+            self.firsts += first
 
     def act(self, k):
-        if self.boxes and not (self.title or self.disk or self.busy() or self.open is not None or self.in_europe):
-            if k in ('b', 'enter', 'space'): self.boxes -= 1
+        if self.boxes and (self.firsts or not (self.title or self.disk or self.busy() or self.open is not None or self.in_europe)):
+            if k in ('b', 'enter', 'space'): self.boxes, self.firsts = self.boxes - 1, max(0, self.firsts - 1)
+            if self.war_waits and not self.boxes:
+                self.war_waits = False
+                self.end_turn()
             return
         if self.title and not self.disk: return self.title_key(k) if k not in ('o', 'p') else None
         if k == 'n' and (self.aim != 255 or self.busy()): return

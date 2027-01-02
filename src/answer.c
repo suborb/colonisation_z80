@@ -59,9 +59,7 @@ uint8_t answer_key(uint16_t keys) __banked           /* the keys that have just 
         return 1;
     }
     if (declaring) {
-        d = declare_key(keys);
-        if (d)
-            end_turn();
+        war_waits = declare_key(keys);                  /* (the turn ends when he has read of it: src/ui.c) */
         draw_map();
         return 1;
     }

@@ -4,7 +4,7 @@
 #include "game.h"
 #include "texts.h"
 
-uint8_t cause[CAUSE], aid[AID], declaring, the_guard;
+uint8_t cause[CAUSE], aid[AID], declaring, war_waits, the_guard;
 
 void cause_start(void)                                  /* also for a saved game from before there was a war */
 {

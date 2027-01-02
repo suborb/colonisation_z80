@@ -1377,6 +1377,10 @@ static void wait_for_player(void)                                   /* the selec
     }
     if (context != ON_MAP)
         return;
+    if (war_waits) {
+        war_waits = 0;
+        press(KEY_ENDTURN);
+    }
     if (++blinks == SEEN_FOR + 1)
         blink(0);
     else if (blinks > SEEN_FOR + GONE_FOR)

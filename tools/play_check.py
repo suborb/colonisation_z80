@@ -205,6 +205,10 @@ class Both:
     def key(self, k):
         self.g.key(k)
         self.c_key(k)
+        assert bool(self.val('war_waits').value) == self.g.war_waits, 'only one of the two has declared war'
+        if self.g.war_waits and not self.g.busy():      # (as src/ui.c does)
+            self.g.war_waits, self.val('war_waits').value = False, 0
+            self.key('t')
 
     def reports(self, lost, over):
         """attacks on the player are kept to be told (src/battle.c): a town he has lost is always among them, and their tables come to the strengths they give"""
@@ -228,7 +232,9 @@ class Both:
             turn, load = self.val('turn').value, self.val('disk').value          # (a game that is loaded has its own view)
             nation = (ctypes.c_uint8 * 64).in_dll(self.c, 'cnation'); before = nation[:self.val('nc').value]
             self.c.game_key(ctypes.c_uint16(KEYS[k]))
-            due = self.val('cuts_due', ctypes.c_uint16)
+            due, read = self.val('cuts_due', ctypes.c_uint16), 0
+            while self.c.sneak_due() & 255: self.val('hint').value = 8; self.c.hint_does(13, 255); self.val('hint').value = 0; read = 1          # (who has attacked or landed is read before any question)
+            if read and not due.value: self.c.redraw()
             if was := due.value: due.value = 0; self.c.redraw(); due.value = was          # (as src/ui.c does when the woodcuts have been seen)
             self.reports([n for n in range(len(before)) if not before[n] and nation[n] in (1, 2, 3, KING)] if not load else [], self.val('turn').value != turn)
             if self.val('turn').value != turn: self.ended = not load
@@ -2465,7 +2471,7 @@ def check_demands(lib, seed, count=2500):
     return True
 
 
-WARNINGS = dict(ports=19, towns=20, people=21)            # src/game.h TALE_PORTS ...
+WARNINGS = dict(ports=21, towns=22, people=23)            # src/game.h TALE_PORTS ...
 
 
 def check_tide(lib, seed, count=1500):

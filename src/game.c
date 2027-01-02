@@ -544,6 +544,10 @@ void draw_map(void)                       /* the map, and the question over it: 
 {
     if (cuts_due)                         /* (a woodcut comes first; then all is drawn: ui.c) */
         return;
+#ifndef AQPLUS                            /* (there it is in draw_question(): each has room in the one place only) */
+    if (sneak_due())                      /* (before any question) */
+        hint = TALE_BOX;
+#endif
     box_begin();
     do
         if (!draw_question()) {

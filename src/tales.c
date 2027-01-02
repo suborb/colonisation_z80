@@ -35,15 +35,17 @@ void tales_forget(void) __banked
     tens = UNTOLD;
 }
 
+static uint8_t at_once(uint8_t kind) { return (uint8_t)(kind - TALE_SURPRISE) <= TALE_SNEAK - TALE_SURPRISE; }                /* the first to be told, before the turn's battles: an attack, or who has landed */
+
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked
 {
     static uint8_t i, first;
 
     if (kind == TALE_CONSIDER)                          /* (the war has just begun) */
         tell_tale(TALE_WAR, WAR_BEGINS, NONE);
-    if ((kind < TALE_SNEAK && options & NO_REPORTS) || n_tales >= MOST)
+    if ((kind < TALE_INVASION && options & NO_REPORTS) || n_tales >= MOST)
         return;
-    first = kind == TALE_SNEAK || kind == TALE_SURPRISE;        /* (the first to be told) */
+    first = at_once(kind);
     if (first)
         memmove(t_kind + 1, t_kind, 4 * MOST - 1);
     i = first ? 0 : n_tales;
@@ -87,7 +89,7 @@ uint8_t enough_wagons(void) __banked                    /* the open town has mad
     return 1;
 }
 
-uint8_t sneak_due(void) __banked { return n_tales && (t_kind[0] == TALE_SNEAK || t_kind[0] == TALE_SURPRISE); }
+uint8_t sneak_due(void) __banked { return n_tales && at_once(t_kind[0]); }
 
 uint8_t tale_due(void) __banked
 {
@@ -152,7 +154,7 @@ void draw_tale(void) __banked
     else if (kind == TALE_GRUDGE || kind == TALE_SURPRISE)
         speaker(arg << 1 | 1);
     else if (kind != TALE_KING)
-        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_LANDS && kind <= TALE_WAR ? TROOPER : SCOUT_MAN);
+        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_INVASION && kind <= TALE_WAR ? TROOPER : SCOUT_MAN);
     told_s[0] = country_of(PLAYER);
     told_s[1] = home_port;
     told_s[2] = beaten[HIS_FOE];

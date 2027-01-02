@@ -259,6 +259,7 @@ The rules and their sources are in the Python, tagged as in economy.py. `tools/p
   with the fewest people, who are lost (@SEIZURESEA, @SEIZURELAND). When no ship is at home one goes back for more. PORT: that takes until the next turn that 4 divides, and he builds one if he has none left; cavalry and guns do not come alone; nobody comes when the table of units is full.
 - AMIGA: what the war tells in boxes. The Declaration (hunk 70 +$1AA8), how to ambush and who may help (hunk 49 +$BA2), each landing and each unit of ours it takes (hunk 70 +$F40, +$63C), a Tory uprising, and how the war
   is won, the first time we take a town in it (hunk 86 +$3130). PORT: the towns' men who join the Continental Army are told of as news, not in a box for each town; ships lost at sea when the war begins are "captured at sea" too.
+  The boxes about the Declaration are read before the turn ends; who has landed (or attacked by surprise) is told before the turn's battles and questions.
 - AMIGA (hunk 70 +$740, @TORYUPRISING): a turn when nothing can land, loyalists take up arms round the town with the most Tories and the least guard, once in each town: twice its Tories and a few more by level, less its defenders.
 - AMIGA (hunk 79 +$5FA): he gives up when he holds no town, has fewer than 4 to send (all his cavalry count as one, and so do his guns), and has none here, or fewer than 8 if he has ever held a town of ours. He wins with nine
   tenths of the people, or with all our ports.

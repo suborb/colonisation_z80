@@ -57,8 +57,14 @@ void end_turn(void) __banked
 /* the question that has come up */
 uint8_t draw_question(void) __banked            /* 0: there is none */
 {
+#ifdef AQPLUS                                   /* (on the Next it is in draw_map()) */
+    if (sneak_due())                            /* (before any question) */
+        hint = TALE_BOX;
+#endif
     if (title)
         draw_title();
+    else if (hint)
+        draw_hint();
     else if (scoring)
         draw_score();
     else if (ended())
@@ -93,8 +99,6 @@ uint8_t draw_question(void) __banked            /* 0: there is none */
         draw_rumor();
     else if (orders)
         draw_orders();
-    else if (hint)
-        draw_hint();
     else
         return 0;
     return 1;

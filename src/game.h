@@ -527,6 +527,7 @@ void tidings(void) __banked;             /* tales.c: as a turn ends, what the ca
 #define GRUDGE 50
 #define WAR_ROOM 152
 extern uint8_t declaring;                /* the question is on the screen */
+extern uint8_t war_waits;                /* war has been declared, and the turn ends when he has read about it (src/ui.c) */
 void cause_start(void);                  /* (main code) */
 uint8_t ready(void) __banked;                     /* may we declare our independence? */
 void ask_liberty(void) __banked;
@@ -631,7 +632,7 @@ void draw_tutor(void) __banked;
 void tell_gift(uint8_t good, uint8_t tons, uint8_t town, uint8_t tribe) __banked;
 uint8_t enough_wagons(void) __banked;
 enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES, TALE_FLEET, TALE_CARGO, TALE_FOOD, TALE_GIFT, TALE_WAGONS, TALE_ARMY, TALE_SURPRISE,      /* reports; */
-       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE, TALE_PORTS, TALE_TOWNS, TALE_PEOPLE, TALE_INVASION, TALE_UPRISING, TALE_WAR,    /* war; */
+       TALE_INVASION, TALE_UPRISING, TALE_LANDS, TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_GRUDGE, TALE_PORTS, TALE_TOWNS, TALE_PEOPLE, TALE_WAR,    /* war (TALE_SURPRISE to TALE_SNEAK are told first); */
        TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;

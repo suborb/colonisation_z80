@@ -53,7 +53,7 @@ class Revolution:
             if self.liberty_or_death:
                 self.cut(woodcuts.FREEDOM)
                 self.declare()
-                self.end_turn()
+                self.war_waits = True                   # (the turn ends when he has read of it: tools/game_ref.py act(), tools/play_check.py key())
 
     def declare(self):
         self.rebellion, self.levy = WAR, 0           # (levy: rally(), on the first turn)
@@ -152,7 +152,7 @@ class Revolution:
                     if most % 3 == 0 and self.range(0, self.hard + 1): self.units[i][2] = combat.DRAGOON
                     most -= 1
         self.events.append((at, 'tories', 0))
-        self.box()
+        self.box(first=True)
 
     def harden(self, i):
         """a veteran joins the Continental Army: True if he was one"""
@@ -248,7 +248,7 @@ class Revolution:
             else: taking = True
         self.fort_fire(ship)
         self.events.append((goal[0], 'invasion', 0))
-        self.box()
+        self.box(first=True)
 
     def seize(self, x, y):
         """AMIGA (hunk 70 +$56A, @SEIZURESEA, @SEIZURELAND): whoever is on a square he lands on is lost"""
@@ -298,7 +298,7 @@ class Revolution:
         horse, guns = min(2, self.aid[1]), min(2, self.aid[2])
         foot = min(self.aid[0], 6 - horse - guns)
         self.aid = [self.aid[0] - foot, self.aid[1] - horse, self.aid[2] - guns, self.aid[3] - 1]
-        self.box()
+        self.box(first=True)
         self.new_unit(MAN_O_WAR, *sea[0])
         for kind, n in ((combat.CONT_ARMY, foot), (combat.CONT_CAVALRY, horse), (combat.ARTILLERY, guns)):
             for _ in range(n): self.new_unit(kind, *c[:2])
@@ -319,7 +319,7 @@ class Revolution:
     def betrayed(self, n):
         if self.secret(n):
             self.until[n - 1] = self.turn + powers.TRUCE
-            self.box()
+            self.box(first=True)
 
     def warn(self):
         """AMIGA (hunk 79 +$7D4, @WARN1 to 3), after tide(): what we are told when the war is nearly lost: fewer than 3 ports, 80% of the people with the King, fewer than 3 towns; the last that is so, and its number.

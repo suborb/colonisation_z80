@@ -47,7 +47,7 @@ TEXTS = {                                                       # name: what is 
     'LOSING1': [("King's Forces control all ports in %STRING0!", 'The war is lost!'), ('%STRING1, stripped of titles, escapes to {exile{ in %STRING2', 'You are stripped of titles, and escape to {exile{')],
     # what src/tales.c tells, in the order of its kinds; then the rest
     'WELLSEASONED': [], 'USEDUPTOOLS': [], 'REFIT': [], 'EXTINCT': [], 'KINGVICTORY': [('%STRING0 %STRING1.  To', 'To')], 'REBELUP': [], 'REBELDOWN': [], 'LOOTFOREIGN': [], 'CARGOCAPTURE': [], 'INDIANGIVEFOOD': [], 'INDIANGIVESTUFF': [], 'NOMOREWAGONS': [], 'KINGBUY': [], 'INDIANSURPRISE': [],
-    'SNEAK': [], 'CONSIDER': [], 'INTERVENTION': [('%STRING4 navy', 'Their navy')], 'INTERVENE': [], 'INDIANGRUDGE': [], 'WARN1': [], 'WARN2': [], 'WARN3': [], 'INVASION': [('%STRING0', '%STRING1')], 'TORYUPRISING': [('%STRING0', '%STRING1')], 'INDEPENDENCE': [('General %STRING0 calls', 'Your Excellency calls')], 'SEACOLONY': [], 'TOONEAR': [], 'TOOMOUNTAIN': [],
+    'INVASION': [('%STRING0', '%STRING1')], 'TORYUPRISING': [('%STRING0', '%STRING1')], 'INTERVENE': [], 'SNEAK': [], 'CONSIDER': [], 'INTERVENTION': [('%STRING4 navy', 'Their navy')], 'INDIANGRUDGE': [], 'WARN1': [], 'WARN2': [], 'WARN3': [], 'INDEPENDENCE': [('General %STRING0 calls', 'Your Excellency calls')], 'SEACOLONY': [], 'TOONEAR': [], 'TOOMOUNTAIN': [],
     'TOOARCTIC': 'Colonies cannot be built in the {arctic}, Your Excellency.', 'NOPORT': [], 'TUTNOSPACES': [], 'TUTNOLUMBER': [],
     'REBELUP50': [], 'GRUDGEWAGONS': [], 'KILLWAGONS': [('Excellency! Our', 'Excellency!  Our')],
     'AMBUSHHINT': [], 'HOWTOWIN': [], 'SEIZURESEA': [], 'SEIZURELAND': [],         # (and INDEPENDENCE: src/tales.c TALE_WAR)

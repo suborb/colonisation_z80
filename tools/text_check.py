@@ -121,7 +121,7 @@ def check_hints(c, draw, cu, val, put):
         if name in ('TALE_WAR', 'TALE_CONSIDER'): continue
         for arg, town in ((13, 255), (18, ours[0]), (60, ours[0])) if name in ('TALE_REFIT', 'TALE_REBELS', 'TALE_TORIES') else ((85, 255), (2, 255)) if name in ('TALE_PORTS', 'TALE_TOWNS', 'TALE_PEOPLE') else ((6, 255), (8, 255), (11, 255), (18, 255)) if name == 'TALE_ARMY' else ((21, 1), (240, 2), (40, 3)) if name == 'TALE_FLEET' else ((100, 0x4D), (20, 0x37)) if name == 'TALE_CARGO' else ((1, 255), (2, 255), (3, ours[0])) if name in ('TALE_SNEAK', 'TALE_CONSIDER') else ((1, ours[0]), (2, ours[0]), (3, ours[0]), (3, 255)) if name == 'TALE_JOINS' else ((1, ours[0]), (3, ours[0])) if name == 'TALE_LANDS' else ((3, ours[0]), (7, ours[0])):
             if name == 'TALE_REFIT' and arg > 18: continue
-            c.hint_forget(); val('options').value = 16; c.tell_tale(kind, arg, town); assert bool(c.tale_due()) == (kind >= tales.index('TALE_SNEAK')); c.hint_forget()
+            c.hint_forget(); val('options').value = 16; c.tell_tale(kind, arg, town); assert bool(c.tale_due()) == (kind >= tales.index('TALE_INVASION')); c.hint_forget()
             val('options').value = 0; c.tell_tale(kind, arg, town); assert c.hint_due() == 8
             put(hint=8); draw(f'{name} {arg}', c.draw_hint, 24)
             shown = ' '.join(l.decode('latin1').replace('\0', ' ') for l in [bytes(small_now(c))]); assert wanted[name[5:]] in ' '.join(shown.split()), (name, shown)
