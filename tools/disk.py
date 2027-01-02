@@ -1,7 +1,7 @@
 """Saving and loading, for the reference: what the keys do (src/disk.c).  A saved game here is a copy of the whole state; that the C game's list of variables amounts to the same is what tools/play_check.py checks."""
 import copy
 
-SLOTS = 3
+SLOTS = 8
 MENU, MESSAGE = 1, 2                                            # self.disk: the screens
 SAVED, FAILED, NO_GAME, DAMAGED = 1, 2, 3, 4                    # self.disk_said
 OWN = ('disk', 'disk_pick', 'disk_said', 'slots', 'card_full', 'events')          # not part of a saved game

@@ -39,8 +39,8 @@ void draw_disk(void) __banked
     small_end();
     for (i = 1; i <= SLOTS; i++) {
         if (!title)
-            slot_line(5 + 2 * i, "Save in ", i, disk_pick == i ? GOLD : BG_HEAD);
-        slot_line(6 + 2 * SLOTS + 2 * i, "Load ", i, disk_pick == i + SLOTS ? GOLD : BG_HEAD);
+            slot_line(4 + i, "Save in ", i, disk_pick == i ? GOLD : BG_HEAD);
+        slot_line(5 + SLOTS + i, "Load ", i, disk_pick == i + SLOTS ? GOLD : BG_HEAD);
     }
     para_text(23, choose_hint);
 }

@@ -59,7 +59,7 @@ void plat_peek(uint8_t page, uint16_t off, uint8_t *dest, uint16_t len);  /* cop
 void plat_poke(uint8_t page, uint16_t off, const uint8_t *src, uint16_t len);   /* and back: len bytes from src (below $C000) to the page */
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) __smallc;     /* the first of p[from] ... p[n - 1] that is v: its index, or 255 */
 /* saved games: one file open at a time; all of these return 0 when it did not work; the memory must be below $C000 */
-uint8_t plat_file_open(uint8_t slot, uint8_t write);     /* saved game 0-2, to read; or to write, which leaves the old one alone ... */
+uint8_t plat_file_open(uint8_t slot, uint8_t write);     /* colony1.sav for 0, and so on (src/disk.c), to read; or to write, which leaves the old one alone ... */
 uint8_t plat_file_read(uint8_t *to, uint8_t len);
 uint8_t plat_file_write(const uint8_t *from, uint8_t len);
 extern uint8_t file_error;                               /* why one of these failed: the machine's own number */

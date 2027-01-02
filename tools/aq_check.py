@@ -214,7 +214,7 @@ def tune():
 
 def saving():
     """a game is saved, goes on, and is loaded again; the file, on another card, is loaded from the title; a second save takes the first's place; one with a wrong byte is refused"""
-    def slot(s, line):                                  # of the Game menu's first: 1 to 3 save, 4 to 6 load
+    def slot(s, line):                                  # of the Game menu's first: 1 to 8 save, 9 to 16 load
         s.key('ctrl g'); s.key('enter', 60)
         for _ in range(line): s.key('down', 30)
         s.key('enter', 120); s.look(); s.key('enter', 80)
@@ -222,7 +222,7 @@ def saving():
     def state(s):
         for v, n in (('_turn', 1), ('_gold', 4), ('_nu', 1), ('_ux', 256), ('_uy', 256), ('_terrain_map', 4176), ('_seen_bits', 522)): s.var(v, n)
     s = Session(); settled(s); sail(s, 'left')
-    state(s); slot(s, 1); sail(s, 'up'); state(s); slot(s, 4); state(s); slot(s, 5)
+    state(s); slot(s, 1); sail(s, 'up'); state(s); slot(s, 9); state(s); slot(s, 10)
     r = s.run(); one = s.files['colony1.sav']
     before, saved, later, loaded, back, none = r[:7], r[7], r[8:15], r[15], r[16:23], r[23]
     assert later[3:5] != before[3:5] and back == before, 'what is loaded is not what was saved'
@@ -234,7 +234,7 @@ def saving():
     assert q[2:9] == before, 'on another card it is not the same'
     assert t.files['colony1.sav'][:8] == one[:8] and t.files['colony1.sav'] != one and len(t.files['colony1.sav']) == len(one)
     bad = bytearray(one); bad[3000] ^= 1
-    u = Session(); u.card = {'colony1.sav': bytes(bad)}; settled(u); state(u); slot(u, 4); state(u)
+    u = Session(); u.card = {'colony1.sav': bytes(bad)}; settled(u); state(u); slot(u, 9); state(u)
     w = u.run(); assert w[:7] == w[8:], 'a damaged game was taken'
     return f'{len(one)} bytes, {nu} units'
 

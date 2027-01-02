@@ -515,7 +515,7 @@ def main(show):
         put(sure=0)
         for why in (1, 2, 3): put(refused=why); show_town(f'refused {why}')
         c.load_colony(them); c.colony_facts(0); show_town('foreign', them)
-        for t in (0, 1): put(title=t, disk=1); [draw(f'disk {t} {p}', c.draw_disk, 24) for p in (0, 1, 4) if not put(disk_pick=p)]
+        for t in (0, 1): put(title=t, disk=1); [draw(f'disk {t} {p}', c.draw_disk, 24) for p in (0, 1, 9) if not put(disk_pick=p)]
         for said in range(1, 6): put(disk=2, disk_said=said); draw(f'disk says {said}', c.draw_disk, 24)
         put(disk=0)
         for t in range(1, 10):

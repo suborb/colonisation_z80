@@ -13,6 +13,7 @@ import congress, economy as ec, europe as eu, natives as na, combat as cb, revol
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'assets/common'
+from disk import SLOTS
 score_names = int(re.search(r'NAMES_AT (\d+)', (DATA / 'saves.h').read_text())[1])        # the player's own name, if he gave one
 INPUT = dict(terrain_map='terrain.bin', resource_map='resource_map.bin', road_bits='road.bin', plow_bits='plow.bin', seen_bits='seen.bin', ocean_bits='ocean.bin', scenario='scenario.bin', colony_names='names.bin', regions='regions.bin', texts='texts.bin', pedia='pedia.bin')
 STUBS = f'#define NO_PIECE {terrain.NPIECES}\n' + '''#define FLAG_COLOUR_0 32
@@ -37,7 +38,7 @@ uint8_t v_mark[64]; void plat_sign(uint8_t c, uint8_t r, uint8_t ch, uint8_t i) 
 uint8_t plat_find(const uint8_t *p, uint8_t v, uint8_t from, uint8_t n) { for (int i = from; i < n; i++) if (p[i] == v) return i; return 255; }
 extern uint8_t regions[]; extern uint8_t texts[];
 void plat_peek(uint8_t p, uint16_t off, uint8_t *dest, uint16_t len) { memcpy(dest, p == 95 ? scratch + off : p >= 28 && p < 31 ? texts + 8192 * (p - 28) + off : (p == 64 ? regions : page) + off, len); }
-uint8_t file_error, files[5][40000], file_new[40000], card_full; int file_len[5], restarts; uint8_t shift_held; uint8_t plat_shift(void) { return shift_held; } void plat_aside(uint8_t on) { aside = on; } void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
+uint8_t file_error, files[9][40000], file_new[40000], card_full; int file_len[9], restarts; uint8_t shift_held; uint8_t plat_shift(void) { return shift_held; } void plat_aside(uint8_t on) { aside = on; } void plat_restart(void) { restarts++; } int file_at, file_slot, file_writes, new_len;
 uint8_t plat_file_open(uint8_t s, uint8_t w) { file_slot = s; file_writes = w; file_at = 0; return w || file_len[s]; }
 uint8_t plat_file_read(uint8_t *to, uint8_t n) { if (file_writes || file_at + n > file_len[file_slot]) return 0; memcpy(to, files[file_slot] + file_at, n); file_at += n; return 1; }
 uint8_t plat_file_write(const uint8_t *p, uint8_t n) { if (card_full && file_at > 9000) return 0; memcpy(file_new + file_at, p, n); file_at += n; return 1; }
@@ -451,7 +452,8 @@ class Both:
 
     def disks(self, lib, seen):
         """at the map: save, or load, and then sometimes load the same game in a new copy of the program, which knows nothing but the file; or a full card, a damaged file.  Returns what it did"""
-        g, r, s = self.g, self.rnd, self.rnd.randrange(3)
+        g, r, s = self.g, self.rnd, self.rnd.choice((0, 0, 1, 2, 3, 7))
+        f = s + (s > 2)                                 # (its file: colony4.sav is the hall of fame)
         what = r.choice(('save', 'save', 'load', 'new', 'new', 'full', 'damage', 'old'))
         keys = lambda n: ['l', 's'] + ['x'] * n + ['b']
         if what == 'full':
@@ -460,10 +462,10 @@ class Both:
             self.go(keys(1 + s))
             g.card_full = False; self.val('card_full').value = 0
         elif what == 'load':
-            self.go(keys(4 + s))
+            self.go(keys(SLOTS + 1 + s))
         elif what == 'old' and g.slots[s] and g.slots[s][1]:         # a game of version 2, which has no war, or of version 1, which has no purses either
-            files, lens = self.arr('files', 200000), self.arr('file_len', 5, ctypes.c_int)
-            data = bytearray(files[s * 40000:s * 40000 + lens[s]])
+            files, lens = self.arr('files', 360000), self.arr('file_len', 9, ctypes.c_int)
+            data = bytearray(files[f * 40000:f * 40000 + lens[f]])
             aged = g.slots[s][1].get('aged')            # (made old before: it is loaded as it is)
             assert aged or data[4] & 31 == 19, 'a new version of the saved games: this check has to know it'
             if g.slots[s][0] < 256 and not aged:
@@ -474,7 +476,7 @@ class Both:
                     one = one + x & 0xFFFF
                     two = two + one & 0xFFFF
                 data += bytes((one & 255, one >> 8, two & 255, two >> 8))
-                files[s * 40000:s * 40000 + len(data)], lens[s] = data, len(data)
+                files[f * 40000:f * 40000 + len(data)], lens[f] = data, len(data)
                 was = g.slots[s][1]
                 was['aged'] = 1
                 if old < 17: was['rumours'] = 0
@@ -490,13 +492,13 @@ class Both:
                 if old < 11: was['income'] = [0] * 16
                 if old < 7: was.update(order=[0] * 160, routes=[dict(kind=0, town=[0] * 4, out=[0] * 4, load=[0] * 4) for _ in range(12)])
                 if old < 3: was.update(rebellion=0, going=1, levy=0, force=list(revolution.FORCE0))
-            self.go(keys(4 + s))
+            self.go(keys(SLOTS + 1 + s))
         elif what == 'damage' and g.slots[s] and g.slots[s][1]:
-            n = self.arr('file_len', 5, ctypes.c_int)[s]
-            at = s * 40000 + r.randrange(8, n)
-            self.arr('files', 200000)[at] ^= 1 << r.randrange(8)
+            n = self.arr('file_len', 9, ctypes.c_int)[f]
+            at = f * 40000 + r.randrange(8, n)
+            self.arr('files', 360000)[at] ^= 1 << r.randrange(8)
             g.slots[s] = g.slots[s][0], None
-            self.go(keys(4 + s))
+            self.go(keys(SLOTS + 1 + s))
         seen['disk ' + what + f' {g.disk_said}'] += 1
         if what == 'new':
             for got in self.state():
@@ -504,19 +506,19 @@ class Both:
             self.go('b')
             other = Path(str(lib) + f'.{seen["disk new 1"]}.so')
             other.write_bytes(Path(lib).read_bytes())
-            files, lens = bytes(self.arr('files', 200000)), list(self.arr('file_len', 5, ctypes.c_int))
+            files, lens = bytes(self.arr('files', 360000)), list(self.arr('file_len', 9, ctypes.c_int))
             self.c = c = ctypes.CDLL(str(other))
             self.ended = False
             page = (DATA / 'colonies.bin').read_bytes()
             self.arr('page', 8192)[:len(page)] = page
             c.congress_start(); c.start_game(); c.natives_start()
-            self.arr('files', 200000)[:], self.arr('file_len', 5, ctypes.c_int)[:] = files, lens
+            self.arr('files', 360000)[:], self.arr('file_len', 9, ctypes.c_int)[:] = files, lens
             self.val('ev_count').value = len(news_lines(g))
             if r.random() < .5:                         # (by way of the title)
                 self.val('title').value = 1
-                self.go(r.choice((['x'] * 4, ['w'] * 2)) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
-            else: self.go(keys(4 + s), True)
-            self.go(keys(4 + s))                        # (and once more in both, so that both have been at the same screens)
+                self.go(r.choice((['x'] * 4, ['w'] * 2)) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (SLOTS - s)) + ['b'], True)
+            else: self.go(keys(SLOTS + 1 + s), True)
+            self.go(keys(SLOTS + 1 + s))                        # (and once more in both, so that both have been at the same screens)
 
     def school(self):
         """into a town with a school of some kind, and people with and without trades, some of them teaching or planting"""
@@ -1151,7 +1153,7 @@ class Both:
         if g.prize or g.fight == cb.PRIZE: yield 'the beaten ship\'s cargo', (v('prizes'), list(zip(a('prize_good', v('prizes')), a('prize_tons', v('prizes')))), v('prize_pick')), (len(g.prize), [tuple(h) for h in g.prize], g.prize_pick)
         yield 'rumours', v('rumours'), g.rumours
         yield 'ally', a('aid', 7), [g.ally, g.hirer] + g.aid + [g.plots]
-        yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', 3, ctypes.c_uint16)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', 3, ctypes.c_uint16)) if g.disk else ())
+        yield 'disk', (v('disk'),) + ((v('disk_pick'), v('disk_said') if g.disk == 2 else 0, a('slot_turn', SLOTS, ctypes.c_uint16)) if g.disk else ()), (g.disk,) + ((g.disk_pick, g.disk_said if g.disk == 2 else 0, [s[0] if s else 0 for s in g.slots]) if g.disk == 1 else (g.disk_pick, g.disk_said, a('slot_turn', SLOTS, ctypes.c_uint16)) if g.disk else ())
         if g.envoy == 9: yield 'tribes to choose from', a('e_list', 8)[:v('e_n')], g.env['list']
         yield 'crown', a('crown', 5), g.crown
         if g.talk in (15, 16): yield 'support', (v('t_town'), v('t_good')), g.shown

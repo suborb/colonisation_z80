@@ -20,7 +20,7 @@ work the same way.
   climate first.
 - "America already settled" puts you in charge of England at Conquistador level, with 38 towns
   already on the map.
-- "LOAD Game" loads one of your three saved games.
+- "LOAD Game" loads one of your eight saved games.
 
 Each nation is good at something:
 
@@ -470,9 +470,10 @@ The five best scores go in the hall of fame. Choose Retire in the Game menu to f
 
 ## Saving and options
 
-You can save to three slots from the Game menu. Loading replaces the game you're playing without
-asking. The files are `colony1.sav` to `colony3.sav`, in the folder you started the game from. Saves
-from older versions still load.
+You can save to eight slots from the Game menu. Loading replaces the game you're playing without
+asking. The files are in the folder you started the game from: `colony1.sav` to `colony3.sav`, then
+`colony5.sav` to `colony9.sav` for games 4 to 8. `colony4.sav` is the hall of fame. Saves from older
+versions still load.
 
 The Game menu also has:
 

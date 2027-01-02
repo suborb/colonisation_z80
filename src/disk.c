@@ -17,6 +17,15 @@ extern int16_t v_anger[], t_muskets[], t_herds[], t_horses[], t_drift[], t_calm[
 #pragma constseg BANK_34
 #pragma bssseg BANK_34
 
+#define HALL_FILE 3                     /* colony4.sav: there were three saved games once, and it came after them */
+
+static uint8_t open_file(uint8_t slot, uint8_t write)
+{
+    if (slot >= HALL_FILE)
+        slot++;
+    return plat_file_open(slot, write);
+}
+
 #define IN_MAIN 0                       /* where a block is */
 #define IN_D 1
 #define IN_RECS 2                       /* `at` is an offset in the page */
@@ -117,7 +126,7 @@ static uint8_t pass(uint8_t what)       /* the blocks and the check sum: 0 when 
 
 static uint8_t open_slot(uint8_t slot)                  /* to read, as far as the state: 0 when there is no game of this version and map */
 {
-    if (!plat_file_open(slot, 0))
+    if (!open_file(slot, 0))
         return 0;
     if (plat_file_read(head, DISK_HEAD) && head[0] == 'C' && head[1] == 'O' && head[2] == 'L' && head[3] == 'N' && VERSION && VERSION <= SAVE_VERSION && head[6] == (SCENARIO_SIG & 255) && head[7] == SCENARIO_SIG >> 8)
         return 1;
@@ -137,7 +146,7 @@ static uint8_t save_game(uint8_t slot)
     head[5] = turn;
     head[6] = SCENARIO_SIG & 255;
     head[7] = SCENARIO_SIG >> 8;
-    if (!plat_file_open(slot, 1))
+    if (!open_file(slot, 1))
         return FAILED;
     ok = plat_file_write(head, DISK_HEAD) && pass(SAVE);
     return plat_file_close(ok) && ok ? SAVED : FAILED;  /* (the old game in the slot goes only when the new one is complete) */
@@ -176,13 +185,15 @@ void open_disk(void) __banked
 {
     uint8_t s;
 
-    for (s = 0; s < SLOTS; s++) {
+    s = SLOTS;
+    do {
+        s--;
         slot_turn[s] = 0;
         if (open_slot(s)) {
             slot_turn[s] = head[5] | (uint16_t)(head[4] >> 5) << 8;
             plat_file_close(0);
         }
-    }
+    } while (s);
     disk = MENU;
     disk_pick = 0;
 }
@@ -211,7 +222,7 @@ void disk_key(uint16_t keys) __banked
 uint8_t hall_file(uint8_t what) __banked                /* for fame.c: the file's calls can only be made from this bank */
 {
     if (what <= HALL_CREATE)
-        return plat_file_open(3, what);                 /* (the slot after the saved games) */
+        return plat_file_open(HALL_FILE, what);
     if (what == HALL_READ)
         return plat_file_read(rec, HALL_ENTRY);
     if (what == HALL_WRITE)

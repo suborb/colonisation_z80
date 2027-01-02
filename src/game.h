@@ -685,7 +685,7 @@ void music_pick(uint8_t line) __banked;
 
 /* ---- disk.c (code bank F): saving and loading. ---- */
 #define SAVE_VERSION 19                  /* raise it when the list in disk.c, or the size of anything in it, changes */
-#define SLOTS 3
+#define SLOTS 8
 void old_game(uint8_t version) __banked;                /* older.c */
 #define DISK_HEAD 8
 #define MENU 1                           /* disk: the screens */

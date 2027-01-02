@@ -269,7 +269,7 @@ def main(folder):
                 s.c.congress_start(); s.c.start_game(); s.c.natives_start()
                 s.arr('files', 200000)[:len(data)], s.arr('file_len', 5, ctypes.c_int)[0] = data, len(data)
                 s.c.open_disk()
-                s.val('disk_pick').value = 4
+                s.val('disk_pick').value = pc.SLOTS + 1
                 s.c.disk_key(ctypes.c_uint16(pc.KEYS['b']))
                 assert s.val('disk').value == 0, 'it was not loaded'
                 s.same(f'{make.__name__}, loaded')
