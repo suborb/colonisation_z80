@@ -50,6 +50,9 @@ BANK_NUMBER = dict(R=42, A=25, B=24, C=23, D=31, E=33, F=34, G=35, H=36, I=37, J
 BANK = dict(refuse='Q', siege='R', block='R', might='R', galleon='R', aboard='R', levy='R', first='R', pipe='R', target='Q', tories='A', rise='I', shore='P', haven='K', seize='B', braves='P', demand='H', worth='R', rank='R', mark='G', heresy='K', fame='M', slots='Q', menu='I', wood='G', pedia='N', reports='N', economy='A', hands='L', portrait='L', woodcut='K', lane='C', port='H', dock='C', price='N', raid='M', liberty='M', notice='M', tales='Q', older='Q', stand='B', tutor='P', treasure='R', cargo='Q', anger='M', tax='M', music='M', newland='K', world='B', europe='B', congress='C', visit='H', view='C', where='P', answer='E', steps='L', round='D', natives='D', combat='E', pioneer='F', colony='F', powers='I', disk='F', voyages='G', merchant='G', cities='Q', revolution='G', score='M', battle='O', envoy='H', tribes='Q', orders='J', start='K', rally='A', army='H', king='I', warship='E', slide='P', signs='G', hints='J', amount='O', drag='O', picture='A', news='B', ui='L')         # the code bank each file is in
 
 
+def news_lines(g): return [e for e in g.events if e[1] not in ('invasion', 'tories')]          # (those two are told in a box)
+
+
 def check_asm(syms):
     """a routine in assembler that is in a code bank can only be called by the C files of that bank"""
     home, calls, at = {}, {}, None
@@ -508,7 +511,7 @@ class Both:
             self.arr('page', 8192)[:len(page)] = page
             c.congress_start(); c.start_game(); c.natives_start()
             self.arr('files', 200000)[:], self.arr('file_len', 5, ctypes.c_int)[:] = files, lens
-            self.val('ev_count').value = len(g.events)
+            self.val('ev_count').value = len(news_lines(g))
             if r.random() < .5:                         # (by way of the title)
                 self.val('title').value = 1
                 self.go(r.choice((['x'] * 4, ['w'] * 2)) + ['b'] + (['x'] * (1 + s) if r.random() < .5 else ['w'] * (3 - s)) + ['b'], True)
@@ -1183,7 +1186,7 @@ class Both:
         yield 'woodcuts', (v('cuts_seen', ctypes.c_uint16), v('cuts_due', ctypes.c_uint16)), (g.cuts, g.due)
         if not g.rebellion and g.open is None and not g.in_europe: yield 'ready', self.c.ready() & 255, int(g.ready())
         yield 'port', [v('port_x'), v('port_y')], list(g.port)
-        yield 'events', v('ev_count'), len(g.events)
+        yield 'events', v('ev_count'), len(news_lines(g))
         yield 'text off the screen', v('off_screen', ctypes.c_int), 0
 
 
@@ -1788,6 +1791,16 @@ def check_sight(lib, seed, count=300):
             g.cur = [x, y]
             b.val('curx').value, b.val('cury').value = x, y
             b.val('vx').value, b.val('vy').value = clamp(x - r.randrange(16), 58 - 16), clamp(y - r.randrange(11), 72 - 11)
+            b.c.draw_view()
+            shown, known = (b.arr('vis_over', 176)[:], b.arr('vis_pri', 176)[:]), bits[:]           # under a question the same units are seen, and nothing is discovered
+            bits[:] = [n & r.getrandbits(8) for n in known]
+            less, b.val('box_bare').value = bits[:], 1
+            b.c.draw_view()
+            b.val('box_bare').value = 0
+            if (b.arr('vis_over', 176)[:], b.arr('vis_pri', 176)[:]) != shown or bits[:] != less:
+                print(f'game {seed}, sight {t}: under a question the map is not the same')
+                return False
+            bits[:] = known
             b.c.draw_view(); b.c.draw_where()
             line = bytes(((ctypes.c_uint8 * 65) * 24).in_dll(b.c, 'small')[23])[1:64].replace(b'\0', b' ').decode('latin1')
             town = g.town_at(x, y)
@@ -2543,7 +2556,7 @@ def check_war(lib, seed, count=700):
     """warships, the towns' men who take up arms, storms of towns and the hire of mercenaries, on random states"""
     b, R, seen = Both(lib, seed), revolution, Counter()
     g, r, u16 = b.g, b.rnd, ctypes.c_uint16
-    news = dict(slowed=29, evaded=30, tories=31, mustered=32, seized=33, invasion=27, shiphit=16, lost=21, beaten=15)
+    news = dict(slowed=29, evaded=30, mustered=32, seized=33, shiphit=16, lost=21, beaten=15)
     page, val, arr = b.arr('page', 8192), b.val, b.arr
     ocean = [(x, y) for y in range(2, 70) for x in range(2, 56) if g.land.bit(g.land.ocean, x, y)]
 
@@ -2677,7 +2690,14 @@ def check_war(lib, seed, count=700):
             for i in [i for i, u in enumerate(g.units) if u[3] == 7][:r.choice((0, 0, 3))]:             # and some of his men beside it
                 near = [(x + dx, y + dy) for dx, dy in game_ref.mv.DIRS if g.beach(x + dx, y + dy) and not g.blocked_for(R.KING, x + dx, y + dy)]
                 if near: b.put_unit(i, *r.choice(near), r.choice((6, 8, 11)), 28, R.KING, 3)
+            b.c.hint_forget()
+            joins = g.joined == R.HELP
             g.revolution_turn(); b.c.revolution_turn()
+            landed = g.aid[3] != had
+            want = joins + landed + any(e[1] in ('invasion', 'tories') for e in g.events)
+            if b.c.tale_due() & 255 != want:
+                print(f'war {seed}, state {n}: C tells {b.c.tale_due() & 255} tales, the reference {want}: {g.events}')
+                return False
             if g.aid[3] != had: seen['help lands'] += 1
             b.c.hint_forget()
         else:
@@ -2695,6 +2715,7 @@ def check_war(lib, seed, count=700):
                 return False
             g.talk = val('talk').value = 0
         for e in g.events: seen[e[1]] += 1
+        g.events = news_lines(g)
         if what in ('sea', 'rally', 'landing') and all(e[1] in news for e in g.events):
             top = max((news[e[1]] for e in g.events), default=0)
             if (val('ev_kind').value, val('ev_count').value) != (top, len(g.events)):

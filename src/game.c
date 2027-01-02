@@ -667,6 +667,7 @@ void more_key(uint8_t keys)                             /* on the colony screen:
 #pragma constseg BANK_5
 const char choose_hint[] = "Use the arrows, then press Enter", go_hint[] = "Press Enter to continue";
 uint8_t told_id = 255, music_on = BACKGROUND_MUSIC | EVENT_MUSIC | SOUND_EFFECTS, noise = 255;
+uint8_t won;
 uint8_t options = SHOW_INDIANS | SHOW_FOREIGN | SHOW_OWN, hidden = 255, arriving, town_off, cut_short;
 uint16_t tutored;
 uint8_t town_kept, quiet, px = 128, py = 112, gold_top, gold_end, viewing = 1, spot;

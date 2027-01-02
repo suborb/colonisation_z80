@@ -53,10 +53,5 @@ void uprising(void) __banked                            /* in one town, where th
                 utype[i] = DRAGOON;
             best--;
         }
-    ev_count++;
-    if (EV_TORIES > ev_kind) {
-        ev_kind = EV_TORIES;
-        ev_col = at;
-        ev_arg = 0;
-    }
+    tell_tale(TALE_UPRISING, 0, at);
 }

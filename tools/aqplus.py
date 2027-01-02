@@ -67,6 +67,33 @@ def few_squares(px, w, near, most=40):
     return bytes(out)
 
 
+def victory(most=400):
+    """The picture of victory for the tiles, of which there are some 420 for a screen; the whole picture (tools/screens.py) needs 500.  Without its left column and the lowest two lines, and then squares that are all but
+    the same become the same, the most alike first."""
+    whole = (ASSETS / 'pictures.bin').read_bytes()[49152:]              # (the picture from 24, 8 on, 208 x 146 with a line round it; all the rest is wood, the same again every 32 x 24)
+    px, left, h = bytearray(b''.join(whole[(168 + y % 24) * 256:(169 + y % 24) * 256] for y in range(192))), 32, 144
+    for y in range(h): px[(8 + y) * 256 + left - 1:(8 + y) * 256 + left + 201] = whole[(8 + y) * 256 + 23:(8 + y) * 256 + 24] + whole[(8 + y) * 256 + 32:(8 + y) * 256 + 233]
+    for y, old in ((7, 7), (8 + h, 154)): px[y * 256 + left - 1:y * 256 + left + 201] = whole[old * 256 + 31:old * 256 + 233]
+    n, near = Counter(), palette()
+    at = [(x, y) for y in range(8, 8 + h, 8) for x in range(left, left + 200, 8)]
+    cut = lambda x, y: bytes(px[(y + j) * 256 + x + i] for j in range(8) for i in range(8))
+    squares = {p: cut(*p) for p in at}
+    n.update(squares.values())
+    kinds, err = sorted(n), [[error(a, b) for b in near] for a in near]
+    mean = {k: [sum(near[c][i] for c in k) / 64 for i in range(3)] for k in kinds}
+    pairs = sorted((sum(err[p][q] for p, q in zip(a, b)), a, b) for i, a in enumerate(kinds) for b in kinds[:i] if 64 * error(mean[a], mean[b]) < 150)
+    count, now, kept = len({cut(x, y) for y in range(0, 192, 8) for x in range(0, 256, 8)}), {}, set()
+    for _, a, b in pairs:
+        if count <= most: break
+        if n[a] > n[b] or a in kept: a, b = b, a
+        if a in kept or a in now or b in now: continue
+        now[a] = b; kept.add(b); count -= 1
+    assert count <= most
+    for (x, y), k in squares.items():
+        for j in range(8): px[(y + j) * 256 + x:(y + j) * 256 + x + 8] = now.get(k, k)[8 * j:8 * j + 8]
+    return bytes(px)
+
+
 def pack_art(g):
     """The town's art, 80 KB at a byte a pixel, in two banks: half a byte a pixel, one after another without regard to lines, the high half first; 0 is transparent, 1 to 15 a colour of the picture's palette.
     Each bank ends with 16 palettes of 16 of the Next's colours; before that, in the first, art_at: for each of the eight pages where its pictures' list is, and those: where a picture begins in the page, the
@@ -198,7 +225,7 @@ def pack():
     for f in ('colony.aqx', 'colony.bin'): (sd / f).write_bytes((OUT / f).read_bytes())
     (sd / 'pages.dat').write_bytes(b''.join((ASSETS / f).read_bytes() for b in DISC for f in FILES[b]) + (ASSETS / 'portraits_47.bin').read_bytes() + (ASSETS / 'woodcuts.bin').read_bytes() + (ASSETS / 'texts.bin').read_bytes())
     (sd / 'music.dat').write_bytes(tunes()[0]); (sd / 'colony.snd').write_bytes((ASSETS / 'colony.snd').read_bytes())
-    for n in range(2): (sd / f'picture{n}.dat').write_bytes((ASSETS / 'pictures.bin').read_bytes()[49152 * n:49152 * (n + 1)])
+    (sd / 'picture0.dat').write_bytes((ASSETS / 'pictures.bin').read_bytes()[:49152]); (sd / 'picture1.dat').write_bytes(victory())
     for name, left in rows:
         if left < 1000: print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))
     print(f'  {rows[-1][1]:6} bytes left: {rows[-1][0]}; colony.dat {len(data)} bytes')

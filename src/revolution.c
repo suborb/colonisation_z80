@@ -89,13 +89,19 @@ void ask_liberty(void) __banked
 }
 
 /* ---- a turn of the war ---- */
-static uint8_t arrive(uint8_t kind, uint8_t x, uint8_t y)
+static uint8_t x, y, sx, sy;                            /* a square to land on, and the ship's */
+
+static uint8_t arrive(uint8_t kind)                     /* from the ship on to the square, for all to see (the ship: where she is) */
 {
     static uint8_t i;
 
-    i = new_unit(kind, x, y, NO_SPECIALTY) - 1;
+    seize(x, y);
+    i = new_unit(kind, sx, sy, NO_SPECIALTY) - 1;
     unation[i] = KING;
     umoves[i] = 0;
+    show_step(i, x, y);
+    ux[i] = x;
+    uy[i] = y;
     return i;
 }
 
@@ -103,7 +109,7 @@ static uint8_t left, many, least, taking;         /* of a landing */
 
 static void expedition(void)                            /* a ship lands 3 to 6 men at the port he picks */
 {
-    static uint8_t k, d, n, x, y, sx, sy, guard, kind, horse, guns, placed, landed, seen;
+    static uint8_t k, d, n, guard, kind, horse, guns, placed, ship, seen;
 
     k = target();
     d = k == NONE ? 8 : sea_side(k);
@@ -112,18 +118,20 @@ static void expedition(void)                            /* a ship lands 3 to 6 m
             force[0] = force[1] = force[2] = force[3] = 0;
         return;
     }
+    if (free_slot() >= WAR_ROOM - 1)                    /* no room for more units */
+        return;
     guard = the_guard;
-    sx = cx[k] + DX[d];
-    sy = cy[k] + DY[d];
+    sx = x = cx[k] + DX[d];
+    sy = y = cy[k] + DY[d];
     many = guard >> 3;
-    if (!many)
-        many = 1;
     if (force[0] > 1 && many > 2)
         many = 2;
-    if (force[0] >= force[1] + force[2])
+    if (!many || force[0] >= force[1] + force[2])
         many = 1;
     left = guard > 6 ? 6 : guard < 3 ? 3 : guard;
-    horse = guns = taking = landed = 0;
+    horse = guns = taking = 0;
+    ship = arrive(MAN_O_WAR);                           /* she is there first */
+    force[3]--;
     least = 99;
     while (left) {
         placed = seen = 0;
@@ -152,11 +160,10 @@ static void expedition(void)                            /* a ship lands 3 to 6 m
                 continue;
             if (!force[kind])
                 continue;
-            seize(x, y);
-            arrive(war_force[kind], x, y);
+            arrive(war_force[kind]);
             force[kind]--;
             left--;
-            placed = landed = 1;
+            placed = 1;
         }
         if (placed) {
             taking = 0;
@@ -166,16 +173,8 @@ static void expedition(void)                            /* a ship lands 3 to 6 m
         else
             taking = 1;
     }
-    if (!landed)                                        /* no room for more units */
-        return;
-    seize(sx, sy);
-    force[3]--;
-    fort_fire(arrive(MAN_O_WAR, sx, sy));
-    ev_count++;
-    if (EV_INVASION > ev_kind) {
-        ev_kind = EV_INVASION;
-        ev_col = k;
-    }
+    fort_fire(ship);
+    tell_tale(TALE_INVASION, 0, k);
 }
 
 void revolution_turn(void) __banked                              /* after the rivals' ships */
@@ -317,6 +316,8 @@ void draw_declare(void) __banked
 
 void draw_end(void) __banked
 {
+    if (rebellion == VICTORY && !won)                   /* (the picture comes first: ui.c) */
+        return;
     planks();
     speaker(rebellion != 0 ? TROOPER : GENTLEMAN);
     told_s[0] = home_port;

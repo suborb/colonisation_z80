@@ -9,6 +9,7 @@ uint8_t burned, scoring;
 #pragma bssseg BANK_41
 #include "score_tab.h"
 #include "saves.h"
+#include "texts.h"
 #include <string.h>
 extern char name_line[24];
 
@@ -94,20 +95,18 @@ void draw_score(void) __banked
         item(8, "Bells, with an ally", s_bells, " ");
     k = free_powers();
     if (rebellion == VICTORY)
-        para_text(9, !k ? "Independence achieved:  doubled" : k == 1 ? "Independence achieved:  + half" : k == 2 ? "Independence:  + a quarter" : "Independence achieved");
+        para_text(9, !k ? "Independence:  doubled" : k == 1 ? "Independence:  + half" : k == 2 ? "Independence:  + a quarter" : "Independence");
     item(11, "Total", s_total, " ");
     item(12, "Colonization rating, %", s_rating, " ");
     k = s_rating >= (HONOURS - 1) * HONOUR ? HONOURS - 1 : s_rating / HONOUR;
-    for (p = honour_text; k; k--) {                     /* (for each a text, and the two parts of its name, before his and after) */
+    k *= 3;                                             /* (for each a text, and the two parts of its name, before his and after) */
+    for (p = honour_text; k; k--)
         while (*p++)
             ;
-        while (*p++)
-            ;
-        while (*p++)
-            ;
-    }
     told_s[0] = (const char *)p;
-    our_line(15, 26);
+    para(15);
+    tell_part(T_OURPOWERS, 26);                         /* (not our_line(): the honour is in this bank) */
+    para_end();
     while (*p++)
         ;
     get_leader();                                       /* (his surname: "Raleigh Ivy") */

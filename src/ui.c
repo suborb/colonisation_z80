@@ -61,7 +61,7 @@ static const uint8_t bar_keys[][10] = {                              /* ... whic
 
 static uint8_t context, shown_bar = NONE_YET;
 static uint8_t old_x, old_y, buttons, down, up, right, held, moved, fresh, grab, from_spot, from_what, seen_mouse;
-static uint8_t won, cut_up, peek, mid_x, mid_y, zoom_x, zoom_y;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
+static uint8_t cut_up, peek, mid_x, mid_y, zoom_x, zoom_y;     /* a woodcut is up; the map is zoomed out (zoom.h), or BARE; the middle of it, and its corner */
 #define BARE (ZOOMS + 1)
 static uint8_t blinks;                                              /* frames: how long the selected unit has been seen, and then not */
 #define SEEN_FOR 26

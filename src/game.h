@@ -525,7 +525,6 @@ void tidings(void) __banked;             /* tales.c: as a turn ends, what the ca
 #define MAJORITY 50
 #define GRUDGE 50
 #define WAR_ROOM 152
-#define EV_INVASION 27                   /* the King's men have landed near it */
 extern uint8_t declaring;                /* the question is on the screen */
 void cause_start(void);                  /* (main code) */
 uint8_t ready(void) __banked;                     /* may we declare our independence? */
@@ -546,7 +545,6 @@ void draw_score(void) __banked;
 
 #define EV_SLOWED 29                     /* a warship of type ev_arg has slowed the player's ship */
 #define EV_EVADED 30                     /* the player's ship of type ev_arg slipped away from a warship */
-#define EV_TORIES 31                     /* loyalists take up arms near the town */
 #define EV_MUSTERED 32                   /* ev_arg of the town's men have joined the Continental Army */
 #define EV_SEIZED 33                     /* the King's men have landed where a unit of ours of type ev_arg was */
 #define EV_DEPLETED 34                   /* a mine near the town is worked out */
@@ -632,7 +630,7 @@ void draw_tutor(void) __banked;
 void tell_gift(uint8_t good, uint8_t tons, uint8_t town, uint8_t tribe) __banked;
 uint8_t enough_wagons(void) __banked;
 enum { TALE_SEASONED, TALE_NO_TOOLS, TALE_REFIT, TALE_EXTINCT, TALE_KING, TALE_REBELS, TALE_TORIES, TALE_FLEET, TALE_CARGO, TALE_FOOD, TALE_GIFT, TALE_WAGONS, TALE_ARMY, TALE_SURPRISE,      /* reports; */
-       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE, TALE_PORTS, TALE_TOWNS, TALE_PEOPLE,    /* war; */
+       TALE_SNEAK, TALE_CONSIDER, TALE_JOINS, TALE_LANDS, TALE_GRUDGE, TALE_PORTS, TALE_TOWNS, TALE_PEOPLE, TALE_INVASION, TALE_UPRISING,    /* war; */
        TALE_SEA, TALE_NEAR, TALE_MOUNTAIN, TALE_ARCTIC,         /* why there can be no town here; */
        TALE_NO_PORT, TALE_NO_SPACES, TALE_NO_WOOD };            /* and is he sure? */
 void tell_tale(uint8_t kind, uint8_t arg, uint8_t town) __banked;
@@ -883,6 +881,7 @@ extern uint8_t title, title_pick;        /* the screens before the game: 0 none,
 #define N_LEADER 1
 #define N_LAND 2
 #define N_TOWN 4                        /* colony name_col */
+extern uint8_t won;                     /* ... has been shown */
 #define N_WON 8                         /* the picture of a won war */
 #define N_RETIRES 16                    /* the score, then as N_OVER */
 #define N_OVER 32                       /* he goes into the hall of fame, which is shown, and the game begins again */

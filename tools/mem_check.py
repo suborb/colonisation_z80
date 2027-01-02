@@ -45,6 +45,13 @@ named = '|'.join(re.findall(r'^#define (\w+) \w+\[\w+\]', (MAP.parent.parent.par
 for f in sorted((MAP.parent.parent.parent / 'src').glob('*.c')):          # docs/z88dk-bugs/array_condition.c
     plain = re.findall(rf'(?:\breturn|[(,:?]|(?<![=!<>])=) ?\*?(?:\w+\[[A-Z0-9_ +*]+\]|(?:{named})) \?.*', f.read_text())
     assert not plain, f'{f.name}: 80cc tests the address of an array\'s element, not the element, before a ?: write != 0: {plain[0]}'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import texts
+parts = texts.TEXTS['OURPOWERS'].split('\n\n', 1)
+lines = [parts[0]] + parts[1].split('\n')
+for f in sorted((MAP.parent.parent.parent / 'src').glob('*.c')):          # our_line() is in a bank: what told_s points to must not be in the caller's
+    for n in map(int, re.findall(r'our_line\(\w+, (\d+)\)', f.read_text())):
+        assert '%STRING' not in lines[n] or (f.name, n) == ('tax.c', 28), f'{f.name}: our_line() with a name in it, from another bank: {lines[n]}'      # (tax.c: those are on the stack and in the main memory)
 for name, left in rows:
     print(f'  {left:6} bytes left: {name}' + ('  <-- DOES NOT FIT' if left < 0 else ''))
 sys.exit(any(left < 0 for _, left in rows))

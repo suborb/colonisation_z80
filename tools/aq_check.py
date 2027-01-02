@@ -601,7 +601,23 @@ def arrows():
     assert went == [(1, -1), (1, 1), (-1, 1), (-1, -1), (0, -1), (-1, 0)], went
 
 
-CASES = dict(amounts=amounts, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, dragged=dragged, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, port=port, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
+def victory():
+    """a war that is all but won (endings/war/colony2.sav): the picture comes before what is said of it, with a tile for every square, and the score names a honour"""
+    s = Session(); s.card = {'colony1.sav': (ROOT / 'endings/war/colony2.sav').read_bytes()}
+    s.click(100, 124, 100); s.key('down', 20); s.key('enter', 200)
+    for way in '899': s.key(way, 60); s.key('down', 20); s.key('enter', 150); s.key('enter', 80)
+    s.key('n', 0); looks = 110
+    for _ in range(looks): s.look(); s.t += 5
+    s.t += 200; s.picture(); s.key('enter', 200); s.look(); s.key('enter', 200); s.look()
+    r = s.run(); before, seen, said, score = r[:looks], r[looks:looks + 6], r[-2], r[-1]
+    assert not any('annihilated' in l for b in before for l in b), 'what is said of the victory flashes up before its picture'
+    inexact, wrong, _ = right(seen)
+    assert not wrong, f'the picture of victory: {wrong} squares are wrong'
+    has(said, 'Royal Expeditionary Force annihilated!'); has(score, 'Independence:  doubled', 'give your name to', 'CONTINENT!:')
+    return f'squares with a near colour: {inexact}'
+
+
+CASES = dict(amounts=amounts, victory=victory, arrows=arrows, letters=letters, news=news, palettes=palettes, silent=silent, saving=saving, sound=sound, tune=tune, pictures=pictures, america=america, menus=menus, under=under, pointer=pointer, dragged=dragged, moves=moves, town=town, reports=reports, europe=europe, hints=hints, clicks=clicks, port=port, harbour=harbour, panel=panel, turns=turns, names=names, again=again, pedia=pedia, zoom=zoom, no_file=no_file)
 
 
 def one(name):

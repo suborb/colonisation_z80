@@ -100,7 +100,7 @@ void ai_turn(void) __banked
 
 static const char *const land_word[3] = { "land cleared", "land plowed", "road built" };
 static const char *const fort_word[3] = { "fires, misses", "ship damaged!", "our ship sunk!" };
-static const char *const war_word[21] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "", "the King lands!", "", " slows our ship", " slips away", "Tory uprising!", " join the army", " lost to the King", "a mine is worked out", "a convert goes home" };
+static const char *const war_word[21] = { "attack beaten off", "ship damaged", " stolen", "gold stolen", " burnt", "man killed", " beaten", "destroyed!", "", "taken!", "enemies land!", "", "", "", " slows our ship", " slips away", "", " join the army", " lost to the King", "a mine is worked out", "a convert goes home" };
 
 /* ---- the status line: the bottom two rows of characters ---- */
 void event_words(void) __banked
@@ -142,7 +142,7 @@ void event_words(void) __banked
             para_add(nation_name[ev_arg & 3]);
         } else if (ev_kind == EV_MUSTERED)
             para_num(ev_arg);
-        else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind < EV_DEPLETED && ev_kind != EV_TORIES))
+        else if (ev_kind == EV_LOST || (ev_kind >= EV_SLOWED && ev_kind < EV_DEPLETED))
             para_add(unit_name[ev_arg]);
         else if (ev_kind == EV_STOLEN)
             para_add(good_name[ev_arg]);

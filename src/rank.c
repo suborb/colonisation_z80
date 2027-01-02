@@ -18,6 +18,7 @@ void para_rank(uint8_t t, uint8_t spec) __banked        /* a soldier or dragoon 
         para_add("Seasoned ");
 }
 
+/* (not for a line with a %STRING that is in the caller's bank: that one is away meanwhile) */
 uint8_t our_line(uint8_t row, uint8_t n) __banked
 {
     para(row);

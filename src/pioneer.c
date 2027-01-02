@@ -290,7 +290,9 @@ void draw_claim(void) __banked
     text = protest[claim - 1];
     box();
     told_s[0] = tribes[t];
-    our_line(0, 35);
+    para(0);
+    tell_part(T_OURPOWERS, 35);                         /* (not our_line(): the tribe is in this bank) */
+    para_end();
     speaker(2 * t + ((uint8_t)d_get16(t_anger + t) >= 50));
     told_n[1] = c_price;
     row = tell(3, text) + 1;

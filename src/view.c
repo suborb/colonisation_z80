@@ -255,9 +255,10 @@ void look(void) __banked
             continue;
         r = 1 + more;
         what = is_water((uint16_t)uy[i] * MAP_W + ux[i]);
-        if (is_ship(utype[i]))
+        if (is_ship(utype[i])) {
             what = SEE_SEA;
-        if (is_ship(utype[i]) || utype[i] == SCOUT)
+            r++;
+        } else if (utype[i] == SCOUT)
             r++;
         see(ux[i], uy[i], r, what);
         if (hidden == 255 && (cuts_seen & SIGHTS) != SIGHTS)
@@ -313,8 +314,9 @@ static void build_overlay(void)
 
     memset(vis_pri, 0, sizeof vis_pri);
     memset(vis_over, 0, sizeof vis_over);
-    if (!box_bare)                                      /* (under a question: what there is to see is seen when it is answered) */
-        look();
+    hidden -= box_bare;                                 /* (under a question, when that is 1, 255 becomes NO_UNIT, and nothing is discovered: that waits until it is answered) */
+    look();
+    hidden += box_bare;
     for (i = 0; i < nc; i++)
         if (in_view(cx[i], cy[i]))
             put(A_COLONY, PIC_COLONY, cnation[i] + 1, 0);

@@ -150,6 +150,7 @@ class Revolution:
                     if most % 3 == 0 and self.range(0, self.hard + 1): self.units[i][2] = combat.DRAGOON
                     most -= 1
         self.events.append((at, 'tories', 0))
+        self.box()
 
     def harden(self, i):
         """a veteran joins the Continental Army: True if he was one"""
@@ -219,7 +220,10 @@ class Revolution:
         if self.force[0] > 1: most = min(most, 2)
         if self.force[0] >= self.force[1] + self.force[2]: most = 1
         left, came, taking, least = max(3, min(6, guard)), [0, 0, 0], False, 99
-        had = self.force[:3]
+        if self.slot() >= ROOM - 1: return              # (PORT: no room for more units)
+        self.seize(*sea)
+        ship = self.come(MAN_O_WAR, *sea)               # (she is there first: hunk 70 +$EE2)
+        self.force[3] -= 1
         while left:
             placed = seen = False
             for x, y in near(*sea):
@@ -240,11 +244,9 @@ class Revolution:
             if placed: taking, least = False, 99
             elif taking or not seen: break
             else: taking = True
-        if had == self.force[:3]: return                # (PORT: no room for more units)
-        self.seize(*sea)
-        self.force[3] -= 1
-        self.fort_fire(self.come(MAN_O_WAR, *sea))
+        self.fort_fire(ship)
         self.events.append((goal[0], 'invasion', 0))
+        self.box()
 
     def seize(self, x, y):
         """AMIGA (hunk 70 +$56A, @SEIZURESEA, @SEIZURELAND): whoever is on a square he lands on is lost"""

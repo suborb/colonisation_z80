@@ -3,7 +3,7 @@
    +$2328, @LOOTFOREIGN hunk 83 +$47BA, @CARGOCAPTURE hunk 86 +$85A, the places for towns hunk 15 +$17F4.
    @WARN1, @WARN2 and @WARN3 hunk 79 +$5FA (army.c warn()),
    @INDIANGIVEFOOD, @INDIANGIVESTUFF hunk 94 from +$ABE, @NOMOREWAGONS hunk 93 +$1F8, @KINGBUY hunk 70 +$1B34, @SNEAK hunk 47 +$538, @CONSIDER hunk 49 +$B54, @INTERVENTION and @INTERVENE
-   hunk 70 +$16BE and +$1230, @INDIANGRUDGE hunk 89 +$1AE8, @INDIANSURPRISE before a brave attacks (hunk 89).  In code bank Q (bank 12). */
+   hunk 70 +$16BE and +$1230, @INDIANGRUDGE hunk 89 +$1AE8, @INDIANSURPRISE before a brave attacks (hunk 89), @INVASION and @TORYUPRISING hunk 70 +$F40 and +$A5C.  In code bank Q (bank 12). */
 #pragma codeseg BANK_12
 #pragma constseg BANK_12
 #pragma bssseg BANK_12
@@ -149,7 +149,7 @@ void draw_tale(void) __banked
     else if (kind == TALE_GRUDGE || kind == TALE_SURPRISE)
         speaker(arg << 1 | 1);
     else if (kind != TALE_KING)
-        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_LANDS && kind <= TALE_PEOPLE ? TROOPER : SCOUT_MAN);
+        speaker(kind == TALE_REFIT || kind == TALE_SEA ? SAILOR : kind == TALE_REBELS || kind == TALE_TORIES || kind == TALE_EXTINCT || kind == TALE_ARMY ? GENTLEMAN : kind >= TALE_LANDS && kind <= TALE_UPRISING ? TROOPER : SCOUT_MAN);
     told_s[0] = country_of(PLAYER);
     told_s[1] = home_port;
     told_s[2] = beaten[HIS_FOE];

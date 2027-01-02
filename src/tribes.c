@@ -388,11 +388,18 @@ static void choice(uint8_t i, const char *a, const char *b, const char *c)
     small_end();
 }
 
+static void said(uint8_t n)                             /* (not our_line(): the tribe is in this bank) */
+{
+    para(3);
+    tell_part(T_OURPOWERS, n);
+    para_end();
+}
+
 static void draw_answer(void)
 {
     if (p_say == WARPATH) {
         told_s[1] = people_of(p_foe);
-        our_line(3, 18);
+        said(18);
     } else {
         told_s[0] = people_of(p_foe);
         tell(3, p_say == AT_IT ? T_ALREADYSMITE : p_say == TOO_FAR ? T_NOCONTACT : T_UNFORTUNATE);
@@ -445,7 +452,7 @@ void draw_plea(void) __banked
     told_s[1] = people_of(PLAYER);
     told_n[0] = p_sum;
     if (plea == MISSIONS) {
-        our_line(3, 19);
+        said(19);
         if (m != NONE && m & 15)
             choice(0, "Denounce Heresy of ", people_of(m & 15), " Mission");
         else
@@ -470,7 +477,7 @@ void draw_plea(void) __banked
     } else if (plea == SMOTE) {
         told_s[0] = country_of(p_who);
         told_s[1] = tribe;
-        our_line(3, 20);
+        said(20);
     } else {
         text = plea_text[plea];
         if (plea == FOR_GOLD)
